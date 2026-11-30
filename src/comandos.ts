@@ -248,6 +248,7 @@ export const ABAS: Aba[] = [
         itens: [
           { id: "escalaReal", rotulo: "Escala real 1:1", icone: "escalaReal", dica: "Liga/desliga: a vista do esboço fica em tamanho real (1 mm na tela = 1 mm no esboço); traços da caneta saem em 1:1", grupo: 5 },
           { id: "calibrarTela", rotulo: "Calibrar escala da tela…", icone: "regua", dica: "Ajusta a escala real com uma régua sobre a tela (uma vez por aparelho)", grupo: 5 },
+          { id: "regua", rotulo: "Régua", icone: "regua", dica: "Régua em escala real sobre a tela, com ponteiros de início e fim, para medir objetos (usa a calibração da tela)", grupo: 5 },
         ],
       },
     ],

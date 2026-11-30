@@ -380,6 +380,10 @@
   tela…). Aparelho conhecido (tablet do Johann: **TCL TAB A1 Plus 9445X, 12,2", 2400×1600**) calibra sozinho pela ficha da tela; senão, calibração uma vez por aparelho pelas **medidas da área acesa da tela** (tela cheia com bordas marcadas, toque longo abre o pop-up dos lados A/B ou diagonal; proporção conferida) ou com régua; no esboço a vista fica de frente para o plano, travada
   em tamanho real (sem zoom nem rotação; dedo/meio arrastam). Traço da caneta = medida real. Detalhes em
   `docs/funcional/sketch.md` §7.
+- **Régua em escala real** (30/11/2026, pedido do Johann): botão "Régua" na barra de vistas da peça e no grupo Escala 1:1
+  da aba Sketch. **Sem calibração nova**: usa a do Escala real 1:1. Faixa com traços de 1 mm, 5 mm e cm, dois ponteiros
+  (Início I e Fim F) arrastáveis por toque, caneta ou mouse (também tocando/arrastando na faixa), leitura ao vivo em mm
+  e cm, ±0,1 mm, "mm inteiro", Girar, Zerar, Calibrar e Esc. Não altera o modelo. Detalhes em `docs/funcional/sketch.md` §7.
 - **Escala real 1:1 na vista 3D** (21/11/2026): botão na barra de vistas (atalho **1**), mesma calibração do
   esboço (sem calibração, pede antes). Zoom travado com aviso na roda/pinça; giro e pan livres; **F centraliza o
   ponto tocado sem mudar a escala**; desligar volta ao zoom anterior; estado lembrado por janela.
