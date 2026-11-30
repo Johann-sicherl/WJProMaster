@@ -515,6 +515,14 @@ caneta vira uma linha de 50 mm no esboço; splines, arcos e qualquer ferramenta 
   em `src/main.ts`. Testes: `scripts/teste-escala3d.ts` (px/mm × zoom da câmera) e `scripts/roteiro-escala3d.cjs`
   (tablet 1280×800: cubo de 50 mm em px, giro e pan com toque, pinça, F, recarregar, desligar).
 
+
+### Régua em escala real — ✅ (30/11/2026)
+
+Botão "Régua" na barra de vistas da peça e no grupo Escala 1:1 da aba Sketch. Usa a calibração da tela do Escala 1:1
+(`jlscad:pxPorMm`; sem calibração própria). Faixa com traços de 1 mm, 5 mm e cm (número em cm), dois ponteiros Início (I) e
+Fim (F) arrastáveis por toque, caneta ou mouse; tocar ou arrastar na faixa leva o ponteiro mais próximo; leitura ao vivo em
+mm e cm; ±0,1 mm no ponteiro escolhido; "mm inteiro"; Girar (horizontal/vertical); Zerar; Calibrar; Esc fecha. Não altera o modelo.
+
 ## 8. Contorno que cruza a si mesmo — ✅ (07/11/2026)
 
 - Um contorno fechado que cruza a si mesmo (ex.: spline que volta quase em cima de uma linha e passa

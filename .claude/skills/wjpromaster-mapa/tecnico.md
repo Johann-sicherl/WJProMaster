@@ -586,3 +586,15 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   visível. Campo novo nessas abas que não mudar o resultado **derruba o teste**: ou o esquema o oculta ou o motor passa a usá-lo.
 - **Armadilha**: `vBalanco.2` só aparece no teste com a parede inclinada (balanço de 50–75 % do filete por camada); `jParedeExt` & cia. só mexem no Kobra 3 (jerk por recurso).
 - Roteiro `roteiro-slicer-painel.cjs` ganhou o passo L2 (edita aceleração, jerk, deslocamento, ponte, suporte normal/árvore, borda; busca não acha os escondidos).
+
+## Régua em escala real (WJCAD, 30/11/2026)
+
+- `src/ui/regua.ts` (DOM) + `src/ui/reguaCalculo.ts` (contas puras, `scripts/teste-regua.ts`). Botão na barra de vistas da peça
+  e item "Régua" no grupo Escala 1:1 da aba Sketch (comando `regua`, `executarComando` em `src/main.ts`).
+- **Sem calibração própria**: lê `jlscad:pxPorMm` (calibração salva, ficha do aparelho ou calibração com o usuário), a mesma
+  do Escala real 1:1; o botão "Calibrar" do painel reabre a calibração.
+- Estado (horizontal/vertical, ponteiros, mm inteiro, posição) em `localStorage` `wjcad:regua`; evento `wjcad:regua` avisa a
+  barra de vistas (botão pressionado).
+- Armadilha: `touch-action: none` precisa estar no CSS (`.regua-faixa`), não em `style.touchAction`, porque `posicionarFaixa`
+  reescreve o `style.cssText` e apaga a propriedade; sem ela o navegador cancela o arrasto por toque (`pointercancel`).
+- A leitura desconta a borda da faixa (`clientLeft`/`clientTop`) ao converter o clique em mm (senão erra 0,2 mm).

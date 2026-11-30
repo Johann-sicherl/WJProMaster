@@ -17,7 +17,7 @@ import type { Simetria } from "./ornamento";
 import { fotoNoEsboco, type RefFoto } from "./referencia";
 import { lerPrefsCad, relacoesAutoLigadas } from "../ui/preferenciasCad";
 
-const FORA = new Set(["grupo-esboco", "grupo-converter", "escalaReal", "calibrarTela", "converter", "intersecao", "silhueta"]);
+const FORA = new Set(["grupo-esboco", "grupo-converter", "escalaReal", "calibrarTela", "regua", "converter", "intersecao", "silhueta"]);
 const SKETCH = ABAS.find((a) => a.id === "sketch")!.comandos.filter((c) => !FORA.has(c.id));
 
 export interface OpcoesEditor {

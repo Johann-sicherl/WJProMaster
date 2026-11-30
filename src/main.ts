@@ -1,6 +1,7 @@
 import { tornarFaixaRolavel } from "./comum/faixaRolavel";
 import { atualizarExternas } from "./esboco/externas";
 import { abrirCalibracao, lerPxPorMm, pxPorMmAutomatico } from "./esboco/escalaReal";
+import { alternarRegua, reguaAberta } from "./ui/regua";
 import { abrirEditorCor } from "./ui/editorCor";
 import { casarFaces } from "./aparencia";
 import { trechosDeCor } from "./aparencia";
@@ -617,7 +618,7 @@ function renderizarAbas() {
       marcado: it.id === atual.id,
       acao: () => {
         // ações de um toque (Selecionar tudo) não viram o padrão do botão
-        if (!it.emBreve && it.id !== "selecionarTudo" && it.id !== "calibrarTela") {
+        if (!it.emBreve && it.id !== "selecionarTudo" && it.id !== "calibrarTela" && it.id !== "regua") {
           prefs.ultimoMenu = { ...prefs.ultimoMenu, [c.id]: it.id };
           salvarPrefs();
           renderizarAbas();
@@ -3539,6 +3540,8 @@ async function comandoEsboco(c: Comando, botao: HTMLElement) {
       return void alternarEscalaReal();
     case "calibrarTela":
       return void calibrarTela();
+    case "regua":
+      return void alternarRegua(avisar);
     case "selecionarTudo":
       if (!editor) return avisar("Selecionar tudo: abra um esboço primeiro.");
       editor.selecionarTudo();
@@ -4445,6 +4448,9 @@ const TIPOS_ITENS: [TipoItem, string][] = [["planos", "Planos"], ["eixos", "Eixo
  * ampliar para caber, zoom por área, vista de seção, orientação, ocultar/mostrar itens e
  * configurações de vista.
  */
+// a régua liga/desliga o botão da barra de vistas
+window.addEventListener("wjcad:regua", () => renderizarBarraVistas());
+
 function renderizarBarraVistas() {
   const barra = $("barra-vistas");
   barra.innerHTML = "";
@@ -4482,6 +4488,7 @@ function renderizarBarraVistas() {
 
   botao("enquadrar", escala3D ? "Centralizar o ponto tocado (F) — escala real ligada, o zoom não muda" : "Ampliar para caber (F)", () => viewport.enquadrar());
   botao("escalaReal", "Escala real 1:1 (1): a peça no tamanho real da tela; zoom travado, gira e arrasta livre", () => void alternarEscala3D(), escala3D);
+  botao("regua", "Régua em escala real: ponteiros de início e fim para medir objetos", () => void alternarRegua(avisar), reguaAberta());
   botao("vistaAnterior", "Vista anterior (volta o último giro, zoom ou troca de vista)", () => (viewport.temVistaAnterior ? viewport.vistaAnterior() : avisar("Não há vista anterior.")));
   botao("zoomArea", "Zoom por área: arraste um retângulo", () => iniciarZoomArea(), zoomAreaAtivo);
   botao("vistaSecao", "Vista de seção", () => comandoAvaliar("vista-secao"), avaliacao?.tipo === "secao");
