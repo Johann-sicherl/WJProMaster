@@ -133,7 +133,14 @@ impressão 3D manda a malha para o WJSlicer3D. Tudo local no aparelho até o ser
   `pointerup` (`sincroniaAutomatica`) e o clique do GO-IN pediam a janela juntos; o Google responde a um só
   e a promessa do outro nunca terminava, prendendo a fila de sincronia e o painel esmaecido. Agora
   `pedirAcesso` é `pedidoUnico` (um pedido por vez, prazo de 2 min, desiste 4 s depois de o app voltar ao
-  foco sem resposta) e a sincronia espera a renovação no máximo 150 s (`comPrazo`). Roteiros:
+  foco sem resposta) e a sincronia espera a renovação no máximo 150 s (`comPrazo`).  **Armadilha (sincronia pendurada, 02/12/2026, tablet)**: uma operação de uma cópia que nunca terminava
+  (pasta do dispositivo no Android, sem prazo nenhum) segurava a sincronia inteira — o conteúdo ia primeiro
+  para ela e o Drive esperava para sempre; a fila (`fila`) prendia toda sincronia seguinte ("Sincronizando…"
+  sem fim, GO-IN sem chegar ao Drive) e a falha não preenchia a "Última: …". Agora `sincronizar(repos, agora,
+  prazos)` dá prazo a cada operação (`noPrazo`/`SemResposta`: leitura 60 s, escrita 60 s + 1 s/MB, visíveis +20 s
+  por item), a cópia que falha sai do resto da sincronia (`caiu`, sem tentar a cada conteúdo), cada conteúdo vai às
+  cópias em paralelo, a permissão da pasta tem 20 s e `sincronizarCofre` tem teto de 6 min (`parar`) e
+  **nunca rejeita**: a falha vira "Sincronia não concluída: …" e a "Última". Teste 17 de `teste-sincronia.ts`. Roteiros:
   `scripts/roteiro-cofre-goin.cjs [primeiro|nenhum|normal]` e `scripts/roteiro-cofre-montagem.cjs`.
   O cofre tem até três cópias além do banco do aparelho: **pendrive** (WJPDM/ na raiz), **Google
   Drive** e **pasta padrão do dispositivo** (mesma estrutura nas três). Ao salvar/publicar e **a cada

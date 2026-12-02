@@ -318,18 +318,67 @@ export function escolherIdentidade(indices: (Indice | null)[]): { cofre?: Identi
   return { cofre, antigos: indices.map((i) => !!i && (i.cofre?.id ?? "") !== (cofre?.id ?? "")) };
 }
 
+/** Uma cópia não respondeu no prazo (ou a sincronia foi parada pelo tempo total). */
+export class SemResposta extends Error {
+  constructor(msg: string) {
+    super(msg);
+    this.name = "SemResposta";
+  }
+}
+
+/**
+ * Prazos da sincronia (02/12/2026, caso do tablet do Johann: "Sincronizando…" por minutos e o GO-IN
+ * sem chegar ao Drive). Cada operação de cada cópia tem prazo: a cópia que não responde (pasta do
+ * dispositivo pendurada, Drive sem resposta) sai desta sincronia com o erro e as outras seguem.
+ */
+export interface PrazosSincronia {
+  /** ms para ler (índice, lista de conteúdos, um conteúdo) */
+  leitura?: number;
+  /** ms para gravar (um conteúdo, o índice, apagar um conteúdo) */
+  escrita?: number;
+  /** ms a mais por MB do conteúdo gravado (arquivo grande no pendrive ou no Drive) */
+  porMB?: number;
+  /** ms dos arquivos visíveis: `escrita` + isto por arquivo/versão visível */
+  porVisivel?: number;
+  /** parada geral (tempo total esgotado): nenhuma operação nova começa */
+  parar?: { parado: boolean };
+}
+export const PRAZOS_PADRAO = { leitura: 60000, escrita: 60000, porMB: 1000, porVisivel: 20000 } as const;
+
+/** `p` ou erro `SemResposta` depois de `ms` (a operação lenta segue sozinha; o resultado dela é ignorado). */
+export function noPrazo<T>(p: Promise<T>, ms: number, msg: string): Promise<T> {
+  if (!(ms > 0 && ms < Infinity)) return p;
+  return new Promise((ok, erro) => {
+    const t = setTimeout(() => erro(new SemResposta(msg)), ms);
+    p.then(
+      (v) => (clearTimeout(t), ok(v)),
+      (e) => (clearTimeout(t), erro(e)),
+    );
+  });
+}
+
+const seg = (ms: number) => `${Math.round(ms / 1000)} s`;
+
 /**
  * Iguala as cópias: junta os índices, copia os blobs que faltam em cada uma, grava os arquivos
- * visíveis e o índice comum. Uma cópia que falhar (pendrive arrancado) não impede as outras.
+ * visíveis e o índice comum. Uma cópia que falhar (pendrive arrancado) ou não responder no prazo não
+ * impede as outras: sai desta sincronia e o resultado diz qual e por quê.
  * Cópia de um cofre já zerado (outra identidade, mais antiga) não entra na mescla: recebe o índice
  * novo, perde os conteúdos e os arquivos visíveis antigos.
  */
-export async function sincronizar(repos: Repositorio[], agora: string): Promise<ResultadoSincronia> {
+export async function sincronizar(repos: Repositorio[], agora: string, prazos: PrazosSincronia = {}): Promise<ResultadoSincronia> {
+  const { leitura, escrita, porMB, porVisivel } = { ...PRAZOS_PADRAO, ...prazos };
+  const parar = prazos.parar;
+  /** operação `rotulo` da cópia `r` com prazo; parada geral: não começa */
+  const chamar = <T,>(r: Repositorio, rotulo: string, ms: number, f: () => Promise<T> | undefined): Promise<T> => {
+    if (parar?.parado) return Promise.reject(new SemResposta("sincronia interrompida: tempo total esgotado"));
+    return noPrazo(Promise.resolve().then(f) as Promise<T>, ms, `${r.nome} não respondeu em ${seg(ms)} (${rotulo})`);
+  };
   const falhas: { repo: string; erro: string }[] = [];
   const vivos: Repositorio[] = [], lidos: (Indice | null)[] = [];
   for (const r of repos) {
     try {
-      lidos.push(await r.lerIndice());
+      lidos.push(await chamar(r, "ler o índice", leitura, () => r.lerIndice()));
       vivos.push(r);
     } catch (e) {
       falhas.push({ repo: r.nome, erro: (e as Error).message ?? String(e) });
@@ -352,7 +401,7 @@ export async function sincronizar(repos: Repositorio[], agora: string): Promise<
   const tem = new Map<Repositorio, Set<string>>();
   for (const r of [...vivos]) {
     try {
-      tem.set(r, await r.listarBlobs());
+      tem.set(r, await chamar(r, "listar os conteúdos", leitura, () => r.listarBlobs()));
     } catch (e) {
       falhas.push({ repo: r.nome, erro: (e as Error).message ?? String(e) });
       vivos.splice(vivos.indexOf(r), 1);
@@ -360,34 +409,52 @@ export async function sincronizar(repos: Repositorio[], agora: string): Promise<
   }
   let copiados = 0;
   const faltando: string[] = [];
+  /** a cópia falhou: fica fora do resto desta sincronia (não tenta de novo a cada conteúdo) */
+  const caiu = (r: Repositorio, e: unknown) => {
+    if (!falhas.some((f) => f.repo === r.nome)) falhas.push({ repo: r.nome, erro: (e as Error)?.message ?? String(e) });
+    const k = vivos.indexOf(r);
+    if (k >= 0) vivos.splice(k, 1);
+  };
   const todos = new Set(vivos.flatMap((r) => [...precisaDe.get(r)!]));
   for (const id of todos) {
     const sem = vivos.filter((r) => precisaDe.get(r)!.has(id) && !tem.get(r)!.has(id));
     if (!sem.length) continue;
-    const fonte = vivos.find((r) => tem.get(r)!.has(id));
-    const b = fonte && (await fonte.lerBlob(id).catch(() => undefined));
+    let b: Blob | undefined;
+    for (const fonte of vivos.filter((r) => tem.get(r)!.has(id))) {
+      b = await chamar(fonte, "ler um conteúdo", leitura, () => fonte.lerBlob(id)).catch((e) => {
+        if (e instanceof SemResposta) caiu(fonte, e);
+        return undefined;
+      });
+      if (b) break;
+    }
     if (!b) {
       faltando.push(id);
       continue;
     }
-    for (const r of sem) {
-      try {
-        await r.gravarBlob(id, b);
-        tem.get(r)!.add(id);
-        copiados++;
-      } catch (e) {
-        if (!falhas.some((f) => f.repo === r.nome)) falhas.push({ repo: r.nome, erro: (e as Error).message ?? String(e) });
-      }
-    }
+    // cada cópia recebe ao mesmo tempo: uma lenta (pendrive, pasta do dispositivo) não segura o Drive
+    await Promise.all(
+      sem.map((r) =>
+        chamar(r, "gravar um conteúdo", escrita + porMB * (b!.size / 1048576), () => r.gravarBlob(id, b!)).then(
+          () => {
+            tem.get(r)!.add(id);
+            copiados++;
+          },
+          (e) => caiu(r, e),
+        ),
+      ),
+    );
   }
   for (const r of vivos) {
     if (falhas.some((f) => f.repo === r.nome)) continue;
     try {
-      await r.gravarVisiveis?.(visiveis(r), (id) => r.lerBlob(id));
-      await r.gravarIndice(indice);
+      if (r.gravarVisiveis) {
+        const v = visiveis(r);
+        await chamar(r, "gravar os arquivos visíveis", escrita + porVisivel * visiveisDoIndice(v).length, () => r.gravarVisiveis!(v, (id) => r.lerBlob(id)));
+      }
+      await chamar(r, "gravar o índice", escrita, () => r.gravarIndice(indice));
       // blobs que nenhum arquivo usa mais (destruídos): liberam espaço
       const precisa = precisaDe.get(r)!;
-      if (r.apagarBlob) for (const id of tem.get(r)!) if (!precisa.has(id)) await r.apagarBlob(id).catch(() => {});
+      if (r.apagarBlob) for (const id of tem.get(r)!) if (!precisa.has(id)) await chamar(r, "apagar um conteúdo", escrita, () => r.apagarBlob!(id)).catch(() => {});
     } catch (e) {
       falhas.push({ repo: r.nome, erro: (e as Error).message ?? String(e) });
       // o cofre foi zerado enquanto esta sincronia rodava (outra janela): não grava o antigo em mais nada

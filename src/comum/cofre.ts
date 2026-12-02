@@ -7,7 +7,7 @@
 
 import { Armazem } from "./armazem";
 import { permissao, RepositorioAparelho, RepositorioPasta, type PastaDisco } from "./repositorios";
-import { indiceZerado, sincronizar, type MetaCofre, type Repositorio, type ResultadoSincronia } from "../pdm/sincronia";
+import { indiceZerado, noPrazo, sincronizar, type MetaCofre, type Repositorio, type ResultadoSincronia } from "../pdm/sincronia";
 import { nuvemGoogle, type DestinoNuvem } from "./drive";
 import { acoesDoCofre, bloqueioDoCheckout, estadoDe, extensao, fluxoAtual, modoDeAbrir, nomeLivre, textoDaVersao, trocarReferencias, usarFluxo, type Arquivo, type DadosModelo, type Pasta, type ReferenciaArquivo } from "../pdm/regras";
 import { abrirEmNovaJanela, fixarNaJanela, gravarNaJanela, lerDaJanela, removerDaJanela } from "./janelas";
@@ -100,6 +100,24 @@ function esquecerVinculos() {
 }
 /** A renovação do Google nunca segura a fila de sincronia mais que isto (GO-IN travado, 10/11/2026). */
 const PRAZO_RENOVACAO = 150000;
+/** Permissão da pasta do dispositivo/pendrive: sem resposta nesse prazo, a cópia fica de fora desta vez. */
+const PRAZO_PERMISSAO = 20000;
+/**
+ * Tempo total de uma sincronia (02/12/2026, "Sincronizando…" por minutos no tablet): cada operação
+ * de cada cópia já tem prazo (sincronia.ts); este é o teto geral, para a fila nunca ficar presa.
+ */
+const PRAZO_SINCRONIA = 6 * 60000;
+/**
+ * Cópia que não respondeu (a operação dela continua pendurada): fica fora das próximas sincronias por
+ * este tempo, para a seguinte (a do toque, na fila) não esperar o mesmo prazo de novo.
+ */
+const PAUSA_SEM_RESPOSTA = 2 * 60000;
+const semResposta = new Map<string, number>();
+const pausada = (rot: string) => {
+  const t = semResposta.get(rot);
+  return t !== undefined && Date.now() - t < PAUSA_SEM_RESPOSTA ? t : undefined;
+};
+const hora = (t: number) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const comPrazo = <T,>(p: Promise<T>, ms: number, valor: T): Promise<T> =>
   new Promise((ok) => {
     const t = setTimeout(() => ok(valor), ms);
@@ -150,7 +168,13 @@ export function sincronizarCofre(o: OpcoesSincronia = {}): Promise<string> {
         sit[c] = "nao";
         continue;
       }
-      if (await permissao(p, pedir).catch(() => false)) {
+      const t = pausada(rot);
+      if (t !== undefined) {
+        ausentes.push(`${rot} ainda sem resposta (desde ${hora(t)}; tenta de novo em 2 min)`);
+        sit[c] = "desconectado";
+        continue;
+      }
+      if (await comPrazo(permissao(p, pedir), PRAZO_PERMISSAO, false)) {
         repos.push(new RepositorioPasta(rot, p, c === "pendrive"));
         repoDe.set(rot, c);
         sit[c] = "ok";
@@ -160,7 +184,11 @@ export function sincronizarCofre(o: OpcoesSincronia = {}): Promise<string> {
       }
     }
     if (publicar) {
-      if (nuvem && navigator.onLine && ((await comPrazo(renovacao, PRAZO_RENOVACAO, false)) || nuvem.conectado())) {
+      const t = nuvem ? pausada(nuvem.nome) : undefined;
+      if (t !== undefined) {
+        ausentes.push(`${nuvem!.nome} ainda sem resposta (desde ${hora(t)}; tenta de novo em 2 min)`);
+        sit.drive = "desconectado";
+      } else if (nuvem && navigator.onLine && ((await comPrazo(renovacao, PRAZO_RENOVACAO, false)) || nuvem.conectado())) {
         const r = nuvem.repositorio();
         repos.push(r);
         repoDe.set(r.nome, "drive");
@@ -176,19 +204,29 @@ export function sincronizarCofre(o: OpcoesSincronia = {}): Promise<string> {
       return (ultima = { quando: agora(), texto: t }).texto;
     }
     await usuarioDo(db);
-    const r = await sincronizar(repos, agora());
+    const parar = { parado: false };
+    const r = await noPrazo(sincronizar(repos, agora(), { parar }), PRAZO_SINCRONIA, `sem resposta das cópias em ${PRAZO_SINCRONIA / 60000} min`).catch((e) => {
+      parar.parado = true; // a sincronia que ficou para trás não começa mais nenhuma operação
+      throw e;
+    });
     for (const f of r.falhas) {
       const c = repoDe.get(f.repo);
       if (c) situacao[c] = "desconectado";
+      if (/não respondeu/.test(f.erro)) semResposta.set(f.repo, Date.now());
     }
+    for (const x of repos) if (!r.falhas.some((f) => f.repo === x.nome)) semResposta.delete(x.nome);
     // o cofre foi zerado em outro aparelho e este aparelho foi limpo: vínculos dos apps não valem mais
     if (r.zeradas.includes("aparelho")) {
       esquecerVinculos();
       setTimeout(() => window.dispatchEvent(new Event(EVENTO_ZERADO)), 0);
     }
     return (ultima = { quando: agora(), texto: resumo(r, repos, ausentes) }).texto;
+  }).catch((e: unknown) => {
+    // nunca fica sem resposta: a falha vira a mensagem e a "Última: …" (02/12/2026)
+    for (const c of ["drive", "tablet", "pendrive"] as const) if (situacao[c] === "ok") situacao[c] = "desconectado";
+    return (ultima = { quando: agora(), texto: `Sincronia não concluída: ${(e as Error)?.message ?? String(e)}. Tente de novo (Sincronizar agora).` }).texto;
   });
-  fila = tarefa.catch(() => {});
+  fila = tarefa;
   return tarefa;
 }
 
@@ -350,7 +388,7 @@ export const precisaToque = (m: string) => /sem permissão|vencido|conflito|desc
 function resumo(r: ResultadoSincronia, repos: Repositorio[], ausentes: string[]): string {
   const ok = repos.filter((x) => x.nome !== "aparelho" && !r.falhas.some((f) => f.repo === x.nome)).map((x) => x.nome);
   const partes = [ok.length ? `Igual em: ${ok.join(", ")}` : "Só no banco do app"];
-  const fora = [...r.falhas.map((f) => `${f.repo} desconectado`), ...ausentes];
+  const fora = [...r.falhas.map((f) => (/não respondeu|interrompida/.test(f.erro) ? f.erro : `${f.repo} desconectado`)), ...ausentes];
   if (fora.length) partes.push(fora.join(", "));
   if (r.conflitos.length) partes.push(`conflito em ${r.conflitos.join(", ")} (a mais recente ficou; a outra está na lixeira)`);
   if (r.recuperados.length) partes.push(`${r.recuperados.length} arquivo(s) sem pasta (pasta excluída em outra cópia) levado(s) para a pasta Recuperados: ${r.recuperados.join(", ")}`);
@@ -1451,7 +1489,7 @@ export async function abrirCopias(aoSincronizar?: () => void, mestre = false) {
       <section><h3>Google Drive</h3><p>${nuvem ? esc(nuvem.situacao()) : "Aguardando a configuração do acesso ao Google (cliente OAuth)."}${mestre ? ` Pastas: ${pastas("Meu Drive")}.` : ""}</p>
         ${nuvem && !nuvem.conectado() ? `<div class="wjc-botoes"><button data-b="drive" class="destaque">${localStorage.getItem("wjgoogle:autorizado") === "1" ? "Reconectar" : "Conectar ao Google Drive"}</button></div>` : ""}</section>
       <section><div class="wjc-botoes"><button data-b="sinc" class="destaque">Sincronizar agora</button></div>
-        <p data-r class="${/desconectado|não encontrado|sem permissão|vencido|recusou|não liberou/.test(msg) ? "wjc-nao" : msg ? "wjc-ok" : ""}">${esc(msg || (ultima ? `Última: ${quando(ultima.quando)} — ${ultima.texto}` : ""))}</p>
+        <p data-r class="${/desconectado|não encontrado|sem permissão|vencido|recusou|não liberou|não respondeu|sem resposta|não concluída/.test(msg) ? "wjc-nao" : msg ? "wjc-ok" : ""}">${esc(msg || (ultima ? `Última: ${quando(ultima.quando)} — ${ultima.texto}` : ""))}</p>
         <label class="wjc-aviso"><input type="checkbox" data-aviso${faixaDesligada() ? "" : " checked"} /> Mostrar o aviso de conexões (Drive, pendrive, pasta) ao abrir e ao salvar, neste aparelho</label></section>
       <footer><button data-b="fechar" class="destaque">Fechar</button></footer>`;
     const escolher = async (c: Copia) => {
