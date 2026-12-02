@@ -1432,8 +1432,10 @@ export async function abrirCopias(aoSincronizar?: () => void, mestre = false) {
   };
   const pastas = (raiz: string) => PASTAS_DOS_APPS.map((p) => `<code>${esc(raiz)}/${p}</code>`).join(" e ");
   const desenhar = async (msg = "") => {
-    const pen = await pastaDa("pendrive"), tab = await pastaDa("tablet");
-    const sitPen = pen ? ((await permissao(pen, false).catch(() => false)) ? "conectado" : "toque Sincronizar para permitir o acesso") : "";
+    // Cada leitura tem prazo: banco local bloqueado ou permissão pendurada não pode deixar a janela vazia.
+    const comPrazo = <T>(p: Promise<T>, padrao: T) => Promise.race([p.catch(() => padrao), new Promise<T>((ok) => setTimeout(() => ok(padrao), 2500))]);
+    const pen = await comPrazo(pastaDa("pendrive"), undefined), tab = await comPrazo(pastaDa("tablet"), undefined);
+    const sitPen = pen ? ((await comPrazo(permissao(pen, false), false)) ? "conectado" : "toque Sincronizar para permitir o acesso") : "";
     const disp = String(lerPrefs().dispositivo ?? (matchMedia("(pointer: coarse)").matches ? (Math.min(screen.width, screen.height) < 600 ? "celular" : "tablet") : "computador"));
     caixa.innerHTML = `
       ${mestre ? `<section><h3>Dispositivo</h3><p>Adapta todos os apps ao aparelho: celular (ícones sem texto, painéis em gaveta), tablet (caneta e dedo, alvos grandes) ou computador (mouse e atalhos).</p>
@@ -1499,7 +1501,10 @@ export async function abrirCopias(aoSincronizar?: () => void, mestre = false) {
         localStorage.setItem("jlscad:interface", JSON.stringify(p));
       };
   };
-  await desenhar();
+  await desenhar().catch((e) => {
+    caixa.innerHTML = `<section><p class="wjc-nao">Não foi possível montar esta tela: ${esc((e as Error)?.message ?? String(e))}. Feche e abra de novo; se repetir, recarregue a página.</p></section><footer><button data-f class="destaque">Fechar</button></footer>`;
+    caixa.querySelector<HTMLElement>("[data-f]")!.onclick = fechar;
+  });
 }
 
 /**
