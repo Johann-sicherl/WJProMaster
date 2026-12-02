@@ -516,6 +516,9 @@
   **Páginas e arquivos vêm do cache primeiro** (06/11/2026): abrir não espera a rede (Wi-Fi sem internet
   deixava o app pendurado); versão nova continua chegando pela faixa "Atualizar". Chamadas ao Google Drive
   têm limite de tempo (15 s; envio 2 min): rede pendurada não trava a sincronia nem o salvar.
+  **Sincronia sempre termina** (02/12/2026, "Sincronizando…" por minutos no tablet): cada operação de cada cópia
+  tem prazo; a cópia que não responde fica de fora com o motivo ("pasta do dispositivo não respondeu em 60 s") e as
+  outras recebem tudo; teto geral de 6 min; a falha aparece como mensagem e na linha "Última: …".
 
 ## 9. Pendências que dependem do Johann
 

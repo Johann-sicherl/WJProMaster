@@ -1,7 +1,7 @@
 // Teste da sincronia entre cópias do cofre do WJPDM (src/pdm/sincronia.ts), com cópias em memória:
 // arquivo novo, versão nova, conflito (mais recente vence, o outro vai para a lixeira), exclusão,
 // lixeira vencida, cópia que falha no meio e repetição sem efeito.
-import { visiveisDoIndice, caminhoDoArquivo, escolherIdentidade, indiceVazio, indiceZerado, recuperarOrfaos, sincronizar, type Indice, type Repositorio } from "../src/pdm/sincronia";
+import { visiveisDoIndice, caminhoDoArquivo, escolherIdentidade, indiceVazio, indiceZerado, noPrazo, recuperarOrfaos, SemResposta, sincronizar, type Indice, type Repositorio } from "../src/pdm/sincronia";
 import type { Arquivo, Pasta } from "../src/pdm/regras";
 import { ignorarNaImportacao, planejarImportacao, registroImportado, resumoImportacao, type Repetido } from "../src/pdm/importar";
 import { RepositorioPasta, type PastaDisco } from "../src/comum/repositorios";
@@ -432,6 +432,66 @@ const T = (h: string) => `2026-11-15T${h}:00.000Z`;
   so.indice!.pastas.push({ id: "rm", nome: "recuperados", pai: null, mod: "2026-10-01T00:00:00.000Z" });
   const r3 = await sincronizar([so, vazio], AGORA);
   igual("16.8 usa a Recuperados que já existe, com nome livre", [r3.recuperados, so.indice!.arquivos.map((x) => `${x.pasta}/${x.nome}`).sort()], [["Eixo (2).wjcad"], ["rm/Eixo (2).wjcad", "rm/Eixo.wjcad"]]);
+}
+
+// 17. cópia que nunca responde (02/12/2026, tablet do Johann: "Sincronizando…" por minutos e o GO-IN
+// sem chegar ao Drive). A pasta do dispositivo pendurada segurava a sincronia inteira: o conteúdo ia
+// primeiro para ela e o Drive esperava para sempre. Agora cada operação tem prazo, a cópia que não
+// responde sai com o motivo e as outras (o Drive) recebem tudo.
+{
+  const nunca = <T,>() => new Promise<T>(() => {});
+  const PRAZOS = { leitura: 60, escrita: 60, porVisivel: 5 };
+  class Pendurada extends Memoria {
+    gravacoes = 0;
+    constructor(nome: string, private onde: "gravarBlob" | "lerIndice" | "gravarVisiveis") {
+      super(nome);
+    }
+    async lerIndice() {
+      return this.onde === "lerIndice" ? nunca<Indice | null>() : super.lerIndice();
+    }
+    async gravarBlob(id: string, b: Blob) {
+      this.gravacoes++;
+      return this.onde === "gravarBlob" ? nunca<void>() : super.gravarBlob(id, b);
+    }
+    async gravarVisiveis(i: Indice) {
+      return this.onde === "gravarVisiveis" ? nunca<void>() : super.gravarVisiveis(i);
+    }
+  }
+  const montar = (onde: "gravarBlob" | "lerIndice" | "gravarVisiveis") => {
+    const ap = new Memoria("aparelho"), pasta = new Pendurada("pasta do dispositivo", onde), drive = new Memoria("Google Drive");
+    drive.publicado = true;
+    com(ap, [arq("Carga", ["c1", "c2"], "2026-12-02T19:50:00.000Z", { nome: "PROJETO_CARGA_CACAMBA.wjcad" }), arq("Outro", ["o1"], "2026-12-02T19:40:00.000Z")], { c1: "v1", c2: "v2", o1: "x" });
+    return { ap, pasta, drive };
+  };
+  for (const onde of ["gravarBlob", "lerIndice", "gravarVisiveis"] as const) {
+    const { ap, pasta, drive } = montar(onde);
+    const t0 = Date.now();
+    const r = await sincronizar([ap, pasta, drive], AGORA, PRAZOS);
+    const ms = Date.now() - t0;
+    igual(`17.${onde}.1 termina (não fica pendurada)`, ms < 1500, true);
+    igual(`17.${onde}.2 o Drive recebe índice, conteúdos e o arquivo visível`, [drive.indice?.arquivos.length, [...drive.blobs.keys()].sort(), [...drive.visiveis.keys()].sort()], [2, ["c1", "c2", "o1"], ["CAD/Outro.wjcad", "CAD/PROJETO_CARGA_CACAMBA.wjcad"]]);
+    igual(`17.${onde}.3 a falha diz qual cópia e o que não respondeu`, r.falhas.map((f) => [f.repo, /não respondeu em 0 s/.test(f.erro)]), [["pasta do dispositivo", true]]);
+    if (onde === "gravarBlob") igual("17.gravarBlob.4 a cópia pendurada não é tentada de novo a cada conteúdo", pasta.gravacoes, 1);
+  }
+  // Drive lento mas vivo: termina no prazo, nada se perde
+  {
+    const ap = new Memoria("aparelho"), drive = new Memoria("Google Drive");
+    const lento = drive.gravarBlob.bind(drive);
+    drive.gravarBlob = (id, b) => new Promise((ok) => setTimeout(() => ok(lento(id, b)), 20));
+    com(ap, [arq("Carga", ["c1"], "2026-12-02T19:50:00.000Z")], { c1: "v1" });
+    const r = await sincronizar([ap, drive], AGORA, PRAZOS);
+    igual("17.5 Drive lento dentro do prazo recebe tudo, sem falha", [drive.blobs.get("c1"), r.falhas.length], ["v1", 0]);
+  }
+  // parada geral (tempo total esgotado): nenhuma operação nova começa
+  {
+    const ap = new Memoria("aparelho"), drive = new Memoria("Google Drive");
+    com(ap, [arq("Carga", ["c1"], "2026-12-02T19:50:00.000Z")], { c1: "v1" });
+    const r = await sincronizar([ap, drive], AGORA, { ...PRAZOS, parar: { parado: true } });
+    igual("17.6 parada: nada gravado e o motivo aparece", [drive.indice, drive.blobs.size, r.falhas.map((f) => /tempo total/.test(f.erro))], [null, 0, [true, true]]);
+  }
+  const e = await noPrazo(nunca<number>(), 20, "Google Drive não respondeu").catch((x) => x);
+  igual("17.7 noPrazo: promessa que nunca termina vira SemResposta", [e instanceof SemResposta, e.message], [true, "Google Drive não respondeu"]);
+  igual("17.8 noPrazo: resposta a tempo passa direto", await noPrazo(Promise.resolve(7), 50, "x"), 7);
 }
 
 console.log(falhas ? `\nsincronia: ${falhas} falha(s)` : "\nsincronia: tudo certo");
