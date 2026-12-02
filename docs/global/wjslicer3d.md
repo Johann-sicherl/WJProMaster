@@ -26,7 +26,7 @@ cofre do WJPDM, do aparelho ou a peça aberta no WJCAD.
    - **Peças na mesa** (bloco da barra lateral): cada peça com as **cópias** (− n× +) e ✕ para tirar da mesa. **Organizar** reorganiza a
      mesa (fileiras, da maior para a menor, 6 mm entre as peças; mais espaço com a borda); ao pôr peça nova ela se organiza sozinha. Tocar numa
      peça (na lista ou na mesa) a escolhe; **Girar X / Y / Z** e **Auto-orientar** (antigo "Melhor apoio") agem na peça escolhida. Peça que não
-     cabe ou passa da borda fica vermelha, com aviso. Mover, Cortar e Medir aparecem desabilitados ("em breve").
+     cabe ou passa da borda fica vermelha, com aviso. **Mover, Girar e Escala** (T1): painéis com valores (Mover: X/Y do centro da peça, Z fixo em 0; Girar: graus em X, Y e Z; Escala: % proporcional ou por eixo, mostra as medidas novas) e, com **caneta ou mouse**, arrastar a peça (Mover) ou o anel laranja (Girar em Z) na mesa — **o dedo só navega**. **Apoiar na face**: toque numa face e ela vai para a mesa. **Auto-orientar**: menor altura e menos suporte, com aviso do resultado. **Desfazer/refazer da mesa** na barra de ferramentas (separados da pintura). A peça **nunca sai da mesa nem fica abaixo dela**; ao mudar a peça o tempo e a massa são recalculados. Cópias sobrepostas ou fora da borda ficam vermelhas; **Organizar** volta ao arranjo automático. Cortar e Medir aparecem desabilitados ("em breve").
    - **Impressora** (Bambu Lab P1S, Anycubic Kobra 3; ⚙ e ✎ ainda sem função).
    - **Filamento**: posições 1–4 com cor, nome, **material** (PLA, PLA alta velocidade, PETG, ABS, ASA, TPU) e **preço por kg**; a posição 1 é
      o material do orçamento. **Custo das trocas de cor** (purga, tempo, torre) fica aí. **Pintar** (barra de ferramentas): pincel, baldes,
@@ -359,7 +359,7 @@ entram com lucro 0 % (o WJERP não tem esse dado).
   giro, volume de purga, linhas, alargamento) e purga aproveitada no preenchimento/objetos/suporte (§5). Falta: a tela (L1/L2), arrastar a
   torre na mesa (T1), nervura/cone/distância de ponte e a matriz de purga por par de cores (X2).
 - Pendente do Johann: valores de referência medidos (tabela do teste) e uma impressão multicolorida medida (purga e tempo da troca).
-- Possíveis (só se ele pedir): outros bicos (0,2/0,6/0,8), borda automática, arrastar a peça na mesa à mão.
+- Possíveis (só se ele pedir): outros bicos (0,2/0,6/0,8), borda automática.
 - **Layout de fatiador completo (pedido de 26/11/2026)**: abas Preparar/Prévia/Bancada, barra lateral Impressora/Filamento/Processo com
   as seis abas (Qualidade, Resistência, Velocidade, Suporte, Multimaterial, Outros), aba Objetos e barra de ferramentas: inventário,
   arquitetura e fatias L/M/S/X/O/T em **`docs/global/wjslicer3d-layout.md`** (decisões pendentes na §7 dele).
@@ -392,3 +392,4 @@ entram com lucro 0 % (o WJERP não tem esse dado).
   antes da parede externa, **ordem das paredes** e **evitar cruzar paredes** (§2). Os 15 campos do esquema passaram a ✅ (origem
   `processo`). Padrões = comportamento de antes (valores idênticos no teste). Conferido só geometricamente (tabela `REFERENCIAS` vazia).
   Pendente do Johann: valores de referência e qual posição de costura / ordem das paredes o perfil dele usa.
+- **T1 das ferramentas da mesa (02/12/2026, entregue; só tela e matemática da malha, motor de tempo/massa intocado)**: Mover/Girar/Escala numéricos e por arraste (caneta/mouse), Apoiar na face, Auto-orientar (menor altura e menos suporte, no worker), desfazer/refazer da mesa e **arrastar a torre de purga na mesa** (grava `torreAuto=false`, X e Y no processo). Teste Node `scripts/teste-mesa.ts`; roteiro `scripts/roteiro-slicer-mesa.cjs` (tablet com caneta e computador com mouse). Limites: Z do Mover fixo em 0 (peça sempre na mesa); escala e giro livre sem arrastar (só valores; o anel gira só em Z); a torre em posição automática é mostrada no canto de trás à direita (o motor só confere o espaço); o desfazer da mesa não desfaz a torre.

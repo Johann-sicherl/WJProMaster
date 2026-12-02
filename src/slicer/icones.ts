@@ -19,6 +19,7 @@ export const ICONES: Record<string, string> = {
   organizar: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
   apoio: svg('<path d="M12 3v10"/><path d="m8 9 4 4 4-4"/><path d="M4 20h16"/>'),
   girar: svg('<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/>'),
+  face: svg('<path d="M3 20h18"/><path d="m5 20 6-12 8 12"/><path d="M12 3v3M9.5 4.5 12 7l2.5-2.5"/>'),
   pintar: svg('<path d="m14 4 6 6-8 8H6v-6z"/><path d="M4 21h8"/>'),
   mover: svg('<path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),
   escala: svg('<path d="M4 20 20 4"/><path d="M14 4h6v6M10 20H4v-6"/>'),
