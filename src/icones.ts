@@ -150,6 +150,8 @@ export const ICONES = {
   combinar: svg(`<rect x="3" y="7" width="10" height="10"/><rect x="9" y="4" width="11" height="11" stroke="${C}"/>`),
   dividir: svg(`<path d="M4 8l7-3.5 7 3.5v8l-7 3.5-7-3.5z"/><path d="M2 13h20" stroke="${C}" stroke-dasharray="3 2"/>`),
   escalaReal: svg(`<rect x="2.5" y="8" width="19" height="8" rx="1"/><path d="M6 8v3M9.5 8v4.5M13 8v3M16.5 8v4.5M20 8v3" stroke="${C}"/><text x="12" y="6" font-size="5.5" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui,sans-serif" font-weight="700">1:1</text>`),
+  maximizar: svg(`<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>`),
+  recolher: svg(`<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>`),
   regua: svg(`<rect x="2.5" y="8" width="19" height="8" rx="1"/><path d="M6 8v3M9.5 8v4.5M13 8v3M16.5 8v4.5M20 8v3" stroke="${C}"/>`),
   aparencia: svg(`<path d="M4 20c3 0 4-1.5 4-3.5a2.5 2.5 0 0 0-5 0c0 1.8-.5 2.8 1 3.5z"/><path d="M8.5 14.5 18 5a1.8 1.8 0 0 1 2.5 2.5L11 17" stroke="${C}"/><path d="M15 3.5c.9 1.4 1.4 2.3 1.4 3" stroke="${C}" stroke-opacity=".6"/>`),
   transparencia: svg(`<path d="M5 8l7-3.5 7 3.5v8l-7 3.5-7-3.5z" stroke-dasharray="2 2"/><path d="M12 4.5v15" stroke="${C}" stroke-opacity=".6"/>`),

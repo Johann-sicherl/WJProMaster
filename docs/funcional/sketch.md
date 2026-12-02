@@ -518,7 +518,7 @@ caneta vira uma linha de 50 mm no esboço; splines, arcos e qualquer ferramenta 
 
 ### Régua em escala real — ✅ (30/11/2026)
 
-Botão "Régua" na barra de vistas da peça e no grupo Escala 1:1 da aba Sketch. Usa a calibração da tela do Escala 1:1
+Botões "Escala 1:1" (ver a peça) e "Régua" na aba Avaliar e na barra de vistas da peça (02/12/2026: saíram da aba Sketch). Usa a calibração da tela do Escala 1:1
 (`jlscad:pxPorMm`; sem calibração própria). Faixa com traços de 1 mm, 5 mm e cm (número em cm), dois ponteiros Início (I) e
 Fim (F) arrastáveis por toque, caneta ou mouse; tocar ou arrastar na faixa leva o ponteiro mais próximo; leitura ao vivo em
 mm e cm; ±0,1 mm no ponteiro escolhido; "mm inteiro"; Girar (horizontal/vertical); Zerar; Calibrar; Esc fecha. Não altera o modelo.

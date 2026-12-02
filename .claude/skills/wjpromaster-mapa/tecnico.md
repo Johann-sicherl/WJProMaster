@@ -590,7 +590,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 ## Régua em escala real (WJCAD, 30/11/2026)
 
 - `src/ui/regua.ts` (DOM) + `src/ui/reguaCalculo.ts` (contas puras, `scripts/teste-regua.ts`). Botão na barra de vistas da peça
-  e item "Régua" no grupo Escala 1:1 da aba Sketch (comando `regua`, `executarComando` em `src/main.ts`).
+  e na aba **Avaliar** (Escala 1:1 da peça + Régua; comandos `escala3d` e `regua` em `comandoAvaliar`, `src/main.ts`).
 - **Sem calibração própria**: lê `jlscad:pxPorMm` (calibração salva, ficha do aparelho ou calibração com o usuário), a mesma
   do Escala real 1:1; o botão "Calibrar" do painel reabre a calibração.
 - Estado (horizontal/vertical, ponteiros, mm inteiro, posição) em `localStorage` `wjcad:regua`; evento `wjcad:regua` avisa a

@@ -31,7 +31,7 @@ ou fase entregue → `tecnico.md` (e `docs/global/regras.md` se for decisão do 
 | Camada 3D do esboço, referencial do plano | `src/esboco/visual.ts`, `src/esboco/referencial.ts` | — |
 | Painel do esboço (definição, opções) | `src/esboco/painel.ts` | `sketch.md` |
 | Escala 1:1 / calibrar tela | `src/esboco/escalaReal.ts` | `sketch.md` §7 |
-| Régua em escala real (ponteiros de início e fim) | `src/ui/regua.ts` (interface) + `src/ui/reguaCalculo.ts` (contas) → ligada em `src/main.ts` (comando `regua`) e `src/comandos.ts` (grupo Escala 1:1); usa a calibração de `escalaReal.ts` | `sketch.md` §7 |
+| Régua em escala real (ponteiros de início e fim) | `src/ui/regua.ts` (interface) + `src/ui/reguaCalculo.ts` (contas) → ligada em `src/main.ts` (comandos `regua` e `escala3d`, via `comandoAvaliar`) e `src/comandos.ts` (aba Avaliar, grupo 4); usa a calibração de `escalaReal.ts` | `sketch.md` §7 |
 | Converter entidades / interseção / silhueta / texto | `src/esboco/externas.ts`, `malhaPlano.ts`, `texto.ts`, `fontesTexto.ts`, `opentype.d.ts` | `sketch.md` |
 | Chapa metálica, planificar, DXF | `src/kernel/chapa.ts`, `src/kernel/dxf.ts` | `docs/funcional/chapa.md` |
 | Avaliar (medir, massa, seção, análises) | `src/kernel/avaliar.ts` (exato) · `src/analises.ts` (sobre a malha) | `docs/funcional/avaliar.md` |
