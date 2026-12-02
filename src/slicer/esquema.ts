@@ -315,7 +315,7 @@ grupo("multimaterial", "Filamento por função", "processo", "motor", "avancado"
 grupo("multimaterial", "Torre de purga", "processo", "motor", "avancado", [
   ["torreBorda", "Largura da borda da torre", "numero", "mm", 0, 20],
   ["torreAuto", "Posição automática (ao lado das peças)", "booleano", "", undefined, undefined],
-  ["torreX", "Posição X da torre (canto, a partir da frente à esquerda)", "numero", "mm", 0, 1000, { visivelSe: "torreAuto=false", nota: "Arrastar a torre na mesa fica para a tela (L1b/T1)." }],
+  ["torreX", "Posição X da torre (canto, a partir da frente à esquerda)", "numero", "mm", 0, 1000, { visivelSe: "torreAuto=false", nota: "Também se arrasta com caneta ou mouse na mesa (depois de fatiar com troca de cor)." }],
   ["torreY", "Posição Y da torre", "numero", "mm", 0, 1000, { visivelSe: "torreAuto=false" }],
   ["torreVolume", "Volume de purga na torre (por troca)", "numero", "mm³", 0, 1000],
   ["purgarNoPreenchimento", "Purgar dentro do preenchimento", "booleano", "", undefined, undefined],

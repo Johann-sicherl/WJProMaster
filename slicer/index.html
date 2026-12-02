@@ -166,18 +166,56 @@
             </div>
             <div id="sl-legenda" class="sl-legenda"></div>
           </div>
+          <div class="sl-transf" id="sl-transf" role="dialog" aria-label="Transformar a peça escolhida" hidden>
+            <div class="sl-transf-cab"><b id="sl-transf-titulo"></b><button id="sl-transf-fechar" aria-label="Fechar">✕</button></div>
+            <div data-painel="mover">
+              <label class="sl-campo" id="sl-mv-copia-l">Cópia <select id="sl-mv-copia"></select></label>
+              <div class="sl-transf-grade">
+                <label>X <input id="sl-mv-x" type="number" step="0.1" inputmode="decimal" /> <small>mm</small></label>
+                <label>Y <input id="sl-mv-y" type="number" step="0.1" inputmode="decimal" /> <small>mm</small></label>
+                <label>Z <input id="sl-mv-z" type="number" value="0" disabled title="A peça sempre fica na mesa" /> <small>mm</small></label>
+              </div>
+              <p class="sl-nota">X e Y são o centro da peça, a partir do centro da mesa. Z fica em 0: a peça nunca sai da mesa. Caneta ou mouse também arrastam a peça na mesa.</p>
+              <div class="sl-linha"><button id="sl-mv-ok" class="sl-primario">Aplicar</button></div>
+            </div>
+            <div data-painel="girar" hidden>
+              <div class="sl-transf-grade">
+                <label>X <input id="sl-gr-x" type="number" step="1" value="0" inputmode="decimal" /> <small>°</small></label>
+                <label>Y <input id="sl-gr-y" type="number" step="1" value="0" inputmode="decimal" /> <small>°</small></label>
+                <label>Z <input id="sl-gr-z" type="number" step="1" value="0" inputmode="decimal" /> <small>°</small></label>
+              </div>
+              <p class="sl-nota">Gira a peça escolhida em torno dos eixos dela (X, depois Y, depois Z) e a volta para a mesa. O anel laranja gira em Z com caneta ou mouse.</p>
+              <div class="sl-linha"><button id="sl-gr-ok" class="sl-primario">Aplicar</button></div>
+            </div>
+            <div data-painel="escala" hidden>
+              <label class="sl-campo sl-linha"><input id="sl-es-prop" type="checkbox" checked /> Proporcional</label>
+              <div class="sl-transf-grade">
+                <label>X <input id="sl-es-x" type="number" step="1" min="1" value="100" inputmode="decimal" /> <small>%</small></label>
+                <label>Y <input id="sl-es-y" type="number" step="1" min="1" value="100" inputmode="decimal" /> <small>%</small></label>
+                <label>Z <input id="sl-es-z" type="number" step="1" min="1" value="100" inputmode="decimal" /> <small>%</small></label>
+              </div>
+              <p id="sl-es-med" class="sl-nota"></p>
+              <div class="sl-linha"><button id="sl-es-ok" class="sl-primario">Aplicar</button></div>
+            </div>
+          </div>
           <div class="sl-ferr" id="sl-ferr" role="toolbar" aria-label="Ferramentas da mesa">
             <button id="sl-adicionar" title="Pôr um STL na mesa (cofre ou aparelho)"><i class="sl-ic" data-ic="objeto"></i><span>Objeto</span></button>
             <button id="sl-organizar" title="Reorganizar as peças na mesa"><i class="sl-ic" data-ic="organizar"></i><span>Organizar</span></button>
-            <button id="sl-apoio" disabled title="Deita a peça escolhida na face plana maior (menos suporte, melhor aderência)"><i class="sl-ic" data-ic="apoio"></i><span>Auto-orientar</span></button>
+            <button id="sl-apoio" disabled title="Acha a melhor orientação da peça escolhida: menor altura e menos suporte"><i class="sl-ic" data-ic="apoio"></i><span>Auto-orientar</span></button>
+            <button id="sl-face" disabled aria-pressed="false" title="Apoiar na face: toque numa face da peça e ela vai para a mesa"><i class="sl-ic" data-ic="face"></i><span>Apoiar na face</span></button>
             <span class="sl-ferr-sep" aria-hidden="true"></span>
+            <button data-transf="girar" disabled aria-pressed="false" title="Girar com valores em graus (e arrastar o anel com caneta ou mouse)"><i class="sl-ic" data-ic="girar"></i><span>Girar</span></button>
             <button data-girar="x" disabled title="Girar a peça escolhida 90° em torno de X"><i class="sl-ic" data-ic="girar"></i><span>Girar X</span></button>
             <button data-girar="y" disabled title="Girar a peça escolhida 90° em torno de Y"><i class="sl-ic" data-ic="girar"></i><span>Girar Y</span></button>
             <button data-girar="z" disabled title="Girar a peça escolhida 90° em torno de Z (na mesa)"><i class="sl-ic" data-ic="girar"></i><span>Girar Z</span></button>
             <span class="sl-ferr-sep" aria-hidden="true"></span>
             <button id="sl-pintar" aria-pressed="false" title="Pintar a peça escolhida: caneta ou mouse pintam, o dedo gira a vista"><i class="sl-ic" data-ic="pintar"></i><span>Pintar</span></button>
             <span class="sl-ferr-sep" aria-hidden="true"></span>
-            <button disabled title="Mover com valores — em breve"><i class="sl-ic" data-ic="mover"></i><span>Mover</span></button>
+            <button data-transf="mover" disabled aria-pressed="false" title="Mover com valores ou arrastando na mesa (caneta ou mouse; o dedo gira a vista)"><i class="sl-ic" data-ic="mover"></i><span>Mover</span></button>
+            <button data-transf="escala" disabled aria-pressed="false" title="Escala em % (proporcional ou por eixo)"><i class="sl-ic" data-ic="escala"></i><span>Escala</span></button>
+            <span class="sl-ferr-sep" aria-hidden="true"></span>
+            <button id="sl-desfazer-mesa" disabled title="Desfazer a última mudança na mesa (mover, girar, escala, orientar, cópias)"><i class="sl-ic" data-ic="desfazer"></i><span>Desfazer</span></button>
+            <button id="sl-refazer-mesa" disabled title="Refazer a mudança desfeita na mesa"><i class="sl-ic" data-ic="refazer"></i><span>Refazer</span></button>
             <button disabled title="Cortar — em breve"><i class="sl-ic" data-ic="cortar"></i><span>Cortar</span></button>
             <button disabled title="Medir — em breve"><i class="sl-ic" data-ic="medir"></i><span>Medir</span></button>
           </div>

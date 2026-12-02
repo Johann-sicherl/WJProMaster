@@ -158,7 +158,10 @@ worker.onmessage = (e: MessageEvent<RespostaSlicer>) => {
     for (const id of [...malhas.keys()]) if (!r.lista.some((p) => p.id === id)) malhas.delete(id);
     atualizarDesfazer();
     pecas = r.lista;
-    if (r.malhas.length) {
+    historicoMesa = r.historico;
+    atualizarMesaUi();
+    if (r.nota) avisar(r.nota, 7000);
+    if (r.malhas.length && !r.restaurou) {
       escolhida = r.malhas[r.malhas.length - 1].id;
       if (aba === "inicio") irPara("preparar"); // peça adicionada pelo Início: vai para a mesa
     }
@@ -167,6 +170,7 @@ worker.onmessage = (e: MessageEvent<RespostaSlicer>) => {
     desenharPecas();
     mostrarLista();
     $("sl-vazio").hidden = pecas.length > 0;
+    if (!pecas.length) torreVista = null;
     if (pecas.length) recalcular(0);
     else {
       $("sl-resultado").hidden = true;
@@ -183,6 +187,7 @@ worker.onmessage = (e: MessageEvent<RespostaSlicer>) => {
     $("sl-barra").style.width = `${Math.round(r.f * 100)}%`;
   } else if (r.tipo === "resultado" && r.seq === seq) {
     ultimo = r.r;
+    atualizarTorreDoResultado();
     mostrarResultado();
     prepararPrevia();
   } else if (r.tipo === "camada" && r.seq === seq) {
@@ -202,12 +207,25 @@ function foraDaMesa(): Set<number> {
   for (const p of pecas)
     for (const [x, y] of p.posicoes)
       if (Math.abs(x) + p.dims[0] / 2 > m.mesa[0] / 2 + 1e-6 || Math.abs(y) + p.dims[1] / 2 > m.mesa[1] / 2 + 1e-6 || p.dims[2] > m.alturaMax) fora.add(p.id);
+  // cópias que se sobrepõem (mover à mão): as duas ficam vermelhas
+  const caixas = pecas.flatMap((p) => p.posicoes.map(([x, y]) => ({ id: p.id, x, y, w: p.dims[0], d: p.dims[1] })));
+  for (let i = 0; i < caixas.length; i++)
+    for (let j = i + 1; j < caixas.length; j++) {
+      const a = caixas[i], b = caixas[j];
+      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1e-6 && Math.abs(a.y - b.y) < (a.d + b.d) / 2 - 1e-6) {
+        fora.add(a.id);
+        fora.add(b.id);
+      }
+    }
   return fora;
 }
 const temPintura = (id: number) => !!malhas.get(id)?.cores.some((c) => c > 0);
 /** peças mostradas com as cores dos filamentos: as pintadas (todas, enquanto se pinta) */
 const coloridas = () => new Set(pecas.filter((p) => pintando || temPintura(p.id)).map((p) => p.id));
-const desenharPecas = () => vista.definirPecas(pecas, escolhida, foraDaMesa(), coloridas());
+const desenharPecas = () => {
+  vista.definirPecas(pecas, escolhida, foraDaMesa(), coloridas());
+  desenharTorre();
+};
 
 let avisoT = 0;
 function avisar(msg: string, ms = 5000) {
@@ -260,7 +278,7 @@ const menuAbrir = (b: HTMLElement) =>
 $("sl-adicionar").onclick = () => menuAbrir($("sl-adicionar"));
 $("sl-vazio-abrir").onclick = () => menuAbrir($("sl-vazio-abrir"));
 $("sl-ini-adicionar").onclick = () => menuAbrir($("sl-ini-adicionar"));
-$("sl-organizar").onclick = () => (pecas.length ? avisarMesa() : avisar("Ponha uma peça na mesa primeiro."));
+$("sl-organizar").onclick = () => (pecas.length ? avisarMesa(true) : avisar("Ponha uma peça na mesa primeiro."));
 
 // ---------- peças na mesa ----------
 
@@ -290,7 +308,9 @@ function mostrarLista() {
     ? `<strong>${escapar(p.nome || "Peça")}${pecas.length > 1 || tot > 1 ? ` <small>· ${tot} peça${tot > 1 ? "s" : ""} na mesa</small>` : ""}</strong>
        <span>${num(p.dims[0], 1)} × ${num(p.dims[1], 1)} × ${num(p.dims[2], 1)} mm (X × Y × Z) · ${num(p.triangulos)} triângulos</span>`
     : "<strong>Nenhuma peça na mesa</strong>";
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-girar], #sl-apoio")) b.disabled = !p;
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-girar], [data-transf], #sl-apoio, #sl-face")) b.disabled = !p;
+  if (!p) fecharFerramentaMesa();
+  else if (transf) preencherTransf();
 }
 
 $("sl-lista").onclick = (e) => {
@@ -308,13 +328,173 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-girar]"))
   b.onclick = () => escolhida !== null && pedir({ tipo: "girar", id: escolhida, eixo: b.dataset.girar as "x" | "y" | "z", quartos: 1 });
 $("sl-apoio").onclick = () => escolhida !== null && pedir({ tipo: "apoio", id: escolhida });
 
+// ---------- ferramentas da mesa (T1): mover, girar, escala, apoiar na face, desfazer/refazer ----------
+
+type Transf = "mover" | "girar" | "escala";
+let transf: Transf | null = null;
+let faceModo = false;
+let historicoMesa = { desfazer: false, refazer: false };
+const num0 = (id: string) => {
+  const v = Number($<HTMLInputElement>(id).value.replace(",", "."));
+  return Number.isFinite(v) ? v : NaN;
+};
+const peçaEscolhida = () => pecas.find((x) => x.id === escolhida) ?? null;
+
+function atualizarMesaUi() {
+  $<HTMLButtonElement>("sl-desfazer-mesa").disabled = !historicoMesa.desfazer;
+  $<HTMLButtonElement>("sl-refazer-mesa").disabled = !historicoMesa.refazer;
+}
+$("sl-desfazer-mesa").onclick = () => pedir({ tipo: "desfazerMesa" });
+$("sl-refazer-mesa").onclick = () => pedir({ tipo: "refazerMesa" });
+
+/** Liga o que a vista deixa fazer com a caneta e o mouse (arrastar, anel, tocar na face). */
+function aplicarModosVista() {
+  const vale = aba === "preparar" && !pintando;
+  vista.moverAtivo = vale && transf === "mover";
+  vista.girarAtivo = vale && transf === "girar";
+  vista.faceAtiva = vale && faceModo;
+  vista.atualizarGizmo();
+}
+
+function fecharFerramentaMesa() {
+  transf = null;
+  faceModo = false;
+  $("sl-transf").hidden = true;
+  for (const b of document.querySelectorAll<HTMLElement>("[data-transf]")) b.setAttribute("aria-pressed", "false");
+  $("sl-face").setAttribute("aria-pressed", "false");
+  aplicarModosVista();
+}
+
+function abrirFerramentaMesa(t: Transf | null) {
+  if (t !== null && pintando) ligarPintura(false);
+  faceModo = false;
+  $("sl-face").setAttribute("aria-pressed", "false");
+  transf = t === transf ? null : t;
+  for (const b of document.querySelectorAll<HTMLElement>("[data-transf]")) b.setAttribute("aria-pressed", String(b.dataset.transf === transf));
+  $("sl-transf").hidden = transf === null;
+  if (transf) {
+    $("sl-transf-titulo").textContent = { mover: "Mover a peça", girar: "Girar a peça", escala: "Escala da peça" }[transf];
+    for (const d of document.querySelectorAll<HTMLElement>("#sl-transf [data-painel]")) d.hidden = d.dataset.painel !== transf;
+    preencherTransf();
+  }
+  aplicarModosVista();
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-transf]")) b.onclick = () => abrirFerramentaMesa(b.dataset.transf as Transf);
+$("sl-transf-fechar").onclick = () => abrirFerramentaMesa(null);
+
+$("sl-face").onclick = () => {
+  if (pintando) ligarPintura(false);
+  const ligar = !faceModo;
+  abrirFerramentaMesa(null);
+  faceModo = ligar;
+  $("sl-face").setAttribute("aria-pressed", String(ligar));
+  aplicarModosVista();
+  if (ligar) avisar("Toque numa face da peça: ela vai para a mesa.", 6000);
+};
+vista.aoApoiarFace = ({ id, tri }) => {
+  pedir({ tipo: "apoiarFace", id, tri });
+  faceModo = false;
+  $("sl-face").setAttribute("aria-pressed", "false");
+  aplicarModosVista();
+};
+
+/** Preenche os campos do painel com a peça e a cópia escolhidas. */
+function preencherTransf() {
+  const p = peçaEscolhida();
+  if (!p || !transf) return;
+  if (transf === "mover") {
+    const sel = $<HTMLSelectElement>("sl-mv-copia");
+    const atual = Math.min(Number(sel.value) || 0, p.posicoes.length - 1);
+    sel.innerHTML = p.posicoes.map((_, k) => `<option value="${k}">${k + 1} de ${p.posicoes.length}</option>`).join("");
+    sel.value = String(atual);
+    $("sl-mv-copia-l").hidden = p.posicoes.length < 2;
+    const [x, y] = p.posicoes[atual] ?? [0, 0];
+    $<HTMLInputElement>("sl-mv-x").value = String(Math.round(x * 100) / 100);
+    $<HTMLInputElement>("sl-mv-y").value = String(Math.round(y * 100) / 100);
+  } else if (transf === "escala") atualizarMedidasEscala();
+}
+$("sl-mv-copia").onchange = preencherTransf;
+$("sl-mv-ok").onclick = () => {
+  const p = peçaEscolhida(), x = num0("sl-mv-x"), y = num0("sl-mv-y");
+  if (!p || !Number.isFinite(x) || !Number.isFinite(y)) return avisar("Digite X e Y em mm.");
+  pedir({ tipo: "mover", id: p.id, copia: Number($<HTMLSelectElement>("sl-mv-copia").value) || 0, x, y });
+};
+vista.aoMoverCopia = ({ id, copia, x, y }) => pedir({ tipo: "mover", id, copia, x, y });
+
+$("sl-gr-ok").onclick = () => {
+  const p = peçaEscolhida(), gx = num0("sl-gr-x") || 0, gy = num0("sl-gr-y") || 0, gz = num0("sl-gr-z") || 0;
+  if (!p) return;
+  if (![gx, gy, gz].every(Number.isFinite)) return avisar("Digite os ângulos em graus.");
+  if (!gx && !gy && !gz) return avisar("Todos os ângulos estão em 0°: nada a girar.");
+  pedir({ tipo: "girarGraus", id: p.id, gx, gy, gz });
+  for (const i of ["sl-gr-x", "sl-gr-y", "sl-gr-z"]) $<HTMLInputElement>(i).value = "0";
+};
+vista.aoGirarZ = ({ id, graus }) => pedir({ tipo: "girarGraus", id, gx: 0, gy: 0, gz: graus });
+
+function atualizarMedidasEscala() {
+  const p = peçaEscolhida();
+  if (!p) return;
+  const f = ["sl-es-x", "sl-es-y", "sl-es-z"].map((i) => num0(i) / 100);
+  $("sl-es-med").textContent = f.every((v) => Number.isFinite(v) && v > 0)
+    ? `${num(p.dims[0], 1)} × ${num(p.dims[1], 1)} × ${num(p.dims[2], 1)} mm → ${num(p.dims[0] * f[0], 1)} × ${num(p.dims[1] * f[1], 1)} × ${num(p.dims[2] * f[2], 1)} mm`
+    : "Digite a escala em % (de 1 a 10 000).";
+}
+for (const i of ["sl-es-x", "sl-es-y", "sl-es-z"])
+  $(i).addEventListener("input", () => {
+    if ($<HTMLInputElement>("sl-es-prop").checked) for (const j of ["sl-es-x", "sl-es-y", "sl-es-z"]) if (j !== i) $<HTMLInputElement>(j).value = $<HTMLInputElement>(i).value;
+    atualizarMedidasEscala();
+  });
+$("sl-es-ok").onclick = () => {
+  const p = peçaEscolhida();
+  const f = ["sl-es-x", "sl-es-y", "sl-es-z"].map((i) => num0(i) / 100);
+  if (!p) return;
+  if (!f.every((v) => Number.isFinite(v) && v >= 0.01 && v <= 100)) return avisar("A escala vai de 1 % a 10 000 %.");
+  if (f.every((v) => Math.abs(v - 1) < 1e-9)) return avisar("A escala está em 100 %: nada a mudar.");
+  pedir({ tipo: "escala", id: p.id, fx: f[0], fy: f[1], fz: f[2] });
+  for (const i of ["sl-es-x", "sl-es-y", "sl-es-z"]) $<HTMLInputElement>(i).value = "100";
+};
+
+// ---- torre de purga na mesa: aparece depois de fatiar e se arrasta com caneta ou mouse ----
+let torreVista: { ocupa: number; lado: number; ang: number; x: number; y: number; auto: boolean } | null = null;
+function atualizarTorreDoResultado() {
+  const r = ultimo;
+  if (!r || !(r.trocas.torreOcupa > 0)) {
+    torreVista = null;
+    return;
+  }
+  const v = valoresAtuais(), m = maquina();
+  const lado = r.trocas.torreLado + 2 * Math.max(0, Number(v.torreBorda) || 0);
+  const auto = v.torreAuto !== false;
+  // posição automática: o motor só confere o espaço; aqui mostramos a torre no canto de trás à direita, onde ela cabe
+  const x = auto ? m.mesa[0] - lado - 6 : Number(v.torreX) || 0, y = auto ? m.mesa[1] - lado - 6 : Number(v.torreY) || 0;
+  torreVista = { ocupa: r.trocas.torreOcupa, lado, ang: Number(v.torreAngulo) || 0, x, y, auto };
+}
+function desenharTorre() {
+  if (!torreVista || aba !== "preparar") return vista.definirTorre(null);
+  const m = maquina(), t = torreVista;
+  vista.definirTorre({ cx: t.x + t.lado / 2 - m.mesa[0] / 2, cy: t.y + t.lado / 2 - m.mesa[1] / 2, lado: t.lado, ocupa: t.ocupa, ang: t.ang, auto: t.auto });
+}
+vista.aoMoverTorre = ({ cx, cy }) => {
+  if (!torreVista) return;
+  const m = maquina(), lado = torreVista.lado;
+  const x = Math.max(0, Math.round((cx - lado / 2 + m.mesa[0] / 2) * 2) / 2), y = Math.max(0, Math.round((cy - lado / 2 + m.mesa[1] / 2) * 2) / 2);
+  let plano = pref.plano;
+  for (const [id, v] of [["torreAuto", false], ["torreX", x], ["torreY", y]] as const) plano = definirValor(pref.maquina, plano, id, v);
+  gravarPlano(plano);
+  guardar();
+  atualizarSelos();
+  painel.redesenhar();
+  avisar(`Torre de purga em X ${num(x, 1)} / Y ${num(y, 1)} mm (canto, a partir da frente à esquerda).`, 5000);
+  recalcular(0);
+};
+
 // ---------- barra lateral: impressora, processo (perfis, ajustes) ----------
 
 const selMaq = $<HTMLSelectElement>("sl-maquina");
 for (const m of MAQUINAS) selMaq.append(new Option(`${m.marca} ${m.modelo}`, m.id));
 /** folga entre as peças na organização (a borda precisa de espaço) */
 const folgaMesa = () => 6 + (valoresAtuais().borda ? 2 * Number(valoresAtuais().bordaLargura) : 0);
-const avisarMesa = () => pedir({ tipo: "mesa", mesa: maquina().mesa, folga: folgaMesa() });
+const avisarMesa = (desfazivel = false) => pedir({ tipo: "mesa", mesa: maquina().mesa, folga: folgaMesa(), desfazivel });
 
 // ---- perfis do usuário (.wjprf): lista no aparelho, igual no cofre (perfisUsuario.ts) ----
 const CHAVE_PERFIS = "wjslicer:perfis";
@@ -795,6 +975,7 @@ rAngulo.addEventListener("input", lerPincel);
 
 function ligarPintura(on: boolean) {
   if (on && !pecas.length) return avisar("Ponha uma peça na mesa para pintar.");
+  if (on) fecharFerramentaMesa();
   pintando = on;
   $("sl-pintar").setAttribute("aria-pressed", String(on));
   $("sl-bloco-pintura").hidden = !on;
@@ -1122,6 +1303,8 @@ function irPara(a: Aba) {
   fecharGaveta();
   $("sl-lateral").scrollTop = 0;
   aplicarPintura();
+  aplicarModosVista();
+  desenharTorre();
   ligarPrevia(a === "previa" && !!ultimo);
   if (a === "inicio") desenharInicio();
 }
@@ -1173,3 +1356,6 @@ instalarPainelCofre("slicer", salvarProjeto);
 sincronizarPerfisCofre();
 if (location.hash === "#peca-do-cad") void pecaDoCad();
 else if (location.hash === "#abrir-autosave") void abrirDoAutosave();
+
+// só no desenvolvimento: o roteiro do tablet (scripts/roteiro-slicer-mesa.cjs) acha as peças na tela e confere o estado
+if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__slicer = { vista, pedir, pecas: () => pecas, resultado: () => ultimo, valores: valoresAtuais, recalcular, escolhida: () => escolhida };

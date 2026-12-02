@@ -116,7 +116,7 @@ não perder o valor. Os demais campos mostram o estado (🟡/🔶 = "ainda não 
 
 | Grupo | Campos | Estado |
 |---|---|---|
-| Torre de purga | ligar ✅; largura ✅; largura da borda ✅; posição automática ✅ ou X/Y ✅ (**arrastar na mesa** 🔶 T1); volume de purga ✅; purgar para dentro do preenchimento ✅ / dos objetos 🟡 (todas as peças até a O1) / do suporte ✅; ângulo de rotação ✅; espaçamento extra ✅; espaçamento das linhas de purga ✅; fluxo extra da purga ✅; distância máxima de ponte ⚪ congelado (X2: sem efeito em tempo/massa); ângulo do cone de estabilização ✅ (X2); tipo de parede (reta ✅ / nervura ⚪ congelado, X2) | 🟡 (X1, 27/11/2026; X2, 02/12/2026) |
+| Torre de purga | ligar ✅; largura ✅; largura da borda ✅; posição automática ✅ ou X/Y ✅ (**arrastar na mesa** ✅ T1); volume de purga ✅; purgar para dentro do preenchimento ✅ / dos objetos 🟡 (todas as peças até a O1) / do suporte ✅; ângulo de rotação ✅; espaçamento extra ✅; espaçamento das linhas de purga ✅; fluxo extra da purga ✅; distância máxima de ponte ⚪ congelado (X2: sem efeito em tempo/massa); ângulo do cone de estabilização ✅ (X2); tipo de parede (reta ✅ / nervura ⚪ congelado, X2) | 🟡 (X1, 27/11/2026; X2, 02/12/2026) |
 | Filamento por função | filamento da parede; do sólido interno; do suporte/jangada; da interface do suporte | ✅ (X1; jangada ainda não existe) |
 | Evitar vazamento | ligar; variação de temperatura; tempo de pré-aquecimento; passos | ⚪ oculto |
 | Matriz de purga | volume purgado para cada par de cores (4 × 4), multiplicador, preencher com o valor único | ✅ (X2, 02/12/2026; por impressora, no cartão "Custo das trocas de cor"; ordem das cores pela menor purga) |
@@ -163,11 +163,11 @@ Materiais de fábrica de hoje: PLA, PLA alta velocidade, PETG, ABS, ASA, TPU (+ 
 |---|---|---|
 | ＋ Objeto | adicionar STL (cofre, aparelho, WJCAD) | ✅ |
 | ＋ Mesa | **várias mesas** (cada uma fatia e orça à parte; "unidades por mesa" do orçamento passa a vir daqui) | 🔶 |
-| Auto-orientar | achar a melhor orientação (menos suporte / maior apoio) | 🟡 ("Melhor apoio") |
+| Auto-orientar | achar a melhor orientação (menos suporte / maior apoio) | ✅ T1 (menor altura e menos suporte) |
 | Organizar | arrumar peças na mesa (fileiras hoje; **empacotamento 2D** depois) | 🟡 |
 | Camadas variáveis | altura de camada variável (automática e pintada) | 🔶 |
-| Mover / Girar / Escala | com **campos numéricos** (X, Y, Z, graus, %) e arraste na mesa; escala proporcional ou por eixo | 🟡 (giro por 90° hoje) |
-| Apoiar na face | tocar uma face e colocá-la na mesa | 🟡 |
+| Mover / Girar / Escala | com **campos numéricos** (X, Y, Z, graus, %) e arraste na mesa; escala proporcional ou por eixo | ✅ T1 (Z fixo em 0; arraste de caneta/mouse para mover e girar em Z) |
+| Apoiar na face | tocar uma face e colocá-la na mesa | ✅ T1 |
 | Cortar | plano de corte (liso, com **pinos de encaixe**), manter as duas partes ou uma | 🔶 |
 | Mesclar / Partes | unir ou separar partes do objeto (desativados quando não há seleção, como na referência) | 🔶 |
 | Pintar cor | pincel, balde, ângulo, corpo (já existe) | ✅ |
@@ -266,7 +266,7 @@ Ferramentas:  T1 mover/girar/escala/apoiar/orientar ─► T2 cortar/medir ─�
 | **X2 ✅** (02/12/2026) | **Matriz de purga** por par de cores (grade 4 × 4, multiplicador, preencher com o valor único; ordem das cores pela menor purga; tabela por par) + cone da torre; nervura, distância de ponte, encaixe de feixes e evitar vazamento congelados (sem efeito em tempo/massa) | **Opus** | `perfis.ts`, `fatiar.ts`, `main.ts` | Node (`teste-matriz-purga.ts`): custo por par, total = soma das trocas, `.wjslc` antigo; roteiro do tablet `roteiro-slicer-matriz.cjs` |
 | **O1** | Aba **Objetos**: ajustes por objeto, partes, parte negativa, modificadores de volume | **Opus** | `camadas.ts`, `fatiar.ts`, worker | Node: objeto com 5 paredes e outro com 2 |
 | **O2** | Faixas de altura e **camada variável** (automática e pintada) | **Opus** | `caminhos.ts` | Node: faixa de Z; camadas de alturas diferentes |
-| **T1** | Mover/Girar/Escala numéricos + gizmo, apoiar na face, auto-orientar melhor, desfazer da mesa | Sonnet | `ui/ferramentas.ts`, `vista.ts` | roteiro tablet |
+| **T1 ✅** (02/12/2026) | Mover/Girar/Escala numéricos + arraste, apoiar na face, auto-orientar melhor, desfazer da mesa, arrastar a torre de purga | Sonnet | `malha.ts`, `worker.ts`, `vista.ts`, `main.ts` (não existe `ui/ferramentas.ts`) | Node `teste-mesa.ts` + roteiro tablet/computador `roteiro-slicer-mesa.cjs` |
 | **T2** | Cortar (com pinos) e Medir | Sonnet | `malha.ts` | Node: corte fecha as malhas |
 | **T3** | Várias mesas + empacotamento 2D | Sonnet | `fatiar.ts`, `orcamento.ts` | Node: mesas independentes; orçamento por mesa |
 | **T4** | Pintar costura / felpuda | Sonnet | `cores.ts` | roteiro caneta |
