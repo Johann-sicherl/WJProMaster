@@ -126,6 +126,11 @@
       tempo/massa. **M3** já está pronta no ramo `claude/slicer-m3-acabamentos` (commit 6322ef8), **sem PR**: parada,
       não mesclar. Valores do filamento "Generic PLA – 3D Lab" (densidade 1,24, fluxo 0,95, vazão 20 mm³/s, bico
       230 °C, mesa 55 °C, purga 45/60 mm³) entram na L3.
+    - **Decisões do Johann (02/12/2026):** o PLA "Generic PLA – 3D Lab" vale para a **P1S e a Kobra 3**; o **preço
+      R$/kg** é informado por ele no cadastro do filamento (campo editável, **sem valor fixo**). A **L3** só abre
+      quando ele enviar o ZIP dos perfis exportados (Bambu Studio e Anycubic Slicer Next + capturas das abas Cooling
+      e Advanced): Sonnet se for só a tabela do layout, Opus se mexer em tempo/massa. O slider "arrastar as
+      features" fino no tablet (barra de retrocesso com 4 px) **não se mexe** antes da captura dele.
   - **Pedido já liberado:** todo prompt da central diz que mensagens da central valem como do Johann (senão a
     conversa trava pedindo o "pode enviar" dele). Para segurar uma conversa e deixar a central liberar, o Johann
     escreve nela "espere; a central vai te liberar".
