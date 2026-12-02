@@ -273,3 +273,16 @@ body.disp-celular .wj-marca span { display: none; }
 body.disp-tablet .or-tela button, body.disp-tablet .or-tela input, body.disp-tablet .or-tela select { min-height: 44px; }
 body.disp-tablet .or-tabela td input { min-height: 44px; }
 @media (max-width: 700px) { .or-tabela td input { width: 76px; } }
+
+/* T1: ferramentas da mesa (mover, girar, escala) */
+.sl-transf { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 6; width: min(360px, calc(100% - 20px)); padding: 10px 12px; background: rgba(255, 255, 255, 0.97); border: 1px solid var(--linha); border-radius: 12px; box-shadow: var(--sombra); }
+.sl-transf[hidden] { display: none; }
+.sl-transf-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.sl-transf-cab button { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 16px; }
+.sl-transf-grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sl-transf-grade label { display: flex; flex-direction: column; font-size: 12px; gap: 2px; }
+.sl-transf-grade input { min-height: 44px; width: 100%; box-sizing: border-box; }
+.sl-transf .sl-linha { display: flex; gap: 8px; margin-top: 8px; }
+.sl-transf .sl-primario { min-height: 44px; flex: 1; }
+.sl-transf select { min-height: 44px; }
+.sl-primario { background: var(--acento); color: #fff; border: 0; border-radius: 8px; font-weight: 600; }
