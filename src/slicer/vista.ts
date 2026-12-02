@@ -37,6 +37,22 @@ export class VistaMesa {
   private sujas = new Set<number>();
   private paleta: [number, number, number][] = [[0.55, 0.6, 0.65], [0.85, 0.23, 0.17], [0.18, 0.44, 0.82], [0.91, 0.73, 0.14]];
   private cursor: THREE.Mesh;
+  // ---- ferramentas da mesa (T1) ----
+  /** mover: caneta ou mouse arrastam a cópia na mesa; o dedo continua navegando */
+  moverAtivo = false;
+  /** girar: anel no pé da peça escolhida; arrastar o anel gira em torno de Z */
+  girarAtivo = false;
+  /** apoiar na face: o toque numa peça entrega o triângulo tocado em vez de só escolher a peça */
+  faceAtiva = false;
+  escolhida: number | null = null;
+  aoMoverCopia: (a: { id: number; copia: number; x: number; y: number }) => void = () => {};
+  aoGirarZ: (a: { id: number; graus: number }) => void = () => {};
+  aoApoiarFace: (a: { id: number; tri: number }) => void = () => {};
+  aoMoverTorre: (a: { cx: number; cy: number }) => void = () => {};
+  private mesaDim: [number, number] = [256, 256];
+  private torre: { malha: THREE.Group; ocupa: number } | null = null;
+  private anel: THREE.Mesh | null = null;
+  private gizmo = new THREE.Group();
 
   constructor(private alvo: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -73,8 +89,12 @@ export class VistaMesa {
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
       const hit = ray.intersectObjects(this.pecas.children, false)[0];
-      this.aoEscolher(hit ? (hit.object.userData.id as number) : null);
+      if (this.faceAtiva && hit && hit.faceIndex != null) this.aoApoiarFace({ id: hit.object.userData.id as number, tri: hit.faceIndex });
+      else this.aoEscolher(hit ? (hit.object.userData.id as number) : null);
     });
+    this.mundo.add(this.gizmo);
+    this.gizmo.visible = false;
+    this.ligarArraste(alvo);
     this.ligarPintura(alvo);
     new ResizeObserver(() => this.redimensionar()).observe(alvo);
     this.redimensionar();
@@ -133,6 +153,180 @@ export class VistaMesa {
     alvo.addEventListener("pointerleave", () => this.moverCursor(null), true);
   }
 
+  /** Posição na tela (px da página) de um ponto em coordenadas de impressão (mm); serve ao roteiro de teste. */
+  paraTela(x: number, y: number, z = 0): [number, number] {
+    this.camera.updateMatrixWorld();
+    const v = this.mundo.localToWorld(new THREE.Vector3(x, y, z)).project(this.camera);
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
+  }
+
+  /** Ponto da mesa (Z = 0, coordenadas de impressão) sob o ponteiro, ou null se o raio não toca o plano. */
+  private pontoNaMesa(e: PointerEvent): THREE.Vector2 | null {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
+    const alvo = new THREE.Vector3();
+    if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), alvo)) return null;
+    const l = this.mundo.worldToLocal(alvo);
+    return new THREE.Vector2(l.x, l.y);
+  }
+
+  /**
+   * Arrastar na mesa (T1): a torre de purga (sempre que ela aparece), a cópia da peça (modo Mover) e o anel de giro
+   * (modo Girar). Só caneta e botão esquerdo do mouse; o dedo e os outros botões seguem navegando (OrbitControls).
+   * Durante o arraste a vista se move sozinha; o motor só é avisado ao soltar.
+   */
+  private ligarArraste(alvo: HTMLElement) {
+    type Arraste =
+      | { k: "peca"; id: number; copia: number; mesh: THREE.Mesh; dx: number; dy: number; x: number; y: number; id_ponteiro: number }
+      | { k: "torre"; dx: number; dy: number; x: number; y: number; id_ponteiro: number }
+      | { k: "anel"; id: number; centro: THREE.Vector2; a0: number; graus: number; id_ponteiro: number };
+    let a: Arraste | null = null;
+    const raio = (e: PointerEvent) => {
+      const r = this.renderer.domElement.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
+      return ray;
+    };
+    alvo.addEventListener("pointerdown", (e) => {
+      if (this.pintando || e.pointerType === "touch" || (e.pointerType === "mouse" && e.button !== 0)) return;
+      const ray = raio(e), pt = this.pontoNaMesa(e);
+      if (!pt) return;
+      let novo: Arraste | null = null;
+      if (this.girarAtivo && this.anel && ray.intersectObject(this.anel, false)[0]) {
+        const c = new THREE.Vector2(this.anel.position.x, this.anel.position.y);
+        novo = { k: "anel", id: this.anel.userData.id as number, centro: c, a0: Math.atan2(pt.y - c.y, pt.x - c.x), graus: 0, id_ponteiro: e.pointerId };
+      } else if (this.torre && ray.intersectObject(this.torre.malha, true)[0]) {
+        novo = { k: "torre", dx: pt.x - this.torre.malha.position.x, dy: pt.y - this.torre.malha.position.y, x: this.torre.malha.position.x, y: this.torre.malha.position.y, id_ponteiro: e.pointerId };
+      } else if (this.moverAtivo) {
+        const hit = ray.intersectObjects(this.pecas.children, false)[0];
+        if (hit) {
+          const m = hit.object as THREE.Mesh;
+          novo = { k: "peca", id: m.userData.id as number, copia: m.userData.copia as number, mesh: m, dx: pt.x - m.position.x, dy: pt.y - m.position.y, x: m.position.x, y: m.position.y, id_ponteiro: e.pointerId };
+          if (m.userData.id !== this.escolhida) this.aoEscolher(m.userData.id as number);
+        }
+      }
+      if (!novo) return;
+      a = novo;
+      e.stopPropagation();
+      e.preventDefault();
+      try {
+        alvo.setPointerCapture(e.pointerId);
+      } catch {
+        /* ponteiro sintético: segue sem captura */
+      }
+    }, true);
+    alvo.addEventListener("pointermove", (e) => {
+      if (!a || a.id_ponteiro !== e.pointerId) return;
+      e.stopPropagation();
+      const pt = this.pontoNaMesa(e);
+      if (!pt) return;
+      if (a.k === "peca") {
+        const bb = (a.mesh.geometry.boundingBox ??= new THREE.Box3().setFromBufferAttribute(a.mesh.geometry.getAttribute("position") as THREE.BufferAttribute));
+        const w = bb.max.x - bb.min.x, d = bb.max.y - bb.min.y;
+        [a.x, a.y] = this.limitar(pt.x - a.dx, pt.y - a.dy, w, d);
+        a.mesh.position.set(a.x, a.y, 0);
+        this.gizmo.position.set(a.x, a.y, 0);
+      } else if (a.k === "torre" && this.torre) {
+        [a.x, a.y] = this.limitar(pt.x - a.dx, pt.y - a.dy, this.torre.ocupa, this.torre.ocupa);
+        this.torre.malha.position.set(a.x, a.y, 0.2);
+      } else if (a.k === "anel") {
+        a.graus = Math.round((((Math.atan2(pt.y - a.centro.y, pt.x - a.centro.x) - a.a0) * 180) / Math.PI) % 360);
+        if (a.graus > 180) a.graus -= 360;
+        if (a.graus < -180) a.graus += 360;
+        for (const m of this.pecas.children) if (m.userData.id === a.id) m.rotation.z = (a.graus * Math.PI) / 180;
+      }
+      this.desenhar();
+    }, true);
+    const fim = (e: PointerEvent) => {
+      if (!a || a.id_ponteiro !== e.pointerId) return;
+      e.stopPropagation();
+      const f = a;
+      a = null;
+      if (f.k === "peca") this.aoMoverCopia({ id: f.id, copia: f.copia, x: f.x, y: f.y });
+      else if (f.k === "torre") this.aoMoverTorre({ cx: f.x, cy: f.y });
+      else {
+        for (const m of this.pecas.children) if (m.userData.id === f.id) m.rotation.z = 0;
+        this.desenhar();
+        if (f.graus !== 0) this.aoGirarZ({ id: f.id, graus: f.graus });
+      }
+    };
+    alvo.addEventListener("pointerup", fim, true);
+    alvo.addEventListener("pointercancel", fim, true);
+  }
+
+  /** Mantém a caixa `w × d` (centro x, y) dentro da mesa; maior que a mesa fica centrada naquele eixo. */
+  private limitar(x: number, y: number, w: number, d: number): [number, number] {
+    const lx = (this.mesaDim[0] - w) / 2, ly = (this.mesaDim[1] - d) / 2;
+    return [lx < 0 ? 0 : Math.max(-lx, Math.min(lx, x)), ly < 0 ? 0 : Math.max(-ly, Math.min(ly, y))];
+  }
+
+  /**
+   * Torre de purga na mesa: quadrado de `lado` mm girado `ang`°, centro (cx, cy); `ocupa` = lado da caixa que a
+   * contém (limite do arraste). `auto` = ainda sem posição escolhida (fica mais clara). `null` esconde.
+   */
+  definirTorre(t: { cx: number; cy: number; lado: number; ocupa: number; ang: number; auto: boolean } | null) {
+    if (this.torre) {
+      this.torre.malha.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        (m.material as THREE.Material | undefined)?.dispose();
+      });
+      this.mundo.remove(this.torre.malha);
+      this.torre = null;
+    }
+    if (t) {
+      const g = new THREE.Group();
+      const cor = 0x8f6fd0;
+      const placa = new THREE.Mesh(new THREE.PlaneGeometry(t.lado, t.lado), new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: t.auto ? 0.18 : 0.4, depthTest: false, side: THREE.DoubleSide }));
+      const h = t.lado / 2;
+      const borda = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-h, -h, 0), new THREE.Vector3(h, -h, 0), new THREE.Vector3(h, h, 0), new THREE.Vector3(-h, h, 0)]), new THREE.LineBasicMaterial({ color: 0x5b3fb0, depthTest: false }));
+      placa.renderOrder = borda.renderOrder = 5;
+      placa.rotation.z = borda.rotation.z = (t.ang * Math.PI) / 180;
+      g.add(placa, borda);
+      g.position.set(t.cx, t.cy, 0.2);
+      this.mundo.add(g);
+      this.torre = { malha: g, ocupa: t.ocupa };
+    }
+    this.desenhar();
+  }
+
+  /** Mostra o anel de giro e a cruz de mover na peça escolhida, conforme os modos ativos. */
+  atualizarGizmo() {
+    if (this.anel) {
+      this.anel.geometry.dispose();
+      (this.anel.material as THREE.Material).dispose();
+      this.mundo.remove(this.anel);
+      this.anel = null;
+    }
+    this.gizmo.clear();
+    this.gizmo.visible = false;
+    const m = this.pecas.children.find((c) => c.userData.id === this.escolhida && c.userData.copia === 0) as THREE.Mesh | undefined;
+    if (!m) return this.desenhar();
+    const bb = (m.geometry.boundingBox ??= new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute("position") as THREE.BufferAttribute));
+    const R = Math.hypot(bb.max.x - bb.min.x, bb.max.y - bb.min.y) / 2 + 6;
+    if (this.girarAtivo) {
+      this.anel = new THREE.Mesh(new THREE.TorusGeometry(R, 1.6, 8, 72), new THREE.MeshBasicMaterial({ color: 0xe08a2e, depthTest: false, transparent: true, opacity: 0.9 }));
+      this.anel.position.set(m.position.x, m.position.y, 0.3);
+      this.anel.userData.id = this.escolhida;
+      this.anel.renderOrder = 6;
+      this.mundo.add(this.anel);
+    }
+    if (this.moverAtivo) {
+      const L = R + 14;
+      for (const [dx, dy, cor] of [[1, 0, 0xd0382c], [0, 1, 0x1f9e5a]] as const) {
+        const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0.3), new THREE.Vector3(dx * L, dy * L, 0.3), new THREE.Vector3(dx * L - dx * 4 - dy * 2.5, dy * L - dy * 4 - dx * 2.5, 0.3), new THREE.Vector3(dx * L, dy * L, 0.3), new THREE.Vector3(dx * L - dx * 4 + dy * 2.5, dy * L - dy * 4 + dx * 2.5, 0.3)]);
+        const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: cor, depthTest: false }));
+        l.renderOrder = 6;
+        this.gizmo.add(l);
+      }
+      this.gizmo.position.set(m.position.x, m.position.y, 0);
+      this.gizmo.visible = true;
+    }
+    this.desenhar();
+  }
+
   moverCursor(p: THREE.Vector3 | null) {
     const ver = !!p && this.pintando && this.mostrarPincel;
     this.cursor.visible = ver;
@@ -178,6 +372,7 @@ export class VistaMesa {
 
   /** Mesa da máquina (mm), centrada na origem, com grade de 10 mm e borda. */
   definirMesa(largura: number, profundidade: number) {
+    this.mesaDim = [largura, profundidade];
     this.mesa.clear();
     const placa = new THREE.Mesh(new THREE.PlaneGeometry(largura, profundidade), new THREE.MeshStandardMaterial({ color: 0xdfe5eb, roughness: 0.9 }));
     placa.position.z = -0.05;
@@ -236,7 +431,7 @@ export class VistaMesa {
       const colorida = coloridas.has(p.id);
       // peça pintada mostra as cores dos filamentos; a vermelha (fora da mesa) e a escolhida só ganham um tom
       const cor = colorida ? (fora.has(p.id) ? 0xff9a90 : 0xffffff) : fora.has(p.id) ? COR_FORA : p.id === escolhida ? COR_ESCOLHIDA : COR;
-      for (const [x, y] of p.posicoes) {
+      for (const [copia, [x, y]] of p.posicoes.entries()) {
         const mat = new THREE.MeshStandardMaterial({ color: cor, vertexColors: colorida, roughness: 0.55, metalness: 0.05, clippingPlanes: [this.corte] });
         if (colorida && p.id === escolhida) {
           mat.emissive.setHex(0x1d5fa6);
@@ -245,9 +440,12 @@ export class VistaMesa {
         const m = new THREE.Mesh(g, mat);
         m.position.set(x, y, 0);
         m.userData.id = p.id;
+        m.userData.copia = copia;
         this.pecas.add(m);
       }
     }
+    this.escolhida = escolhida;
+    this.atualizarGizmo();
     this.desenhar();
   }
 
