@@ -328,17 +328,16 @@ grupo("multimaterial", "Torre de purga", "processo", "motor", "avancado", [
 grupo("multimaterial", "Torre de purga", "processo", "parcial", "avancado", [
   ["purgarNosObjetos", "Purgar dentro dos objetos", "booleano", "", undefined, undefined, { nota: "Vale para todas as peças da mesa; escolher a peça é da aba Objetos (fatia O1)." }],
 ]);
-grupo("multimaterial", "Torre de purga", NOVO, "naoAplicado", "especialista", [
-  ["torreDistPonte", "Distância máxima de ponte", "numero", "mm", 0, 100, { padrao: 0, nota: "Só muda o preenchimento esparso da torre, que o motor ainda não desenha (a torre tem o anel e as linhas de purga)." }],
-  ["torreAnguloCone", "Ângulo do cone de estabilização", "numero", "°", 0, 90, { padrao: 0, nota: "Guardado; o cone ainda não entra no material (fatia X2)." }],
-  ["torreParede", "Tipo de parede da torre", "lista", "", undefined, undefined, { padrao: "reta", nota: "Nervura guardada; o motor imprime a parede reta (fatia X2).", opcoes: lista(["reta", "Reta"], ["nervura", "Nervura"]) }],
+grupo("multimaterial", "Torre de purga", "processo", "motor", "especialista", [
+  ["torreAnguloCone", "Ângulo do cone de estabilização (vértice; 0 = sem cone)", "numero", "°", 0, 170, { nota: "Uma volta em volta do anel que alarga a base da torre: entra no material e no tempo da torre (fatia X2)." }],
 ]);
-grupo("multimaterial", "Matriz de purga", NOVO, "naoAplicado", "avancado", [
-  ["matrizPurgaMultiplicador", "Multiplicador da matriz", "numero", "", 0, 10, { padrao: 1 }],
+// X2 (02/12/2026): congelados — sem efeito em tempo/massa no modelo da torre (anel + cone + linhas de purga); guardam o valor.
+grupo("multimaterial", "Torre de purga", NOVO, "oculto", "especialista", [
+  ["torreDistPonte", "Distância máxima de ponte", "numero", "mm", 0, 100, { padrao: 0, nota: "Congelado (X2): só muda o preenchimento esparso dentro da torre, que o orçamento não conta (a torre tem o anel, o cone e as linhas de purga)." }],
+  ["torreParede", "Tipo de parede da torre", "lista", "", undefined, undefined, { padrao: "reta", nota: "Congelado (X2): a nervura depende do comprimento e da largura da nervura, que ainda não existem; a torre conta a parede reta.", opcoes: lista(["reta", "Reta"], ["nervura", "Nervura"]) }],
 ]);
-for (let i = 0; i < 4; i++)
-  for (let j = 0; j < 4; j++)
-    if (i !== j) grupo("multimaterial", "Matriz de purga", NOVO, "naoAplicado", "especialista", [[`matrizPurga.${i}.${j}`, `Purga de ${i + 1} para ${j + 1}`, "numero", "mm³", 0, 5000, { padrao: 0 }]]);
+// A matriz de purga por par de cores (X2) mora na troca de cor de cada impressora (`ConfigTroca.matriz`), no cartão
+// "Custo das trocas de cor" do bloco Filamento — não é campo do processo.
 grupo("multimaterial", "Evitar vazamento", NOVO, "oculto", "especialista", [
   ["vazamentoLigar", "Evitar vazamento", "booleano", "", undefined, undefined, { padrao: false }],
   ["vazamentoVariacaoTemp", "Variação de temperatura", "numero", "°C", 0, 100, { padrao: 0 }],

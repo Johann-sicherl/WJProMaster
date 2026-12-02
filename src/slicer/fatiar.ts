@@ -9,7 +9,7 @@ import {
   type Ajustes, type Contexto, type MalhaImpressao, type Trecho,
 } from "./caminhos";
 import { PARTES, Planejador, tempoTrapezio, type Parte } from "./planejador";
-import { materialDa, type ConfigTroca, type Maquina, type Material } from "./perfis";
+import { materialDa, purgaDoPar, type ConfigTroca, type Maquina, type Material } from "./perfis";
 import { corDasCelulas, coresDosPlanos, cortarPorCor, MAX_CORES, type Filamento } from "./cores";
 
 export { ajustesPadrao, espacamento, volumeMalha, caixa, type Ajustes, type MalhaImpressao } from "./caminhos";
@@ -39,6 +39,24 @@ export interface ResultadoCor {
   custo: number;
 }
 
+/** Trocas de um par de cores (X2): quantas, a purga (já sem a aproveitada), o tempo e o custo do filamento que entra. */
+export interface ParTroca {
+  /** cor que sai e cor que entra (índices 0–3) */
+  de: number;
+  para: number;
+  trocas: number;
+  /** purga desperdiçada deste par (matriz × multiplicador − aproveitada), mm³; aproveitada no preenchimento/objetos/suporte, mm³ */
+  purgaMm3: number;
+  aproveitadaMm3: number;
+  /** linhas de purga da torre deste par (volume da torre por troca), mm³ */
+  torreMm3: number;
+  /** tempo das trocas deste par (troca do filamento + purga), s */
+  tempoS: number;
+  /** massa e custo da purga e das linhas da torre deste par (filamento que entra), g e R$ */
+  massaG: number;
+  custo: number;
+}
+
 export interface ResultadoTrocas {
   /** trocas de filamento na impressão (a primeira cor não conta) */
   total: number;
@@ -54,11 +72,15 @@ export interface ResultadoTrocas {
   /** material da torre (anel, borda e linhas de purga), mm³, e só das linhas de purga da torre */
   torreMm3: number;
   torrePurgaMm3: number;
+  /** material do cone de estabilização da torre (já dentro de `torreMm3`), mm³ */
+  torreConeMm3: number;
   torreTempoS: number;
   /** lado da torre usado (mm; cresce se a purga da torre não couber), a área que ela ocupa na mesa (com borda e giro) e o canto escolhido (mm, a partir da frente à esquerda; null = automática) */
   torreLado: number;
   torreOcupa: number;
   torrePosicao: [number, number] | null;
+  /** trocas por par de cores, só os pares que trocaram (ordem: de, para); a soma dá `total`, `purgaMm3` e `tempoS` */
+  pares: ParTroca[];
 }
 
 export interface Resultado {
@@ -237,7 +259,18 @@ export function fatiarPlaca(pecas: PecaPlaca[], maq: Maquina, mat: Material, aj:
   const trocasPorCamada: number[] = [];
   const torreVolume = troca.torre ? Math.max(0, pr.torreVolume ?? 0) : 0;
   let ferramenta = -1;
-  const tPurga = troca.purgaMm3 / Math.max(0.1, troca.vazaoPurga);
+  /** trocas por par (de × 4 + para): quantas, purga bruta (matriz), aproveitada e tempo */
+  const parN = new Float64Array(MAX_CORES * MAX_CORES), parBruta = new Float64Array(MAX_CORES * MAX_CORES);
+  const parAprov = new Float64Array(MAX_CORES * MAX_CORES), parTempo = new Float64Array(MAX_CORES * MAX_CORES);
+  /** purga de uma sequência de cores a partir da que está no bico (para escolher a ordem da camada) */
+  const purgaDaOrdem = (ordem: number[]) => {
+    let v = 0, a = ferramenta;
+    for (const c of ordem) {
+      if (a >= 0 && a !== c) v += purgaDoPar(troca, a, c);
+      a = c;
+    }
+    return v;
+  };
   /** peças pintadas: cores das sementes de cada camada */
   const coresDaCamada = (j: number): Set<number> => {
     const r = new Set<number>();
@@ -396,6 +429,27 @@ export function fatiarPlaca(pecas: PecaPlaca[], maq: Maquina, mat: Material, aj:
       resto.sort((a, b) => Number(proximas.has(a)) - Number(proximas.has(b)) || a - b);
       grupos.length = 0;
       grupos.push(comeco, ...resto);
+      // X2: com a matriz de purga, a ordem de menor purga (mantendo o começo pela cor do bico e, se der, o fim numa cor da
+      // camada de cima); empate = a ordem de antes (matriz de valor único: nada muda)
+      if (grupos.length > 2 || !usadas.has(ferramenta)) {
+        const fimBom = (o: number[]) => (proximas.has(o[o.length - 1]) ? 0 : 1);
+        let melhor = grupos.slice(), chave = [fimBom(melhor), purgaDaOrdem(melhor)];
+        const permutar = (fixo: number[], livres: number[]) => {
+          if (!livres.length) {
+            const k = [fimBom(fixo), purgaDaOrdem(fixo)];
+            if (k[0] < chave[0] || (k[0] === chave[0] && k[1] < chave[1] - 1e-9)) {
+              melhor = fixo.slice();
+              chave = k;
+            }
+            return;
+          }
+          for (let a = 0; a < livres.length; a++) permutar([...fixo, livres[a]], livres.filter((_, b) => b !== a));
+        };
+        if (usadas.has(ferramenta)) permutar([ferramenta], grupos.filter((c) => c !== ferramenta));
+        else permutar([], grupos);
+        grupos.length = 0;
+        grupos.push(...melhor);
+      }
     }
     let trocasDaCamada = 0;
     // o que não tem cor (suporte, interface, borda com o filamento do bico) sai com o 1º grupo; purgando no suporte,
@@ -410,17 +464,25 @@ export function fatiarPlaca(pecas: PecaPlaca[], maq: Maquina, mat: Material, aj:
       else if (ferramenta !== cor) {
         // troca de filamento: recolhe, carrega o novo e purga (a purga é do filamento que entra); a parte aproveitada
         // sai no preenchimento/objeto/suporte desta cor nesta camada (limite: o volume que eles têm aqui)
+        // (X2: o volume é o da matriz de purga para este par de cores)
+        const bruta = purgaDoPar(troca, ferramenta, cor);
         let aproveitada = 0;
         if (recebePurga.size) {
           let disp = 0;
           for (const [k] of fila) for (const it of itens[k]) if (deste(it) && recebePurga.has(it.t.parte)) disp += volumeTrecho(it.t, h);
-          aproveitada = Math.min(troca.purgaMm3, disp);
+          aproveitada = Math.min(bruta, disp);
         }
-        const purga = troca.purgaMm3 - aproveitada;
-        plan.parar(troca.tempoS + (aproveitada > 0 ? purga / Math.max(0.1, troca.vazaoPurga) : tPurga), "troca");
+        const purga = bruta - aproveitada;
+        const tTroca = troca.tempoS + purga / Math.max(0.1, troca.vazaoPurga);
+        plan.parar(tTroca, "troca");
         plan.volume[IDX.troca] += purga;
         volCor[cor] += purga + torreVolume;
         painel.aproveitada += aproveitada;
+        const ip = ferramenta * MAX_CORES + cor;
+        parN[ip]++;
+        parBruta[ip] += bruta;
+        parAprov[ip] += aproveitada;
+        parTempo[ip] += tTroca;
         retraido = true;
         ferramenta = cor;
         trocasDaCamada++;
@@ -474,7 +536,7 @@ export function fatiarPlaca(pecas: PecaPlaca[], maq: Maquina, mat: Material, aj:
 
   // ---- torre de purga: anel de estabilização em todas as camadas até a última troca, borda na 1ª camada e as linhas
   // de purga da torre (volume por troca); a torre cresce se a purga de uma camada não couber dentro do anel ----
-  let torreMm3 = 0, torreTempoS = 0, torreCamadas = 0, torrePurgaMm3 = 0, torreLado = 0, torreOcupa = 0;
+  let torreMm3 = 0, torreTempoS = 0, torreCamadas = 0, torrePurgaMm3 = 0, torreConeMm3 = 0, torreLado = 0, torreOcupa = 0;
   let torrePosicao: [number, number] | null = null;
   if (troca.torre && painel.total > 0) {
     torreCamadas = painel.ultima + 1;
@@ -493,6 +555,12 @@ export function fatiarPlaca(pecas: PecaPlaca[], maq: Maquina, mat: Material, aj:
       }
       if (L > L0 + 1e-6) avisos.push(`A purga da torre (${torreVolume} mm³ por troca) não cabe numa torre de ${L0} mm: a torre foi alargada para ${Math.ceil(L)} mm.`);
     }
+    // cone de estabilização (X2): uma volta em volta do anel, afastada (altura que falta até o topo da torre) × tan(ângulo/2);
+    // some quando o afastamento fica menor que uma linha. A borda da 1ª camada passa em volta da base do cone.
+    const tanCone = Math.tan((Math.min(170, Math.max(0, pr.torreAnguloCone ?? 0)) * Math.PI) / 360);
+    const alturaTorre = zs[torreCamadas - 1];
+    const afastCone = (i: number) => (tanCone > 0 ? (alturaTorre - zs[i]) * tanCone : 0);
+    let cone0 = 0;
     for (let i = 0; i < torreCamadas; i++) {
       const h = i === 0 ? zs[0] : zs[i] - zs[i - 1];
       const w = i === 0 ? pr.lPrimeira : pr.lParedeExt, s = espacamento(w, h);
@@ -500,11 +568,18 @@ export function fatiarPlaca(pecas: PecaPlaca[], maq: Maquina, mat: Material, aj:
       const comprimento = 4 * Math.max(0, L - s) * (i === 0 ? 2 : 1);
       torreMm3 += comprimento * s * h * mat.fluxo;
       torreTempoS += comprimento / vT + 1;
+      const d = afastCone(i);
+      if (d > s) {
+        const cc = 4 * Math.max(0, L - s) + 2 * Math.PI * d;
+        torreConeMm3 += cc * s * h * mat.fluxo;
+        torreTempoS += cc / vT;
+        if (i === 0) cone0 = d;
+      }
       if (i === 0 && pr.torreBorda > 0) {
-        // borda: voltas para fora do anel na 1ª camada
+        // borda: voltas para fora do anel (ou da base do cone) na 1ª camada
         const voltas = Math.ceil(pr.torreBorda / s - 1e-9);
         let cb = 0;
-        for (let k = 1; k <= voltas; k++) cb += 4 * (L - s + 2 * k * s);
+        for (let k = 1; k <= voltas; k++) cb += cone0 > 0 ? 4 * Math.max(0, L - s) + 2 * Math.PI * (cone0 + k * s) : 4 * (L - s + 2 * k * s);
         torreMm3 += cb * s * h * mat.fluxo;
         torreTempoS += cb / vT;
       }
@@ -516,14 +591,14 @@ export function fatiarPlaca(pecas: PecaPlaca[], maq: Maquina, mat: Material, aj:
         torreTempoS += v / sec / Math.min(vT, mat.vazaoMax / sec);
       }
     }
-    torreMm3 += torrePurgaMm3;
+    torreMm3 += torrePurgaMm3 + torreConeMm3;
     plan.volume[PARTES.indexOf("torre")] += torreMm3;
     plan.tempo[PARTES.indexOf("torre")] += torreTempoS;
     // o anel e a borda se dividem entre as cores usadas; a purga da torre já entrou na cor de cada troca
     const quais = [...usadaCor.keys()].filter((c) => usadaCor[c]);
     for (const c of quais) volCor[c] += (torreMm3 - torrePurgaMm3) / quais.length;
     torreLado = L;
-    const lado = L + 2 * Math.max(0, pr.torreBorda ?? 0);
+    const lado = L + 2 * cone0 + 2 * Math.max(0, pr.torreBorda ?? 0);
     const ang = (((pr.torreAngulo ?? 0) % 90) * Math.PI) / 180;
     torreOcupa = lado * (Math.abs(Math.cos(ang)) + Math.abs(Math.sin(ang)));
     if (pr.torreAuto === false) {
@@ -556,6 +631,13 @@ export function fatiarPlaca(pecas: PecaPlaca[], maq: Maquina, mat: Material, aj:
     return { usada: !!usadaCor[c], volumeMm3: volCor[c], massaG: massa, comprimentoM: volCor[c] / secao / 1000, custo: (massa / 1000) * preco(c) };
   });
   const massaG = porCor.reduce((s, x) => s + x.massaG, 0);
+  const pares: ParTroca[] = [];
+  for (let ip = 0; ip < parN.length; ip++) {
+    if (!parN[ip]) continue;
+    const para = ip % MAX_CORES, purga = parBruta[ip] - parAprov[ip], torre = parN[ip] * torreVolume;
+    const g = ((purga + torre) / 1000) * densidade(para);
+    pares.push({ de: Math.floor(ip / MAX_CORES), para, trocas: parN[ip], purgaMm3: purga, aproveitadaMm3: parAprov[ip], torreMm3: torre, tempoS: parTempo[ip], massaG: g, custo: (g / 1000) * preco(para) });
+  }
   const custo = porCor.reduce((s, x) => s + x.custo, 0);
   progresso?.(1);
   return {
@@ -563,8 +645,9 @@ export function fatiarPlaca(pecas: PecaPlaca[], maq: Maquina, mat: Material, aj:
       camadas: n, alturas: zs, dimensoes: [mx1 - mx0, my1 - my0, H], volumePeca, volumeMm3, comprimentoM: volumeMm3 / secao / 1000, massaG,
       custo, tempoS, preparoS: maq.preparoMin * 60, partes, copias, avisos, cores: porCor,
       trocas: {
-        total: painel.total, camadas: painel.camadas, maximoPorCamada: painel.maximo, purgaMm3: painel.total * troca.purgaMm3 - painel.aproveitada,
-        purgaAproveitadaMm3: painel.aproveitada, tempoS: partes.troca.tempo, torreCamadas, torreMm3, torrePurgaMm3, torreTempoS, torreLado, torreOcupa, torrePosicao,
+        total: painel.total, camadas: painel.camadas, maximoPorCamada: painel.maximo, purgaMm3: parBruta.reduce((a, b) => a + b, 0) - painel.aproveitada,
+        purgaAproveitadaMm3: painel.aproveitada, tempoS: partes.troca.tempo, torreCamadas, torreMm3, torrePurgaMm3, torreConeMm3, torreTempoS, torreLado, torreOcupa, torrePosicao,
+        pares,
       },
     },
     previa,

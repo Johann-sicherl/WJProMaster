@@ -60,7 +60,7 @@ não perder o valor. Os demais campos mostram o estado (🟡/🔶 = "ainda não 
 | Item | Função | Estado |
 |---|---|---|
 | **Impressora** | lista de perfis (sistema + usuário), editar (✎), ⚙ configurações da impressora (§3.8) | 🟡 só 2 máquinas fixas |
-| **Filamento** (até 4 posições) | perfil por posição, + / − posição, **matriz de purga entre cores** (⇄), sincronizar, ⚙ filamento (§3.9) | 🟡 cor/material/R$/kg; sem matriz |
+| **Filamento** (até 4 posições) | perfil por posição, + / − posição, **matriz de purga entre cores** (⇄), sincronizar, ⚙ filamento (§3.9) | 🟡 cor/material/R$/kg; **matriz de purga ✅ (X2, no cartão "Custo das trocas de cor")** |
 | **Processo** Global / Objetos | Global = perfil do projeto; Objetos = ajustes só do objeto/peça escolhida (§3.7) | 🔶 |
 | **Avançado** (chave) | mostra o nível "avançado/especialista" de cada campo (3 níveis: simples, avançado, especialista) | 🔶 |
 | **Perfil de processo** | lista: "Perfis do usuário" e "Perfis do sistema" (0,08 / 0,12 Alta qualidade / 0,12 / 0,16 AQ / 0,16 / 0,20 AQ / **0,20 Padrão** / 0,24 / 0,28), salvar, **marca de alterado ↺** (volta ao perfil), busca 🔍 de parâmetro | 🔶 hoje só "Padrão do perfil" |
@@ -116,11 +116,11 @@ não perder o valor. Os demais campos mostram o estado (🟡/🔶 = "ainda não 
 
 | Grupo | Campos | Estado |
 |---|---|---|
-| Torre de purga | ligar ✅; largura ✅; largura da borda ✅; posição automática ✅ ou X/Y ✅ (**arrastar na mesa** 🔶 T1); volume de purga ✅; purgar para dentro do preenchimento ✅ / dos objetos 🟡 (todas as peças até a O1) / do suporte ✅; ângulo de rotação ✅; espaçamento extra ✅; espaçamento das linhas de purga ✅; fluxo extra da purga ✅; distância máxima de ponte 🔶; ângulo do cone de estabilização 🔶; tipo de parede (reta ✅ / nervura 🔶) | 🟡 (X1, 27/11/2026; 🔶 = X2) |
+| Torre de purga | ligar ✅; largura ✅; largura da borda ✅; posição automática ✅ ou X/Y ✅ (**arrastar na mesa** 🔶 T1); volume de purga ✅; purgar para dentro do preenchimento ✅ / dos objetos 🟡 (todas as peças até a O1) / do suporte ✅; ângulo de rotação ✅; espaçamento extra ✅; espaçamento das linhas de purga ✅; fluxo extra da purga ✅; distância máxima de ponte ⚪ congelado (X2: sem efeito em tempo/massa); ângulo do cone de estabilização ✅ (X2); tipo de parede (reta ✅ / nervura ⚪ congelado, X2) | 🟡 (X1, 27/11/2026; X2, 02/12/2026) |
 | Filamento por função | filamento da parede; do sólido interno; do suporte/jangada; da interface do suporte | ✅ (X1; jangada ainda não existe) |
 | Evitar vazamento | ligar; variação de temperatura; tempo de pré-aquecimento; passos | ⚪ oculto |
-| Matriz de purga | volume purgado para cada par de cores (4 × 4), multiplicador | 🔶 (hoje: um valor só por troca) |
-| Avançado | encaixe de feixes (intertravar peças de cores diferentes); camadas, largura, profundidade e orientação do encaixe; casca de interface; evitar cruzar parede ao trocar | 🔶 |
+| Matriz de purga | volume purgado para cada par de cores (4 × 4), multiplicador, preencher com o valor único | ✅ (X2, 02/12/2026; por impressora, no cartão "Custo das trocas de cor"; ordem das cores pela menor purga) |
+| Avançado | encaixe de feixes (intertravar peças de cores diferentes); camadas, largura, profundidade e orientação do encaixe; casca de interface; evitar cruzar parede ao trocar | 🔶 congelado na X2 (não muda tempo nem massa do orçamento) |
 
 **Outros**
 
@@ -263,7 +263,7 @@ Ferramentas:  T1 mover/girar/escala/apoiar/orientar ─► T2 cortar/medir ─�
 | **S1** | Suporte: estilos (grade, justo, orgânico, árvore forte/fina/híbrida), jangada, regiões críticas | **Opus** | `caminhos.ts` | Node: balanço e ponte longa por estilo |
 | **S2** | Suporte manual: reforço e bloqueador pintados + ferramenta | Sonnet | `cores.ts`-like, vista | roteiro com caneta (CDP) |
 | **X1 ✅** (27/11/2026) | Multimaterial: filamento por função, torre completa e arrastável, purgar no preenchimento/objetos/suporte (motor e dados; arrastar e tela ficam para L1b/T1) | **Opus** | `fatiar.ts`, `cores.ts` | Node: trocas; torre cabe na mesa |
-| **X2** | **Matriz de purga** por par de cores, encaixe de feixes, evitar vazamento | Sonnet | `orcamento`-ligado | Node: custo por par |
+| **X2 ✅** (02/12/2026) | **Matriz de purga** por par de cores (grade 4 × 4, multiplicador, preencher com o valor único; ordem das cores pela menor purga; tabela por par) + cone da torre; nervura, distância de ponte, encaixe de feixes e evitar vazamento congelados (sem efeito em tempo/massa) | **Opus** | `perfis.ts`, `fatiar.ts`, `main.ts` | Node (`teste-matriz-purga.ts`): custo por par, total = soma das trocas, `.wjslc` antigo; roteiro do tablet `roteiro-slicer-matriz.cjs` |
 | **O1** | Aba **Objetos**: ajustes por objeto, partes, parte negativa, modificadores de volume | **Opus** | `camadas.ts`, `fatiar.ts`, worker | Node: objeto com 5 paredes e outro com 2 |
 | **O2** | Faixas de altura e **camada variável** (automática e pintada) | **Opus** | `caminhos.ts` | Node: faixa de Z; camadas de alturas diferentes |
 | **T1** | Mover/Girar/Escala numéricos + gizmo, apoiar na face, auto-orientar melhor, desfazer da mesa | Sonnet | `ui/ferramentas.ts`, `vista.ts` | roteiro tablet |
