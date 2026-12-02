@@ -248,7 +248,6 @@ export const ABAS: Aba[] = [
         itens: [
           { id: "escalaReal", rotulo: "Escala real 1:1", icone: "escalaReal", dica: "Liga/desliga: a vista do esboço fica em tamanho real (1 mm na tela = 1 mm no esboço); traços da caneta saem em 1:1", grupo: 5 },
           { id: "calibrarTela", rotulo: "Calibrar escala da tela…", icone: "regua", dica: "Ajusta a escala real com uma régua sobre a tela (uma vez por aparelho)", grupo: 5 },
-          { id: "regua", rotulo: "Régua", icone: "regua", dica: "Régua em escala real sobre a tela, com ponteiros de início e fim, para medir objetos (usa a calibração da tela)", grupo: 5 },
         ],
       },
     ],
@@ -295,6 +294,8 @@ export const ABAS: Aba[] = [
       { id: "zebra", rotulo: "Zebra", icone: "zebra", dica: "Listras zebra para avaliar continuidade entre faces", grupo: 2 },
       { id: "curvatura", rotulo: "Curvatura", icone: "curvatura", dica: "Faces coloridas pela curvatura", grupo: 2 },
       { id: "desempenho", rotulo: "Desempenho", icone: "desempenho", dica: "Tempo de reconstrução de cada recurso", grupo: 3 },
+      { id: "escala3d", rotulo: "Escala 1:1", icone: "escalaReal", dica: "Ver a peça em tamanho real: 1 mm da peça = 1 mm na tela (zoom travado; gire e arraste à vontade)", grupo: 4 },
+      { id: "regua", rotulo: "Régua", icone: "regua", dica: "Régua em escala real com ponteiros de início e fim, para medir objetos (usa a calibração da tela)", grupo: 4 },
     ],
   },
   {

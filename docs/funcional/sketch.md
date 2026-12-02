@@ -509,6 +509,7 @@ caneta vira uma linha de 50 mm no esboço; splines, arcos e qualquer ferramenta 
 - Ligada: **zoom travado** (roda e pinça avisam "Escala real ligada"); **girar e arrastar (pan) livres** para
   ver qualquer detalhe de peça maior que a tela; **F** (e o botão Enquadrar) centraliza o **último ponto
   tocado** da peça (ou o centro da peça) **sem mudar a escala**.
+- **Só o modelo** (02/12/2026): com a escala ligada, botão no canto superior direito da vista recolhe todas as barras (topo, comandos, abas, árvore, vistas, rodapé) e deixa só a peça em 1:1; tocar de novo (ícone recolher) devolve tudo; desligar a escala também devolve. O zoom não muda.
 - Desligar volta ao **zoom de antes**. O estado é lembrado **por janela** (`sessionStorage["wjcad:escala3d"]`).
   Dentro de um esboço vale a Escala 1:1 do esboço (§7); ao sair do esboço a da vista 3D volta se estava ligada.
 - Código: `Viewport.travarEscala(px, null, giroLivre=true)`, `aoTentarZoom`, `enquadrar` · `alternarEscala3D`
@@ -518,7 +519,7 @@ caneta vira uma linha de 50 mm no esboço; splines, arcos e qualquer ferramenta 
 
 ### Régua em escala real — ✅ (30/11/2026)
 
-Botão "Régua" na barra de vistas da peça e no grupo Escala 1:1 da aba Sketch. Usa a calibração da tela do Escala 1:1
+Botões "Escala 1:1" (ver a peça; com ela ligada surge o "Só o modelo", §7.1) e "Régua" na aba Avaliar e na barra de vistas da peça (02/12/2026: saíram da aba Sketch). Usa a calibração da tela do Escala 1:1
 (`jlscad:pxPorMm`; sem calibração própria). Faixa com traços de 1 mm, 5 mm e cm (número em cm), dois ponteiros Início (I) e
 Fim (F) arrastáveis por toque, caneta ou mouse; tocar ou arrastar na faixa leva o ponteiro mais próximo; leitura ao vivo em
 mm e cm; ±0,1 mm no ponteiro escolhido; "mm inteiro"; Girar (horizontal/vertical); Zerar; Calibrar; Esc fecha. Não altera o modelo.

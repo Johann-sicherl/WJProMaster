@@ -1323,3 +1323,12 @@ body.disp-celular .cfg-conteudo { padding: 8px 14px 16px; }
 .regua-linha label { display: flex; align-items: center; gap: 6px; min-height: 44px; }
 .regua-linha input { width: 22px; height: 22px; }
 .regua-nota { color: #5e6b78; font-size: 12px; }
+
+/* ---------- só o modelo (maximizar na Escala 1:1 da peça) ---------- */
+.btn-so-modelo { position: absolute; top: 8px; right: 8px; z-index: 6; box-shadow: var(--sombra); background: var(--painel); border: 1px solid var(--linha); border-radius: 10px; }
+.btn-so-modelo[hidden] { display: none; }
+body.so-modelo .barra-topo, body.so-modelo .comandos, body.so-modelo .lateral, body.so-modelo footer.status,
+body.so-modelo .barra-vistas, body.so-modelo .arvore-flutuante, body.so-modelo .barra-contexto, body.so-modelo .lateral-alca, body.so-modelo .lateral-recolher { display: none !important; }
+body.so-modelo { grid-template-rows: minmax(0, 1fr); }
+body.so-modelo .area { grid-template-columns: minmax(0, 1fr); }
+body.so-modelo .viewport-wrap { grid-column: 1; grid-row: 1; }

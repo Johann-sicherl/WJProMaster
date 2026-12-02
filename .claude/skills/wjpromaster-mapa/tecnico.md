@@ -590,9 +590,13 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 ## Régua em escala real (WJCAD, 30/11/2026)
 
 - `src/ui/regua.ts` (DOM) + `src/ui/reguaCalculo.ts` (contas puras, `scripts/teste-regua.ts`). Botão na barra de vistas da peça
-  e item "Régua" no grupo Escala 1:1 da aba Sketch (comando `regua`, `executarComando` em `src/main.ts`).
+  e na aba **Avaliar** (Escala 1:1 da peça + Régua; comandos `escala3d` e `regua` em `comandoAvaliar`, `src/main.ts`).
 - **Sem calibração própria**: lê `jlscad:pxPorMm` (calibração salva, ficha do aparelho ou calibração com o usuário), a mesma
   do Escala real 1:1; o botão "Calibrar" do painel reabre a calibração.
+- **"Só o modelo"** (02/12/2026): com a Escala 1:1 da peça ligada (`escala3D && !editor`) aparece um botão no canto superior direito da vista
+  (`sincronizarSoModelo`, `src/main.ts`) que põe `body.so-modelo` (CSS: esconde topo, comandos, árvore, alças, vistas, rodapé; **`grid-template-rows: minmax(0,1fr)`
+  no body é obrigatório**, senão a vista fica com altura 0 quando as linhas somem). Desligar a escala ou abrir esboço sai do modo; o zoom 1:1 não muda.
+  Roteiro: `scripts/roteiro-so-modelo.cjs`.
 - Estado (horizontal/vertical, ponteiros, mm inteiro, posição) em `localStorage` `wjcad:regua`; evento `wjcad:regua` avisa a
   barra de vistas (botão pressionado).
 - Armadilha: `touch-action: none` precisa estar no CSS (`.regua-faixa`), não em `style.touchAction`, porque `posicionarFaixa`
