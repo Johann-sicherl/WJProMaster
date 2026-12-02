@@ -134,6 +134,8 @@ export interface Processo {
   torreEspacoLinhas: number;
   torreEspacoExtra: number;
   torreFluxoExtra: number;
+  /** cone de estabilização da torre (X2): ângulo (°) da casca que alarga a base da torre; 0 = sem cone */
+  torreAnguloCone: number;
   /** aproveitar a purga da troca no preenchimento esparso, nos objetos ou no suporte da cor que entra */
   purgarNoPreenchimento: boolean;
   purgarNosObjetos: boolean;
@@ -179,7 +181,7 @@ export const COSTURA_PADRAO = {
 export const MULTIMATERIAL_PADRAO = {
   filamentoParede: 0, filamentoSolidoInterno: 0, filamentoSuporte: 0, filamentoInterface: 0,
   torreBorda: 0, torreAuto: true, torreX: 0, torreY: 0, torreAngulo: 0,
-  torreVolume: 0, torreEspacoLinhas: 0, torreEspacoExtra: 0, torreFluxoExtra: 1,
+  torreVolume: 0, torreEspacoLinhas: 0, torreEspacoExtra: 0, torreFluxoExtra: 1, torreAnguloCone: 0,
   purgarNoPreenchimento: false, purgarNosObjetos: false, purgarNoSuporte: false,
 } satisfies Partial<Processo>;
 
@@ -198,6 +200,37 @@ export interface ConfigTroca {
   torre: boolean;
   /** lado da torre (mm; cresce sozinho se a purga da torre não couber) */
   larguraTorre: number;
+  /**
+   * Matriz de purga (X2, 02/12/2026): mm³ purgados em cada troca da cor `de` (linha) para a cor `para` (coluna), 4 × 4,
+   * diagonal sem uso. Opcional: sem ela (projeto ou preferência antiga, ou nunca editada) todo par usa `purgaMm3`.
+   */
+  matriz?: number[][];
+  /** multiplica todos os valores da matriz (1 = como estão) */
+  multiplicador?: number;
+}
+
+/** Nº de posições de filamento da matriz de purga (o sistema de 4 filamentos). */
+export const CORES_MATRIZ = 4;
+const valido = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+
+/** Matriz com o mesmo valor em todos os pares (diagonal 0): é a de quem só tem o valor único. */
+export function matrizUniforme(v: number): number[][] {
+  return Array.from({ length: CORES_MATRIZ }, (_, i) => Array.from({ length: CORES_MATRIZ }, (_, j) => (i === j ? 0 : v)));
+}
+
+/** Matriz que vale para esta troca (sem multiplicador): a editada, com as casas ausentes ou inválidas no valor único. */
+export function matrizDe(t: ConfigTroca): number[][] {
+  return matrizUniforme(t.purgaMm3).map((linha, i) => linha.map((v, j) => (i === j ? 0 : valido(t.matriz?.[i]?.[j]) ? t.matriz![i][j] : v)));
+}
+
+/** Multiplicador da matriz (inválido ou ausente = 1). */
+export const multiplicadorDe = (t: ConfigTroca) => (valido(t.multiplicador) ? t.multiplicador : 1);
+
+/** mm³ purgados numa troca da cor `de` para a cor `para` (índices 0–3), já com o multiplicador. */
+export function purgaDoPar(t: ConfigTroca, de: number, para: number): number {
+  if (de === para) return 0;
+  const v = t.matriz?.[de]?.[para];
+  return (valido(v) ? v : t.purgaMm3) * multiplicadorDe(t);
 }
 
 export interface Maquina {

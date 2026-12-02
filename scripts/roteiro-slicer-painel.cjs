@@ -31,7 +31,7 @@ function stlBloco() {
 }
 
 // campos de cada aba no esquema (nível Especialista = todos): conferidos em scripts/teste-painel.ts
-const TOTAIS = { qualidade: 67, resistencia: 15, velocidade: 35, suporte: 16, multimaterial: 37, outros: 7 };
+const TOTAIS = { qualidade: 67, resistencia: 15, velocidade: 35, suporte: 16, multimaterial: 22, outros: 7 };
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "roteiro-painel-"));

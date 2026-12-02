@@ -24,6 +24,7 @@ L-série (26/11) — WJSlicer3D com o layout de fatiador completo: PLANEJADA em 
 L1a — PRONTO PR #159 (WJSlicer3D: casca nova, abas, barra lateral, perfis com selo ↺; Sonnet; não medido)
 M1 — PRONTO PR #160 (WJSlicer3D: paredes de largura variável, vãos, parede única no topo; Opus; não medido)
 X1 — PRONTO PR #158 (WJSlicer3D: motor multimaterial, filamento por função, torre completa; Opus; não medido)
+X2 — PRONTO PR #172 (02/12/2026; ramo `claude/slicer-x2`; Opus): matriz de purga por par de cores + cone da torre; nervura/distância de ponte congeladas; falta medir uma impressão multicolorida.
 C5 — PRONTO PR #157 (WJCAD: faixa de comandos rolável e aba Toolbox; não medido)
 C6 — PRONTO PR #161 (WJCAD: cotas de diâmetro das engrenagens no modelo; não medido)
 C7 — PRONTO PR #162 (WJCAD: cotas do esboço reorganizáveis; não medido)

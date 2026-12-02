@@ -82,7 +82,14 @@
                 <label class="sl-chave"><input id="sl-torre" type="checkbox" /> Torre de purga</label>
                 <label class="sl-campo">Lado da torre (mm) <input id="sl-torre-l" type="number" min="10" max="80" step="1" inputmode="decimal" /></label>
               </div>
-              <button id="sl-troca-padrao" class="sl-mini" title="Volta aos valores de fábrica desta impressora">Padrão de fábrica</button>
+              <div class="sl-matriz-cab">Matriz de purga (mm³) <small>linha = cor que sai · coluna = cor que entra</small></div>
+              <div id="sl-matriz" class="sl-matriz" role="group" aria-label="Matriz de purga por par de cores"></div>
+              <div class="sl-par">
+                <label class="sl-campo">Multiplicador da matriz <input id="sl-mult" type="number" min="0" max="10" step="0.1" inputmode="decimal" /></label>
+                <button id="sl-matriz-unico" class="sl-mini sl-matriz-unico" title="Põe a purga por troca em todos os pares de cores">Preencher com o valor único</button>
+              </div>
+              <p id="sl-matriz-info" class="sl-nota"></p>
+              <button id="sl-troca-padrao" class="sl-mini" title="Volta aos valores de fábrica desta impressora (também a matriz)">Padrão de fábrica</button>
               <p id="sl-troca-info" class="sl-nota"></p>
             </details>
           </section>

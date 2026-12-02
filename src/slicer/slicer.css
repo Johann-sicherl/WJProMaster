@@ -274,6 +274,18 @@ body.disp-tablet .or-tela button, body.disp-tablet .or-tela input, body.disp-tab
 body.disp-tablet .or-tabela td input { min-height: 44px; }
 @media (max-width: 700px) { .or-tabela td input { width: 76px; } }
 
+/* matriz de purga por par de cores (X2) */
+.sl-matriz-cab { font-size: 13px; font-weight: 600; margin: 4px 0 6px; }
+.sl-matriz-cab small { display: block; font-weight: 400; color: var(--texto-2); }
+.sl-matriz { display: grid; grid-template-columns: 30px repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; align-items: center; }
+.sl-matriz .sl-mz-cor { display: grid; place-items: center; height: 30px; border-radius: 6px; border: 1px solid var(--linha); font-size: 12px; font-weight: 700; }
+.sl-matriz input { min-width: 0; width: 100%; min-height: 36px; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; box-sizing: border-box; }
+.sl-matriz .sl-mz-diag { display: grid; place-items: center; min-height: 36px; color: var(--texto-2); }
+.sl-matriz input.sl-mz-editada { border-color: var(--acento); background: var(--acento-suave); }
+body.disp-tablet .sl-matriz input, body.disp-tablet .sl-matriz .sl-mz-diag { min-height: 44px; }
+.sl-matriz-unico { align-self: end; margin-bottom: 10px; white-space: normal; line-height: 1.2; }
+.sl-pares td, .sl-pares th { font-variant-numeric: tabular-nums; }
+.sl-pares i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--linha); vertical-align: -1px; margin: 0 2px; }
 /* T1: ferramentas da mesa (mover, girar, escala) */
 .sl-transf { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 6; width: min(360px, calc(100% - 20px)); padding: 10px 12px; background: rgba(255, 255, 255, 0.97); border: 1px solid var(--linha); border-radius: 12px; box-shadow: var(--sombra); }
 .sl-transf[hidden] { display: none; }

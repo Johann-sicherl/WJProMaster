@@ -245,8 +245,8 @@ Multimaterial e Suporte do esquema), todos com o padrão que deixa o resultado *
   do canto a partir da frente à esquerda da mesa (aviso, com a posição, se passar da borda ou encostar numa peça; arrastar na mesa é
   da tela), **ângulo de rotação** (a área ocupada vira a diagonal), **volume de purga na torre** por troca (linhas de purga dentro do
   anel, na cor que entra, com **espaçamento das linhas**, **espaço extra** e **fluxo extra**; se não couber, a torre **se alarga** e
-  avisa). Sempre estável: camadas até a última com troca. **Tipo de parede (nervura), cone de estabilização e distância máxima de
-  ponte** ficam guardados, ainda sem efeito (🔶, fatia X2).
+  avisa). Sempre estável: camadas até a última com troca. **Cone de estabilização** (X2): ver abaixo. **Tipo de parede (nervura) e
+  distância máxima de ponte** ficam **congelados** (X2: ocultos, guardam o valor).
 - **Purgar no preenchimento / nos objetos / no suporte**: parte da purga de cada troca sai dentro do preenchimento esparso, de tudo
   o que a peça tem (objetos) ou do suporte **da cor que entra, naquela camada**; o aproveitado sai da purga desperdiçada (material e
   tempo de purga). Limite físico: nunca mais do que esse volume na camada nem mais do que a purga. "Nos objetos" vale para todas as
@@ -258,6 +258,30 @@ com balanço e suporte normal/árvore; P1S e Kobra 3) idênticos à linha de bas
 camadas, cor 2 = paredes + 50 purgas); suporte na cor 3 e interface na cor 4 (trocas contadas à mão pelas camadas, material por cor);
 torre (borda, giro, posição na mesa/fora dela/sobre a peça, volume, alargamento, fluxo extra, desligada); purga no preenchimento =
 esparso da camada da troca (11,9 mm³ no cubo), nos objetos, no suporte e nunca acima da purga; projeto `.wjslc` com os campos; sem NaN.
+
+**Matriz de purga por par de cores (fatia X2, 02/12/2026)**. No cartão "Custo das trocas de cor" (bloco Filamento), por impressora:
+- **grade 4 × 4** (linha = cor que sai, coluna = cor que entra, cabeçalho com a cor de cada filamento; diagonal sem campo) com o volume
+  purgado em cada troca A → B (mm³) e o **multiplicador da matriz**. **Padrão por impressora** = o valor único de fábrica em todos os pares
+  (P1S 280, Kobra 3 250 mm³). Enquanto nenhuma casa for editada, a matriz **segue a purga por troca** (valor único); editada uma casa, a
+  matriz fica guardada e o valor único não mexe nela (aviso no cartão). **"Preencher com o valor único"** põe a purga por troca em todos
+  os pares; **"Padrão de fábrica"** volta tudo.
+- Cada troca do fatiamento usa o volume do seu par × multiplicador (purga aproveitada no preenchimento/objetos/suporte continua limitada
+  a esse volume), somado ao **material da cor que entra** (g, m, R$), ao **tempo** (troca + purga ÷ vazão) e por isso ao **orçamento**. A
+  **ordem das cores de cada camada** passa a ser a de **menor purga** (sem acrescentar troca e, se der, terminando numa cor da camada de
+  cima); empate = a ordem de antes, então matriz de valor único dá o resultado idêntico ao de antes.
+- Resultado: tabela **"Trocas por par de cores"** (par, trocas, purga em g, tempo, custo) abaixo do material por cor; a soma dos pares dá
+  os totais.
+- **Cone de estabilização da torre** (aba Multimaterial, especialista; ângulo do vértice, 0 = sem cone): uma volta em volta do anel,
+  afastada (altura que falta até o topo da torre) × tan(ângulo ÷ 2) enquanto o afastamento passar de uma linha; a borda passa em volta da
+  base do cone e a área ocupada cresce 2 × o afastamento da 1ª camada. Entra no material e no tempo da torre.
+- **Congelados** (sem efeito em tempo/massa no modelo da torre, que tem anel, cone e linhas de purga): distância máxima de ponte (só mexe no
+  esparso dentro da torre, que o orçamento não conta) e parede em nervura (depende de comprimento e largura da nervura, que ainda não existem).
+- `.wjslc` e preferências antigos sem matriz abrem iguais (a matriz sai do valor único gravado).
+Teste: `scripts/teste-matriz-purga.ts` (Node): funções da matriz (padrão por impressora, casa inválida, multiplicador); matriz uniforme
+idêntica a antes (8 casos); custo por par conferido à mão (2 cores: +220 mm³ → +24,4 s e +R$ só na cor que entra; 4 faixas com 3 pares
+diferentes; multiplicador 2); ordem de menor purga nas 4 laterais (30 000 contra 465 000 mm³, mesmo nº de trocas); total = soma das trocas
+(quantidade, purga, tempo, aproveitada); cone (0° igual, 30° e 60°, base da torre); `.wjslc` antigo sem matriz = matriz do valor único;
+projeto novo com matriz e multiplicador; orçamento sobe com a purga. Roteiro do tablet: `scripts/roteiro-slicer-matriz.cjs`.
 
 **Cores e filamentos** (cartão, no projeto): 4 filamentos com **cor, nome, material e R$/kg** (o 1º usa o
 material e o preço de "Impressora e material"); a densidade e o preço de cada cor entram no orçamento.
@@ -358,6 +382,11 @@ entram com lucro 0 % (o WJERP não tem esse dado).
 - **X1 (27/11/2026, entregue; sem tela)**: multimaterial no motor — filamento por função, torre de purga completa (borda, posição,
   giro, volume de purga, linhas, alargamento) e purga aproveitada no preenchimento/objetos/suporte (§5). Falta: a tela (L1/L2), arrastar a
   torre na mesa (T1), nervura/cone/distância de ponte e a matriz de purga por par de cores (X2).
+- **X2 (02/12/2026, entregue)**: matriz de purga por par de cores (grade 4 × 4 editável por impressora, multiplicador, "Preencher com o
+  valor único"), usada em cada troca, na ordem das cores da camada (menor purga) e somada ao material por cor, ao tempo e ao orçamento;
+  tabela por par no resultado; cone de estabilização da torre no material/tempo; nervura e distância de ponte congeladas (§5). Encaixe de
+  feixes e evitar vazamento não mudam tempo/massa de orçamento: continuam congelados. Pendente do Johann: medir uma impressão multicolorida
+  (purga real por par, sobretudo escuro → claro) para trocar o padrão uniforme.
 - Pendente do Johann: valores de referência medidos (tabela do teste) e uma impressão multicolorida medida (purga e tempo da troca).
 - Possíveis (só se ele pedir): outros bicos (0,2/0,6/0,8), borda automática.
 - **Layout de fatiador completo (pedido de 26/11/2026)**: abas Preparar/Prévia/Bancada, barra lateral Impressora/Filamento/Processo com

@@ -19,7 +19,7 @@ import type { PerfilUsuario } from "./camadas";
 import { empacotarPerfis, excluirPerfil, juntarPerfis, lerPerfis, novoPerfil, perfisAtivos, perfisVazios, salvarPerfil, sincronizarPerfis, type BibliotecaPerfis } from "./perfisUsuario";
 import { pintarIcones } from "./icones";
 import { ajustesPadrao, formatarTempo, NOMES_PARTES, PARTES, type Ajustes, type Parte, type Resultado } from "./fatiar";
-import { MAQUINAS, maquinaPorId, materiaisDa, materialDa, NOMES_PADROES, type ConfigTroca, type IdMaterial } from "./perfis";
+import { CORES_MATRIZ, MAQUINAS, maquinaPorId, materiaisDa, materialDa, matrizDe, multiplicadorDe, NOMES_PADROES, type ConfigTroca, type IdMaterial } from "./perfis";
 import { balde, filamentosPadrao, MAX_CORES, pincel, pintarCorpo, topologia, type Filamento, type Topologia } from "./cores";
 import { desempacotar, empacotar, EXTENSAO_PROJETO, type ProjetoSlicer } from "./projeto";
 import { VistaMesa } from "./vista";
@@ -774,6 +774,7 @@ function desenharFilamentos() {
     .join("");
   desenharPaleta();
   vista.definirFilamentos(hexCores());
+  desenharMatriz();
 }
 
 $("sl-filamentos").addEventListener("change", (e) => {
@@ -808,6 +809,7 @@ $("sl-filamentos").addEventListener("change", (e) => {
   guardar();
   vista.definirFilamentos(hexCores());
   desenharPaleta();
+  desenharMatriz();
   if (c === "cor" || c === "nome") {
     if (ultimo) mostrarCores(ultimo, pref.calibracao[pref.maquina] ?? 1);
   } else recalcular();
@@ -844,6 +846,7 @@ function preencherTroca() {
   trocaCampos.torre.checked = t.torre;
   trocaCampos.largura.value = String(t.larguraTorre);
   trocaCampos.largura.disabled = !t.torre;
+  desenharMatriz();
   $("sl-troca-info").textContent = `De fábrica (${m.modelo}): purga ${m.troca.purgaMm3} mm³, troca ${m.troca.tempoS} s, torre ${m.troca.larguraTorre} mm. São valores típicos do sistema de 4 filamentos: ajuste com a sua medida.`;
 }
 for (const inp of Object.values(trocaCampos))
@@ -851,6 +854,7 @@ for (const inp of Object.values(trocaCampos))
     const n = (x: HTMLInputElement, min: number, max: number, d: number) => Math.min(max, Math.max(min, Number(x.value.replace(",", ".")) || d));
     const base = maquina().troca;
     pref.trocas[pref.maquina] = {
+      ...pref.trocas[pref.maquina],
       purgaMm3: n(trocaCampos.purga, 0, 5000, base.purgaMm3), tempoS: n(trocaCampos.tempo, 0, 600, base.tempoS),
       torre: trocaCampos.torre.checked, larguraTorre: n(trocaCampos.largura, 10, 80, base.larguraTorre),
     };
@@ -858,6 +862,59 @@ for (const inp of Object.values(trocaCampos))
     preencherTroca();
     recalcular();
   });
+// ---- matriz de purga por par de cores (X2): sem matriz guardada, todo par usa a purga por troca (valor único) ----
+const campoMult = $<HTMLInputElement>("sl-mult");
+function desenharMatriz() {
+  const t = trocaAtual(), mz = matrizDe(t), cores = hexCores(), editada = !!pref.trocas[pref.maquina]?.matriz;
+  const cab = (i: number) => {
+    const c = cores[i] ?? "#ffffff";
+    return `<span class="sl-mz-cor" style="background:${c};color:${luminosa(c) ? "#1d2733" : "#fff"}" title="${escapar(pref.filamentos[i]?.nome ?? `Filamento ${i + 1}`)}">${i + 1}</span>`;
+  };
+  let h = `<span></span>`;
+  for (let j = 0; j < CORES_MATRIZ; j++) h += cab(j);
+  for (let i = 0; i < CORES_MATRIZ; i++) {
+    h += cab(i);
+    for (let j = 0; j < CORES_MATRIZ; j++)
+      h += i === j
+        ? `<span class="sl-mz-diag" aria-hidden="true">—</span>`
+        : `<input type="number" min="0" max="5000" step="10" inputmode="decimal" data-sem-calculadora data-de="${i}" data-para="${j}" value="${mz[i][j]}"${mz[i][j] !== t.purgaMm3 ? ' class="sl-mz-editada"' : ""} aria-label="Purga da cor ${i + 1} para a cor ${j + 1} (mm³)" />`;
+  }
+  $("sl-matriz").innerHTML = h;
+  campoMult.value = String(multiplicadorDe(t));
+  $("sl-matriz-info").textContent = editada
+    ? "Matriz editada: mudar a purga por troca não muda a matriz (use Preencher com o valor único)."
+    : `Todos os pares usam a purga por troca (${t.purgaMm3} mm³). Edite uma casa para valer por par de cores.`;
+}
+$("sl-matriz").addEventListener("change", (e) => {
+  const inp = e.target as HTMLInputElement;
+  if (inp.dataset.de === undefined) return;
+  const v = Number(inp.value.replace(",", "."));
+  const t = trocaAtual(), mz = matrizDe(t);
+  if (!(v >= 0) || !Number.isFinite(v)) {
+    inp.value = String(mz[Number(inp.dataset.de)][Number(inp.dataset.para)]);
+    return;
+  }
+  mz[Number(inp.dataset.de)][Number(inp.dataset.para)] = Math.min(5000, v);
+  pref.trocas[pref.maquina] = { ...pref.trocas[pref.maquina], matriz: mz };
+  guardar();
+  desenharMatriz();
+  recalcular();
+});
+campoMult.addEventListener("change", () => {
+  const v = Number(campoMult.value.replace(",", "."));
+  pref.trocas[pref.maquina] = { ...pref.trocas[pref.maquina], multiplicador: Number.isFinite(v) && v >= 0 ? Math.min(10, v) : 1 };
+  guardar();
+  desenharMatriz();
+  recalcular();
+});
+$("sl-matriz-unico").onclick = () => {
+  const atual = { ...pref.trocas[pref.maquina] };
+  delete atual.matriz;
+  pref.trocas[pref.maquina] = atual;
+  guardar();
+  desenharMatriz();
+  recalcular();
+};
 $("sl-troca-padrao").onclick = () => {
   delete pref.trocas[pref.maquina];
   guardar();
@@ -883,7 +940,9 @@ function mostrarCores(r: Resultado, fator: number) {
       <div><dt>Tempo das trocas (troca + purga)</dt><dd>${formatarTempo(t.tempoS * fator)}</dd></div>
       <div><dt>Purga</dt><dd>${num(t.purgaMm3, 0)} mm³ · ${num((t.purgaMm3 / 1000) * dens, 1)} g</dd></div>
       <div><dt>Torre de purga</dt><dd>${t.torreCamadas ? `${num(t.torreCamadas)} camadas · ${num((t.torreMm3 / 1000) * dens, 1)} g · ${formatarTempo(t.torreTempoS * fator)}` : "desligada"}</dd></div>
-    </dl><p class="sl-nota">O material e o tempo acima já incluem a purga e a torre.</p>`;
+    </dl>${t.pares.length ? `<table class="wj-tabela sl-pares"><caption>Trocas por par de cores</caption><thead><tr><th>Par</th><th>Trocas</th><th>Purga</th><th>Tempo</th><th>Custo</th></tr></thead><tbody>${t.pares
+      .map((p) => `<tr><td><i style="background:${fil[p.de]?.cor}"></i>${p.de + 1} → <i style="background:${fil[p.para]?.cor}"></i>${p.para + 1}</td><td>${num(p.trocas)}</td><td>${num(p.massaG, 1)} g</td><td>${formatarTempo(p.tempoS * fator)}</td><td>R$ ${num(p.custo, 2)}</td></tr>`)
+      .join("")}</tbody></table>` : ""}<p class="sl-nota">O material e o tempo acima já incluem a purga e a torre. A purga de cada troca vem da matriz de purga (cor que sai → cor que entra).</p>`;
   }
 }
 

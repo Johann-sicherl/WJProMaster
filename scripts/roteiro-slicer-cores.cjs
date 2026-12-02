@@ -119,7 +119,7 @@ function stlCubo(L, n) {
   await p.waitForTimeout(400);
   ok("caneta pinta (desfazer liga)", await p.locator("#sl-desfazer-cor").isEnabled());
   const r1 = await esperarResultado();
-  ok("tabela de cores e trocas aparecem", !(await porCorOculto()) && (await p.locator("#sl-por-cor tbody tr").count()) === 2, `${r1.tempo}, ${r1.massa} g`);
+  ok("tabela de cores e trocas aparecem", !(await porCorOculto()) && (await p.locator("#sl-por-cor table:not(.sl-pares) tbody tr").count()) === 2, `${r1.tempo}, ${r1.massa} g`);
   const trocas = await p.locator("#sl-por-cor dl").textContent();
   // a aba Prévia mostra o resultado com a tabela por cor (a pintura segue ligada ao voltar à mesa)
   await p.locator("#sl-aba-previa").tap();
@@ -204,7 +204,7 @@ function stlCubo(L, n) {
   await p.waitForTimeout(2500);
   await p.waitForFunction(() => document.getElementById("sl-ocupado").hidden && !document.getElementById("sl-resultado").hidden, null, { timeout: 90000 });
   const rA = { massa: parseFloat((await p.locator("#sl-massa").textContent()).replace(",", ".")) };
-  ok("projeto reaberto: peça pintada e orçamento igual", Math.abs(rA.massa - rP.massa) < 0.02 && (await p.locator("#sl-por-cor tbody tr").count()) === 2, `${rA.massa} g contra ${rP.massa} g`);
+  ok("projeto reaberto: peça pintada e orçamento igual", Math.abs(rA.massa - rP.massa) < 0.02 && (await p.locator("#sl-por-cor table:not(.sl-pares) tbody tr").count()) === 2, `${rA.massa} g contra ${rP.massa} g`);
   const nomeFil = await p.locator(".sl-filamento[data-i='1'] [data-c=nome]").inputValue();
   ok("projeto reaberto: filamentos do projeto", nomeFil === "Verde");
   ok("projeto reaberto: desfazer zerado", await p.locator("#sl-desfazer-cor").isDisabled());
