@@ -654,6 +654,8 @@ function botaoComando(c: Comando, aba: IdAba): HTMLButtonElement {
       (avaliacao.tipo === "analise" && c.id === mapaAnalise[avaliacao.analise.tipo]);
     b.setAttribute("aria-pressed", String(ativo));
   }
+  if (aba === "avaliar" && c.id === "escala3d") b.setAttribute("aria-pressed", String(escala3D));
+  if (aba === "avaliar" && c.id === "regua") b.setAttribute("aria-pressed", String(reguaAberta()));
   if (aba === "chapa" && c.id === "planificar") b.setAttribute("aria-pressed", String(planificado));
   if (sairDoEsboco) b.classList.add("cmd-sair");
   b.onclick = () => executarComando(c, aba, b);
@@ -3540,8 +3542,6 @@ async function comandoEsboco(c: Comando, botao: HTMLElement) {
       return void alternarEscalaReal();
     case "calibrarTela":
       return void calibrarTela();
-    case "regua":
-      return void alternarRegua(avisar);
     case "selecionarTudo":
       if (!editor) return avisar("Selecionar tudo: abra um esboço primeiro.");
       editor.selecionarTudo();
@@ -3745,7 +3745,39 @@ async function calibrarTela() {
 }
 
 /** Aplica a escala real: no esboço aberto (de frente, sem giro) ou na vista 3D (giro livre, zoom travado). */
+/**
+ * "Só o modelo": com a Escala 1:1 da peça ligada, um botão no canto superior direito da vista recolhe todas as
+ * barras (topo, comandos, abas, árvore, vistas, rodapé) e deixa só o modelo em 1:1. Sai sozinho ao desligar a
+ * escala ou abrir um esboço.
+ */
+function sincronizarSoModelo(forcarSair = false) {
+  const wrap = document.querySelector(".viewport-wrap") as HTMLElement | null;
+  if (!wrap) return;
+  let b = document.getElementById("btn-so-modelo") as HTMLButtonElement | null;
+  const pode = escala3D && !editor;
+  if (!pode || forcarSair) document.body.classList.remove("so-modelo");
+  if (!pode) return void b?.setAttribute("hidden", "");
+  if (!b) {
+    b = document.createElement("button");
+    b.id = "btn-so-modelo";
+    b.className = "btn-ic btn-so-modelo";
+    b.onclick = () => {
+      document.body.classList.toggle("so-modelo");
+      sincronizarSoModelo();
+      window.dispatchEvent(new Event("resize"));
+    };
+    wrap.appendChild(b);
+  }
+  const so = document.body.classList.contains("so-modelo");
+  b.hidden = false;
+  b.title = so ? "Mostrar as barras de novo" : "Só o modelo em 1:1: recolhe todas as barras";
+  b.setAttribute("aria-label", b.title);
+  b.setAttribute("aria-pressed", String(so));
+  b.innerHTML = ICONES[so ? "recolher" : "maximizar"];
+}
+
 function aplicarEscalaReal() {
+  sincronizarSoModelo();
   const px = lerPxPorMm();
   if (editor && prefs.escalaReal && px) {
     viewport.olharPlano(editor.referencial);
@@ -3778,6 +3810,7 @@ async function alternarEscala3D(ligar = !escala3D) {
   }
   aplicarEscalaReal();
   renderizarBarraVistas();
+  renderizarAbas();
   avisar(!ligar ? "Escala real desligada: zoom livre, de volta ao zoom anterior."
     : `${fonte ? `Escala calibrada pela ficha do ${fonte}. ` : ""}Escala real 1:1: 50 mm na peça = 50 mm na tela. Zoom travado; gire e arraste à vontade; F centraliza o ponto tocado.`, 6000);
 }
@@ -3901,6 +3934,9 @@ function criarFuro(suporte: SuporteEsboco, ponto: Vec3 | null) {
 // ---------- Avaliar ----------
 
 function comandoAvaliar(id: string) {
+  // régua e escala real 1:1 só ligam/desligam a vista: não fecham o esboço nem outro comando
+  if (id === "regua") return void alternarRegua(avisar);
+  if (id === "escala3d") return void alternarEscala3D();
   if (editor) sairEsboco();
   if (comando) confirmarComando();
   switch (id) {
@@ -4449,9 +4485,10 @@ const TIPOS_ITENS: [TipoItem, string][] = [["planos", "Planos"], ["eixos", "Eixo
  * configurações de vista.
  */
 // a régua liga/desliga o botão da barra de vistas
-window.addEventListener("wjcad:regua", () => renderizarBarraVistas());
+window.addEventListener("wjcad:regua", () => { renderizarBarraVistas(); renderizarAbas(); });
 
 function renderizarBarraVistas() {
+  sincronizarSoModelo();
   const barra = $("barra-vistas");
   barra.innerHTML = "";
   const aberta = !!prefs.barraVistasAberta;

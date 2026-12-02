@@ -66,6 +66,15 @@
    skill `wjpromaster-mapa` é invocada sempre. Economizar só no que não tira qualidade (ir direto ao
    arquivo certo, ler o trecho necessário dos arquivos grandes).
 
+12. **Contexto: teto de 200 mil tokens, SEMPRE, em qualquer conversa** (02/12/2026, o Johann repetiu várias vezes — não
+   esquecer): nenhuma conversa (central ou filha) passa de **200 mil tokens**. A ~180 mil: push, resumo de passagem,
+   conversa nova e **arquivar a anterior na hora**, sem o Johann pedir. Conferir `context_usage.used_tokens` (get_session)
+   ANTES de cada tarefa e a cada resposta ao Johann. Junto com as regras 1, 5 e 11: otimizar e aprimorar, qualidade acima de
+   consumo, **vários agentes por tipo de tarefa** (Haiku só leitura · Sonnet interface/docs · Opus motor), usar a skill
+   `wjpromaster-mapa` como índice (RAG) em vez de varrer o código, e criar/arquivar conversas automaticamente. Se a sessão
+   não puder criar conversa (limite de linhagem 8, permissão negada), **avisar o Johann de imediato** com o texto pronto
+   da conversa nova — não seguir trabalhando acima do teto.
+
 Responda sempre em **português (Brasil)**. O dono do projeto é o Johann, engenheiro mecânico
 que usa CAD paramétrico profissionalmente; trate-o como usuário avançado de CAD.
 **Resposta ao fim de cada entrega** (10/11/2026): resumo curto (o que entrou, como usar, pendências) e o

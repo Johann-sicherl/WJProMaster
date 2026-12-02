@@ -8,6 +8,8 @@
 >
 > Última consolidação: 27/11/2026 (conferência de contexto/limite e tabela provisória de modelos); antes, 21/11/2026 (Biblioteca de componentes de fixação na Montagem); antes, 16/11/2026 (WJSlicer3D: biblioteca de custos, orçamento pela conta da MATRIZ_V01 e proposta comercial no WJWrite com PDF/DOCX; antes, pintura de até 4 cores, trocas/purga/torre e projeto no cofre); antes, 15/11/2026 (pedido C4: calculadora em todo campo numérico, cotas do recurso no duplo clique da árvore/corpo e depois do Mover corpo, linha sobre a aresta no esboço sobre a face; WJSlicer3D: só P1S e Kobra 3, fatiamento real próprio; caixa de seleção ativa e seleção rápida de arestas do Filete/Chanfro; nome persistente de faces e arestas; esboço acompanha a peça na reconstrução; Zerar cofre, Importar pasta/arquivos, login do Google com uma renovação só, o cofre manda nas cópias); antes, 12/11/2026 (mudanças feitas à mão no Drive/pendrive aplicadas sozinhas no cofre, só com aviso; arquivo sem pasta vai para "Recuperados"; mudanças feitas fora do app no Drive e no pendrive; antes, 10/11/2026: cofre no WJCAD, GO-IN com comentário, abrir com GO-OUT ou consulta).
 
+- **TETO DE 200 MIL TOKENS POR CONVERSA (02/12/2026, regra 12 do `CLAUDE.md`):** nunca passar; a ~180 mil = push + resumo + conversa nova + arquivar a anterior, sem pedir; conferir `used_tokens` antes de cada tarefa. Sem poder criar conversa (linhagem 8/8, permissão): avisar o Johann na hora com o texto pronto.
+
 ## 1. Como trabalhar (Regras 001 e seguintes)
 
 1. **Otimização e melhor UX**: propor o caminho mais simples, rápido e leve para o usuário e para o código.
@@ -380,13 +382,14 @@
   tela…). Aparelho conhecido (tablet do Johann: **TCL TAB A1 Plus 9445X, 12,2", 2400×1600**) calibra sozinho pela ficha da tela; senão, calibração uma vez por aparelho pelas **medidas da área acesa da tela** (tela cheia com bordas marcadas, toque longo abre o pop-up dos lados A/B ou diagonal; proporção conferida) ou com régua; no esboço a vista fica de frente para o plano, travada
   em tamanho real (sem zoom nem rotação; dedo/meio arrastam). Traço da caneta = medida real. Detalhes em
   `docs/funcional/sketch.md` §7.
-- **Régua em escala real** (30/11/2026, pedido do Johann): botão "Régua" na barra de vistas da peça e no grupo Escala 1:1
-  da aba Sketch. **Sem calibração nova**: usa a do Escala real 1:1. Faixa com traços de 1 mm, 5 mm e cm, dois ponteiros
+- **Régua em escala real** (30/11/2026, pedido do Johann): botões **Escala 1:1** (ver a peça em tamanho real) e **Régua** na aba **Avaliar** (e na barra de vistas da peça;
+  02/12/2026: saíram do grupo Escala 1:1 da aba Sketch, que fica só para desenhar em 1:1). **Sem calibração nova**: usa a do Escala real 1:1. Faixa com traços de 1 mm, 5 mm e cm, dois ponteiros
   (Início I e Fim F) arrastáveis por toque, caneta ou mouse (também tocando/arrastando na faixa), leitura ao vivo em mm
   e cm, ±0,1 mm, "mm inteiro", Girar, Zerar, Calibrar e Esc. Não altera o modelo. Detalhes em `docs/funcional/sketch.md` §7.
 - **Escala real 1:1 na vista 3D** (21/11/2026): botão na barra de vistas (atalho **1**), mesma calibração do
   esboço (sem calibração, pede antes). Zoom travado com aviso na roda/pinça; giro e pan livres; **F centraliza o
   ponto tocado sem mudar a escala**; desligar volta ao zoom anterior; estado lembrado por janela.
+  **Botão "Só o modelo"** (02/12/2026) no canto superior direito da vista, só com a escala ligada: recolhe todas as barras e deixa só o modelo em 1:1; tocar de novo (ícone recolher) ou desligar a escala devolve tudo.
   `docs/funcional/sketch.md` §7.1.
 - **Montagem** (04/11/2026): fora de comando, **mouse (esquerdo) ou caneta arrastam o componente
   flutuante**; clique sem arrastar seleciona; caneta parada abre o menu; **o dedo gira a vista** (mover com
