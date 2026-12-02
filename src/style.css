@@ -1328,6 +1328,7 @@ body.disp-celular .cfg-conteudo { padding: 8px 14px 16px; }
 .btn-so-modelo { position: absolute; top: 8px; right: 8px; z-index: 6; box-shadow: var(--sombra); background: var(--painel); border: 1px solid var(--linha); border-radius: 10px; }
 .btn-so-modelo[hidden] { display: none; }
 body.so-modelo .barra-topo, body.so-modelo .comandos, body.so-modelo .lateral, body.so-modelo footer.status,
-body.so-modelo .barra-vistas, body.so-modelo .arvore-flutuante, body.so-modelo .barra-contexto { display: none !important; }
+body.so-modelo .barra-vistas, body.so-modelo .arvore-flutuante, body.so-modelo .barra-contexto, body.so-modelo .lateral-alca, body.so-modelo .lateral-recolher { display: none !important; }
+body.so-modelo { grid-template-rows: minmax(0, 1fr); }
 body.so-modelo .area { grid-template-columns: minmax(0, 1fr); }
 body.so-modelo .viewport-wrap { grid-column: 1; grid-row: 1; }

@@ -389,6 +389,7 @@
 - **Escala real 1:1 na vista 3D** (21/11/2026): botão na barra de vistas (atalho **1**), mesma calibração do
   esboço (sem calibração, pede antes). Zoom travado com aviso na roda/pinça; giro e pan livres; **F centraliza o
   ponto tocado sem mudar a escala**; desligar volta ao zoom anterior; estado lembrado por janela.
+  **Botão "Só o modelo"** (02/12/2026) no canto superior direito da vista, só com a escala ligada: recolhe todas as barras e deixa só o modelo em 1:1; tocar de novo (ícone recolher) ou desligar a escala devolve tudo.
   `docs/funcional/sketch.md` §7.1.
 - **Montagem** (04/11/2026): fora de comando, **mouse (esquerdo) ou caneta arrastam o componente
   flutuante**; clique sem arrastar seleciona; caneta parada abre o menu; **o dedo gira a vista** (mover com
