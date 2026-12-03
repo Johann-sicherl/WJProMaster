@@ -329,7 +329,13 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   `visual.ts` (traço e pontos), `achar`/`encaixar` do editor, `idsNaSelecao`, relações automáticas, lista de
   relações (o "fixo" dela) e perfil (`encontrarLacos`, `cadeiaAberta`, chapa). **Armadilha:** oculta e
   visível nunca se reaproveitam (`externaExistente(..., oculta)`): selecionar a aresta para relação revelaria a
-  referência da cota. Esboço antigo: `ocultarRefsDeCota` ao abrir no editor. `achar` dá prioridade ao que não é
+  referência da cota. **03/12/2026: relação com a peça também é oculta** — `pontoDo`, `concluirArraste` e
+  `autoModeloLinhas` criam com `oculta=true` (vértice: ponto novo + Coincidente com a referência), e
+  `ocultarRefsAuxiliares(esb)` roda em todo `resolver` (referência de construção sem geometria ligada e usada
+  por relação/cota não-"fixo" vira oculta; a recém-tocada sem relação continua visível até ganhar uma ou ser
+  podada); ao abrir, `ocultarRefsAuxiliares(esb, true)` também separa o vértice externo que era ponta de
+  entidade (`trocarPonto`). Convertida (sem `construcao`) nunca é ocultada. **Armadilha:** voltar uma
+  convertida para construção com relação a esconde (aceito: é referência de relação). `achar` dá prioridade ao que não é
   externo; `toqueSelecionar` alterna esboço ↔ peça no toque repetido; `caixaNoComando` liga a caixa no
   Espelhar/Deslocar/Padrões. `window.__cad.editor()` (só em dev) expõe o editor aos roteiros.
 - **Relações automáticas do esboço** (10/11/2026, `src/esboco/relacoesAuto.ts`): a prévia (símbolo no cursor)
