@@ -338,6 +338,16 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   convertida para construção com relação a esconde (aceito: é referência de relação). `achar` dá prioridade ao que não é
   externo; `toqueSelecionar` alterna esboço ↔ peça no toque repetido; `caixaNoComando` liga a caixa no
   Espelhar/Deslocar/Padrões. `window.__cad.editor()` (só em dev) expõe o editor aos roteiros.
+- **Aparar em convertidas** (03/12/2026, `apararConvertida` em `externas.ts`): o editor embrulha `op.aparar` /
+  `op.apararEntre`; a convertida perde `externa` e o "fixo", nasce uma referência **oculta** igual (`criarExterna(…, true)`)
+  e, depois do corte, cada pedaço é amarrado sem redundância: linha = ponta original Coincidente com a ponta da
+  referência + ponto de corte Coincidente (sobre) a referência; arco = centro Coincidente + ponta original
+  Coincidente, ou Igual se não sobrou ponta original. A colinear/igual que `aparar` cria entre os pedaços sai
+  (seria redundante). Novo corte num pedaço já solto acha a referência por `refDaPeca`. Sem mudança, o esboço volta
+  (cópia JSON); "manter como construção" sem corte volta a ser a referência de construção. `cortesNaGeo` ignora
+  geos `oculta` (referência escondida não corta). **Armadilha:** o "fixo" do arco externo (centro+raio+pontas) já
+  era redundante para o solver (invisível na lista); o teste ignora só esse. Roteiro: `roteiro-aparar-convertidas.cjs`
+  (depois da caneta o dedo só navega: o Canto é tocado com a caneta).
 - **Relações automáticas do esboço** (10/11/2026, `src/esboco/relacoesAuto.ts`): a prévia (símbolo no cursor)
   usa só geometria, a cada movimento; ao soltar, `tentarRelacao` resolve com e sem a relação e só a mantém se
   o grau de liberdade cair sem conflito nem redundância nova (senão desfaz e devolve as posições). Colinear
