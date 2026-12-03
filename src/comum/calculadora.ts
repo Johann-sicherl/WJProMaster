@@ -88,6 +88,29 @@ function escrever(inp: HTMLInputElement, v: number) {
   inp.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+/**
+ * A calculadora abre no soltar (pointerup) e o navegador ainda dispara o "click" desse toque, que cai em
+ * cima do que ficou sob o dedo — perto do fim da tela a calculadora nasce ali e o click apertava Cancelar
+ * ou uma tecla. Este bloqueio engole só o click que cair dentro da calculadora, por um instante.
+ */
+function engolirCliqueFantasma() {
+  const parar = () => {
+    window.removeEventListener("click", bloquear, true);
+    window.removeEventListener("pointerdown", parar, true);
+    clearTimeout(t);
+  };
+  const bloquear = (e: Event) => {
+    if (e.target instanceof Element && e.target.closest(".tc")) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+    parar(); // um clique só: o do toque que abriu
+  };
+  const t = setTimeout(parar, 700);
+  window.addEventListener("click", bloquear, true);
+  window.addEventListener("pointerdown", parar, true); // toque novo = toque de verdade, não é fantasma
+}
+
 /** Põe o botão calculadora no campo (uma vez só). Devolve o botão (null se o campo já tinha). */
 export function ligarCalculadora(inp: HTMLInputElement, o: OpcoesCalculadora = {}): HTMLButtonElement | null {
   if (inp.dataset.calculadora !== undefined) return null;
@@ -128,6 +151,7 @@ export function ligarCalculadora(inp: HTMLInputElement, o: OpcoesCalculadora = {
     e.stopPropagation();
     ultimoAbrir = performance.now();
     abrir();
+    engolirCliqueFantasma();
   });
   b.addEventListener("pointercancel", () => (apertado = false));
   b.addEventListener("click", (e) => {
