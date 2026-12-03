@@ -292,12 +292,21 @@ Parâmetros: X/Y.
 - **Direção 1/2** ✅: direção (eixo, linha do esboço ou aresta da peça), inverter, espaçamento,
   **cotar espaçamento X/Y** (cota entre a semente e a 2ª instância), nº de instâncias, ângulo
 - Entidades a padronizar ✅ · Instâncias a pular ✅ ("3, 2-2") · pré-visualização ✅
-- Pendente: cotar ângulo entre eixos; instâncias amarradas entre si por relações
+- **Cópias presas à semente** ✅ (03/12/2026): cada ponto copiado ganha a relação **Padrão linear** (⊞) com o
+  ponto da semente (cópia = semente + passo × direção; círculos também com **Igual**). Mudar a semente
+  (arrastar, cotas, raio) leva todas as cópias; elas não deixam grau de liberdade. Com "cotar espaçamento",
+  **a cota do passo comanda todas as instâncias** (editar 20 → 25 afasta todas); apagada a cota, fica o
+  último passo. Apagar uma cópia leva só as relações dela. Padrões feitos antes de 03/12 continuam soltos
+  (refazer o padrão para ganhar o vínculo).
+- Pendente: cotar ângulo entre eixos; editar nº de instâncias depois de aplicado
 
 ### Padrão circular de esboço — ✅
 - Centro (ponto do esboço ou X/Y; origem padrão) ✅, inverter ✅, ângulo ✅, **espaçamento igual** ✅,
   nº de instâncias ✅, raio e ângulo do arco (leitura) ✅, cotar raio ✅
 - Entidades ✅ · Instâncias a pular ✅ · pré-visualização ✅
+- **Cópias presas à semente** ✅ (03/12/2026): relação **Padrão circular** (⟳) por ponto — mesmo raio e o
+  ângulo da instância em torno do centro; centro num ponto do esboço (ou a origem) faz o padrão acompanhar
+  quando o centro anda; centro solto (X/Y) fica fixo. Círculos também com **Igual**.
 - Pendente: cotar espaçamento angular; editar raio/ângulo do arco
 
 ### Outras — ⏸
