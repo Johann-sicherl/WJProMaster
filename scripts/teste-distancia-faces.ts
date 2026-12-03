@@ -1,4 +1,4 @@
-import { distanciaFacesParalelas, textoDistanciaSelecao } from "../src/distanciaFaces";
+import { anguloFaces, distanciaFacesParalelas, textoDistanciaSelecao } from "../src/distanciaFaces";
 import type { Referencia, Vec3 } from "../src/model";
 
 let falhas = 0;
@@ -26,7 +26,13 @@ ok(textoDistanciaSelecao([frente, fundo]) === "Distância 12,5 mm", "texto 12,5 
 ok(textoDistanciaSelecao([topo, face([0, 0, 8 - 1.23456], [0, 0, 1])]) === "Distância 1,235 mm", "até 3 casas");
 ok(textoDistanciaSelecao([topo, face([0, 0, 8 - 1234.5], [0, 0, 1])]) === "Distância 1.234,5 mm", "milhar pt-BR");
 ok(textoDistanciaSelecao([topo]) === null && textoDistanciaSelecao([topo, base, frente]) === null, "só com exatamente duas");
-ok(textoDistanciaSelecao([topo, frente]) === null, "não paralelas: texto normal");
+ok(textoDistanciaSelecao([topo, frente]) === "Ângulo 90°", "perpendiculares: Ângulo 90°");
+const f35 = face([0, 0, 0], inclinada(35));
+ok(textoDistanciaSelecao([topo, f35]) === "Ângulo 35°", "35° entre os planos");
+ok(textoDistanciaSelecao([base, f35]) === "Ângulo 35°", "normais opostas: continua 35° (0°–90°, como o Medir)");
+ok(textoDistanciaSelecao([topo, face([0, 0, 0], inclinada(35.126))]) === "Ângulo 35,13°", "até 2 casas, vírgula pt-BR");
+ok(Math.abs(anguloFaces(topo, face([0, 0, 0], inclinada(145)))! - 35) < 1e-9, "145° entre normais = 35° entre planos");
+ok(anguloFaces(topo, face([0, 0, 0], [0, 0, 1], "cilindro")) === null, "cilindro: sem ângulo");
 ok(textoDistanciaSelecao([topo, { tipo: "vertice", p: [0, 0, 0] }]) === null, "face + vértice: texto normal");
 if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1); }
 console.log("distância entre faces: tudo certo");

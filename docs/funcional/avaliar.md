@@ -19,7 +19,7 @@ Janela flutuante (não bloqueia o modelo), resultados atualizam a cada clique.
   - 1 face: área, perímetro · face cilíndrica: raio/diâmetro, eixo
   - 1 vértice/ponto: X, Y, Z
   - 2 entidades: **distância** (normal), ΔX, ΔY, ΔZ, ângulo (entre faces/arestas/planos)
-  - **Barra de status** ✅ (03/12/2026): com duas faces planas paralelas selecionadas (mesmo sem abrir o Medir) a barra embaixo mostra "Distância X mm" (`src/distanciaFaces.ts`, conta pura sem o kernel).
+  - **Barra de status** ✅ (03/12/2026): com duas faces planas paralelas selecionadas (mesmo sem abrir o Medir) a barra embaixo mostra "Distância X mm" (e "Ângulo X°", 0°–90° como o Medir, se não forem paralelas) (`src/distanciaFaces.ts`, conta pura sem o kernel).
 - **Distância entre arcos/círculos**: Centro a centro · **Mínima** · **Máxima** · Personalizada
   (para cada lado)
 - **Medições XYZ**: mostrar ΔX/ΔY/ΔZ como cotas no viewport

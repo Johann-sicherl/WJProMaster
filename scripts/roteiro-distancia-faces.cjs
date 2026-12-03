@@ -48,7 +48,7 @@ const ok = (n, c, x = "") => { if (!c) falhas++; console.log(`${c ? "ok  " : "FA
   await p.locator("#abas button", { hasText: "Avaliar" }).first().tap();
   await p.locator("#faixa-comandos button", { hasText: "Medir" }).first().tap();
   await p.waitForTimeout(400);
-  const BASE = [-15, -8, 8], RESS = [5, 0, 13], FRENTE = [-10, -12.5, 4];
+  const BASE = [-15, -8, 8], RESS = [5, 0, 13], FRENTE = [20, 0, 4];
   await tocar(BASE);
   ok("uma face: texto normal", !/Distância/.test(await status()), await status());
   await tocar(RESS);
@@ -57,7 +57,7 @@ const ok = (n, c, x = "") => { if (!c) falhas++; console.log(`${c ? "ok  " : "FA
   await tocar(FRENTE);
   ok("terceiro toque recomeça: 1 face, texto normal", !/Distância/.test(await status()), await status());
   await tocar(BASE);
-  ok("frente + topo (perpendiculares): texto normal", !/Distância/.test(await status()), await status());
+  ok("frente + topo (perpendiculares): Ângulo 90°", (await status()).includes("Ângulo 90°"), await status());
   await p.locator("#abas button", { hasText: "Avaliar" }).first().tap();
   await p.locator("#faixa-comandos button", { hasText: "Medir" }).first().tap();
   await p.waitForTimeout(400);
