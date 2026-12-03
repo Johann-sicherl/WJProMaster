@@ -86,6 +86,22 @@ export function textoCota(c: CotaEsboco): string {
 }
 
 /**
+ * Texto do comprimento para a barra de status: só com exatamente uma entidade selecionada e ela
+ * sendo uma linha (mesma formatação das cotas, em mm); senão null (a barra mantém o texto normal).
+ */
+export function textoComprimentoSelecao(esb: FeatureEsboco, selecao: ReadonlySet<string>): string | null {
+  if (selecao.size !== 1) return null;
+  const [id] = selecao;
+  const g = esb.geos.find((x) => x.id === id);
+  if (!g || g.tipo !== "linha") return null;
+  const pts = mapaPontos(esb);
+  const a = pts.get(g.p1), b = pts.get(g.p2);
+  if (!a || !b) return null;
+  const v = Number(dist(a, b).toFixed(3)).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+  return `Comprimento ${v} mm`;
+}
+
+/**
  * Vértice e setor do ângulo cotado: entre as semirretas que saem do vértice na direção de cada linha
  * (do vértice para o meio da linha), com a abertura igual ao valor medido. Linhas quase paralelas têm
  * o vértice longe: o setor continua estreito e junto das linhas.

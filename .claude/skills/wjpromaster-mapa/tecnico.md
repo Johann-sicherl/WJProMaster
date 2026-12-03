@@ -623,3 +623,18 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **Vista** (`vista.ts`): `moverAtivo`/`girarAtivo`/`faceAtiva`; arraste só com **caneta ou botão esquerdo** (listener de captura no contêiner, como a pintura); **dedo navega**; a vista move a malha na hora (limitada à mesa) e só avisa o motor ao soltar; anel laranja gira em Z (passo de 1°); cruz X/Y de referência no modo Mover; `paraTela()` (px da página) serve aos roteiros. Cópias sobrepostas ficam vermelhas junto das que passam da borda (`foraDaMesa`).
 - **Torre de purga arrastável**: só aparece depois de fatiar com troca de cor e torre ligada (`resultado.trocas.torreOcupa > 0`); arrastar grava `torreAuto=false`, `torreX`, `torreY` (canto, passo de 0,5 mm) no plano do projeto e refaz o orçamento. **Em posição automática o motor não escolhe lugar (só confere o espaço)**: a torre é mostrada, mais clara, no canto de trás à direita. O desfazer da mesa **não** desfaz a torre (volta pelo ↺ do campo).
 - **Gancho de teste**: `window.__slicer` só em `import.meta.env.DEV`. Roteiro `scripts/roteiro-slicer-mesa.cjs` (tablet com caneta por CDP e computador com mouse).
+
+## Padrão de esboço preso à semente (03/12/2026)
+
+- Relações `padraoLinear` / `padraoCircular` em `RestricaoEsboco` (`src/model.ts`), **uma por ponto copiado**
+  (`a` semente → `b` cópia; `inst` agrupa a instância para um símbolo só na tela). Criadas em
+  `padraoLinearEsboco`/`padraoCircularEsboco` (`operacoes.ts`, `transformar` devolve o mapa semente→cópia);
+  círculos ganham também `igual` (raio). Arcos, elipses, splines e textos ficam presos só pelos pontos.
+- Solver (`solver.ts`): linear = duas `difference` (Δx, Δy do passo); circular = linhas auxiliares centro→semente e
+  centro→cópia com `equal_length` + `l2l_angle_ll` (ângulo normalizado em ±180°); centro solto vira ponto
+  auxiliar fixo; semente no próprio centro → `p2p_coincident`.
+- Cota do passo (`cota1`/`cota2`): **não entra no solver** (seria redundante); `montar` copia o valor dela para o
+  `esp` do padrão a cada resolução. Ids de restrição não estão em `referencias()`, então a relação não some com a cota.
+- Armadilha de teste no tablet: depois de usar a caneta o dedo só navega (`dedoDesenha`); e com círculo pequeno o
+  raio de toque do dedo (24 px) acha o ponto do centro antes do contorno — o roteiro seleciona com caneta.
+

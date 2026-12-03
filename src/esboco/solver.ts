@@ -255,8 +255,25 @@ function montar(esb: FeatureEsboco, arrasto?: Arrasto): { prims: Prim[]; ids: Id
     if (r.tipo === "coincidente") coincidentes.add(`${r.a}|${r.b}`).add(`${r.b}|${r.a}`);
   }
 
+  // padrão linear com cota do passo: a cota comanda o passo de todas as instâncias (guardado no
+  // padrão, para valer mesmo se a cota sumir) e não entra no solver à parte (seria redundante)
+  const cotas = new Map(esb.restricoes.filter(ehCota).map((c) => [c.id, c]));
+  const cotasDoPadrao = new Set<string>();
   for (const r of esb.restricoes) {
-    if (ehCota(r) && r.referencia) continue;
+    if (r.tipo !== "padraoLinear") continue;
+    const c1 = r.cota1 ? cotas.get(r.cota1) : undefined, c2 = r.cota2 ? cotas.get(r.cota2) : undefined;
+    if (c1 && !c1.referencia) {
+      r.esp1 = (Math.sign(r.esp1) || 1) * c1.valor;
+      cotasDoPadrao.add(c1.id);
+    }
+    if (c2 && !c2.referencia && r.esp2 !== undefined) {
+      r.esp2 = (Math.sign(r.esp2) || 1) * c2.valor;
+      cotasDoPadrao.add(c2.id);
+    }
+  }
+
+  for (const r of esb.restricoes) {
+    if ((ehCota(r) && r.referencia) || cotasDoPadrao.has(r.id)) continue;
     try {
       prims.push(...traduzir(r, ids, tipoDe, centro, geos, pts, coincidentes));
     } catch {
@@ -416,6 +433,38 @@ function traduzir(
         return out;
       }
       return [P("coordinate_x", { p_id: d(r.a), x: r.x }), P("coordinate_y", { p_id: d(r.a), y: r.y }, false)];
+    }
+    case "padraoLinear": {
+      const rad = (g: number) => (g * Math.PI) / 180;
+      const k1 = (r.i - 1) * r.esp1, k2 = ((r.j ?? 1) - 1) * (r.esp2 ?? 0);
+      const a2 = rad(r.ang2 ?? 90);
+      const dx = k1 * Math.cos(rad(r.ang1)) + k2 * Math.cos(a2);
+      const dy = k1 * Math.sin(rad(r.ang1)) + k2 * Math.sin(a2);
+      return [
+        P("difference", { param1: { o_id: d(r.a), prop: "x" }, param2: { o_id: d(r.b), prop: "x" }, difference: dx }),
+        P("difference", { param1: { o_id: d(r.a), prop: "y" }, param2: { o_id: d(r.b), prop: "y" }, difference: dy }, false),
+      ];
+    }
+    case "padraoCircular": {
+      // centro→semente e centro→cópia: mesmo comprimento e o ângulo do padrão entre elas
+      const out: Prim[] = [];
+      let c: string;
+      if (r.p) c = d(r.p);
+      else {
+        c = ids.aux(r.id);
+        out.push({ id: c, type: "point", x: r.cx, y: r.cy, fixed: true });
+      }
+      const pc = r.p ? pts.get(r.p) ?? (r.p === ORIGEM ? { x: 0, y: 0 } : undefined) : { x: r.cx, y: r.cy };
+      const pa = pts.get(r.a);
+      // semente no centro (ex.: círculo concêntrico ao padrão): a cópia também fica no centro
+      if (!pc || !pa || Math.hypot(pa.x - pc.x, pa.y - pc.y) < 1e-9) {
+        return [...out, P("p2p_coincident", { p1_id: c, p2_id: d(r.b) }, false)];
+      }
+      const la = ids.aux(r.id), lb = ids.aux(r.id);
+      out.push({ id: la, type: "line", p1_id: c, p2_id: d(r.a) }, { id: lb, type: "line", p1_id: c, p2_id: d(r.b) });
+      out.push(P("equal_length", { l1_id: la, l2_id: lb }, false));
+      out.push(P("l2l_angle_ll", { l1_id: la, l2_id: lb, angle: ((((r.ang + 180) % 360 + 360) % 360 - 180) * Math.PI) / 180 }, false));
+      return out;
     }
 
     // ---------- cotas ----------

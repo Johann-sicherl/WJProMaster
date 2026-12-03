@@ -11,7 +11,7 @@ import { aninhamento, areaAssinada, encontrarLacos, idsNaSelecao, pontosDaGeo, O
 import { atualizarExternas, criarExterna, idsOcultos, ocultarRefsAuxiliares, ocultarRefsDeCota, podarExternas, projetar } from "../src/esboco/externas";
 import { referencial } from "../src/esboco/referencial";
 import { cortarMalha, entidadesDe, silhuetaMalha } from "../src/esboco/malhaPlano";
-import { ajustarTextoCota, desenharCota, geometriaAngulo, medirCota, PASSO_COTA_PX, textoPadrao } from "../src/esboco/cotas";
+import { ajustarTextoCota, desenharCota, geometriaAngulo, medirCota, PASSO_COTA_PX, textoComprimentoSelecao, textoPadrao } from "../src/esboco/cotas";
 import { aplicarValorGradual } from "../src/esboco/solver";
 import { avaliarTeclado } from "../src/ui/tecladoCota";
 import { readFileSync } from "node:fs";
@@ -730,6 +730,161 @@ const extrusao = (esb: FeatureEsboco, prof: number, cortar = false): FeatureExtr
   verdade("circular: cota do raio", e2.restricoes.some((r) => r.tipo === "distancia" && r.a === ORIGEM && Math.abs((r as { valor: number }).valor - 20) < 1e-9));
 }
 
+// 16b. Padrões de esboço presos à semente (03/12/2026): as cópias seguem a semente, ficam sem grau de
+// liberdade e o vínculo continua depois de salvar/reabrir; esboços antigos (sem o vínculo) seguem abrindo
+{
+  const P = (e: FeatureEsboco, id: string) => e.pontos.find((p) => p.id === id)!;
+  const cota = (e: FeatureEsboco, id: string) => e.restricoes.find((r) => r.id === id) as { valor: number };
+  const reabrir = (e: FeatureEsboco): FeatureEsboco => JSON.parse(JSON.stringify(e));
+
+  // linear 1D: retângulo 10 × 5 totalmente definido, 3 instâncias a cada 20 mm
+  {
+    const e = plano();
+    const a = op.ponto(e, { x: 0, y: 0 }), c = op.ponto(e, { x: 10, y: 5 });
+    const [l1, l2] = op.retangulo(e, a, c);
+    op.restringir(e, { tipo: "coincidente", a, b: ORIGEM });
+    const largura = op.restringir(e, { tipo: "distancia", a: l1.id, valor: 10 });
+    op.restringir(e, { tipo: "distancia", a: l2.id, valor: 5 });
+    verdade("linear 1D: semente definida", solver.resolver(e).definicao === "definido");
+    const ids = e.geos.map((g) => g.id);
+    const novas = op.padraoLinearEsboco(e, ids, { n1: 3, esp1: 20, ang1: 0 });
+    verdade("linear 1D: 8 linhas novas", novas.length === 8);
+    verdade("linear 1D: relações de padrão criadas", e.restricoes.filter((r) => r.tipo === "padraoLinear").length === 8);
+    const r = solver.resolver(e);
+    verdade("linear 1D: esboço todo definido (cópias sem grau de liberdade)", r.definicao === "definido" && r.gl === 0 && r.redundantes.length === 0);
+    verdade("linear 1D: nada livre", solver.livres(e).size === 0);
+    // mudar a largura da semente: as cópias acompanham (largura e posição pelo passo)
+    cota(e, largura).valor = 14;
+    verdade("linear 1D: resolve com a largura nova", solver.resolver(e).ok);
+    const l3a = e.geos.find((g) => g.id === novas[4]) as { p1: string; p2: string };
+    confere("linear 1D: 3ª instância com 14 mm", Math.abs(P(e, l3a.p2).x - P(e, l3a.p1).x), 14);
+    confere("linear 1D: 3ª instância começa em 40 mm", Math.min(P(e, l3a.p1).x, P(e, l3a.p2).x), 40);
+  }
+
+  // linear 2D com instância pulada e cotas de passo: a cota comanda todas as cópias
+  {
+    const e = plano();
+    const cc = op.ponto(e, { x: 5, y: 5 });
+    const c = op.circulo(e, cc, 2);
+    op.restringir(e, { tipo: "distanciaH", a: ORIGEM, b: cc, valor: 5 });
+    op.restringir(e, { tipo: "distanciaV", a: ORIGEM, b: cc, valor: 5 });
+    const diam = op.restringir(e, { tipo: "diametro", a: c.id, valor: 4 });
+    const novas = op.padraoLinearEsboco(e, [c.id], { n1: 3, esp1: 10, ang1: 0, n2: 2, esp2: 15, ang2: 90, pular: [[2, 2]], cotar1: true, cotar2: true });
+    verdade("linear 2D: 4 cópias (uma pulada)", novas.length === 4);
+    const r = solver.resolver(e);
+    verdade("linear 2D: definido, sem conflito nem redundância", r.definicao === "definido" && r.gl === 0 && r.redundantes.length === 0);
+    const passo1 = e.restricoes.find((x) => x.tipo === "distanciaH" && x.valor === 10)!;
+    const passo2 = e.restricoes.find((x) => x.tipo === "distanciaV" && x.valor === 15)!;
+    cota(e, passo1.id).valor = 12;
+    cota(e, passo2.id).valor = 20;
+    cota(e, diam).valor = 6;
+    verdade("linear 2D: resolve com os passos novos", solver.resolver(e).ok);
+    const centro = (id: string) => P(e, (e.geos.find((g) => g.id === id) as { c: string }).c);
+    const raio = (id: string) => (e.geos.find((g) => g.id === id) as { r: number }).r;
+    // ordem das cópias: (2,1), (3,1), (1,2), (3,2)
+    confere("linear 2D: (3,1) em x = 5 + 2·12", centro(novas[1]).x, 29);
+    confere("linear 2D: (1,2) em y = 5 + 20", centro(novas[2]).y, 25);
+    confere("linear 2D: (3,2) em x", centro(novas[3]).x, 29);
+    confere("linear 2D: (3,2) em y", centro(novas[3]).y, 25);
+    verdade("linear 2D: todas as cópias com Ø 6", novas.every((id) => Math.abs(raio(id) - 3) < 1e-6));
+    // mover a semente (cotas de posição) leva tudo junto
+    const posH = e.restricoes.find((x) => x.tipo === "distanciaH" && x.a === ORIGEM)!;
+    cota(e, posH.id).valor = 8;
+    solver.resolver(e);
+    confere("linear 2D: semente andou 3 mm, (3,2) também", centro(novas[3]).x, 32);
+    // salvar e reabrir: o vínculo continua (inclusive a cota do passo)
+    const e2 = reabrir(e);
+    cota(e2, passo1.id).valor = 10;
+    verdade("linear 2D reaberto: resolve", solver.resolver(e2).definicao === "definido");
+    confere("linear 2D reaberto: (3,1) segue a cota do passo", P(e2, (e2.geos.find((g) => g.id === novas[1]) as { c: string }).c).x, 28);
+    // a cota do passo apagada: o padrão guarda o último passo e as cópias continuam presas
+    op.excluir(e2, [passo1.id]);
+    const r2 = solver.resolver(e2);
+    verdade("linear 2D sem a cota do passo: continua definido no último passo", r2.definicao === "definido");
+    confere("linear 2D sem a cota do passo: (3,1) no lugar", P(e2, (e2.geos.find((g) => g.id === novas[1]) as { c: string }).c).x, 28);
+    // apagar uma cópia leva só as relações dela
+    const antes = e2.restricoes.length;
+    op.excluir(e2, [novas[0]]);
+    verdade("apagar uma cópia: as outras continuam presas", solver.resolver(e2).definicao === "definido" && e2.restricoes.length < antes);
+  }
+
+  // circular em torno da origem: raio e posição da semente comandam as 3 cópias
+  {
+    const e = plano();
+    const cc = op.ponto(e, { x: 20, y: 0 });
+    const c = op.circulo(e, cc, 2);
+    const posX = op.restringir(e, { tipo: "distanciaH", a: ORIGEM, b: cc, valor: 20 });
+    op.restringir(e, { tipo: "distanciaV", a: ORIGEM, b: cc, valor: 0 });
+    const diam = op.restringir(e, { tipo: "diametro", a: c.id, valor: 4 });
+    const novas = op.padraoCircularEsboco(e, [c.id], { centro: { x: 0, y: 0 }, n: 4, angulo: 360, centroId: ORIGEM });
+    const r = solver.resolver(e);
+    verdade("circular: definido, sem redundância", r.definicao === "definido" && r.gl === 0 && r.redundantes.length === 0);
+    cota(e, posX).valor = 30;
+    cota(e, diam).valor = 8;
+    verdade("circular: resolve com a semente nova", solver.resolver(e).ok);
+    const centro = (id: string) => P(e, (e.geos.find((g) => g.id === id) as { c: string }).c);
+    confere("circular: 2ª cópia (90°) em y = 30", centro(novas[0]).y, 30);
+    confere("circular: 2ª cópia (90°) em x = 0", centro(novas[0]).x, 0);
+    confere("circular: 3ª cópia (180°) em x = −30", centro(novas[1]).x, -30);
+    confere("circular: 4ª cópia (270°) em y = −30", centro(novas[2]).y, -30);
+    verdade("circular: cópias com Ø 8", novas.every((id) => Math.abs((e.geos.find((g) => g.id === id) as { r: number }).r - 4) < 1e-6));
+    const e2 = reabrir(e);
+    cota(e2, posX).valor = 25;
+    solver.resolver(e2);
+    confere("circular reaberto: 3ª cópia segue a semente", P(e2, (e2.geos.find((g) => g.id === novas[1]) as { c: string }).c).x, -25);
+  }
+
+  // circular sem espaçamento igual, pulando a 3ª, em torno de um ponto do esboço: mover o centro gira junto
+  {
+    const e = plano();
+    const ctr = op.ponto(e, { x: 10, y: 10 });
+    op.pontoSolto(e, ctr);
+    op.restringir(e, { tipo: "distanciaH", a: ORIGEM, b: ctr, valor: 10 });
+    const ctrV = op.restringir(e, { tipo: "distanciaV", a: ORIGEM, b: ctr, valor: 10 });
+    // semente: linha radial de 5 mm a 10 mm do centro, cotada a partir do centro
+    const p1 = op.ponto(e, { x: 15, y: 10 }), p2 = op.ponto(e, { x: 20, y: 10 });
+    op.linha(e, p1, p2);
+    const sem = e.geos[e.geos.length - 1].id;
+    op.restringir(e, { tipo: "distanciaH", a: ctr, b: p1, valor: 5 });
+    op.restringir(e, { tipo: "distanciaV", a: ctr, b: p1, valor: 0 });
+    op.restringir(e, { tipo: "distanciaH", a: ctr, b: p2, valor: 10 });
+    op.restringir(e, { tipo: "distanciaV", a: ctr, b: p2, valor: 0 });
+    const novas = op.padraoCircularEsboco(e, [sem], { centro: { x: 10, y: 10 }, n: 4, angulo: 30, igual: false, pular: [3], centroId: ctr });
+    verdade("circular pulando a 3ª: 2 cópias", novas.length === 2);
+    verdade("circular em ponto do esboço: definido", solver.resolver(e).definicao === "definido");
+    cota(e, ctrV).valor = 20;
+    solver.resolver(e);
+    const l = e.geos.find((g) => g.id === novas[1]) as { p1: string; p2: string };
+    // 4ª instância a 90°: a linha fica vertical acima do centro (10, 20)
+    confere("centro movido: 4ª cópia em x = 10", P(e, l.p2).x, 10);
+    confere("centro movido: 4ª cópia em y = 30", P(e, l.p2).y, 30);
+  }
+
+  // centro solto (sem ponto no esboço) e semente com ponto no centro do padrão
+  {
+    const e = plano();
+    const cc = op.ponto(e, { x: 5, y: 5 });
+    const grande = op.circulo(e, cc, 4);
+    const fur = op.circulo(e, op.ponto(e, { x: 12, y: 5 }), 1);
+    const novas = op.padraoCircularEsboco(e, [grande.id, fur.id], { centro: { x: 5, y: 5 }, n: 3, angulo: 360 });
+    verdade("centro solto: resolve sem conflito", solver.resolver(e).conflitantes.length === 0);
+    const f2 = P(e, (e.geos.find((g) => g.id === novas[1]) as { c: string }).c);
+    confere("centro solto: furo a 120°", (Math.atan2(f2.y - 5, f2.x - 5) * 180) / Math.PI, 120);
+  }
+
+  // esboço antigo (padrão feito antes do vínculo): continua abrindo e resolvendo, cópias no lugar
+  {
+    const e = plano();
+    const c = op.circulo(e, op.ponto(e, { x: 0, y: 0 }), 2);
+    const novas = op.padraoLinearEsboco(e, [c.id], { n1: 3, esp1: 10, ang1: 0, cotar1: true });
+    e.restricoes = e.restricoes.filter((r) => r.tipo !== "padraoLinear" && r.tipo !== "igual");
+    const antigo = reabrir(e);
+    const r = solver.resolver(antigo);
+    verdade("esboço antigo: resolve sem conflito", r.ok && r.conflitantes.length === 0);
+    confere("esboço antigo: 3ª instância continua em x = 20", P(antigo, (antigo.geos.find((g) => g.id === novas[1]) as { c: string }).c).x, 20);
+  }
+}
+
 // 17. Elipse, elipse parcial e parábola: solver, cotas pelos eixos e área do perfil
 {
   const e = plano();
@@ -893,6 +1048,22 @@ const extrusao = (esb: FeatureEsboco, prof: number, cortar = false): FeatureExtr
   }
   const silE = entidadesDe(silhuetaMalha(new Float32Array(pos), new Uint32Array(idx), referencial({ tipo: "plano", plano: "XY", deslocamento: 0 }), 1e-4), 0.05);
   verdade("silhueta da esfera de cima: um círculo de raio ≈ 10", silE.length === 1 && silE[0].tipo === "circulo" && Math.abs(silE[0].r - 10) < 0.2);
+}
+
+// Barra de status: comprimento da linha selecionada (só com exatamente uma linha)
+{
+  const e = plano();
+  const l = op.linha(e, op.ponto(e, { x: 0, y: 0 }), op.ponto(e, { x: 30, y: 40 }));
+  const c = op.circulo(e, op.ponto(e, { x: 100, y: 0 }), 5);
+  const l2 = op.linha(e, op.ponto(e, { x: 0, y: 10 }), op.ponto(e, { x: 12.3456, y: 10 }));
+  verdade("status: uma linha → comprimento", textoComprimentoSelecao(e, new Set([l.id])) === "Comprimento 50 mm");
+  verdade("status: casas das cotas (pt-BR, até 3)", textoComprimentoSelecao(e, new Set([l2.id])) === "Comprimento 12,346 mm");
+  verdade("status: nada selecionado → null", textoComprimentoSelecao(e, new Set()) === null);
+  verdade("status: duas linhas → null", textoComprimentoSelecao(e, new Set([l.id, l2.id])) === null);
+  verdade("status: círculo → null", textoComprimentoSelecao(e, new Set([c.id])) === null);
+  verdade("status: ponto → null", textoComprimentoSelecao(e, new Set([l.p1])) === null);
+  l.p2 && (e.pontos.find((p) => p.id === l.p2)!.x = 60);
+  verdade("status: acompanha a alteração da linha", textoComprimentoSelecao(e, new Set([l.id])) === "Comprimento 72,111 mm");
 }
 
 if (falhas) {

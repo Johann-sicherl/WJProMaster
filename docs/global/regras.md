@@ -6,7 +6,7 @@
 > no mesmo PR. Detalhes campo a campo dos comandos do CAD ficam em `docs/funcional/`; a visão e o
 > roteiro de cada face, em `docs/global/<face>.md`.
 >
-> Última consolidação: 27/11/2026 (conferência de contexto/limite e tabela provisória de modelos); antes, 21/11/2026 (Biblioteca de componentes de fixação na Montagem); antes, 16/11/2026 (WJSlicer3D: biblioteca de custos, orçamento pela conta da MATRIZ_V01 e proposta comercial no WJWrite com PDF/DOCX; antes, pintura de até 4 cores, trocas/purga/torre e projeto no cofre); antes, 15/11/2026 (pedido C4: calculadora em todo campo numérico, cotas do recurso no duplo clique da árvore/corpo e depois do Mover corpo, linha sobre a aresta no esboço sobre a face; WJSlicer3D: só P1S e Kobra 3, fatiamento real próprio; caixa de seleção ativa e seleção rápida de arestas do Filete/Chanfro; nome persistente de faces e arestas; esboço acompanha a peça na reconstrução; Zerar cofre, Importar pasta/arquivos, login do Google com uma renovação só, o cofre manda nas cópias); antes, 12/11/2026 (mudanças feitas à mão no Drive/pendrive aplicadas sozinhas no cofre, só com aviso; arquivo sem pasta vai para "Recuperados"; mudanças feitas fora do app no Drive e no pendrive; antes, 10/11/2026: cofre no WJCAD, GO-IN com comentário, abrir com GO-OUT ou consulta).
+> Última consolidação: 03/12/2026 (perguntas das filhas passam pela central; toda central é Opus); antes, 27/11/2026 (conferência de contexto/limite e tabela provisória de modelos); antes, 21/11/2026 (Biblioteca de componentes de fixação na Montagem); antes, 16/11/2026 (WJSlicer3D: biblioteca de custos, orçamento pela conta da MATRIZ_V01 e proposta comercial no WJWrite com PDF/DOCX; antes, pintura de até 4 cores, trocas/purga/torre e projeto no cofre); antes, 15/11/2026 (pedido C4: calculadora em todo campo numérico, cotas do recurso no duplo clique da árvore/corpo e depois do Mover corpo, linha sobre a aresta no esboço sobre a face; WJSlicer3D: só P1S e Kobra 3, fatiamento real próprio; caixa de seleção ativa e seleção rápida de arestas do Filete/Chanfro; nome persistente de faces e arestas; esboço acompanha a peça na reconstrução; Zerar cofre, Importar pasta/arquivos, login do Google com uma renovação só, o cofre manda nas cópias); antes, 12/11/2026 (mudanças feitas à mão no Drive/pendrive aplicadas sozinhas no cofre, só com aviso; arquivo sem pasta vai para "Recuperados"; mudanças feitas fora do app no Drive e no pendrive; antes, 10/11/2026: cofre no WJCAD, GO-IN com comentário, abrir com GO-OUT ou consulta).
 
 - **TETO DE 200 MIL TOKENS POR CONVERSA (02/12/2026, regra 12 do `CLAUDE.md`):** nunca passar; a ~180 mil = push + resumo + conversa nova + arquivar a anterior, sem pedir; conferir `used_tokens` antes de cada tarefa. Sem poder criar conversa (linhagem 8/8, permissão): avisar o Johann na hora com o texto pronto.
 
@@ -103,6 +103,11 @@
       A **~180 mil tokens** a conversa faz push + resumo de passagem e abre-se conversa nova **no mesmo ramo, sem o
       Johann pedir** (a central de si mesma também). **Nunca dar tarefa nova a conversa acima de 180 mil.**
       (O "~200 mil" citado acima passa a ser só o teto absoluto; o gatilho de troca é 180 mil.)
+    - **`used_tokens` pode vir 0 (03/12/2026):** o `context_usage.used_tokens` do `get_session` pode vir 0 mesmo
+      com a conversa grande (a filha do padrão de esboço passou de 240 mil marcando 0). Sempre que o `get_session`
+      der 0, a central mede pelo `list_events` (kinds `["assistant"]`), somando `cache_read_input_tokens` +
+      `cache_creation_input_tokens` + `input_tokens` da última mensagem. Toda filha também confere o próprio
+      tamanho e faz a passagem sozinha a ~180 mil.
     - **Tarefa agendada horária de conferência** (a central agenda e mantém): lê contexto e `rate_limit_info` de cada
       conversa e age pelas regras acima.
     - `allowed_warning` em qualquer conversa = a central **avisa o Johann** e manda todas fazerem push e parar.
@@ -134,6 +139,12 @@
   - **Pedido já liberado:** todo prompt da central diz que mensagens da central valem como do Johann (senão a
     conversa trava pedindo o "pode enviar" dele). Para segurar uma conversa e deixar a central liberar, o Johann
     escreve nela "espere; a central vai te liberar".
+  - **Perguntas das filhas passam pela central (Johann, 03/12/2026):** o Johann não vê os pop-ups
+    (AskUserQuestion) das conversas filhas. Toda pergunta ao Johann vai para a central por `send_message`, com
+    2–4 opções prontas (a recomendada primeiro); a filha faz push e termina o turno. A central mostra a pergunta
+    a ele em pop-up e devolve a resposta à filha. **Filha não usa AskUserQuestion.** A central também confere o
+    `status_bucket` "blocked" das filhas a cada conferência.
+  - **Toda central é Opus, sempre (Johann, 03/12/2026).**
   - **Dados antes de começar:** tarefa que dependa de medida, arquivo ou número do Johann só abre depois de a
     central cobrar esses dados (ou com registro explícito de que segue sem eles).
   - **A central pode fazer o merge** de um PR de conversa parada por limite, com CI verde e `expectedHeadSha`,
@@ -342,6 +353,12 @@
   numérico** — painéis de comando, ⚙ Configurações, caixas de valor do WJCAD e os campos das outras faces
   (componente comum); o campo continua aceitando "=expressão". Passo "− campo +" de contagem pequena fica sem
   o botão (não cabe; já tem − e +).
+- **Padrão de esboço preso à semente** (03/12/2026, relato do Johann: "as instâncias saem indefinidas"): no Padrão
+  linear e no circular de esboço, cada cópia fica ligada à semente pelas relações **Padrão linear (⊞) / Padrão
+  circular (⟳)** (e Igual nos círculos): mudar a semente (arrastar, cota, raio) leva todas as cópias, que não deixam
+  grau de liberdade; a cota do passo comanda todas as instâncias; centro do circular num ponto do esboço faz o padrão
+  acompanhar o centro. Escolha da sessão (regra 1): relações no solver, não regeneração do padrão; padrões antigos
+  ficam soltos (refazer para ganhar o vínculo). `docs/funcional/sketch.md`.
 - **Cotas do recurso no modelo** (15/11/2026, pedido C4): duplo clique/duplo toque na face, no **recurso na
   árvore** (como no CAD de referência; esboço continua abrindo para editar) ou no **corpo** mostra as cotas
   (esboços + D1/D2, ângulos…) editáveis no lugar, também depois de Mover corpo/Escala; valor conforme o campo do
@@ -355,6 +372,7 @@
   de soltar; **nunca** relação redundante ou que superdefina (o solver confere). **Ligadas por padrão**,
   chave em ⚙ Configurações → Esboço; **segurar Ctrl** suprime no momento. Ctrl+Z tira a linha com as relações
   dela. Filete/chanfro de esboço aceitam canto unido por Coincidente (inclusive preso à origem).
+- **Comprimento da linha na barra de status** (03/12/2026, pedido do Johann): com **exatamente uma linha** selecionada no esboço, a barra de status embaixo mostra "Comprimento X mm" (mesma formatação das cotas, até 3 casas, pt-BR) e acompanha o arrasto/alteração; qualquer outra seleção (nada, várias, arco, círculo, ponto) volta ao texto normal. Só linha por ora; arco/círculo dependem de pedido dele. `textoComprimentoSelecao` em `src/esboco/cotas.ts`.
 - **Esboço sobre a peça** (10/11/2026): **cota até aresta/vértice da peça não cria linha no esboço** (referência
   oculta, nunca entra no perfil; esboços antigos ocultam sozinhos a linha usada só por cota); **relação com a peça
   também não cria linha** (03/12/2026, decisão do Johann: "não quero que crie linhas, apenas relações"): encaixe
