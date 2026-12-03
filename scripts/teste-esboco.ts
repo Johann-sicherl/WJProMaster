@@ -7,8 +7,8 @@ import { novaFeature, novoEsboco, type FeatureEsboco, type FeatureExtrusao, type
 import { regenerar } from "../src/kernel/regenerar";
 import { SolverEsboco } from "../src/esboco/solver";
 import * as op from "../src/esboco/operacoes";
-import { aninhamento, areaAssinada, encontrarLacos, idsNaSelecao, ORIGEM, EIXO_H, EIXO_V } from "../src/esboco/geometria";
-import { atualizarExternas, criarExterna, idsOcultos, ocultarRefsDeCota, podarExternas, projetar } from "../src/esboco/externas";
+import { aninhamento, areaAssinada, encontrarLacos, idsNaSelecao, pontosDaGeo, ORIGEM, EIXO_H, EIXO_V } from "../src/esboco/geometria";
+import { atualizarExternas, criarExterna, idsOcultos, ocultarRefsAuxiliares, ocultarRefsDeCota, podarExternas, projetar } from "../src/esboco/externas";
 import { referencial } from "../src/esboco/referencial";
 import { cortarMalha, entidadesDe, silhuetaMalha } from "../src/esboco/malhaPlano";
 import { ajustarTextoCota, desenharCota, geometriaAngulo, medirCota, PASSO_COTA_PX, textoComprimentoSelecao, textoPadrao } from "../src/esboco/cotas";
@@ -549,7 +549,7 @@ const extrusao = (esb: FeatureEsboco, prof: number, cortar = false): FeatureExtr
   podarExternas(e, new Set());
   verdade("sem a cota, a referência oculta é removida", !e.geos.some((g) => g.id === ext.id));
 
-  // esboço antigo: linha visível criada só pela cota vira oculta; a usada por relação fica visível
+  // esboço antigo: linha visível criada só pela cota vira oculta; desde 03/12/2026 a usada só por relação também
   const velho = novoEsboco(4, { tipo: "face", origem: [0, 0, 10], normal: [0, 0, 1], eixoX: [1, 0, 0] } as never);
   const lv = op.retangulo(velho, op.ponto(velho, { x: -10, y: -5 }), op.ponto(velho, { x: 0, y: 3 }));
   const soCota = criarExterna(velho, projetar(ref, r)!, ref);
@@ -557,8 +557,49 @@ const extrusao = (esb: FeatureEsboco, prof: number, cortar = false): FeatureExtr
   const refV = { tipo: "vertice" as const, p: [20, 10, 10] as [number, number, number] };
   const comRel = criarExterna(velho, projetar(refV, r)!, refV);
   op.restringir(velho, { tipo: "coincidente", a: (lv[1] as { p2: string }).p2, b: (comRel as { p: string }).p });
-  verdade("esboço antigo: 1 linha só de cota ocultada", ocultarRefsDeCota(velho) === 1 && !!soCota.oculta && !comRel.oculta);
+  verdade("esboço antigo: referências só de cota/relação ocultadas (2)", ocultarRefsDeCota(velho) === 2 && !!soCota.oculta && !!comRel.oculta);
   verdade("esboço antigo: resolve e o perfil continua sem a referência", solver.resolver(velho).conflitantes.length === 0 && encontrarLacos(velho).length === 1);
+}
+
+// 11c. Relação com a peça não cria linha no esboço (03/12/2026, relato do Johann: linhas e pontos roxos
+// "do nada" num esboço de retângulos sobre a face). Esboços antigos se corrigem ao abrir, sem perder nada.
+{
+  const e = plano("XY", 10);
+  const r = referencial(e.suporte);
+  const aresta = { tipo: "aresta" as const, ass: { geom: "linha" as const, a: [-40, -25, 10] as [number, number, number], b: [40, -25, 10] as [number, number, number], meio: [0, -25, 10] as [number, number, number], comprimento: 80 } };
+  // como o encaixe antigo deixava: referência VISÍVEL + Colinear de um lado do retângulo
+  const ls = op.retangulo(e, op.ponto(e, { x: -10, y: -24 }), op.ponto(e, { x: 10, y: -5 }));
+  const lado = ls.find((g) => g.tipo === "linha" && Math.abs(e.pontos.find((q) => q.id === (g as { p1: string }).p1)!.y + 24) < 1e-9)!;
+  const ext = criarExterna(e, projetar(aresta, r)!, aresta);
+  op.restringir(e, { tipo: "colinear", a: lado.id, b: ext.id });
+  // vértice da peça que virou o canto de outro retângulo (encaixe antigo no vértice)
+  const v = criarExterna(e, { tipo: "ponto", p: { x: 30, y: 20 } }, { tipo: "vertice", p: [30, 20, 10] });
+  const vp = (v as { p: string }).p;
+  const ls2 = op.retangulo(e, vp, op.ponto(e, { x: 20, y: 12 }));
+  // referência convertida de propósito (Converter entidades) com relação: continua visível
+  const arestaC = { tipo: "aresta" as const, ass: { ...aresta.ass, a: [-40, 25, 10] as [number, number, number], b: [40, 25, 10] as [number, number, number], meio: [0, 25, 10] as [number, number, number] } };
+  const conv = criarExterna(e, projetar(arestaC, r)!, arestaC);
+  delete conv.construcao;
+  const lc = op.linha(e, op.ponto(e, { x: -5, y: 22 }), op.ponto(e, { x: 5, y: 22 }));
+  op.restringir(e, { tipo: "paralela", a: lc.id, b: conv.id });
+  // referência sem uso (recém-escolhida para uma relação): não some antes da relação
+  const solta = criarExterna(e, { tipo: "ponto", p: { x: -30, y: 0 } }, { tipo: "vertice", p: [-30, 0, 10] });
+  const nRel = e.restricoes.filter((x) => x.tipo !== "fixo").length;
+  const n = ocultarRefsAuxiliares(e, true);
+  verdade("abrir: referência da relação e vértice do canto ficam ocultos (2)", n === 2 && !!ext.oculta && !!v.oculta, `n = ${n}`);
+  verdade("convertida e referência sem uso continuam visíveis", !conv.oculta && !solta.oculta);
+  const ocultos = idsOcultos(e);
+  const canto = ls2.flatMap(pontosDaGeo);
+  verdade("canto do retângulo ganhou ponto próprio, visível", !canto.includes(vp) && canto.every((id) => !ocultos.has(id)));
+  verdade("nenhuma relação perdida (+1 Coincidente do canto)", e.restricoes.filter((x) => x.tipo !== "fixo").length === nRel + 1);
+  const res = solver.resolver(e);
+  verdade("resolve sem conflito", res.ok && !res.conflitantes.length, res.conflitantes.join(","));
+  confere("lado continua colinear com a aresta (y = −25)", e.pontos.find((q) => q.id === (lado as { p1: string }).p1)!.y, -25);
+  const c0 = e.pontos.find((q) => q.id === canto.find((id) => { const q = e.pontos.find((w) => w.id === id)!; return Math.hypot(q.x - 30, q.y - 20) < 1e-6; }))!;
+  verdade("canto continua preso ao vértice da peça (30; 20)", !!c0);
+  const lacos = encontrarLacos({ ...e, geos: e.geos.filter((g) => g.id !== conv.id && g.id !== lc.id) });
+  verdade("perfis: os 2 retângulos, sem referência oculta", lacos.length === 2 && lacos.every((l) => l.tipo === "trechos" && l.trechos.length === 4));
+  verdade("de novo: nada mais a ocultar", ocultarRefsAuxiliares(e, true) === 0);
 }
 
 // 12. Distanciador automático das cotas (mmPx = 0,1 → passo de 2,6 mm)
