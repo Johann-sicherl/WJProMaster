@@ -57,6 +57,7 @@ import { EditorEsboco, type Ferramenta, type Hospedeiro } from "./esboco/editor"
 import { renderizarPainelEsboco } from "./esboco/painel";
 import { eixoXParaNormal, escalar, paraMundo, planosResolvidos, referencial } from "./esboco/referencial";
 import { desenharCota, textoComprimentoSelecao, textoCota } from "./esboco/cotas";
+import { textoDistanciaSelecao } from "./distanciaFaces";
 import { CotasNoModelo, type RotuloModelo } from "./ui/cotasModelo";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -496,6 +497,9 @@ function atualizarStatus() {
     if (f) estado = `Selecionado: ${f.nome}`;
   }
   if (selPeca.length) estado = `${selPeca.length} entidade${selPeca.length > 1 ? "s" : ""} selecionada${selPeca.length > 1 ? "s" : ""}`;
+  // duas faces planas paralelas: pré-selecionadas (Ctrl/Shift) ou tocadas no Medir (a única soma por toque)
+  const distFaces = textoDistanciaSelecao(avaliacao?.tipo === "medir" ? avaliacao.refs : selPeca);
+  if (distFaces) estado = distFaces;
   if (nErros) estado += ` · ${nErros} recurso${nErros > 1 ? "s" : ""} com erro`;
   const nAvisos = [...avisosPorFeature.keys()].filter((id) => !errosPorFeature.has(id)).length;
   if (nAvisos) estado += ` · ${nAvisos} aviso${nAvisos > 1 ? "s" : ""}`;
@@ -2096,6 +2100,7 @@ function instalarToqueCurto() {
         }
       }
       atualizarDestaques();
+      atualizarStatus();
       void atualizarMedida();
       return;
     }
@@ -4005,6 +4010,7 @@ function fecharAvaliacao() {
   if (avaliacao.tipo === "secao") viewport.definirSecao(null);
   if (avaliacao.tipo === "analise") viewport.definirAnalise(null);
   avaliacao = null;
+  atualizarStatus();
   fecharJanela();
   if (!comando && !editor) mostrarPainel("arvore");
   atualizarDestaques();
@@ -4020,6 +4026,7 @@ function fecharAvaliacaoMantendo() {
 
 async function atualizarMedida() {
   if (avaliacao?.tipo !== "medir") return;
+  atualizarStatus();
   const refs = avaliacao.refs;
   if (!refs.length) return abrirJanela("Medir", "<p class='dica'>Toque faces, arestas ou vértices (até dois).</p>");
   try {
