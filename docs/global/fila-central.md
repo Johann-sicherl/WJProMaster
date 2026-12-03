@@ -2,7 +2,9 @@
 
 
 CABEÇALHO (pôr antes de cada prompt):
-(Pedido enviado pela central do WJProMaster em nome do Johann, que não acompanha esta conversa ao vivo. Siga o CLAUDE.md até o fim: check/teste/build, PR, CI verde e MERGE. Dúvida de requisito: escolha a opção mais segura e simples, registre no PR e siga; só pare se for impossível continuar. Contexto: passou de ~180 mil tokens = push, resumo de passagem de até ~40 linhas à central e parar. Última mensagem: "PRONTO: PR #N mesclado, versão publicada" ou "BLOQUEADO: motivo".)
+(Pedido enviado pela central do WJProMaster em nome do Johann, que não acompanha esta conversa ao vivo. Siga o CLAUDE.md até o fim: check/teste/build, PR, CI verde e MERGE. Dúvida de requisito: escolha a opção mais segura e simples, registre no PR e siga; só pare se for impossível continuar. Contexto: passou de ~180 mil tokens = push, resumo de passagem de até ~40 linhas à central e parar. Dúvida para o Johann: mande à central por send_message com as opções prontas, faça push e termine o turno; não use AskUserQuestion (ele não vê os pop-ups das filhas). Última mensagem: "PRONTO: PR #N mesclado, versão publicada" ou "BLOQUEADO: motivo".)
+
+**Estado (03/12/2026, Johann):** (1) perguntas das filhas passam pela central (opções prontas, push, fim do turno; a central mostra o pop-up e devolve a resposta; confere "blocked" a cada conferência); (2) toda central é Opus, sempre. Detalhes em `regras.md` §1.
 
 1. WJPDM — PRONTO PR #127 (15/11)
 2. WJCAD referências — PRONTO PR #128
