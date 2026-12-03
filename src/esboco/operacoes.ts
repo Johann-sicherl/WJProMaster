@@ -1144,7 +1144,9 @@ export function estender(esb: FeatureEsboco, geoId: string, toque: P2): boolean 
 // ---------- mover, copiar, girar, padrões de esboço ----------
 
 /** Copia (ou move) geometrias aplicando uma transformação nos pontos. Devolve ids novos. */
-export function transformar(esb: FeatureEsboco, geoIds: string[], f: (p: P2) => P2, copiar: boolean): string[] {
+export function transformar(
+  esb: FeatureEsboco, geoIds: string[], f: (p: P2) => P2, copiar: boolean, mapaOut?: Map<string, string>,
+): string[] {
   const geos = esb.geos.filter((g) => geoIds.includes(g.id));
   const pts = mapaPontos(esb);
   const idsPontos = [...new Set(geos.flatMap(pontosDaGeo))].filter((p) => p !== ORIGEM);
@@ -1167,6 +1169,7 @@ export function transformar(esb: FeatureEsboco, geoIds: string[], f: (p: P2) => 
     return geoIds;
   }
   const mapa = new Map(idsPontos.map((id) => [id, ponto(esb, f(pts.get(id)!))]));
+  for (const [a, b] of mapa) mapaOut?.set(a, b);
   const m = (id: string) => mapa.get(id) ?? id;
   const novas: string[] = [];
   for (const g of geos) {
@@ -1177,6 +1180,7 @@ export function transformar(esb: FeatureEsboco, geoIds: string[], f: (p: P2) => 
     else if (g.tipo === "ponto") n = pontoSolto(esb, m(g.p), g.construcao);
     else n = copiarCurva(esb, g, m, false, (v) => sub(f(v), f({ x: 0, y: 0 })));
     novas.push(n.id);
+    mapaOut?.set(g.id, n.id);
   }
   return novas;
 }
@@ -1208,33 +1212,69 @@ function pontoReferencia(esb: FeatureEsboco, geoIds: string[]): string | null {
   return g ? pontosDaGeo(g)[0] ?? null : null;
 }
 
-/** Cota entre a semente e uma instância, horizontal/vertical quando a direção é de eixo. */
-function cotarPasso(esb: FeatureEsboco, a: string | null, b: string | null, valor: number, angGraus: number) {
-  if (!a || !b || a === b) return;
+/** Cota entre a semente e uma instância, horizontal/vertical quando a direção é de eixo. Devolve o id. */
+function cotarPasso(esb: FeatureEsboco, a: string | null, b: string | null, valor: number, angGraus: number): string | undefined {
+  if (!a || !b || a === b) return undefined;
   const ang = ((angGraus % 180) + 180) % 180;
-  if (Math.abs(ang) < 1e-9) restringir(esb, { tipo: "distanciaH", a, b, valor: Math.abs(valor) });
-  else if (Math.abs(ang - 90) < 1e-9) restringir(esb, { tipo: "distanciaV", a, b, valor: Math.abs(valor) });
-  else restringir(esb, { tipo: "distancia", a, b, valor: Math.abs(valor) });
+  if (Math.abs(ang) < 1e-9) return restringir(esb, { tipo: "distanciaH", a, b, valor: Math.abs(valor) });
+  if (Math.abs(ang - 90) < 1e-9) return restringir(esb, { tipo: "distanciaV", a, b, valor: Math.abs(valor) });
+  return restringir(esb, { tipo: "distancia", a, b, valor: Math.abs(valor) });
 }
 
-/** Padrão linear de esboço em uma ou duas direções. */
+/**
+ * Liga cada instância à semente (relações "padrão", uma por ponto copiado; círculos com "igual" para o
+ * raio): mudar a semente leva todas as cópias junto, e as cópias ficam sem grau de liberdade.
+ */
+function vincularInstancia(
+  esb: FeatureEsboco, geoIds: string[], mapa: Map<string, string>,
+  rel: (a: string, b: string) => SemId<RestricaoEsboco>,
+): string[] {
+  const ids: string[] = [];
+  for (const [a, b] of mapa) {
+    if (a === b || !esb.pontos.some((p) => p.id === b)) continue;
+    ids.push(restringir(esb, rel(a, b)));
+  }
+  for (const g of esb.geos) {
+    if (!geoIds.includes(g.id) || g.tipo !== "circulo") continue;
+    const n = mapa.get(g.id);
+    if (n) restringir(esb, { tipo: "igual", a: g.id, b: n });
+  }
+  return ids;
+}
+
+/** Padrão linear de esboço em uma ou duas direções, com as cópias presas à semente. */
 export function padraoLinearEsboco(esb: FeatureEsboco, geoIds: string[], o: OpcoesPadraoLinear): string[] {
   const dir = (g: number) => ({ x: Math.cos((g * Math.PI) / 180), y: Math.sin((g * Math.PI) / 180) });
-  const u = dir(o.ang1), v = dir(o.ang2 ?? 90);
+  const ang2 = o.ang2 ?? 90;
+  const u = dir(o.ang1), v = dir(ang2);
   const n1 = Math.max(1, Math.round(o.n1)), n2 = Math.max(1, Math.round(o.n2 ?? 1));
   const pula = new Set((o.pular ?? []).map(([i, j]) => `${i}|${j}`));
   const ref = pontoReferencia(esb, geoIds);
+  const grupo = novoId();
   const out: string[] = [];
+  const rels: string[] = [];
+  let cota1: string | undefined, cota2: string | undefined;
   for (let j = 1; j <= n2; j++) {
     for (let i = 1; i <= n1; i++) {
       if ((i === 1 && j === 1) || pula.has(`${i}|${j}`)) continue;
       const desl = soma(mult(u, o.esp1 * (i - 1)), mult(v, (o.esp2 ?? 0) * (j - 1)));
-      const novas = transformar(esb, geoIds, transladar(desl), true);
+      const mapa = new Map<string, string>();
+      const novas = transformar(esb, geoIds, transladar(desl), true, mapa);
       out.push(...novas);
-      const refNova = pontoReferencia(esb, novas.slice(0, 1));
-      if (o.cotar1 && i === 2 && j === 1) cotarPasso(esb, ref, refNova, o.esp1, o.ang1);
-      if (o.cotar2 && i === 1 && j === 2) cotarPasso(esb, ref, refNova, o.esp2 ?? 0, o.ang2 ?? 90);
+      rels.push(...vincularInstancia(esb, geoIds, mapa, (a, b) => ({
+        tipo: "padraoLinear", a, b, inst: `${grupo}:${i}:${j}`, i, esp1: o.esp1, ang1: o.ang1,
+        ...(n2 > 1 && { j, esp2: o.esp2 ?? 0, ang2 }),
+      })));
+      const refNova = ref ? mapa.get(ref) ?? null : null;
+      if (o.cotar1 && i === 2 && j === 1) cota1 = cotarPasso(esb, ref, refNova, o.esp1, o.ang1);
+      if (o.cotar2 && i === 1 && j === 2) cota2 = cotarPasso(esb, ref, refNova, o.esp2 ?? 0, ang2);
     }
+  }
+  // a cota do passo comanda o passo de todas as instâncias (o solver não a usa à parte)
+  for (const r of esb.restricoes) {
+    if (r.tipo !== "padraoLinear" || !rels.includes(r.id)) continue;
+    if (cota1) r.cota1 = cota1;
+    if (cota2 && r.j !== undefined) r.cota2 = cota2;
   }
   return out;
 }
@@ -1253,15 +1293,22 @@ export interface OpcoesPadraoCircular {
   cotarRaio?: boolean;
 }
 
-/** Padrão circular de esboço em torno do centro. */
+/** Padrão circular de esboço em torno do centro, com as cópias presas à semente (e ao ponto do centro). */
 export function padraoCircularEsboco(esb: FeatureEsboco, geoIds: string[], o: OpcoesPadraoCircular): string[] {
   const k = Math.max(1, Math.round(o.n));
   const passo = o.igual === false ? o.angulo : Math.abs(o.angulo) >= 360 ? o.angulo / k : o.angulo / Math.max(1, k - 1);
   const pula = new Set(o.pular ?? []);
+  const centroId = o.centroId && (o.centroId === ORIGEM || esb.pontos.some((p) => p.id === o.centroId)) ? o.centroId : undefined;
+  const grupo = novoId();
   const out: string[] = [];
   for (let i = 2; i <= k; i++) {
     if (pula.has(i)) continue;
-    out.push(...transformar(esb, geoIds, girar(o.centro, passo * (i - 1)), true));
+    const ang = passo * (i - 1);
+    const mapa = new Map<string, string>();
+    out.push(...transformar(esb, geoIds, girar(o.centro, ang), true, mapa));
+    vincularInstancia(esb, geoIds, mapa, (a, b) => ({
+      tipo: "padraoCircular", a, b, inst: `${grupo}:${i}`, cx: o.centro.x, cy: o.centro.y, ang, ...(centroId && { p: centroId }),
+    }));
   }
   if (o.cotarRaio && o.centroId) {
     const ref = pontoReferencia(esb, geoIds);

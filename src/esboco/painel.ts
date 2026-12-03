@@ -10,6 +10,7 @@ const NOME_RELACAO: Record<string, string> = {
   coincidente: "Coincidente", horizontal: "Horizontal", vertical: "Vertical", paralelo: "Paralelo",
   perpendicular: "Perpendicular", colinear: "Colinear", tangente: "Tangente", igual: "Igual",
   concentrico: "Concêntrico", pontoMedio: "Ponto médio", simetrico: "Simétrico", fixo: "Fixo",
+  padraoLinear: "Padrão linear", padraoCircular: "Padrão circular",
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, texto?: string): HTMLElementTagNameMap[K] {
