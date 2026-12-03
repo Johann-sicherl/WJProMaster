@@ -169,6 +169,21 @@ export type RestricaoEsboco =
   | { id: string; tipo: "pontoMedio"; p: string; g: string }
   | { id: string; tipo: "simetrico"; a: string; b: string; g: string }
   | { id: string; tipo: "fixo"; a: string; x: number; y: number; r?: number }
+  /**
+   * Padrão linear de esboço: o ponto `b` (cópia) = ponto `a` (semente) + (i−1)·esp1 na direção ang1
+   * + (j−1)·esp2 na direção ang2 (graus). Com `cota1`/`cota2` (id da cota do passo), o passo vem da cota.
+   * `inst` agrupa os pontos da mesma instância (um símbolo só na tela).
+   */
+  | {
+    id: string; tipo: "padraoLinear"; a: string; b: string; inst: string;
+    i: number; esp1: number; ang1: number; cota1?: string;
+    j?: number; esp2?: number; ang2?: number; cota2?: string;
+  }
+  /**
+   * Padrão circular de esboço: o ponto `b` (cópia) = ponto `a` (semente) girado `ang` graus em torno do
+   * centro — o ponto `p` do esboço, se houver (move junto), senão (cx, cy).
+   */
+  | { id: string; tipo: "padraoCircular"; a: string; b: string; inst: string; p?: string; cx: number; cy: number; ang: number }
   | CotaEsboco;
 
 export type CotaEsboco = {

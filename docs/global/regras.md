@@ -342,6 +342,12 @@
   numérico** — painéis de comando, ⚙ Configurações, caixas de valor do WJCAD e os campos das outras faces
   (componente comum); o campo continua aceitando "=expressão". Passo "− campo +" de contagem pequena fica sem
   o botão (não cabe; já tem − e +).
+- **Padrão de esboço preso à semente** (03/12/2026, relato do Johann: "as instâncias saem indefinidas"): no Padrão
+  linear e no circular de esboço, cada cópia fica ligada à semente pelas relações **Padrão linear (⊞) / Padrão
+  circular (⟳)** (e Igual nos círculos): mudar a semente (arrastar, cota, raio) leva todas as cópias, que não deixam
+  grau de liberdade; a cota do passo comanda todas as instâncias; centro do circular num ponto do esboço faz o padrão
+  acompanhar o centro. Escolha da sessão (regra 1): relações no solver, não regeneração do padrão; padrões antigos
+  ficam soltos (refazer para ganhar o vínculo). `docs/funcional/sketch.md`.
 - **Cotas do recurso no modelo** (15/11/2026, pedido C4): duplo clique/duplo toque na face, no **recurso na
   árvore** (como no CAD de referência; esboço continua abrindo para editar) ou no **corpo** mostra as cotas
   (esboços + D1/D2, ângulos…) editáveis no lugar, também depois de Mover corpo/Escala; valor conforme o campo do

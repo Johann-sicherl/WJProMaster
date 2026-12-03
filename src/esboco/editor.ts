@@ -175,6 +175,7 @@ type Arraste =
 export const SIMBOLO_RELACAO: Record<string, string> = {
   horizontal: "H", vertical: "V", paralelo: "∥", perpendicular: "⊥", colinear: "⫽", tangente: "T",
   igual: "=", concentrico: "◎", pontoMedio: "½", simetrico: "⇹", fixo: "⚲", coincidente: "◉",
+  padraoLinear: "⊞", padraoCircular: "⟳",
 };
 
 const LUPA = 132;
@@ -2883,7 +2884,13 @@ export class EditorEsboco {
       for (const r of this.esb.restricoes) {
         if (ehCota(r)) continue;
         if (r.tipo === "fixo" && externos.has(r.a)) continue; // referência do modelo: já é fixa por natureza
+        // padrão: um símbolo por instância, na cópia
+        if (r.tipo === "padraoLinear" || r.tipo === "padraoCircular") {
+          if (vistos.has(r.inst)) continue;
+          vistos.add(r.inst);
+        }
         const refs = r.tipo === "pontoMedio" ? [r.p] : r.tipo === "simetrico" ? [r.a, r.b]
+          : r.tipo === "padraoLinear" || r.tipo === "padraoCircular" ? [r.b]
           : r.tipo === "coincidente" ? [r.a] : r.tipo === "fixo" ? [r.a]
           : (r.tipo === "horizontal" || r.tipo === "vertical") && r.b ? [r.a] : op.referencias(r);
         for (const id of refs) {
