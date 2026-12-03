@@ -212,7 +212,51 @@ export interface FeatureEsboco extends FeatureBase {
   pontos: PontoEsboco[];
   geos: GeoEsboco[];
   restricoes: RestricaoEsboco[];
+  /**
+   * Padrões de esboço editáveis (03/12/2026): o grupo guarda a semente e as opções do painel; as cópias
+   * de cada instância são achadas pelas relações `padraoLinear`/`padraoCircular` (`inst` = "<id>:<chave>").
+   */
+  padroes?: GrupoPadraoEsboco[];
 }
+
+/** Opções do padrão linear de esboço (ângulos em graus, já com a inversão; direção 2 só com n2 > 1). */
+export interface OpcoesPadraoLinear {
+  n1: number;
+  esp1: number;
+  ang1: number;
+  n2?: number;
+  esp2?: number;
+  ang2?: number;
+  /** Instâncias a pular, como (i, j) a partir de (1, 1) = a semente. */
+  pular?: [number, number][];
+  cotar1?: boolean;
+  cotar2?: boolean;
+  /** Só para reabrir o painel: referência de direção e "Inverter direção" de cada direção. */
+  ref1?: string | null;
+  ref2?: string | null;
+  inv1?: boolean;
+  inv2?: boolean;
+}
+
+/** Opções do padrão circular de esboço (ângulos em graus, já com o sinal da inversão). */
+export interface OpcoesPadraoCircular {
+  centro: { x: number; y: number };
+  n: number;
+  /** Com espaçamento igual: ângulo total (360 = volta completa); sem: ângulo entre instâncias. */
+  angulo: number;
+  igual?: boolean;
+  /** Instâncias a pular (1 = a semente). */
+  pular?: number[];
+  /** Ponto do esboço no centro (o padrão acompanha o ponto). */
+  centroId?: string | null;
+  cotarRaio?: boolean;
+  /** Só para reabrir o painel: "Inverter direção". */
+  inv?: boolean;
+}
+
+export type GrupoPadraoEsboco =
+  | { id: string; tipo: "linear"; semente: string[]; opc: OpcoesPadraoLinear }
+  | { id: string; tipo: "circular"; semente: string[]; opc: OpcoesPadraoCircular };
 
 // ---------- extrusão / corte ----------
 

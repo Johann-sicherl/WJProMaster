@@ -2,7 +2,11 @@
 // aparar, offset, espelhar e exclusão. Funções puras sobre o modelo (testáveis em Node);
 // depois de cada operação o editor chama o solver.
 
-import type { ComandoTexto, FeatureEsboco, GeoEsboco, OpcoesTexto, RestricaoEsboco } from "../model";
+import type {
+  ComandoTexto, CotaEsboco, FeatureEsboco, GeoEsboco, GrupoPadraoEsboco, OpcoesPadraoCircular, OpcoesPadraoLinear, OpcoesTexto, RestricaoEsboco,
+} from "../model";
+
+export type { OpcoesPadraoCircular, OpcoesPadraoLinear } from "../model";
 import { novoId } from "../model";
 import {
   angulo, angulosArco, areaAssinada, centroTresPontos, cruz2, dist, distPontoSegmento, EIXO_H, EIXO_V,
@@ -155,6 +159,12 @@ export function limpar(esb: FeatureEsboco) {
   esb.pontos = esb.pontos.filter((p) => usados.has(p.id));
   const existe = new Set([...usados, ...esb.geos.map((g) => g.id), ...IDS_IMPLICITOS]);
   esb.restricoes = esb.restricoes.filter((r) => referencias(r).every((x) => existe.has(x)));
+  // grupo de padrão sem nenhuma cópia presa deixa de existir (não há mais o que editar)
+  if (esb.padroes?.length) {
+    const vivos = new Set(esb.restricoes.flatMap((r) => (r.tipo === "padraoLinear" || r.tipo === "padraoCircular" ? [grupoDaInst(r.inst)] : [])));
+    esb.padroes = esb.padroes.filter((g) => vivos.has(g.id));
+    if (!esb.padroes.length) delete esb.padroes;
+  }
 }
 
 // ---------- aparar ----------
@@ -1192,20 +1202,6 @@ export const girar = (c: P2, graus: number) => (p: P2): P2 => {
   return { x: c.x + d.x * co - d.y * s, y: c.y + d.x * s + d.y * co };
 };
 
-/** Opções do padrão linear de esboço (ângulos em graus; direção 2 só com n2 > 1). */
-export interface OpcoesPadraoLinear {
-  n1: number;
-  esp1: number;
-  ang1: number;
-  n2?: number;
-  esp2?: number;
-  ang2?: number;
-  /** Instâncias a pular, como (i, j) a partir de (1, 1) = a semente. */
-  pular?: [number, number][];
-  cotar1?: boolean;
-  cotar2?: boolean;
-}
-
 /** Primeiro ponto (referência para as cotas do padrão) da primeira geometria da lista. */
 function pontoReferencia(esb: FeatureEsboco, geoIds: string[]): string | null {
   const g = esb.geos.find((x) => geoIds.includes(x.id));
@@ -1242,79 +1238,266 @@ function vincularInstancia(
   return ids;
 }
 
-/** Padrão linear de esboço em uma ou duas direções, com as cópias presas à semente. */
-export function padraoLinearEsboco(esb: FeatureEsboco, geoIds: string[], o: OpcoesPadraoLinear): string[] {
-  const dir = (g: number) => ({ x: Math.cos((g * Math.PI) / 180), y: Math.sin((g * Math.PI) / 180) });
-  const ang2 = o.ang2 ?? 90;
-  const u = dir(o.ang1), v = dir(ang2);
-  const n1 = Math.max(1, Math.round(o.n1)), n2 = Math.max(1, Math.round(o.n2 ?? 1));
-  const pula = new Set((o.pular ?? []).map(([i, j]) => `${i}|${j}`));
-  const ref = pontoReferencia(esb, geoIds);
-  const grupo = novoId();
-  const out: string[] = [];
-  const rels: string[] = [];
-  let cota1: string | undefined, cota2: string | undefined;
-  for (let j = 1; j <= n2; j++) {
-    for (let i = 1; i <= n1; i++) {
-      if ((i === 1 && j === 1) || pula.has(`${i}|${j}`)) continue;
-      const desl = soma(mult(u, o.esp1 * (i - 1)), mult(v, (o.esp2 ?? 0) * (j - 1)));
-      const mapa = new Map<string, string>();
-      const novas = transformar(esb, geoIds, transladar(desl), true, mapa);
-      out.push(...novas);
-      rels.push(...vincularInstancia(esb, geoIds, mapa, (a, b) => ({
-        tipo: "padraoLinear", a, b, inst: `${grupo}:${i}:${j}`, i, esp1: o.esp1, ang1: o.ang1,
-        ...(n2 > 1 && { j, esp2: o.esp2 ?? 0, ang2 }),
-      })));
-      const refNova = ref ? mapa.get(ref) ?? null : null;
-      if (o.cotar1 && i === 2 && j === 1) cota1 = cotarPasso(esb, ref, refNova, o.esp1, o.ang1);
-      if (o.cotar2 && i === 1 && j === 2) cota2 = cotarPasso(esb, ref, refNova, o.esp2 ?? 0, ang2);
-    }
-  }
-  // a cota do passo comanda o passo de todas as instâncias (o solver não a usa à parte)
+type RelPadrao = Extract<RestricaoEsboco, { tipo: "padraoLinear" | "padraoCircular" }>;
+const ehRelPadrao = (r: RestricaoEsboco): r is RelPadrao => r.tipo === "padraoLinear" || r.tipo === "padraoCircular";
+/** "<grupo>:<chave>" → grupo. */
+export const grupoDaInst = (inst: string): string => inst.slice(0, inst.indexOf(":"));
+const chaveDaInst = (inst: string): string => inst.slice(inst.indexOf(":") + 1);
+
+/** Instâncias que existem hoje no grupo: chave ("i:j" no linear, "i" no circular) → relações semente→cópia. */
+function instanciasDoGrupo(esb: FeatureEsboco, gid: string): Map<string, RelPadrao[]> {
+  const m = new Map<string, RelPadrao[]>();
   for (const r of esb.restricoes) {
-    if (r.tipo !== "padraoLinear" || !rels.includes(r.id)) continue;
-    if (cota1) r.cota1 = cota1;
-    if (cota2 && r.j !== undefined) r.cota2 = cota2;
+    if (!ehRelPadrao(r) || grupoDaInst(r.inst) !== gid) continue;
+    const k = chaveDaInst(r.inst);
+    const l = m.get(k);
+    if (l) l.push(r);
+    else m.set(k, [r]);
+  }
+  return m;
+}
+
+/** Curvas de uma instância: as que só usam pontos copiados nessa instância. */
+function geosDaInstancia(esb: FeatureEsboco, rels: RelPadrao[]): string[] {
+  const bs = new Set(rels.map((r) => r.b));
+  return esb.geos.filter((g) => {
+    const ps = pontosDaGeo(g);
+    return !g.externa && ps.length > 0 && ps.every((p) => bs.has(p));
+  }).map((g) => g.id);
+}
+
+/** Chaves das instâncias pedidas pelas opções (sem a semente e sem as puladas), na ordem de criação. */
+function chavesDesejadas(g: GrupoPadraoEsboco): string[] {
+  const out: string[] = [];
+  if (g.tipo === "linear") {
+    const o = g.opc;
+    const n1 = Math.max(1, Math.round(o.n1)), n2 = Math.max(1, Math.round(o.n2 ?? 1));
+    const pula = new Set((o.pular ?? []).map(([i, j]) => `${i}:${j}`));
+    for (let j = 1; j <= n2; j++) for (let i = 1; i <= n1; i++) if ((i > 1 || j > 1) && !pula.has(`${i}:${j}`)) out.push(`${i}:${j}`);
+  } else {
+    const pula = new Set(g.opc.pular ?? []);
+    for (let i = 2; i <= Math.max(1, Math.round(g.opc.n)); i++) if (!pula.has(i)) out.push(String(i));
   }
   return out;
 }
 
-/** Opções do padrão circular de esboço (ângulos em graus). */
-export interface OpcoesPadraoCircular {
-  centro: P2;
-  n: number;
-  /** Com espaçamento igual: ângulo total (360 = volta completa); sem: ângulo entre instâncias. */
-  angulo: number;
-  igual?: boolean;
-  /** Instâncias a pular (1 = a semente). */
-  pular?: number[];
-  /** Ponto do esboço no centro (para cotar o raio). */
-  centroId?: string | null;
-  cotarRaio?: boolean;
+/** Passo angular do padrão circular (graus). */
+function passoCircular(o: OpcoesPadraoCircular): number {
+  const k = Math.max(1, Math.round(o.n));
+  return o.igual === false ? o.angulo : Math.abs(o.angulo) >= 360 ? o.angulo / k : o.angulo / Math.max(1, k - 1);
+}
+
+/** Transformação da semente e relação de cada ponto para a instância `chave`. */
+function regraDaInstancia(esb: FeatureEsboco, g: GrupoPadraoEsboco, chave: string): {
+  f: (p: P2) => P2; rel: (a: string, b: string) => NovaRestricao;
+} {
+  const inst = `${g.id}:${chave}`;
+  if (g.tipo === "linear") {
+    const o = g.opc;
+    const [i, j] = chave.split(":").map(Number);
+    const ang2 = o.ang2 ?? 90, dir2 = Math.max(1, Math.round(o.n2 ?? 1)) > 1;
+    const dir = (a: number) => ({ x: Math.cos((a * Math.PI) / 180), y: Math.sin((a * Math.PI) / 180) });
+    const desl = soma(mult(dir(o.ang1), o.esp1 * (i - 1)), mult(dir(ang2), (o.esp2 ?? 0) * (j - 1)));
+    return {
+      f: transladar(desl),
+      rel: (a, b) => ({ tipo: "padraoLinear", a, b, inst, i, esp1: o.esp1, ang1: o.ang1, ...(dir2 && { j, esp2: o.esp2 ?? 0, ang2 }) }),
+    };
+  }
+  const o = g.opc;
+  const centroId = o.centroId && (o.centroId === ORIGEM || esb.pontos.some((p) => p.id === o.centroId)) ? o.centroId : undefined;
+  const c = centroId ? mapaPontos(esb).get(centroId) ?? o.centro : o.centro;
+  const ang = passoCircular(o) * (Number(chave) - 1);
+  return {
+    f: girar(c, ang),
+    rel: (a, b) => ({ tipo: "padraoCircular", a, b, inst, cx: c.x, cy: c.y, ang, ...(centroId && { p: centroId }) }),
+  };
+}
+
+/**
+ * Deixa as instâncias do grupo como as opções pedem: apaga as que sobram (com as relações e cotas delas),
+ * atualiza e reposiciona as que ficam (relações extras nas cópias continuam) e cria as que faltam, presas
+ * à semente. Devolve as curvas criadas.
+ */
+function aplicarGrupo(esb: FeatureEsboco, g: GrupoPadraoEsboco): string[] {
+  const semente = g.semente.filter((id) => esb.geos.some((x) => x.id === id));
+  g.semente = semente;
+  const atuais = instanciasDoGrupo(esb, g.id);
+  const desejadas = chavesDesejadas(g);
+  const fora: string[] = [];
+  for (const [k, rels] of atuais) if (!desejadas.includes(k)) fora.push(...geosDaInstancia(esb, rels), ...rels.map((r) => r.id));
+  if (fora.length) excluir(esb, fora);
+  const novas: string[] = [];
+  for (const k of desejadas) {
+    const regra = regraDaInstancia(esb, g, k);
+    const rels = atuais.get(k)?.filter((r) => esb.restricoes.includes(r));
+    if (rels?.length) {
+      const pts = mapaPontos(esb);
+      for (const r of rels) {
+        const pa = pts.get(r.a), pb = esb.pontos.find((p) => p.id === r.b);
+        if (pa && pb) Object.assign(pb, regra.f(pa));
+        const novo = { id: r.id, ...regra.rel(r.a, r.b) } as RestricaoEsboco;
+        // a cota do passo continua ligada (cotasDoPasso decide se fica)
+        if (r.tipo === "padraoLinear" && novo.tipo === "padraoLinear") Object.assign(novo, r.cota1 && { cota1: r.cota1 }, r.cota2 && { cota2: r.cota2 });
+        esb.restricoes[esb.restricoes.indexOf(r)] = novo;
+      }
+    } else if (semente.length) {
+      const mapa = new Map<string, string>();
+      novas.push(...transformar(esb, semente, regra.f, true, mapa));
+      vincularInstancia(esb, semente, mapa, regra.rel);
+    }
+  }
+  if (g.tipo === "linear") cotasDoPasso(esb, g, semente);
+  return novas;
+}
+
+/** Cotas do passo do padrão linear: mantém (com o valor novo), cria (se pedido) ou tira; ligadas a todas as relações. */
+function cotasDoPasso(esb: FeatureEsboco, g: Extract<GrupoPadraoEsboco, { tipo: "linear" }>, semente: string[]) {
+  const o = g.opc;
+  const dir2 = Math.max(1, Math.round(o.n2 ?? 1)) > 1;
+  const rels = esb.restricoes.filter((r): r is Extract<RestricaoEsboco, { tipo: "padraoLinear" }> =>
+    r.tipo === "padraoLinear" && grupoDaInst(r.inst) === g.id);
+  const ids = new Set(esb.restricoes.map((r) => r.id));
+  for (const n of [1, 2] as const) {
+    const campo = n === 1 ? "cota1" : "cota2";
+    const usa = n === 1 || dir2;
+    const esp = n === 1 ? o.esp1 : o.esp2 ?? 0;
+    let cid = rels.map((r) => r[campo]).find((id) => id && ids.has(id));
+    const pedida = usa && (n === 1 ? o.cotar1 : o.cotar2);
+    if (cid && !pedida) {
+      excluir(esb, [cid]);
+      cid = undefined;
+    } else if (cid) {
+      const c = esb.restricoes.find((r) => r.id === cid) as CotaEsboco;
+      if (Math.abs(c.valor - Math.abs(esp)) > 1e-9) {
+        c.valor = Math.abs(esp);
+        delete c.expr;
+      }
+    } else if (pedida) {
+      const ref = pontoReferencia(esb, semente);
+      const chave = n === 1 ? `${g.id}:2:1` : `${g.id}:1:2`;
+      const b = rels.find((r) => r.inst === chave && r.a === ref)?.b ?? null;
+      cid = cotarPasso(esb, ref, b, esp, n === 1 ? o.ang1 : o.ang2 ?? 90);
+    }
+    for (const r of rels) {
+      if (cid && (n === 1 || r.j !== undefined)) r[campo] = cid;
+      else delete r[campo];
+    }
+  }
+}
+
+/** Padrão linear de esboço em uma ou duas direções, com as cópias presas à semente (grupo editável). */
+export function padraoLinearEsboco(esb: FeatureEsboco, geoIds: string[], o: OpcoesPadraoLinear): string[] {
+  return criarGrupo(esb, { id: novoId(), tipo: "linear", semente: [...geoIds], opc: structuredClone(o) });
 }
 
 /** Padrão circular de esboço em torno do centro, com as cópias presas à semente (e ao ponto do centro). */
 export function padraoCircularEsboco(esb: FeatureEsboco, geoIds: string[], o: OpcoesPadraoCircular): string[] {
-  const k = Math.max(1, Math.round(o.n));
-  const passo = o.igual === false ? o.angulo : Math.abs(o.angulo) >= 360 ? o.angulo / k : o.angulo / Math.max(1, k - 1);
-  const pula = new Set(o.pular ?? []);
-  const centroId = o.centroId && (o.centroId === ORIGEM || esb.pontos.some((p) => p.id === o.centroId)) ? o.centroId : undefined;
-  const grupo = novoId();
-  const out: string[] = [];
-  for (let i = 2; i <= k; i++) {
-    if (pula.has(i)) continue;
-    const ang = passo * (i - 1);
-    const mapa = new Map<string, string>();
-    out.push(...transformar(esb, geoIds, girar(o.centro, ang), true, mapa));
-    vincularInstancia(esb, geoIds, mapa, (a, b) => ({
-      tipo: "padraoCircular", a, b, inst: `${grupo}:${i}`, cx: o.centro.x, cy: o.centro.y, ang, ...(centroId && { p: centroId }),
-    }));
-  }
-  if (o.cotarRaio && o.centroId) {
+  const novas = criarGrupo(esb, { id: novoId(), tipo: "circular", semente: [...geoIds], opc: structuredClone(o) });
+  if (novas.length && o.cotarRaio && o.centroId) {
     const ref = pontoReferencia(esb, geoIds);
     if (ref && ref !== o.centroId) restringir(esb, { tipo: "distancia", a: o.centroId, b: ref, valor: dist(mapaPontos(esb).get(ref)!, o.centro) });
   }
-  return out;
+  return novas;
+}
+
+function criarGrupo(esb: FeatureEsboco, g: GrupoPadraoEsboco): string[] {
+  const novas = aplicarGrupo(esb, g);
+  if (novas.length) (esb.padroes ??= []).push(g);
+  return novas;
+}
+
+/**
+ * Grupo do padrão pelo id: o guardado no esboço ou, nos padrões presos de antes da edição (sem o grupo),
+ * refeito a partir das relações. Padrões sem relação (bem antigos) não têm grupo: continuam soltos.
+ */
+export function grupoPadrao(esb: FeatureEsboco, gid: string): GrupoPadraoEsboco | null {
+  const salvo = esb.padroes?.find((g) => g.id === gid);
+  if (salvo) return salvo;
+  const inst = instanciasDoGrupo(esb, gid);
+  const rels = [...inst.values()].flat();
+  if (!rels.length) return null;
+  const as = new Set(rels.map((r) => r.a));
+  const semente = esb.geos.filter((g) => {
+    const ps = pontosDaGeo(g);
+    return !g.externa && ps.length > 0 && ps.every((p) => as.has(p));
+  }).map((g) => g.id);
+  const r0 = rels[0];
+  if (r0.tipo === "padraoLinear") {
+    const lin = rels as Extract<RelPadrao, { tipo: "padraoLinear" }>[];
+    const n1 = Math.max(...lin.map((r) => r.i)), n2 = Math.max(...lin.map((r) => r.j ?? 1));
+    const r2 = lin.find((r) => r.esp2 !== undefined);
+    const pular: [number, number][] = [];
+    for (let j = 1; j <= n2; j++) for (let i = 1; i <= n1; i++) if ((i > 1 || j > 1) && !inst.has(`${i}:${j}`)) pular.push([i, j]);
+    return {
+      id: gid, tipo: "linear", semente, opc: {
+        n1, esp1: r0.esp1, ang1: r0.ang1, n2, esp2: r2?.esp2 ?? 0, ang2: r2?.ang2 ?? 90, pular,
+        cotar1: lin.some((r) => r.cota1), cotar2: lin.some((r) => r.cota2),
+      },
+    };
+  }
+  const circ = rels as Extract<RelPadrao, { tipo: "padraoCircular" }>[];
+  const chaves = [...inst.keys()].map(Number);
+  const n = Math.max(...chaves);
+  const rMin = circ.reduce((m, r) => (Number(chaveDaInst(r.inst)) < Number(chaveDaInst(m.inst)) ? r : m));
+  const passo = rMin.ang / (Number(chaveDaInst(rMin.inst)) - 1);
+  const pular: number[] = [];
+  for (let i = 2; i <= n; i++) if (!inst.has(String(i))) pular.push(i);
+  return {
+    id: gid, tipo: "circular", semente,
+    opc: { centro: { x: rMin.cx, y: rMin.cy }, n, angulo: passo, igual: false, pular, centroId: rMin.p ?? null },
+  };
+}
+
+/** Curvas de todas as cópias do padrão (a semente fica de fora). */
+export function copiasDoPadrao(esb: FeatureEsboco, gid: string): string[] {
+  return [...instanciasDoGrupo(esb, gid).values()].flatMap((rels) => geosDaInstancia(esb, rels));
+}
+
+/** Grupo do padrão de que a curva (ou o ponto) é cópia — não a semente —, ou null. */
+export function grupoDaCopia(esb: FeatureEsboco, id: string): string | null {
+  const g = esb.geos.find((x) => x.id === id);
+  const ps = new Set(g ? pontosDaGeo(g) : [id]);
+  const r = esb.restricoes.find((x) => ehRelPadrao(x) && ps.has(x.b)) as RelPadrao | undefined;
+  return r && grupoPadrao(esb, grupoDaInst(r.inst)) ? grupoDaInst(r.inst) : null;
+}
+
+/**
+ * Opções atuais do padrão para reabrir o painel: o passo de hoje (a cota pode tê-lo mudado), o centro onde
+ * o ponto está e as instâncias apagadas à mão contadas como puladas (para não voltarem sozinhas).
+ */
+export function opcoesAtuaisPadrao(esb: FeatureEsboco, gid: string): GrupoPadraoEsboco | null {
+  const g0 = grupoPadrao(esb, gid);
+  if (!g0) return null;
+  const g = structuredClone(g0);
+  g.semente = g.semente.filter((id) => esb.geos.some((x) => x.id === id));
+  const inst = instanciasDoGrupo(esb, gid);
+  const faltam = chavesDesejadas(g).filter((k) => !inst.has(k));
+  if (g.tipo === "linear") {
+    const r = [...inst.values()].flat()[0];
+    if (r?.tipo === "padraoLinear") {
+      g.opc.esp1 = r.esp1;
+      if (r.esp2 !== undefined) g.opc.esp2 = r.esp2;
+    }
+    g.opc.pular = [...(g.opc.pular ?? []), ...faltam.map((k) => k.split(":").map(Number) as [number, number])];
+  } else {
+    const c = g.opc.centroId ? mapaPontos(esb).get(g.opc.centroId) : undefined;
+    if (c) g.opc.centro = { x: c.x, y: c.y };
+    g.opc.pular = [...(g.opc.pular ?? []), ...faltam.map(Number)];
+  }
+  return g;
+}
+
+/**
+ * Edita um padrão de esboço existente com as opções novas (N, passo/ângulo, direção, puladas): menos
+ * instâncias apagam as cópias extras com as relações/cotas delas; mais instâncias criam cópias presas à
+ * semente. Devolve as curvas criadas, ou null se o grupo não existe.
+ */
+export function editarPadraoEsboco(esb: FeatureEsboco, gid: string, opc: OpcoesPadraoLinear | OpcoesPadraoCircular): string[] | null {
+  const g = grupoPadrao(esb, gid);
+  if (!g) return null;
+  if (!esb.padroes?.includes(g)) (esb.padroes ??= []).push(g);
+  g.opc = structuredClone(opc) as typeof g.opc;
+  return aplicarGrupo(esb, g);
 }
 
 // ---------- subfunções dos menus ▾ (linha de ponto médio, paralelogramo, rasgos em arco…) ----------

@@ -358,7 +358,10 @@
   circular (⟳)** (e Igual nos círculos): mudar a semente (arrastar, cota, raio) leva todas as cópias, que não deixam
   grau de liberdade; a cota do passo comanda todas as instâncias; centro do circular num ponto do esboço faz o padrão
   acompanhar o centro. Escolha da sessão (regra 1): relações no solver, não regeneração do padrão; padrões antigos
-  ficam soltos (refazer para ganhar o vínculo). `docs/funcional/sketch.md`.
+  ficam soltos (refazer para ganhar o vínculo). **Editável (03/12/2026, pedido do Johann):** duplo toque/duplo
+  clique numa cópia ou no símbolo ⊞/⟳ reabre o painel com os valores atuais; ✓ regenera as cópias presas (N menor
+  apaga as extras com relações/cotas; N maior cria vinculadas), ✕ não muda nada, Ctrl+Z desfaz a edição inteira;
+  o grupo fica no esboço (salvar/reabrir mantém editável). `docs/funcional/sketch.md`.
 - **Cotas do recurso no modelo** (15/11/2026, pedido C4): duplo clique/duplo toque na face, no **recurso na
   árvore** (como no CAD de referência; esboço continua abrindo para editar) ou no **corpo** mostra as cotas
   (esboços + D1/D2, ângulos…) editáveis no lugar, também depois de Mover corpo/Escala; valor conforme o campo do

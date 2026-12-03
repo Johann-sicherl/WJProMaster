@@ -885,6 +885,134 @@ const extrusao = (esb: FeatureEsboco, prof: number, cortar = false): FeatureExtr
   }
 }
 
+// 16c. Padrão de esboço editável (03/12/2026): o grupo fica no esboço; mudar N, passo, direção ou puladas
+// regenera as cópias presas à semente; N menor apaga as cópias extras com as relações/cotas delas
+{
+  const P = (e: FeatureEsboco, id: string) => e.pontos.find((p) => p.id === id)!;
+  const reabrir = (e: FeatureEsboco): FeatureEsboco => JSON.parse(JSON.stringify(e));
+  const centro = (e: FeatureEsboco, id: string) => P(e, (e.geos.find((g) => g.id === id) as { c: string }).c);
+  const circulos = (e: FeatureEsboco) => e.geos.filter((g) => g.tipo === "circulo");
+  const xs = (e: FeatureEsboco) => circulos(e).map((g) => centro(e, g.id).x).sort((a, b) => a - b);
+  const semente = () => {
+    const e = plano();
+    const cc = op.ponto(e, { x: 5, y: 5 });
+    const c = op.circulo(e, cc, 2);
+    op.restringir(e, { tipo: "distanciaH", a: ORIGEM, b: cc, valor: 5 });
+    op.restringir(e, { tipo: "distanciaV", a: ORIGEM, b: cc, valor: 5 });
+    op.restringir(e, { tipo: "diametro", a: c.id, valor: 4 });
+    return { e, c };
+  };
+
+  // linear: grupo guardado; aumentar N cria cópias presas; diminuir apaga as extras com as cotas delas
+  {
+    const { e, c } = semente();
+    const novas = op.padraoLinearEsboco(e, [c.id], { n1: 3, esp1: 10, ang1: 0, cotar1: true });
+    const gid = e.padroes?.[0]?.id ?? "";
+    verdade("editável: grupo do padrão guardado no esboço", e.padroes?.length === 1 && e.padroes[0].semente[0] === c.id);
+    verdade("editável: cópia acha o grupo", op.grupoDaCopia(e, novas[1]) === gid && op.grupoDaCopia(e, c.id) === null);
+    // relação extra numa cópia que vai ficar e cota extra numa que vai sair
+    const pl = op.ponto(e, { x: 15, y: 20 });
+    op.linha(e, op.ponto(e, { x: 15, y: 30 }), pl, true);
+    const diamCopia = op.restringir(e, { tipo: "coincidente", a: pl, b: (e.geos.find((g) => g.id === novas[0]) as { c: string }).c });
+    const cotaExtra = op.restringir(e, { tipo: "distanciaV", a: ORIGEM, b: (e.geos.find((g) => g.id === novas[1]) as { c: string }).c, valor: 5 });
+    solver.resolver(e);
+    // aumentar N para 5 e mudar o passo para 12
+    const opc = op.opcoesAtuaisPadrao(e, gid)!;
+    verdade("editável: opções atuais = as do painel", opc.tipo === "linear" && opc.opc.n1 === 3 && opc.opc.esp1 === 10);
+    const criadas = op.editarPadraoEsboco(e, gid, { ...(opc.opc as op.OpcoesPadraoLinear), n1: 5, esp1: 12 })!;
+    verdade("aumentar N: 2 cópias novas", criadas.length === 2 && circulos(e).length === 5);
+    let r = solver.resolver(e);
+    verdade("aumentar N: tudo resolve sem conflito", r.ok && r.conflitantes.length === 0);
+    xs(e).forEach((x, k) => confere(`aumentar N: instância ${k + 1} no passo 12`, x, 5 + 12 * k));
+    verdade("aumentar N: relação extra da cópia que ficou continua", e.restricoes.some((x) => x.id === diamCopia));
+    verdade("aumentar N: cota do passo com 12", (e.restricoes.find((x) => x.tipo === "distanciaH" && x.a !== ORIGEM) as { valor: number })?.valor === 12);
+    // as cópias novas seguem a semente
+    const posH = e.restricoes.find((x) => x.tipo === "distanciaH" && x.a === ORIGEM)! as { valor: number };
+    posH.valor = 8;
+    solver.resolver(e);
+    confere("aumentar N: 5ª cópia (nova) segue a semente", xs(e)[4], 8 + 48);
+    // diminuir N para 2: some a 3ª (com a cota extra dela), a 4ª e a 5ª
+    const nRel = e.restricoes.length;
+    op.editarPadraoEsboco(e, gid, { ...(op.opcoesAtuaisPadrao(e, gid)!.opc as op.OpcoesPadraoLinear), n1: 2 });
+    r = solver.resolver(e);
+    verdade("diminuir N: sobram semente + 1 cópia", circulos(e).length === 2 && r.ok && r.conflitantes.length === 0);
+    verdade("diminuir N: cota extra da cópia apagada saiu", !e.restricoes.some((x) => x.id === cotaExtra) && e.restricoes.length < nRel);
+    verdade("diminuir N: sem relação de padrão órfã", e.restricoes.every((x) => op.referencias(x).every((id) => id === ORIGEM || e.pontos.some((p) => p.id === id) || e.geos.some((g) => g.id === id))));
+    verdade("diminuir N: sem ponto solto sobrando", e.pontos.length === 4);
+    confere("diminuir N: 2ª instância no lugar", xs(e)[1], 8 + 12);
+    // salvar e reabrir: continua editável (pular a 2ª de 4, mudar direção para 90°)
+    const e2 = reabrir(e);
+    const o2 = op.opcoesAtuaisPadrao(e2, gid)!;
+    verdade("reaberto: grupo continua", o2.tipo === "linear" && o2.opc.n1 === 2);
+    op.editarPadraoEsboco(e2, gid, { ...(o2.opc as op.OpcoesPadraoLinear), n1: 4, ang1: 90, pular: [[2, 1]] });
+    r = solver.resolver(e2);
+    verdade("reaberto: resolve sem conflito (só a linha extra fica solta)", r.ok && r.conflitantes.length === 0 && r.gl === 4);
+    const ys = circulos(e2).map((g) => centro(e2, g.id).y).sort((a, b) => a - b);
+    verdade("reaberto: 3 círculos (2ª pulada)", ys.length === 3);
+    confere("reaberto: 3ª instância em y = 5 + 24", ys[1], 29);
+    confere("reaberto: 4ª instância em y = 5 + 36", ys[2], 41);
+    verdade("reaberto: todas na vertical da semente", circulos(e2).every((g) => Math.abs(centro(e2, g.id).x - 8) < 1e-6));
+  }
+
+  // direção 2 ligada depois e cópia apagada à mão: conta como pulada (não volta sozinha)
+  {
+    const { e, c } = semente();
+    const novas = op.padraoLinearEsboco(e, [c.id], { n1: 3, esp1: 10, ang1: 0 });
+    const gid = e.padroes![0].id;
+    op.excluir(e, [novas[0]]);
+    const o = op.opcoesAtuaisPadrao(e, gid)!;
+    verdade("apagada à mão: vira pulada", o.tipo === "linear" && JSON.stringify(o.opc.pular) === "[[2,1]]");
+    op.editarPadraoEsboco(e, gid, { ...(o.opc as op.OpcoesPadraoLinear), n2: 2, esp2: 15, ang2: 90 });
+    const r = solver.resolver(e);
+    verdade("direção 2: 5 círculos (3×2 menos a pulada)", circulos(e).length === 5 && r.definicao === "definido");
+  }
+
+  // circular: N de 4 para 6 (espaçamento igual) e de volta para 3; centro num ponto do esboço
+  {
+    const e = plano();
+    const ctr = op.ponto(e, { x: 0, y: 0 });
+    op.pontoSolto(e, ctr);
+    op.restringir(e, { tipo: "coincidente", a: ctr, b: ORIGEM });
+    const cc = op.ponto(e, { x: 20, y: 0 });
+    const c = op.circulo(e, cc, 2);
+    op.restringir(e, { tipo: "distanciaH", a: ctr, b: cc, valor: 20 });
+    op.restringir(e, { tipo: "distanciaV", a: ctr, b: cc, valor: 0 });
+    op.restringir(e, { tipo: "diametro", a: c.id, valor: 4 });
+    const novas = op.padraoCircularEsboco(e, [c.id], { centro: { x: 0, y: 0 }, n: 4, angulo: 360, igual: true, centroId: ctr });
+    const gid = op.grupoDaCopia(e, novas[0])!;
+    const ang = () => circulos(e).map((g) => { const p = centro(e, g.id); return ((Math.atan2(p.y, p.x) * 180) / Math.PI + 360) % 360; }).sort((a, b) => a - b);
+    op.editarPadraoEsboco(e, gid, { ...(op.opcoesAtuaisPadrao(e, gid)!.opc as op.OpcoesPadraoCircular), n: 6 });
+    let r = solver.resolver(e);
+    verdade("circular N 6: definido", circulos(e).length === 6 && r.definicao === "definido" && r.conflitantes.length === 0);
+    ang().forEach((a, k) => confere(`circular N 6: instância a ${k * 60}°`, a, k * 60));
+    op.editarPadraoEsboco(e, gid, { ...(op.opcoesAtuaisPadrao(e, gid)!.opc as op.OpcoesPadraoCircular), n: 3 });
+    r = solver.resolver(e);
+    verdade("circular N 3: definido", circulos(e).length === 3 && r.definicao === "definido");
+    ang().forEach((a, k) => confere(`circular N 3: instância a ${k * 120}°`, a, k * 120));
+    const e2 = reabrir(e);
+    const o = op.opcoesAtuaisPadrao(e2, gid)!;
+    verdade("circular reaberto: opções guardadas", o.tipo === "circular" && o.opc.n === 3 && o.opc.igual === true && o.opc.angulo === 360);
+  }
+
+  // padrão preso de antes do grupo (sem `padroes`): o grupo é refeito pelas relações e fica editável;
+  // padrão solto (sem relações) não tem grupo
+  {
+    const { e, c } = semente();
+    const novas = op.padraoLinearEsboco(e, [c.id], { n1: 3, esp1: 10, ang1: 0 });
+    delete e.padroes;
+    const gid = op.grupoDaCopia(e, novas[1])!;
+    const o = op.opcoesAtuaisPadrao(e, gid)!;
+    verdade("sem grupo salvo: refeito pelas relações", o.tipo === "linear" && o.opc.n1 === 3 && o.opc.esp1 === 10 && o.semente[0] === c.id);
+    op.editarPadraoEsboco(e, gid, { ...(o.opc as op.OpcoesPadraoLinear), n1: 4 });
+    verdade("sem grupo salvo: N 4 e grupo guardado", circulos(e).length === 4 && e.padroes?.length === 1 && solver.resolver(e).definicao === "definido");
+    const { e: s, c: c2 } = semente();
+    const soltas = op.padraoLinearEsboco(s, [c2.id], { n1: 3, esp1: 10, ang1: 0 });
+    s.restricoes = s.restricoes.filter((r) => r.tipo !== "padraoLinear" && r.tipo !== "igual");
+    op.limpar(s);
+    verdade("padrão solto: sem grupo (continua solto)", op.grupoDaCopia(s, soltas[0]) === null && !s.padroes);
+  }
+}
+
 // 17. Elipse, elipse parcial e parábola: solver, cotas pelos eixos e área do perfil
 {
   const e = plano();
