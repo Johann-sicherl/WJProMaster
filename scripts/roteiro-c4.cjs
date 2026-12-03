@@ -164,6 +164,23 @@ const ok = (nome, cond, extra = "") => {
   e = await esbAberto();
   ok("dois toques: linha sobre a aresta fica presa a ela", presaNaAresta(e, novasLinhas(e, antes)[0]), rels(e));
 
+  // 1f. retângulo com o canto no vértice da peça (40; −30) e dois lados sobre as arestas (relato de 03/12/2026):
+  // só relações — nenhuma linha/ponto roxo de referência no esboço
+  antes = new Set(e.geos.map((g) => g.id));
+  await p.keyboard.press("r");
+  await traco("pen", [await tela3([40, -30, 100]), await tela3([25, -15, 100])]);
+  await p.keyboard.press("Escape");
+  e = await esbAberto();
+  const ladosRet = novasLinhas(e, antes);
+  const extsRet = e.geos.filter((g) => g.externa && !antes.has(g.id));
+  ok("retângulo no vértice/arestas: 4 lados, preso à peça por relação", ladosRet.length === 4 && extsRet.length > 0 &&
+    e.restricoes.some((r) => !antes.has(r.id) && r.tipo !== "fixo" && extsRet.some((g) => [g.id, g.p, g.p1, g.p2].includes(r.b) || [g.id].includes(r.a))), rels(e));
+  ok("nenhuma referência ao modelo visível no esboço (tudo oculto)", e.geos.filter((g) => g.externa).every((g) => g.oculta),
+    e.geos.filter((g) => g.externa && !g.oculta).map((g) => g.tipo).join(","));
+  const pontosOcultos = new Set(e.geos.filter((g) => g.oculta).flatMap((g) => [g.p, g.p1, g.p2].filter(Boolean)));
+  ok("cantos do retângulo são pontos do esboço (visíveis)", ladosRet.every((g) => !pontosOcultos.has(g.p1) && !pontosOcultos.has(g.p2)));
+  if (PASTA) await p.screenshot({ path: `${PASTA}/1f-retangulo-no-vertice.png` });
+
   // 1e. Ctrl segurado: nenhuma relação com a peça
   antes = new Set(e.geos.map((g) => g.id));
   await botao("Linha").tap();
@@ -178,6 +195,7 @@ const ok = (nome, cond, extra = "") => {
   await p.locator("#cc-ok").tap();
   await pronto();
   ok("relações gravadas no documento ao sair do esboço", (await doc()).features.find((x) => x.id === idEsb)?.restricoes.length === nRel);
+  ok("gravado sem referência visível", (await doc()).features.find((x) => x.id === idEsb)?.geos.filter((g) => g.externa).every((g) => g.oculta));
   await aba("Features");
 
   // ---------- 2. cotas do recurso: duplo toque no corpo e na árvore ----------

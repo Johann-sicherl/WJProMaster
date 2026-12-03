@@ -375,7 +375,10 @@
 - **Comprimento da linha na barra de status** (03/12/2026, pedido do Johann): com **exatamente uma linha** selecionada no esboço, a barra de status embaixo mostra "Comprimento X mm" (mesma formatação das cotas, até 3 casas, pt-BR) e acompanha o arrasto/alteração; qualquer outra seleção (nada, várias, arco, círculo, ponto) volta ao texto normal. Só linha por ora; arco/círculo dependem de pedido dele. `textoComprimentoSelecao` em `src/esboco/cotas.ts`.
 - **Distância entre faces paralelas na barra de status** (03/12/2026, pedido do Johann): na Peça, com **exatamente duas faces planas paralelas** selecionadas (normais com ângulo ≤ 0,01°, mesmo sentido ou oposto; distância = projeção na normal entre os centros das faces, coplanares = 0), a barra mostra "Distância 12,5 mm" (mesma formatação das cotas, até 3 casas, pt-BR); qualquer outra seleção volta ao texto normal. Conta pura sobre a assinatura da face (sem kernel). Na Montagem não vale: lá a seleção é de componentes, não de faces. `textoDistanciaSelecao` em `src/distanciaFaces.ts`.
 - **Esboço sobre a peça** (10/11/2026): **cota até aresta/vértice da peça não cria linha no esboço** (referência
-  oculta, nunca entra no perfil; esboços antigos ocultam sozinhos a linha usada só por cota); **o esboço vence a
+  oculta, nunca entra no perfil; esboços antigos ocultam sozinhos a linha usada só por cota); **relação com a peça
+  também não cria linha** (03/12/2026, decisão do Johann: "não quero que crie linhas, apenas relações"): encaixe
+  na aresta/vértice e relação com a aresta da peça criam só a relação, referência oculta; referência visível só
+  com **Converter entidades**; esboços antigos ocultam sozinhos ao abrir, sem perder relação, cota nem perfil; **o esboço vence a
   peça na seleção** (tocar de novo no mesmo lugar alterna para a aresta da peça embaixo); **caixa de seleção** no
   Espelhar, Deslocar e Padrões, com as mesmas regras do Selecionar.
 - **Mesclar = um corpo quando se tocam por face** (10/11/2026): sobreposição ou face com face vira um corpo
