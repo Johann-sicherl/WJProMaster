@@ -214,12 +214,32 @@ export function renderizarPainelEsboco(
         const nome = ed.nomeRefPadrao(d.ref);
         painel.append(...campoSelecao("Direção", true, ed.campoPadrao === k, k === "dir1" ? "Eixo X (toque para outra)" : "Eixo Y (toque para outra)",
           nome ? [nome] : [], () => ed.definirCampoPadrao(k), () => { d.ref = null; d.ang = k === "dir1" ? 0 : 90; ed.definirCampoPadrao("entidades"); }));
+        // refaz o painel (o passo calculado depende da referência, do offset, do N e da direção)
+        const refazer = () => ed.definirCampoPadrao(ed.campoPadrao);
+        painel.append(marca("Inverter direção", d.inverter, (x) => { d.inverter = x; if (d.usarAte) refazer(); }));
+        if (k === "dir1") {
+          painel.append(interruptor("Até a referência", d.usarAte, (x) => {
+            d.usarAte = x;
+            ed.mudouPadrao();
+            ed.definirCampoPadrao(x && !d.ate ? "ate1" : "entidades");
+          }));
+        }
+        if (k === "dir1" && d.usarAte) {
+          const nomeAte = ed.nomeRefPadrao(d.ate);
+          painel.append(...campoSelecao("Referência", true, ed.campoPadrao === "ate1", "Toque a linha ou aresta da peça",
+            nomeAte ? [nomeAte] : [], () => ed.definirCampoPadrao("ate1"), () => { d.ate = null; ed.mudouPadrao(); ed.definirCampoPadrao("entidades"); }));
+          painel.append(num("Offset", d.offset, "mm", (x) => { d.offset = x; refazer(); }));
+          const passo = ed.passoAteCalculado;
+          const info = el("p", "dica passo-ate");
+          info.textContent = passo === null
+            ? (d.n < 2 ? "Passo: use 2 instâncias ou mais." : d.ate ? "Passo: a referência é paralela à direção." : "Passo: escolha a referência.")
+            : `Passo calculado: ${Math.abs(passo).toFixed(3)} mm (só leitura; acompanha a referência)`;
+          painel.append(info);
+        } else painel.append(num("Espaçamento", d.esp, "mm", (x) => (d.esp = Math.abs(x))));
         painel.append(
-          marca("Inverter direção", d.inverter, (x) => (d.inverter = x)),
-          num("Espaçamento", d.esp, "mm", (x) => (d.esp = Math.abs(x))),
           marca(k === "dir1" ? "Cotar espaçamento X" : "Cotar espaçamento Y", d.cotar, (x) => (d.cotar = x)),
-          num("Nº de instâncias", d.n, "", (x) => (d.n = inteiro(x))),
-          num("Ângulo", d.ang, "°", (x) => { d.ang = x; d.ref = null; }),
+          num("Nº de instâncias", d.n, "", (x) => { d.n = inteiro(x); if (d.usarAte) refazer(); }),
+          num("Ângulo", d.ang, "°", (x) => { d.ang = x; d.ref = null; if (d.usarAte) refazer(); }),
         );
       }
     } else {

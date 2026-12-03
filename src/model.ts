@@ -236,6 +236,13 @@ export interface OpcoesPadraoLinear {
   ref2?: string | null;
   inv1?: boolean;
   inv2?: boolean;
+  /**
+   * "Até a referência" (direção 1): id da linha do esboço, eixo ou aresta da peça (externa) onde fica a
+   * última instância, + `offset1` (mm, com sinal: positivo passa da referência). O passo `esp1` é
+   * recalculado a cada resolução (vínculo vivo) e a cota do passo vira cota de referência.
+   */
+  ate1?: string;
+  offset1?: number;
 }
 
 /** Opções do padrão circular de esboço (ângulos em graus, já com o sinal da inversão). */

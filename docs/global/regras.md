@@ -361,7 +361,11 @@
   ficam soltos (refazer para ganhar o vínculo). **Editável (03/12/2026, pedido do Johann):** duplo toque/duplo
   clique numa cópia ou no símbolo ⊞/⟳ reabre o painel com os valores atuais; ✓ regenera as cópias presas (N menor
   apaga as extras com relações/cotas; N maior cria vinculadas), ✕ não muda nada, Ctrl+Z desfaz a edição inteira;
-  o grupo fica no esboço (salvar/reabrir mantém editável). `docs/funcional/sketch.md`.
+  o grupo fica no esboço (salvar/reabrir mantém editável). **Aplicar padrão até (03/12/2026, decisão do Johann):**
+  no linear (direção 1), "Até a referência" (linha do esboço, eixo ou aresta da peça) + Offset com sinal; passo
+  calculado só leitura = (distância semente→referência ao longo da direção + offset)/(N−1). **Vínculo vivo:** se a
+  referência se mover, as cópias acompanham (a última fica sempre na referência + offset; o passo é recalculado a
+  cada resolução) e a cota do passo vira cota de referência (dirigida). `docs/funcional/sketch.md`.
 - **Cotas do recurso no modelo** (15/11/2026, pedido C4): duplo clique/duplo toque na face, no **recurso na
   árvore** (como no CAD de referência; esboço continua abrindo para editar) ou no **corpo** mostra as cotas
   (esboços + D1/D2, ângulos…) editáveis no lugar, também depois de Mover corpo/Escala; valor conforme o campo do

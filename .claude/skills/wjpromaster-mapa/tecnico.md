@@ -648,4 +648,12 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - Editor: `editandoPadrao` (id do grupo) — duplo toque em `toqueSelecionar` (mesmo lugar < 450 ms) e no `onclick`
   do símbolo; `definirFerramenta`/`cancelarFerramenta` zeram. Armadilha de roteiro: o 2º toque precisa sair em
   < 450 ms (calcular a posição antes dos dois toques).
+- **Padrão linear "até a referência"** (03/12/2026): `OpcoesPadraoLinear.ate1` (id da linha do esboço, eixo ou
+  externa oculta da aresta) + `offset1`. `padraoAte.ts` (puro): `passoAte` = interseção da reta semente→direção
+  `ang1` com a referência (1º ponto da 1ª curva da semente, o mesmo da cota) ± offset, ÷ (N1 − 1); referência
+  paralela ou N1 < 2 → null (fica o último passo). **Vínculo vivo:** `SolverEsboco.resolver` chama
+  `atualizarPassosAte` antes e resolve de novo enquanto o passo mudar (até 4 voltas; sem padrão "até" não custa
+  nada); atualiza `opc.esp1`, `esp1` das relações e o valor da cota do passo, que vira **de referência**
+  (`cotasDoPasso`; `alternarReferencia` recusa com `cotaPassoAte`). `podarExternas` não poda a aresta usada por
+  `ate1`. Editor: campo `ate1` do `campoPadrao`, `padraoLin.dir1.{usarAte, ate, offset}`, `passoAteCalculado`.
 
