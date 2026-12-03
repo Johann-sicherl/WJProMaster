@@ -95,7 +95,7 @@ Pontos de atenção: **Cônica** geral não existe no solver (PlaneGCS tem elips
 | Editar esboço | painel do esboço ✅, menu de contexto, duplo clique | 🟡 |
 | Editar plano do esboço | trocar plano/face de suporte mantendo a geometria | F3 |
 | Esboço 3D | — | ⏸ |
-| Barra de status | coordenadas X/Y do cursor, estado (Sub/Totalmente/Superdefinido) ✅ | 🟡 |
+| Barra de status | coordenadas X/Y do cursor, estado (Sub/Totalmente/Superdefinido), comprimento da linha selecionada ✅ | 🟡 |
 | Cores | azul = livre ✅, preto = definido ✅, vermelho = conflito ✅, construção tracejada ✅ | ✅ |
 | Contornos sombreados | regiões fechadas preenchidas (mostra o que vira perfil) | ✅ |
 | Grade e encaixe | exibir grade, espaçamento maior/menor, escala automática, encaixar na grade | F3 |

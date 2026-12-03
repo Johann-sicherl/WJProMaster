@@ -11,7 +11,7 @@ import { aninhamento, areaAssinada, encontrarLacos, idsNaSelecao, ORIGEM, EIXO_H
 import { atualizarExternas, criarExterna, idsOcultos, ocultarRefsDeCota, podarExternas, projetar } from "../src/esboco/externas";
 import { referencial } from "../src/esboco/referencial";
 import { cortarMalha, entidadesDe, silhuetaMalha } from "../src/esboco/malhaPlano";
-import { ajustarTextoCota, desenharCota, geometriaAngulo, medirCota, PASSO_COTA_PX, textoPadrao } from "../src/esboco/cotas";
+import { ajustarTextoCota, desenharCota, geometriaAngulo, medirCota, PASSO_COTA_PX, textoComprimentoSelecao, textoPadrao } from "../src/esboco/cotas";
 import { aplicarValorGradual } from "../src/esboco/solver";
 import { avaliarTeclado } from "../src/ui/tecladoCota";
 import { readFileSync } from "node:fs";
@@ -852,6 +852,22 @@ const extrusao = (esb: FeatureEsboco, prof: number, cortar = false): FeatureExtr
   }
   const silE = entidadesDe(silhuetaMalha(new Float32Array(pos), new Uint32Array(idx), referencial({ tipo: "plano", plano: "XY", deslocamento: 0 }), 1e-4), 0.05);
   verdade("silhueta da esfera de cima: um círculo de raio ≈ 10", silE.length === 1 && silE[0].tipo === "circulo" && Math.abs(silE[0].r - 10) < 0.2);
+}
+
+// Barra de status: comprimento da linha selecionada (só com exatamente uma linha)
+{
+  const e = plano();
+  const l = op.linha(e, op.ponto(e, { x: 0, y: 0 }), op.ponto(e, { x: 30, y: 40 }));
+  const c = op.circulo(e, op.ponto(e, { x: 100, y: 0 }), 5);
+  const l2 = op.linha(e, op.ponto(e, { x: 0, y: 10 }), op.ponto(e, { x: 12.3456, y: 10 }));
+  verdade("status: uma linha → comprimento", textoComprimentoSelecao(e, new Set([l.id])) === "Comprimento 50 mm");
+  verdade("status: casas das cotas (pt-BR, até 3)", textoComprimentoSelecao(e, new Set([l2.id])) === "Comprimento 12,346 mm");
+  verdade("status: nada selecionado → null", textoComprimentoSelecao(e, new Set()) === null);
+  verdade("status: duas linhas → null", textoComprimentoSelecao(e, new Set([l.id, l2.id])) === null);
+  verdade("status: círculo → null", textoComprimentoSelecao(e, new Set([c.id])) === null);
+  verdade("status: ponto → null", textoComprimentoSelecao(e, new Set([l.p1])) === null);
+  l.p2 && (e.pontos.find((p) => p.id === l.p2)!.x = 60);
+  verdade("status: acompanha a alteração da linha", textoComprimentoSelecao(e, new Set([l.id])) === "Comprimento 72,111 mm");
 }
 
 if (falhas) {
