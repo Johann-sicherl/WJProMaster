@@ -103,6 +103,11 @@
       A **~180 mil tokens** a conversa faz push + resumo de passagem e abre-se conversa nova **no mesmo ramo, sem o
       Johann pedir** (a central de si mesma também). **Nunca dar tarefa nova a conversa acima de 180 mil.**
       (O "~200 mil" citado acima passa a ser só o teto absoluto; o gatilho de troca é 180 mil.)
+    - **`used_tokens` pode vir 0 (03/12/2026):** o `context_usage.used_tokens` do `get_session` pode vir 0 mesmo
+      com a conversa grande (a filha do padrão de esboço passou de 240 mil marcando 0). Sempre que o `get_session`
+      der 0, a central mede pelo `list_events` (kinds `["assistant"]`), somando `cache_read_input_tokens` +
+      `cache_creation_input_tokens` + `input_tokens` da última mensagem. Toda filha também confere o próprio
+      tamanho e faz a passagem sozinha a ~180 mil.
     - **Tarefa agendada horária de conferência** (a central agenda e mantém): lê contexto e `rate_limit_info` de cada
       conversa e age pelas regras acima.
     - `allowed_warning` em qualquer conversa = a central **avisa o Johann** e manda todas fazerem push e parar.
