@@ -355,6 +355,7 @@
   de soltar; **nunca** relação redundante ou que superdefina (o solver confere). **Ligadas por padrão**,
   chave em ⚙ Configurações → Esboço; **segurar Ctrl** suprime no momento. Ctrl+Z tira a linha com as relações
   dela. Filete/chanfro de esboço aceitam canto unido por Coincidente (inclusive preso à origem).
+- **Comprimento da linha na barra de status** (03/12/2026, pedido do Johann): com **exatamente uma linha** selecionada no esboço, a barra de status embaixo mostra "Comprimento X mm" (mesma formatação das cotas, até 3 casas, pt-BR) e acompanha o arrasto/alteração; qualquer outra seleção (nada, várias, arco, círculo, ponto) volta ao texto normal. Só linha por ora; arco/círculo dependem de pedido dele. `textoComprimentoSelecao` em `src/esboco/cotas.ts`.
 - **Esboço sobre a peça** (10/11/2026): **cota até aresta/vértice da peça não cria linha no esboço** (referência
   oculta, nunca entra no perfil; esboços antigos ocultam sozinhos a linha usada só por cota); **o esboço vence a
   peça na seleção** (tocar de novo no mesmo lugar alterna para a aresta da peça embaixo); **caixa de seleção** no

@@ -56,7 +56,7 @@ import { Viewport, type Entidade, type EstiloExibicao, type IdReferencia, type T
 import { EditorEsboco, type Ferramenta, type Hospedeiro } from "./esboco/editor";
 import { renderizarPainelEsboco } from "./esboco/painel";
 import { eixoXParaNormal, escalar, paraMundo, planosResolvidos, referencial } from "./esboco/referencial";
-import { desenharCota, textoCota } from "./esboco/cotas";
+import { desenharCota, textoComprimentoSelecao, textoCota } from "./esboco/cotas";
 import { CotasNoModelo, type RotuloModelo } from "./ui/cotasModelo";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -501,7 +501,10 @@ function atualizarStatus() {
   if (nAvisos) estado += ` · ${nAvisos} aviso${nAvisos > 1 ? "s" : ""}`;
   if (doc.retrocesso !== undefined) estado += " · retrocedido";
   if (aguardando) estado = aguardando.para === "furo" ? "Furo: toque a face plana onde ficam os furos" : "Novo esboço: toque um plano na árvore ou uma face plana";
-  if (editor) estado = `Editando ${editor.esb.nome} · ${editor.textoDefinicao}${viewport.escalaReal ? " · Escala real 1:1" : ""}`;
+  if (editor) {
+    const compr = textoComprimentoSelecao(editor.esb, editor.selecao);
+    estado = `Editando ${editor.esb.nome} · ${editor.textoDefinicao}${compr ? ` · ${compr}` : ""}${viewport.escalaReal ? " · Escala real 1:1" : ""}`;
+  }
   const st = $("st-estado");
   st.textContent = estado;
   st.classList.toggle("com-erro", !editor && nErros > 0);
