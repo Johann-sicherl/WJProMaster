@@ -2,7 +2,10 @@
 
 
 CABEÇALHO (pôr antes de cada prompt):
-(Pedido enviado pela central do WJProMaster em nome do Johann, que não acompanha esta conversa ao vivo. Siga o CLAUDE.md até o fim: check/teste/build, PR, CI verde e MERGE. Dúvida de requisito: escolha a opção mais segura e simples, registre no PR e siga; só pare se for impossível continuar. Contexto: passou de ~180 mil tokens = push, resumo de passagem de até ~40 linhas à central e parar. Última mensagem: "PRONTO: PR #N mesclado, versão publicada" ou "BLOQUEADO: motivo".)
+(Pedido enviado pela central do WJProMaster em nome do Johann, que não acompanha esta conversa ao vivo. Siga o CLAUDE.md até o fim: check/teste/build, PR, CI verde e MERGE. Dúvida de requisito: escolha a opção mais segura e simples, registre no PR e siga; só pare se for impossível continuar. Contexto: passou de ~180 mil tokens = push, resumo de passagem de até ~40 linhas à central e parar. Dúvida para o Johann: mande à central por send_message com as opções prontas, faça push e termine o turno; não use AskUserQuestion (ele não vê os pop-ups das filhas). Última mensagem: "PRONTO: PR #N mesclado, versão publicada" ou "BLOQUEADO: motivo".)
+
+**Estado (03/12/2026, Johann):** (1) perguntas das filhas passam pela central (opções prontas, push, fim do turno; a central mostra o pop-up e devolve a resposta; confere "blocked" a cada conferência); (2) toda central é Opus, sempre. Detalhes em `regras.md` §1.
+**Medir contexto (03/12/2026):** o `context_usage.used_tokens` do `get_session` pode vir 0 mesmo com a conversa grande (a filha do padrão de esboço passou de 240 mil marcando 0). A central mede pelo `list_events` (kinds ["assistant"]), somando `cache_read_input_tokens` + `cache_creation_input_tokens` + `input_tokens` da última mensagem, sempre que o `get_session` der 0. Toda filha também confere o próprio tamanho e faz a passagem sozinha a ~180 mil.
 
 1. WJPDM — PRONTO PR #127 (15/11)
 2. WJCAD referências — PRONTO PR #128
