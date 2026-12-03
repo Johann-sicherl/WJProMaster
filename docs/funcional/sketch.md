@@ -324,6 +324,15 @@ esperado × encontrado — hoje o erro aparece na feature ✅)
   oculta. **Esboços antigos**: ao abrir, a linha de referência usada **só por cotas** (sem relação nem
   geometria ligada) vira oculta automaticamente — a cota continua, a linha some (`ocultarRefsDeCota`,
   testado em `teste-esboco` com extrusão e corte até o próximo).
+- **Relação com a peça não cria linha** ✅ (03/12/2026, relato do Johann: linhas e pontos roxos "do nada"
+  num esboço de retângulos sobre a face; decisão dele: "não quero que crie linhas, apenas relações"). O
+  encaixe na aresta/vértice da peça (desenhar ou soltar o arraste) e a relação escolhida com a aresta da peça
+  criam só a **relação** (Colinear/Coincidente), com a referência **oculta**; no vértice, o canto é um ponto do
+  esboço Coincidente com ele. Referência ao modelo só aparece quando pedida (**Converter entidades**, que vira
+  geometria real). **Esboços antigos** se corrigem sozinhos ao abrir: toda referência de construção usada só
+  por relação/cota fica oculta e o vértice da peça que era canto de entidade ganha ponto próprio — nenhuma
+  relação, cota ou perfil se perde; a barra de status diz quantas foram ocultadas (`ocultarRefsAuxiliares`,
+  `teste-esboco` §11c, `teste-cotas-recurso` §3, `roteiro-c4.cjs` 1f no tablet).
 - **Distanciador automático** ✅: enquanto posiciona, a cota segue o cursor (prévia) e a linha de
   cota vai sozinha para a distância padrão da geometria; mais longe encaixa em múltiplos dessa
   distância (cotas paralelas igualmente espaçadas); entre as linhas de chamada o número fica

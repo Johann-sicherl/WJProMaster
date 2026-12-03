@@ -161,6 +161,13 @@ verdade("NaN recusado", !valorAceito(nf("moverCorpo"), "dx", NaN));
   verdade("pontas já presas: nenhuma relação a mais, sem conflito nem redundância", e.restricoes.length === n0 && r2.ok && !r2.conflitantes.length && !r2.redundantes.length);
   // longe da aresta: nada
   const k = op.linha(e, op.ponto(e, { x: -5, y: 0 }), op.ponto(e, { x: 5, y: 0.1 }));
+  // o editor cria a referência OCULTA (03/12/2026): relação sem linha roxa no esboço
+  const h = op.linha(e, op.ponto(e, { x: -12, y: -10.2 }), op.ponto(e, { x: 8, y: -10.1 }));
+  const nOc = aplicarAutoModelo(e, solver, [h.id], arestas, 0.5, (es, pj, rf) => criarExterna(es, pj, rf, true));
+  const extOc = e.geos.find((g) => g.externa && g.oculta);
+  verdade("encaixe na aresta: Colinear com referência oculta (sem linha no esboço)", nOc === 1 && !!extOc && e.restricoes.some((x) => x.tipo === "colinear" && [x.a, x.b].includes(h.id) && [x.a, x.b].includes(extOc!.id)));
+  const r3 = solver.resolver(e);
+  verdade("linha foi para a aresta y = −10 com a referência oculta", r3.ok && [h.p1, h.p2].every((id) => Math.abs(e.pontos.find((q) => q.id === id)!.y + 10) < 1e-6));
   verdade("linha longe das arestas: nenhuma relação com a peça", aplicarAutoModelo(e, solver, [k.id], arestas, 0.5, criarExterna) === 0);
 }
 

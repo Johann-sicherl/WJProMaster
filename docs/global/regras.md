@@ -356,7 +356,10 @@
   chave em ⚙ Configurações → Esboço; **segurar Ctrl** suprime no momento. Ctrl+Z tira a linha com as relações
   dela. Filete/chanfro de esboço aceitam canto unido por Coincidente (inclusive preso à origem).
 - **Esboço sobre a peça** (10/11/2026): **cota até aresta/vértice da peça não cria linha no esboço** (referência
-  oculta, nunca entra no perfil; esboços antigos ocultam sozinhos a linha usada só por cota); **o esboço vence a
+  oculta, nunca entra no perfil; esboços antigos ocultam sozinhos a linha usada só por cota); **relação com a peça
+  também não cria linha** (03/12/2026, decisão do Johann: "não quero que crie linhas, apenas relações"): encaixe
+  na aresta/vértice e relação com a aresta da peça criam só a relação, referência oculta; referência visível só
+  com **Converter entidades**; esboços antigos ocultam sozinhos ao abrir, sem perder relação, cota nem perfil; **o esboço vence a
   peça na seleção** (tocar de novo no mesmo lugar alterna para a aresta da peça embaixo); **caixa de seleção** no
   Espelhar, Deslocar e Padrões, com as mesmas regras do Selecionar.
 - **Mesclar = um corpo quando se tocam por face** (10/11/2026): sobreposição ou face com face vira um corpo

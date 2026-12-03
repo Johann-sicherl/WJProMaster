@@ -3,7 +3,7 @@
 // A referência guarda a assinatura geométrica; ao abrir o esboço a projeção é atualizada
 // com a entidade mais parecida da peça atual. Funções puras (testáveis em Node).
 
-import { ehCota, type AssinaturaAresta, type FeatureEsboco, type GeoEsboco, type Referencia, type Vec3 } from "../model";
+import { type AssinaturaAresta, type FeatureEsboco, type GeoEsboco, type Referencia, type Vec3 } from "../model";
 import { angulo, dist, mapaPontos, norm, pontosDaGeo, type P2 } from "./geometria";
 import * as op from "./operacoes";
 import type { Referencial } from "./referencial";
@@ -253,22 +253,44 @@ export function idsOcultos(esb: Pick<FeatureEsboco, "geos">): Set<string> {
 }
 
 /**
- * Esboços antigos: a cota até uma aresta/vértice da peça criava uma linha de referência visível.
- * As referências de construção que só servem a cotas (nenhuma geometria ligada, nenhuma relação além
- * de "fixo" e de cotas) passam a ser ocultas — a cota continua presa à peça, a linha some do esboço.
- * Devolve quantas foram ocultadas.
+ * Referência ao modelo só aparece no esboço quando o usuário a pede (Converter entidades: vira geometria
+ * real, sem `construcao`). A referência de construção que só serve a cotas e relações (encaixe na aresta
+ * ou no vértice da peça, cota até a peça, relação com a aresta escolhida na peça) fica **oculta**: a cota
+ * e a relação continuam presas à peça, nenhuma linha/ponto roxo aparece. Esboços antigos se corrigem
+ * sozinhos ao abrir. Devolve quantas foram ocultadas.
+ *
+ * `separar` (só ao abrir): o vértice da peça que virou a ponta de uma entidade do esboço (encaixe antigo)
+ * ganha um ponto próprio, Coincidente com a referência oculta — a ponta continua visível e presa à peça.
  */
-export function ocultarRefsDeCota(esb: FeatureEsboco): number {
+export function ocultarRefsAuxiliares(esb: FeatureEsboco, separar = false): number {
   let n = 0;
-  for (const g of esb.geos) {
+  for (const g of [...esb.geos]) {
     if (!g.externa || !g.construcao || g.oculta) continue;
     const ids = new Set([g.id, ...pontosDaGeo(g)]);
-    if (esb.geos.some((o) => o.id !== g.id && pontosDaGeo(o).some((p) => ids.has(p)))) continue;
-    const usos = esb.restricoes.filter((r) => r.tipo !== "fixo" && op.referencias(r).some((x) => ids.has(x)));
-    if (usos.length && usos.every(ehCota)) {
-      g.oculta = true;
-      n++;
-    }
+    const donas = esb.geos.filter((o) => o.id !== g.id && pontosDaGeo(o).some((p) => ids.has(p)));
+    if (donas.length) {
+      if (!separar || g.tipo !== "ponto") continue;
+      const q = esb.pontos.find((p) => p.id === g.p);
+      if (!q) continue;
+      const novo = op.ponto(esb, { x: q.x, y: q.y });
+      for (const o of donas) trocarPonto(o, g.p, novo);
+      op.restringir(esb, { tipo: "coincidente", a: novo, b: g.p });
+    } else if (!esb.restricoes.some((r) => r.tipo !== "fixo" && op.referencias(r).some((x) => ids.has(x)))) continue;
+    g.oculta = true;
+    n++;
   }
   return n;
 }
+
+/** Troca o ponto `de` por `para` nos campos de pontos da geometria. */
+function trocarPonto(g: GeoEsboco, de: string, para: string) {
+  const o = g as unknown as Record<string, unknown>;
+  for (const k of Object.keys(o)) {
+    if (k === "id") continue;
+    if (o[k] === de) o[k] = para;
+    else if (Array.isArray(o[k])) o[k] = (o[k] as unknown[]).map((v) => (v === de ? para : v));
+  }
+}
+
+/** Nome antigo (esboços com cota até a peça): agora cobre também as relações. */
+export const ocultarRefsDeCota = (esb: FeatureEsboco) => ocultarRefsAuxiliares(esb);

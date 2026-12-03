@@ -15,7 +15,7 @@ import * as op from "./operacoes";
 import { carregarFonte, fonteLida } from "./fontesTexto";
 import { gerarContornos, OPCOES_TEXTO_PADRAO, type GuiaTexto } from "./texto";
 import type { Font } from "opentype.js";
-import { atualizarExternas, criarExterna, idsExternos, idsOcultos, ocultarRefsDeCota, podarExternas, pontoNaProjecao, projetar, type ProjecaoExterna } from "./externas";
+import { atualizarExternas, criarExterna, idsExternos, idsOcultos, ocultarRefsAuxiliares, podarExternas, pontoNaProjecao, projetar, type ProjecaoExterna } from "./externas";
 import { referencial, type Referencial } from "./referencial";
 import { ALVO_MODELO, alvoDoArraste, aplicarAutoLinha, aplicarAutoModelo, candidatosLinha, LINHA_NOVA, previaLinhaSobreModelo, tentarRelacao, type ArestaProjetada, type CandidatoAuto } from "./relacoesAuto";
 import { abrirTecladoCota, avaliarTeclado, numeroVisor } from "../ui/tecladoCota";
@@ -303,8 +303,9 @@ export class EditorEsboco {
       cv.removeEventListener("pointerleave", sair);
     });
     vp.olharPlano(this.ref);
-    // esboços antigos: a linha de referência criada só por uma cota até a peça passa a ser oculta
-    ocultarRefsDeCota(esb);
+    // esboços antigos: referência ao modelo criada só por cota ou relação (encaixe na peça) fica oculta
+    const ocultadas = ocultarRefsAuxiliares(esb, true);
+    if (ocultadas) h.avisar(`${ocultadas} referência${ocultadas > 1 ? "s" : ""} ao modelo usada${ocultadas > 1 ? "s" : ""} só por relação/cota ${ocultadas > 1 ? "foram ocultadas" : "foi ocultada"} (relações e cotas mantidas).`);
     // referências do modelo acompanham a peça atual (a entidade mais parecida)
     if (vp.topologia && esb.geos.some((g) => g.externa)) {
       const { perdidas } = atualizarExternas(esb, vp.topologia, this.ref);
@@ -393,6 +394,8 @@ export class EditorEsboco {
   /** Resolve, atualiza estado/definição e redesenha. `final` grava passo de desfazer. */
   resolver(final: boolean, notificar = true) {
     podarExternas(this.esb, this.selecao);
+    // referência ao modelo que só serve a relação/cota não vira linha no esboço
+    ocultarRefsAuxiliares(this.esb);
     // espelhamento dinâmico: o que acabou de ser desenhado ganha a cópia espelhada
     if (final && this.espelhoDinamico && FERRAMENTAS_DESENHO.includes(this.ferramenta)) {
       const novas = this.esb.geos
@@ -518,16 +521,18 @@ export class EditorEsboco {
   private pontoDo(enc: Encaixe): string {
     if (!this.autoAtivo) return op.ponto(this.esb, enc.p, enc.ponto);
     if (!enc.ponto && enc.modelo) {
-      // vértice da peça: o ponto do esboço é a própria referência (fixa)
-      const g = criarExterna(this.esb, enc.modelo.proj, enc.modelo.ref);
-      return pontosDaGeo(g)[0];
+      // vértice da peça: ponto do esboço Coincidente com a referência oculta (nada roxo no esboço)
+      const g = criarExterna(this.esb, enc.modelo.proj, enc.modelo.ref, true);
+      const id = op.ponto(this.esb, enc.p);
+      op.restringir(this.esb, { tipo: "coincidente", a: id, b: pontosDaGeo(g)[0] });
+      return id;
     }
     const id = op.ponto(this.esb, enc.p, enc.ponto);
     if (!enc.ponto) {
       if (enc.geo) op.restringir(this.esb, { tipo: "coincidente", a: id, b: enc.geo });
       if (enc.meio) op.restringir(this.esb, { tipo: "pontoMedio", p: id, g: enc.meio });
       if (enc.sobreModelo) {
-        const g = criarExterna(this.esb, enc.sobreModelo.proj, enc.sobreModelo.ref);
+        const g = criarExterna(this.esb, enc.sobreModelo.proj, enc.sobreModelo.ref, true);
         op.restringir(this.esb, { tipo: "coincidente", a: id, b: g.id });
       }
     }
@@ -950,7 +955,7 @@ export class EditorEsboco {
     if (alvo && this.autoAtivo && alvo.r.tipo === "coincidente" && alvo.r.b === ALVO_MODELO) {
       // solto sobre aresta/vértice da peça: a referência entra no esboço e o ponto fica preso a ela
       if (m) {
-        const g = criarExterna(this.esb, m.proj, m.ref);
+        const g = criarExterna(this.esb, m.proj, m.ref, true);
         const b = g.tipo === "ponto" ? g.p : g.id;
         if (tentarRelacao(this.esb, this.h.solver, { ...alvo.r, b })) this.h.avisar(`Relação automática: Coincidente com ${m.rotulo.toLowerCase()}.`);
         else podarExternas(this.esb, new Set());
@@ -982,7 +987,7 @@ export class EditorEsboco {
    */
   private autoModeloLinhas(ids: string[], tol: number) {
     if (!this.autoAtivo || !ids.length) return;
-    const n = aplicarAutoModelo(this.esb, this.h.solver, ids, this.arestasDoModelo(), tol, (e, proj, ref) => criarExterna(e, proj, ref));
+    const n = aplicarAutoModelo(this.esb, this.h.solver, ids, this.arestasDoModelo(), tol, (e, proj, ref) => criarExterna(e, proj, ref, true));
     podarExternas(this.esb, new Set());
     if (n) this.h.avisar("Relação automática: Colinear com a aresta do modelo.");
   }
