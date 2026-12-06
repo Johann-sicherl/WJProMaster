@@ -32,6 +32,7 @@
       <aside id="sl-lateral" class="sl-lateral" aria-label="Impressora, filamento e processo">
         <!-- ===== Preparar ===== -->
         <div id="sl-painel-preparar" class="sl-painel-aba">
+          <div class="sl-fatiar-lateral"><button data-fatiar class="sl-primario sl-fatiar" title="Fatiar a mesa (Ctrl+R): tempo, material e camadas" disabled>Fatiar</button></div>
           <details class="sl-bloco" id="sl-bloco-pecas" open>
             <summary>Peças na mesa</summary>
             <ul id="sl-lista" class="sl-lista"></ul>
@@ -126,6 +127,7 @@
         <div id="sl-painel-previa" class="sl-painel-aba" hidden>
           <section class="sl-bloco sl-resultado-cartao">
             <div id="sl-peca" class="sl-peca"><strong>Nenhuma peça na mesa</strong></div>
+            <div id="sl-fatiar-faixa" class="sl-fatiar-faixa" hidden><span id="sl-fatiar-msg"></span><button data-fatiar class="sl-primario sl-fatiar" title="Fatiar a mesa (Ctrl+R)">Fatiar</button></div>
             <div id="sl-resultado" class="sl-resultado" hidden>
               <div class="sl-grandes">
                 <div><small>Tempo de impressão</small><b id="sl-tempo"></b></div>
@@ -156,7 +158,7 @@
             <button id="sl-vazio-abrir" class="destaque">Abrir STL…</button>
             <p class="sl-nota">No WJCAD: menu da Peça → Estimar impressão 3D.</p>
           </div>
-          <div id="sl-mini" class="sl-mini-resumo" hidden></div>
+          <div id="sl-mini" class="sl-mini-resumo" hidden><span id="sl-mini-texto"></span><button data-fatiar class="sl-primario sl-fatiar" title="Fatiar a mesa (Ctrl+R)">Fatiar</button></div>
           <div id="sl-previa" class="sl-previa" hidden>
             <div id="sl-deslizante" class="sl-deslizante">
               <button data-camada="-1" aria-label="Camada de baixo">−</button>

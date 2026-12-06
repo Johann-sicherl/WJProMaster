@@ -55,7 +55,7 @@ function stlPeca() {
   }
   const esperar = async (p) => {
     await p.waitForTimeout(450);
-    await p.waitForFunction(() => document.getElementById("sl-ocupado").hidden && !document.getElementById("sl-resultado").hidden, null, { timeout: 60000 });
+    await p.waitForTimeout(500); await p.waitForFunction(() => window.__slicer.pecas().length > 0, null, { timeout: 30000 }); await p.evaluate(() => window.__slicer.fatiar()); await p.waitForFunction(() => window.__slicer.estado() === "valido", null, { timeout: 60000 }); // fatiar só por pedido (06/12/2026)
   };
   const camadas = async (p) => parseInt((await p.locator("#sl-dados div", { hasText: "Camadas" }).locator("dd").textContent()).replace(/\D/g, ""), 10);
   const toque = (p, sel) => p.locator(sel).tap();

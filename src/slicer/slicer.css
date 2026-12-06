@@ -39,7 +39,7 @@ body[data-aba="inicio"] .sl-lateral, body[data-aba="bancada"] .sl-lateral, body[
 .sl-vazio p { margin: 0 0 12px; }
 .sl-vazio .sl-nota { margin: 12px 0 0; }
 body:not([data-aba="preparar"]) .sl-vazio, body:not([data-aba="preparar"]) .sl-ferr, body:not([data-aba="preparar"]) .sl-mini-resumo, body[data-aba="preparar"] .sl-previa { display: none !important; }
-.sl-mini-resumo { position: absolute; left: 10px; top: 10px; padding: 6px 10px; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.92); border: 1px solid var(--linha); border-radius: 10px; box-shadow: var(--sombra); font-variant-numeric: tabular-nums; max-width: calc(100% - 20px); }
+.sl-mini-resumo { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 10px; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.92); border: 1px solid var(--linha); border-radius: 10px; box-shadow: var(--sombra); font-variant-numeric: tabular-nums; max-width: calc(100% - 20px); }
 
 /* barra de ferramentas (embaixo da vista) */
 .sl-ferr { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; max-width: calc(100% - 20px); overflow-x: auto; padding: 4px; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--linha); border-radius: 12px; box-shadow: var(--sombra); }
@@ -298,3 +298,15 @@ body.disp-tablet .sl-matriz input, body.disp-tablet .sl-matriz .sl-mz-diag { min
 .sl-transf .sl-primario { min-height: 44px; flex: 1; }
 .sl-transf select { min-height: 44px; }
 .sl-primario { background: var(--acento); color: #fff; border: 0; border-radius: 8px; font-weight: 600; }
+
+/* Fatiar só por pedido (06/12/2026): botão grande, resultado desatualizado esmaecido com a faixa de aviso */
+.sl-fatiar { min-height: 44px; min-width: 96px; padding: 0 18px; font-size: 15px; }
+.sl-fatiar:disabled { opacity: 0.55; }
+.sl-fatiar-lateral { position: sticky; top: 0; z-index: 2; display: flex; padding: 0 0 8px; background: var(--fundo); }
+.sl-fatiar-lateral .sl-fatiar { flex: 1; }
+.sl-fatiar-faixa { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: #fff4e0; border: 1px solid #e8c48a; font-size: 13px; }
+.sl-fatiar-faixa[hidden] { display: none; }
+.sl-fatiar-faixa span { flex: 1; }
+.sl-mini-resumo.sl-desatualizado { background: #fff4e0; border-color: #e8c48a; }
+.sl-resultado.sl-desatualizado .sl-grandes, .sl-resultado.sl-desatualizado .sl-dados, .sl-resultado.sl-desatualizado .sl-partes, .sl-resultado.sl-desatualizado .sl-faixa { opacity: 0.5; }
+.or-desatualizado { color: #8a5a00; font-weight: 600; }

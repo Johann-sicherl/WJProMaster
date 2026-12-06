@@ -115,6 +115,45 @@ export interface Previa {
   parte: Uint8Array[];
 }
 
+/** Suporte de todas as camadas num buffer só, para a vista desenhar a pilha (Preparar e Prévia, 06/12/2026). */
+export interface PilhaSuporte {
+  /** segmentos em 3D: x1, y1, z, x2, y2, z */
+  pos: Float32Array;
+  /** parte de cada segmento (índice em PARTES: suporte ou interface) */
+  parte: Uint8Array;
+  /** `inicio[i]` = primeiro segmento da camada i; `inicio[camadas]` = total */
+  inicio: Uint32Array;
+}
+
+/**
+ * Junta os caminhos de suporte e de interface de cada camada com a altura dela. Passou de `limite`
+ * segmentos (mesa cheia de árvore), pula camadas por igual para a vista não pesar no tablet.
+ */
+export function pilhaDoSuporte(pv: Previa, alturas: number[], limite = 400_000): PilhaSuporte {
+  const iS = PARTES.indexOf("suporte"), iI = PARTES.indexOf("interface");
+  const n = pv.parte.length;
+  let total = 0;
+  for (const p of pv.parte) for (let k = 0; k < p.length; k++) if (p[k] === iS || p[k] === iI) total++;
+  const passo = Math.max(1, Math.ceil(total / limite));
+  const cabe = (i: number) => i % passo === 0;
+  let m = 0;
+  for (let i = 0; i < n; i++) if (cabe(i)) for (const x of pv.parte[i]) if (x === iS || x === iI) m++;
+  const pos = new Float32Array(m * 6), parte = new Uint8Array(m), inicio = new Uint32Array(n + 1);
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    inicio[i] = j;
+    if (!cabe(i)) continue;
+    const s = pv.seg[i], p = pv.parte[i], z = alturas[i] ?? 0;
+    for (let k = 0; k < p.length; k++) {
+      if (p[k] !== iS && p[k] !== iI) continue;
+      pos.set([s[k * 4], s[k * 4 + 1], z, s[k * 4 + 2], s[k * 4 + 3], z], j * 6);
+      parte[j++] = p[k];
+    }
+  }
+  inicio[n] = j;
+  return { pos, parte, inicio };
+}
+
 const DIAMETRO_FILAMENTO = 1.75;
 
 class Buf {

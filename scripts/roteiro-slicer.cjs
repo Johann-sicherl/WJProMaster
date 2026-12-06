@@ -78,7 +78,7 @@ function stl(tris) {
   };
   const esperarResultado = async () => {
     await p.waitForTimeout(400);
-    await p.waitForFunction(() => document.getElementById("sl-ocupado").hidden && !document.getElementById("sl-resultado").hidden, null, { timeout: 60000 });
+    await p.waitForTimeout(500); await p.waitForFunction(() => window.__slicer.pecas().length > 0, null, { timeout: 30000 }); await p.evaluate(() => window.__slicer.fatiar()); await p.waitForFunction(() => window.__slicer.estado() === "valido", null, { timeout: 60000 }); // fatiar só por pedido (06/12/2026)
     return { tempo: await p.locator("#sl-tempo").textContent(), massa: parseFloat((await p.locator("#sl-massa").textContent()).replace(",", ".")) };
   };
 

@@ -58,7 +58,7 @@ function stlCaixas(lista) {
   await p.locator("#sl-vazio-abrir").tap();
   const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByText("STL do aparelho…").tap()]);
   await fc.setFiles(fT);
-  await p.waitForFunction(() => document.getElementById("sl-ocupado").hidden && !document.getElementById("sl-resultado").hidden, null, { timeout: 60000 });
+  await p.waitForTimeout(500); await p.waitForFunction(() => window.__slicer.pecas().length > 0, null, { timeout: 30000 }); await p.evaluate(() => window.__slicer.fatiar()); await p.waitForFunction(() => window.__slicer.estado() === "valido", null, { timeout: 60000 }); // fatiar só por pedido (06/12/2026)
   const massa = parseFloat((await p.locator("#sl-massa").textContent()).replace(",", "."));
   ok("peça fatiada", massa > 0, `${massa} g`);
 
@@ -135,7 +135,7 @@ function stlCaixas(lista) {
   await p.locator("#sl-vazio-abrir").tap();
   const [fc2] = await Promise.all([p.waitForEvent("filechooser"), p.getByText("STL do aparelho…").tap()]);
   await fc2.setFiles(fT);
-  await p.waitForFunction(() => document.getElementById("sl-ocupado").hidden && !document.getElementById("sl-resultado").hidden, null, { timeout: 60000 });
+  await p.waitForTimeout(500); await p.waitForFunction(() => window.__slicer.pecas().length > 0, null, { timeout: 30000 }); await p.evaluate(() => window.__slicer.fatiar()); await p.waitForFunction(() => window.__slicer.estado() === "valido", null, { timeout: 60000 }); // fatiar só por pedido (06/12/2026)
   await p.locator("#sl-aba-bancada").tap();
   await p.locator("#sl-orcamento").tap();
   await p.waitForSelector(".or-tela [data-l]");
@@ -208,7 +208,7 @@ function stlCaixas(lista) {
   await p.locator("#sl-vazio-abrir").tap();
   const [fc3] = await Promise.all([p.waitForEvent("filechooser"), p.getByText("STL do aparelho…").tap()]);
   await fc3.setFiles(fT);
-  await p.waitForFunction(() => document.getElementById("sl-ocupado").hidden && !document.getElementById("sl-resultado").hidden, null, { timeout: 60000 });
+  await p.waitForTimeout(500); await p.waitForFunction(() => window.__slicer.pecas().length > 0, null, { timeout: 30000 }); await p.evaluate(() => window.__slicer.fatiar()); await p.waitForFunction(() => window.__slicer.estado() === "valido", null, { timeout: 60000 }); // fatiar só por pedido (06/12/2026)
   await p.locator("#sl-aba-bancada").tap();
   await p.locator("#sl-orcamento").tap();
   await p.waitForSelector(".or-tela [data-l]");

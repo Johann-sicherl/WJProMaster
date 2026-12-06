@@ -113,6 +113,10 @@ const guardar = () => {
 let pecas: PecaInfo[] = [];
 let escolhida: number | null = null;
 let ultimo: Resultado | null = null;
+/** o último resultado não vale mais (mudou peça, posição, pintura ou ajuste depois de fatiar) */
+let desatualizado = false;
+/** fatiamento pedido e ainda sem resposta */
+let fatiando = false;
 let seq = 0;
 let previaLigada = false;
 let pintando = false;
@@ -142,7 +146,8 @@ vista.aoEscolher = (id) => {
 
 const CORES: Record<Parte, string> = {
   paredeExt: "#2f7fd0", paredeInt: "#6aa7e3", vaos: "#1f9e5a", solido: "#e08a2e", topo: "#d0582f", ponte: "#a35d9e",
-  esparso: "#e2b13c", suporte: "#8a96a3", interface: "#5e6b78", borda: "#4bb39b", troca: "#c0507a", torre: "#8f6fd0", deslocamento: "#b9c2cc", resfriamento: "#38424d",
+  // suporte em marrom (06/12/2026): o cinza de antes sumia sobre a mesa cinza
+  esparso: "#e2b13c", suporte: "#a0703c", interface: "#6b4423", borda: "#4bb39b", troca: "#c0507a", torre: "#8f6fd0", deslocamento: "#b9c2cc", resfriamento: "#38424d",
 };
 const CORES_HEX = PARTES.map((p) => parseInt(CORES[p].slice(1), 16));
 
@@ -166,36 +171,35 @@ worker.onmessage = (e: MessageEvent<RespostaSlicer>) => {
       if (aba === "inicio") irPara("preparar"); // peça adicionada pelo Início: vai para a mesa
     }
     if (!pecas.some((p) => p.id === escolhida)) escolhida = pecas[0]?.id ?? null;
-    ultimo = null;
     desenharPecas();
     mostrarLista();
     $("sl-vazio").hidden = pecas.length > 0;
-    if (!pecas.length) torreVista = null;
-    if (pecas.length) recalcular(0);
-    else {
-      $("sl-resultado").hidden = true;
-      $("sl-previa").hidden = true;
-      $("sl-previa-vazia").hidden = false;
-      ligarPrevia(false);
-    }
-    atualizarMini();
-    if (aba === "inicio") desenharInicio();
+    if (!pecas.length) {
+      torreVista = null;
+      esquecerResultado();
+    } else mudou(); // carregar, girar, mover… NÃO fatia: o resultado anterior fica marcado como desatualizado
   } else if (r.tipo === "projetoPecas") {
     resolverExportar?.(r.pecas);
     resolverExportar = null;
   } else if (r.tipo === "progresso" && r.seq === seq) {
     $("sl-barra").style.width = `${Math.round(r.f * 100)}%`;
-  } else if (r.tipo === "resultado" && r.seq === seq) {
+  } else if (r.tipo === "resultado" && r.seq === seq && fatiando) {
     ultimo = r.r;
+    fatiando = false;
+    desatualizado = false;
+    vista.definirSuporte(r.suporte ? { ...r.suporte, cores: CORES_HEX } : null);
     atualizarTorreDoResultado();
     mostrarResultado();
     prepararPrevia();
   } else if (r.tipo === "camada" && r.seq === seq) {
     $("sl-camada-v").textContent = `${r.i + 1} / ${ultimo?.camadas ?? 0} · ${num(r.z, 2)} mm`;
-    if (previaLigada) vista.mostrarCamada({ z: r.z, seg: r.seg, parte: r.parte, cores: CORES_HEX });
+    if (previaLigada) {
+      vista.mostrarCamada({ z: r.z, seg: r.seg, parte: r.parte, cores: CORES_HEX });
+      vista.mostrarSuporte(r.i); // o suporte das camadas de baixo, em pilha, sob o balanço
+    }
   } else if (r.tipo === "erro" && (r.seq === undefined || r.seq === seq)) {
-    $("sl-ocupado").hidden = true;
-    atualizarMini();
+    if (r.seq !== undefined) fatiando = false;
+    atualizarEstado();
     avisar(r.msg);
   }
 };
@@ -485,7 +489,7 @@ vista.aoMoverTorre = ({ cx, cy }) => {
   atualizarSelos();
   painel.redesenhar();
   avisar(`Torre de purga em X ${num(x, 1)} / Y ${num(y, 1)} mm (canto, a partir da frente à esquerda).`, 5000);
-  recalcular(0);
+  mudou();
 };
 
 // ---------- barra lateral: impressora, processo (perfis, ajustes) ----------
@@ -544,7 +548,7 @@ function voltarAoPerfil(chaves: readonly string[]) {
   gravarPlano(voltarCampos(pref.maquina, pref.plano, valoresDoPerfil(pref.perfil), chaves));
   guardar();
   preencherPainel();
-  recalcular();
+  mudou();
 }
 
 function aplicarPerfil(id: string) {
@@ -552,7 +556,7 @@ function aplicarPerfil(id: string) {
   gravarPlano(aplicarValoresDoPerfil(pref.maquina, pref.plano, valoresDoPerfil(id)));
   guardar();
   preencherPainel();
-  recalcular();
+  mudou();
 }
 
 let sincPerfis: Promise<void> = Promise.resolve();
@@ -645,7 +649,7 @@ const painel = criarPainel({
     atualizarSelos();
     desenharFilamentos();
     if (folgaMesa() !== folga || (antes.borda !== valoresAtuais().borda)) avisarMesa(); // a borda precisa de mais folga entre as peças
-    else recalcular();
+    else mudou();
   },
   aoVoltar(ids) {
     gravarPlano(voltarCampos(pref.maquina, pref.plano, valoresDoPerfil(pref.perfil), ids));
@@ -689,27 +693,73 @@ selMaq.onchange = () => {
 };
 // ---------- orçamento ----------
 
-let espera = 0;
-function recalcular(atraso = 250) {
-  if (!pecas.length) return;
-  clearTimeout(espera);
-  espera = window.setTimeout(() => {
-    seq++;
-    $("sl-ocupado").hidden = false;
-    $("sl-barra").style.width = "0%";
-    atualizarMini();
-    const mat = materialDa(maquina(), pref.material);
-    pedir({ tipo: "estimar", seq, maquina: pref.maquina, material: pref.material, precoKg: pref.precos[pref.material] ?? mat.precoKg, perfil: perfilDoProjeto(), filamentos: filamentosEfetivos(), troca: trocaAtual() });
-  }, atraso);
+// Fatiar só por pedido (06/12/2026, relato do Johann: "está disparando o fatiamento sem eu querer"), como nos
+// fatiadores profissionais: botão Fatiar (e Ctrl+R). Carregar, posicionar, girar, pintar ou configurar só marca o
+// resultado anterior como desatualizado. Uma mudança durante o fatiamento o cancela: o número do pedido (seq)
+// sobe e a resposta velha é descartada (o worker termina a conta em segundo plano, sem pôr nada na tela).
+
+/** Fatia a mesa com os ajustes de agora. */
+function fatiar() {
+  if (!pecas.length) return avisar("Ponha uma peça na mesa primeiro.");
+  seq++;
+  fatiando = true;
+  $("sl-barra").style.width = "0%";
+  atualizarEstado();
+  const mat = materialDa(maquina(), pref.material);
+  pedir({ tipo: "estimar", seq, maquina: pref.maquina, material: pref.material, precoKg: pref.precos[pref.material] ?? mat.precoKg, perfil: perfilDoProjeto(), filamentos: filamentosEfetivos(), troca: trocaAtual() });
+}
+
+/** Algo que muda o fatiamento mudou: cancela o que está em andamento e marca o resultado como desatualizado. */
+function mudou() {
+  if (fatiando) {
+    seq++; // a resposta do pedido anterior não entra mais
+    fatiando = false;
+  }
+  if (ultimo) desatualizado = true;
+  atualizarEstado();
+}
+
+/** Mesa vazia ou projeto novo: não há resultado para mostrar. */
+function esquecerResultado() {
+  if (fatiando) seq++;
+  fatiando = false;
+  ultimo = null;
+  desatualizado = false;
+  vista.definirSuporte(null);
+  atualizarEstado();
+}
+
+type Estado = "vazio" | "fatiando" | "valido" | "desatualizado" | "sem-resultado";
+const estado = (): Estado => (!pecas.length ? "vazio" : fatiando ? "fatiando" : !ultimo ? "sem-resultado" : desatualizado ? "desatualizado" : "valido");
+
+/** Põe a tela de acordo com o estado: botões Fatiar, resumo, faixa da Prévia, pilha do suporte, Início e orçamento. */
+function atualizarEstado() {
+  const e = estado();
+  $("sl-ocupado").hidden = e !== "fatiando";
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-fatiar]")) {
+    b.disabled = e === "fatiando" || e === "vazio";
+    b.textContent = e === "fatiando" ? "Fatiando…" : "Fatiar";
+  }
+  const faixa = $("sl-fatiar-faixa");
+  faixa.hidden = e === "vazio" || e === "valido";
+  $("sl-fatiar-msg").textContent =
+    e === "desatualizado" ? "Mudou algo depois de fatiar: o resultado abaixo está desatualizado. Toque Fatiar." : e === "fatiando" ? "Fatiando a mesa…" : "A mesa ainda não foi fatiada. Posicione e configure; depois toque Fatiar.";
+  $("sl-resultado").hidden = !ultimo || e === "vazio";
+  $("sl-resultado").classList.toggle("sl-desatualizado", e === "desatualizado" || (e === "fatiando" && !!ultimo));
+  $("sl-previa-vazia").hidden = e !== "vazio";
+  $("sl-previa").hidden = e !== "valido";
+  ligarPrevia(aba === "previa" && e === "valido");
+  if (e !== "valido") vista.mostrarSuporte(false);
+  else if (aba === "preparar") vista.mostrarSuporte(null);
+  atualizarMini();
+  if (aba === "inicio") desenharInicio();
+  orcamento.estadoMudou();
 }
 
 function mostrarResultado() {
   const r = ultimo!;
-  $("sl-ocupado").hidden = true;
   const fator = pref.calibracao[pref.maquina] ?? 1;
   const tempo = r.tempoS * fator;
-  $("sl-resultado").hidden = false;
-  $("sl-previa-vazia").hidden = true;
   $("sl-tempo").textContent = formatarTempo(tempo);
   $("sl-massa").textContent = `${num(r.massaG, 1)} g`;
   $("sl-dados").innerHTML = `
@@ -733,18 +783,18 @@ function mostrarResultado() {
   av.innerHTML = r.avisos.map((a) => `<p>⚠ ${escapar(a)}</p>`).join("");
   av.hidden = !r.avisos.length;
   desenharPecas();
-  atualizarMini();
-  if (aba === "inicio") desenharInicio();
-  orcamento.impressaoMudou();
+  atualizarEstado();
+  if (!desatualizado) orcamento.impressaoMudou();
 }
 
 /** Resumo flutuante na mesa (aba Preparar): tempo e material sem sair da mesa. */
 function atualizarMini() {
-  const m = $("sl-mini");
-  const ocupado = !$("sl-ocupado").hidden;
-  if (ocupado) m.textContent = "Fatiando…";
-  else if (ultimo) m.textContent = `${formatarTempo(ultimo.tempoS * (pref.calibracao[pref.maquina] ?? 1))} · ${num(ultimo.massaG, 1)} g${ultimo.trocas.total > 0 ? ` · ${ultimo.trocas.total} trocas de cor` : ""}`;
-  m.hidden = !pecas.length || (!ocupado && !ultimo);
+  const m = $("sl-mini"), t = $("sl-mini-texto"), e = estado();
+  const valores = ultimo ? `${formatarTempo(ultimo.tempoS * (pref.calibracao[pref.maquina] ?? 1))} · ${num(ultimo.massaG, 1)} g${ultimo.trocas.total > 0 ? ` · ${ultimo.trocas.total} trocas de cor` : ""}` : "";
+  t.textContent = e === "fatiando" ? "Fatiando…" : e === "valido" ? valores : e === "desatualizado" ? `Mudou algo — toque Fatiar` : "Pronto para fatiar";
+  t.title = e === "desatualizado" ? `Último resultado (desatualizado): ${valores}` : "";
+  m.classList.toggle("sl-desatualizado", e === "desatualizado");
+  m.hidden = !pecas.length;
 }
 
 // ---------- cores: filamentos, trocas, pintura ----------
@@ -792,7 +842,7 @@ $("sl-filamentos").addEventListener("change", (e) => {
       pref.material = f.material;
       guardar();
       preencherPainel();
-      recalcular();
+      mudou();
       return;
     }
   } else if (c === "preco") {
@@ -802,7 +852,7 @@ $("sl-filamentos").addEventListener("change", (e) => {
     if (i === 0) {
       pref.precos[pref.material] = v;
       guardar();
-      recalcular();
+      mudou();
       return;
     }
   }
@@ -812,7 +862,7 @@ $("sl-filamentos").addEventListener("change", (e) => {
   desenharMatriz();
   if (c === "cor" || c === "nome") {
     if (ultimo) mostrarCores(ultimo, pref.calibracao[pref.maquina] ?? 1);
-  } else recalcular();
+  } else mudou();
 });
 
 let corAtual = 0;
@@ -860,7 +910,7 @@ for (const inp of Object.values(trocaCampos))
     };
     guardar();
     preencherTroca();
-    recalcular();
+    mudou();
   });
 // ---- matriz de purga por par de cores (X2): sem matriz guardada, todo par usa a purga por troca (valor único) ----
 const campoMult = $<HTMLInputElement>("sl-mult");
@@ -898,14 +948,14 @@ $("sl-matriz").addEventListener("change", (e) => {
   pref.trocas[pref.maquina] = { ...pref.trocas[pref.maquina], matriz: mz };
   guardar();
   desenharMatriz();
-  recalcular();
+  mudou();
 });
 campoMult.addEventListener("change", () => {
   const v = Number(campoMult.value.replace(",", "."));
   pref.trocas[pref.maquina] = { ...pref.trocas[pref.maquina], multiplicador: Number.isFinite(v) && v >= 0 ? Math.min(10, v) : 1 };
   guardar();
   desenharMatriz();
-  recalcular();
+  mudou();
 });
 $("sl-matriz-unico").onclick = () => {
   const atual = { ...pref.trocas[pref.maquina] };
@@ -913,13 +963,13 @@ $("sl-matriz-unico").onclick = () => {
   pref.trocas[pref.maquina] = atual;
   guardar();
   desenharMatriz();
-  recalcular();
+  mudou();
 };
 $("sl-troca-padrao").onclick = () => {
   delete pref.trocas[pref.maquina];
   guardar();
   preencherTroca();
-  recalcular();
+  mudou();
 };
 
 /** material por cor e o custo das trocas no resultado */
@@ -1015,7 +1065,7 @@ function pintouPeca(id: number) {
   vista.definirCores(id, d.cores);
   pedir({ tipo: "cores", id, cores: d.cores.slice() });
   desenharPecas();
-  recalcular(700);
+  mudou();
 }
 
 vista.aoPintar = (a) => {
@@ -1116,6 +1166,7 @@ const orcamento = iniciarOrcamento({
     return { cores: usadas.map((f) => f.nome).join(", "), material: mats.join(", "), dimensoes: dim };
   },
   avisar: (m, ms) => avisar(m, ms),
+  desatualizado: () => desatualizado || fatiando,
   raiz: () => $("sl-bancada-area"), // as telas abrem dentro da aba Bancada
 });
 $("sl-orcamento").onclick = () => orcamento.abrirOrcamento();
@@ -1151,6 +1202,7 @@ async function salvarProjeto(): Promise<string> {
 
 /** Põe um projeto aberto na tela: impressora, filamentos, trocas, ajustes e as peças pintadas. */
 function aplicarProjeto(p: ProjetoSlicer) {
+  esquecerResultado(); // abrir projeto não fatia sozinho: o resultado é do Fatiar
   nomeProjeto = p.nome;
   pref.maquina = p.maquina;
   pref.material = p.material;
@@ -1204,9 +1256,7 @@ $("sl-arquivo").onclick = () =>
 const deslizante = $<HTMLInputElement>("sl-camada");
 function prepararPrevia() {
   const r = ultimo!;
-  $("sl-previa").hidden = false;
   const max = r.camadas - 1;
-  $("sl-previa-vazia").hidden = true;
   const ia = Number(deslizante.value);
   deslizante.max = String(max);
   if (!previaLigada || ia > max) deslizante.value = String(max);
@@ -1214,7 +1264,7 @@ function prepararPrevia() {
   $("sl-legenda").innerHTML = PARTES.filter((k) => k !== "deslocamento" && k !== "resfriamento" && k !== "troca" && k !== "torre" && r.partes[k].volume > 0.5)
     .map((k) => `<span><i style="background:${CORES[k]}"></i>${NOMES_PARTES[k]}</span>`)
     .join("");
-  if (aba === "previa" && !previaLigada) ligarPrevia(true); // na aba Prévia as camadas aparecem sozinhas
+  atualizarEstado(); // na aba Prévia as camadas aparecem sozinhas
 }
 let pedidoCamada = 0;
 function pedirCamada() {
@@ -1222,11 +1272,12 @@ function pedirCamada() {
   pedidoCamada = requestAnimationFrame(() => pedir({ tipo: "camada", seq, i: Number(deslizante.value) }));
 }
 function ligarPrevia(on: boolean) {
+  const era = previaLigada;
   previaLigada = on;
   $("sl-deslizante").hidden = !on;
   $("sl-legenda").hidden = !on;
   if (on) pedirCamada();
-  else vista.mostrarCamada(null);
+  else if (era) vista.mostrarCamada(null);
 }
 deslizante.addEventListener("input", pedirCamada);
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-camada]"))
@@ -1244,7 +1295,7 @@ $("sl-calibrar").onclick = () =>
   ]);
 
 function calibrarTempo() {
-  if (!ultimo) return avisar("Ponha uma peça na mesa primeiro.");
+  if (!ultimo) return avisar(pecas.length ? "Toque Fatiar primeiro." : "Ponha uma peça na mesa primeiro.");
   const m = maquina();
   const f = pref.calibracao[m.id];
   janela(
@@ -1305,8 +1356,7 @@ function irPara(a: Aba) {
   aplicarPintura();
   aplicarModosVista();
   desenharTorre();
-  ligarPrevia(a === "previa" && !!ultimo);
-  if (a === "inicio") desenharInicio();
+  atualizarEstado();
 }
 $("sl-abas").addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>("button[data-aba]");
@@ -1329,13 +1379,23 @@ function desenharInicio() {
   const r = ultimo;
   $("sl-ini-resumo").innerHTML = pecas.length
     ? `<strong>${escapar(nomeProjeto || pecas[0].nome || "Mesa atual")}</strong>
-       <p class="sl-nota">${tot} peça${tot > 1 ? "s" : ""} na mesa · ${escapar(maquina().marca)} ${escapar(maquina().modelo)}${r ? ` · ${formatarTempo(r.tempoS * (pref.calibracao[pref.maquina] ?? 1))} · ${num(r.massaG, 1)} g` : ""}</p>`
+       <p class="sl-nota">${tot} peça${tot > 1 ? "s" : ""} na mesa · ${escapar(maquina().marca)} ${escapar(maquina().modelo)}${r ? ` · ${formatarTempo(r.tempoS * (pref.calibracao[pref.maquina] ?? 1))} · ${num(r.massaG, 1)} g${desatualizado ? " (desatualizado — mudou algo depois de fatiar; toque Fatiar na aba Preparar)" : ""}` : fatiando ? " · fatiando…" : " · ainda não fatiada"}</p>`
     : `<p class="sl-nota">A mesa está vazia. Adicione um STL ou abra um projeto para começar.</p>`;
 }
 $("sl-ini-abrir").onclick = abrirProjeto;
 $("sl-ini-preparar").onclick = () => irPara("preparar");
 $("sl-ini-previa").onclick = () => irPara("previa");
 $("sl-ini-bancada").onclick = () => irPara("bancada");
+
+// ---------- botões Fatiar e Ctrl+R ----------
+
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-fatiar]")) b.onclick = fatiar;
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "r") {
+    e.preventDefault(); // no lugar de recarregar a página
+    if (estado() !== "fatiando") fatiar();
+  }
+});
 
 // ---------- início ----------
 
@@ -1358,4 +1418,4 @@ if (location.hash === "#peca-do-cad") void pecaDoCad();
 else if (location.hash === "#abrir-autosave") void abrirDoAutosave();
 
 // só no desenvolvimento: o roteiro do tablet (scripts/roteiro-slicer-mesa.cjs) acha as peças na tela e confere o estado
-if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__slicer = { vista, pedir, pecas: () => pecas, resultado: () => ultimo, valores: valoresAtuais, recalcular, escolhida: () => escolhida };
+if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__slicer = { vista, pedir, pecas: () => pecas, resultado: () => ultimo, valores: valoresAtuais, fatiar, estado, escolhida: () => escolhida };

@@ -31,6 +31,8 @@ export interface ContextoOrcamento {
   /** texto para preencher "Cores" e "Material" da proposta */
   resumo: () => { cores: string; material: string; dimensoes: string };
   avisar: (msg: string, ms?: number) => void;
+  /** true quando mudou algo depois do último Fatiar (o orçamento usa o último resultado e avisa) */
+  desatualizado?: () => boolean;
   /** onde as telas (orçamento e biblioteca) se abrem; sem isso, por cima da página inteira (Bancada do WJSlicer3D passa a aba) */
   raiz?: () => HTMLElement;
 }
@@ -387,7 +389,7 @@ export function iniciarOrcamento(ctx: ContextoOrcamento) {
             <dl class="sl-dados or-resumo"><div><dt>Mesas</dt><dd data-v="mesas"></dd></div><div><dt>Horas totais</dt><dd data-v="horas"></dd></div><div><dt>Dias de produção</dt><dd data-v="dias"></dd></div><div><dt>Valor da hora</dt><dd data-v="valorHora"></dd></div></dl>
           </section>
           <section class="sl-cartao"><h2>Linhas <span class="or-btns"><button class="sl-mini" data-add>+ Item da biblioteca</button><button class="sl-mini" data-sinc ${temImpressao ? "" : "disabled"} title="Traz de novo as linhas da impressão (filamento por cor, energia e desgaste), inclusive as que foram tiradas">Atualizar da impressão</button></span></h2>
-            ${temImpressao ? "" : `<p class="sl-nota">Ponha uma peça na mesa para o fatiador preencher o filamento por cor e as horas de máquina.</p>`}
+            ${temImpressao ? (ctx.desatualizado?.() ? `<p class="sl-nota or-desatualizado" data-desatualizado>⚠ Mudou algo na mesa ou nos ajustes depois do último Fatiar: as linhas da impressão são do resultado anterior. Toque Fatiar (aba Preparar) para atualizar.</p>` : "") : `<p class="sl-nota">Ponha uma peça na mesa e toque Fatiar para o fatiador preencher o filamento por cor e as horas de máquina.</p>`}
             <div class="or-rolagem"><table class="wj-tabela or-tabela"><thead><tr><th>Item</th><th class="num">Quantidade</th><th class="num">Custo/un</th><th class="num">Custo</th><th class="num">Lucro %</th><th class="num">Preço</th><th></th></tr></thead><tbody>
             ${orc.linhas.length ? orc.linhas.map((l) => `<tr data-l="${l.id}"><td><b>${escapar(l.rotulo)}</b><small class="or-cod">${l.origem === "impressao" ? "impressão · " : ""}${NOMES_CATEGORIA[l.categoria]}</small></td>
               <td class="num">${l.origem === "impressao" ? `<span title="Vem do fatiador">${n3(l.quantidade)}</span>` : `<input data-c="quantidade" type="number" min="0" step="any" inputmode="decimal" value="${l.quantidade}" />`} <small>${escapar(l.unidade)}</small></td>
@@ -665,8 +667,18 @@ export function iniciarOrcamento(ctx: ContextoOrcamento) {
 
   void carregarBiblioteca();
 
+  let eraDesatualizado = false;
+  /** Fatiar/mudança na mesa: redesenha o aviso de desatualizado só quando ele muda. */
+  function estadoMudou() {
+    const d = !!ctx.desatualizado?.();
+    if (d !== eraDesatualizado) {
+      eraDesatualizado = d;
+      redesenharOrc?.();
+    }
+  }
+
   return {
-    abrirOrcamento, abrirBiblioteca, abrirProposta, impressaoMudou,
+    abrirOrcamento, abrirBiblioteca, abrirProposta, impressaoMudou, estadoMudou,
     obter: () => orc,
     definir: (o: Orcamento | null | undefined) => {
       orc = normalizarOrcamento(o);

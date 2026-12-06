@@ -5,6 +5,17 @@ CABEÇALHO (pôr antes de cada prompt):
 (Pedido enviado pela central do WJProMaster em nome do Johann, que não acompanha esta conversa ao vivo. Siga o CLAUDE.md até o fim: check/teste/build, PR, CI verde e MERGE. Dúvida de requisito: escolha a opção mais segura e simples, registre no PR e siga; só pare se for impossível continuar. Contexto: passou de ~180 mil tokens = push, resumo de passagem de até ~40 linhas à central e parar. Dúvida para o Johann: mande à central por send_message com as opções prontas, faça push e termine o turno; não use AskUserQuestion (ele não vê os pop-ups das filhas). Última mensagem: "PRONTO: PR #N mesclado, versão publicada" ou "BLOQUEADO: motivo".)
 
 **Estado (03/12/2026, Johann):** (1) perguntas das filhas passam pela central (opções prontas, push, fim do turno; a central mostra o pop-up e devolve a resposta; confere "blocked" a cada conferência); (2) toda central é Opus, sempre. Detalhes em `regras.md` §1.
+**Lacunas do WJCAD aprovadas (Johann, 06/12/2026):** as 20 lacunas de `docs/funcional/comparacao-comandos.md` §18 foram aprovadas **na ordem da tabela** (1 Definir totalmente … 20 Esboço 3D). A **2 (Importar DXF, Sonnet) é a primeira a abrir**; a **1 (Definir totalmente, Opus)** vem depois do padrão de esboço (já entregue); as demais seguem a ordem da tabela.
+**WJSlicer3D — Fatiar só por pedido e suporte visível (06/12/2026, Opus):** relato do Johann; ramo `claude/slicer-fatiar-sob-pedido`.
+**Fila do WJSlicer3D aprovada pelo Johann (06/12/2026), EM SEQUÊNCIA, uma conversa por vez, depois do "Fatiar só por pedido":**
+  1. **Sonnet (interface)** — caixa do objeto selecionado (cantos na mesa); faces candidatas destacadas no "apoiar numa face"; menu Organizar
+     (espaçamento, 0 = automático, auto-girar, alinhar ao Y, Organizar/Repor); Mover com setas no corpo + painel X/Y/Z e alinhar na mesa; Girar com
+     anéis no corpo + relativo/absoluto; Escala com alças + % e tamanho + uniforme.
+  2. **Opus (tempo)** — PROJETO_CARGA_CACAMBA: nosso 6 h 07 × 7 h 44 do fatiador de referência (−21 %); massa 307,2 g × 303,4 g bate. STL em
+     Meu Drive/WJPDM/FACULDADE/TRABALHO_CENTRO_DE_MASSA/PROJETO_CARGA_CACAMBA.stl.
+  3. **Opus** — Corte planar (altura, giro, manter orientação, apoiar no corte) e Altura de camada variável (adaptativa qualidade/velocidade,
+     suavizar, raio).
+  Nomes de terceiros nunca na interface.
 **Medir contexto (03/12/2026):** o `context_usage.used_tokens` do `get_session` pode vir 0 mesmo com a conversa grande (a filha do padrão de esboço passou de 240 mil marcando 0). A central mede pelo `list_events` (kinds ["assistant"]), somando `cache_read_input_tokens` + `cache_creation_input_tokens` + `input_tokens` da última mensagem, sempre que o `get_session` der 0. Toda filha também confere o próprio tamanho e faz a passagem sozinha a ~180 mil.
 
 1. WJPDM — PRONTO PR #127 (15/11)

@@ -422,3 +422,18 @@ entram com lucro 0 % (o WJERP não tem esse dado).
   `processo`). Padrões = comportamento de antes (valores idênticos no teste). Conferido só geometricamente (tabela `REFERENCIAS` vazia).
   Pendente do Johann: valores de referência e qual posição de costura / ordem das paredes o perfil dele usa.
 - **T1 das ferramentas da mesa (02/12/2026, entregue; só tela e matemática da malha, motor de tempo/massa intocado)**: Mover/Girar/Escala numéricos e por arraste (caneta/mouse), Apoiar na face, Auto-orientar (menor altura e menos suporte, no worker), desfazer/refazer da mesa e **arrastar a torre de purga na mesa** (grava `torreAuto=false`, X e Y no processo). Teste Node `scripts/teste-mesa.ts`; roteiro `scripts/roteiro-slicer-mesa.cjs` (tablet com caneta e computador com mouse). Limites: Z do Mover fixo em 0 (peça sempre na mesa); escala e giro livre sem arrastar (só valores; o anel gira só em Z); a torre em posição automática é mostrada no canto de trás à direita (o motor só confere o espaço); o desfazer da mesa não desfaz a torre.
+- **Fatiar só por pedido e suporte visível (06/12/2026, relato do Johann; entregue)**: (1) "Está disparando o fatiamento sem eu querer":
+  como nos fatiadores profissionais, o fatiamento só roda pelo botão **Fatiar** (resumo flutuante da mesa, topo da barra lateral do
+  Preparar e faixa da Prévia; alvo ≥ 44 px) ou **Ctrl+R** (no lugar de recarregar a página). Carregar, posicionar, girar, pintar,
+  trocar impressora ou ajuste **não fatia**: o último resultado fica **marcado como desatualizado** ("Mudou algo — toque Fatiar",
+  números esmaecidos) em vez de sumir; a Prévia sem fatiamento válido mostra a faixa com o botão; uma mudança durante o fatiamento o
+  **cancela** (o número do pedido sobe e a resposta velha é descartada; o worker termina a conta em segundo plano, sem pôr nada na
+  tela). Início e Orçamento usam o último resultado e avisam quando está desatualizado. Abrir projeto `.wjslc` não fatia (o projeto
+  não guarda resultado: toque Fatiar). (2) "Não estão sendo exibidos os suportes": **medido — o motor gerava** (T 10×10×20 com tampo
+  30×10×3, P1S normal 58 s / 501 mm³, árvore 85 s / 321 mm³; Kobra 3 normal 381 s / 2 293 mm³, árvore 121 s / 751 mm³, todos já no
+  tempo e na massa); a falha era **só no desenho**: a Prévia mostrava só a camada atual em linhas de 1 px e o suporte era cinza
+  `#8a96a3` sobre a mesa cinza. Agora o worker manda com o resultado a **pilha do suporte** de todas as camadas (`pilhaDoSuporte`,
+  teto de 400 mil segmentos pulando camadas por igual) e a vista a desenha **em marrom** (suporte `#a0703c`, interface `#6b4423`):
+  na **Prévia**, as camadas abaixo da escolhida (a escolhida vem inteira); no **Preparar**, a pilha inteira enquanto o resultado vale
+  (some quando fica desatualizado). **Tempo e massa não mudaram.** Testes: `teste-slicer.ts` (suporte pelo caminho da tela nas 2
+  impressoras × normal/árvore, cubo sem suporte, teto da pilha) e roteiro `scripts/roteiro-slicer-fatiar.cjs` (tablet e computador).

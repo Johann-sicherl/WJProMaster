@@ -3,12 +3,14 @@
 // na mesa, perfis e leitura de STL. Casos de referência (cubo, cilindro, peça com balanço) conferidos
 // contra os valores medidos pelo Johann quando existirem (tabela REFERENCIAS: ±5 %).
 import { campoDistancia, contornos, rasterizar, recortar, comprimento, type Grade } from "../src/slicer/campo";
-import { estimar, fatiarPlaca, ajustesPadrao, espacamento, volumeMalha, tempoTrapezio, velJuncao, PARTES, type MalhaImpressao, type Ajustes } from "../src/slicer/fatiar";
+import { estimar, fatiarPlaca, pilhaDoSuporte, ajustesPadrao, espacamento, volumeMalha, tempoTrapezio, velJuncao, PARTES, type MalhaImpressao, type Ajustes } from "../src/slicer/fatiar";
 import { Planejador } from "../src/slicer/planejador";
 import { MAQUINAS, maquinaPorId, materialDa, materiaisDa, type Padrao } from "../src/slicer/perfis";
 import { orientarMalha, malhaDeStl, centralizar, organizar } from "../src/slicer/malha";
 import { balde, contarCores, corDasCelulas, cortarPorCor, filamentosPadrao, pincel, pintarCorpo, topologia } from "../src/slicer/cores";
 import { desempacotar, empacotar } from "../src/slicer/projeto";
+import { ajustesDe, PERFIL_PADRAO, resolver } from "../src/slicer/camadas";
+import { definirValor } from "../src/slicer/painel";
 
 let falhas = 0;
 const ok = (cond: boolean, msg: string) => {
@@ -486,6 +488,36 @@ ok(PARTES.length === 14, "tempo por tipo de caminho: 14 partes (com vãos, troca
   await desempacotar("{}").catch((e) => (erro = (e as Error).message));
   ok(erro.includes("não é um projeto"), "projeto: arquivo estranho recusado com mensagem clara");
   ok(texto.length < m.tri.length * 40 + 3000, `projeto compacto (${texto.length} bytes)`);
+}
+
+// ---------- suporte na prévia (06/12/2026, "não estão sendo exibidos os suportes"): o caminho da tela ----------
+// Mesmo caminho do worker: o painel grava o campo Suporte no plano → resolver → fatiarPlaca → prévia por camada
+// → pilha do suporte que a vista desenha. A falha era só no desenho; isto garante que o motor continua mandando.
+{
+  const T = centralizar(caixas([[10, 0, 0, 20, 10, 20], [0, 0, 20, 30, 10, 23]]));
+  const iS = PARTES.indexOf("suporte"), iI = PARTES.indexOf("interface");
+  const pelaTela = (maqId: string, tipo: string, malha: MalhaImpressao) => {
+    const res = resolver({ maquina: maqId, sistema: PERFIL_PADRAO, projeto: definirValor(maqId, {}, "suporte", tipo) });
+    const maq = { ...maquinaPorId(maqId), processo: res.processo };
+    return fatiarPlaca([{ nome: "P", malha, posicoes: [[0, 0]], cores: new Uint8Array(malha.tri.length / 3) }], maq, materialDa(maq, "pla"), ajustesDe(res));
+  };
+  for (const maqId of ["bbl-p1s", "acu-k3"])
+    for (const tipo of ["normal", "arvore"]) {
+      const { r, previa } = pelaTela(maqId, tipo, T);
+      const comSuporte = previa.parte.filter((p) => p.includes(iS)).length;
+      const pilha = pilhaDoSuporte(previa, r.alturas);
+      const zOk = pilha.parte.length > 0 && Math.max(...Array.from({ length: pilha.parte.length }, (_, k) => pilha.pos[k * 6 + 2])) < 20.01;
+      ok(comSuporte > 50 && r.partes.suporte.tempo > 0 && r.partes.suporte.volume > 0, `${maqId} ${tipo}: ${comSuporte} camadas com caminho "suporte", ${r.partes.suporte.tempo.toFixed(0)} s e ${r.partes.suporte.volume.toFixed(0)} mm³ no tempo e na massa`);
+      ok(pilha.inicio.length === previa.parte.length + 1 && pilha.inicio[previa.parte.length] === pilha.parte.length && pilha.parte.every((x) => x === iS || x === iI) && zOk, `${maqId} ${tipo}: pilha do suporte com ${pilha.parte.length} segmentos, só suporte/interface, abaixo do balanço (z ≤ 20 mm)`);
+    }
+  for (const tipo of ["normal", "arvore"]) {
+    const { r, previa } = pelaTela("bbl-p1s", tipo, centralizar(cubo));
+    ok(previa.parte.every((p) => !p.includes(iS)) && r.partes.suporte.volume === 0 && pilhaDoSuporte(previa, r.alturas).parte.length === 0, `cubo com suporte ${tipo}: nenhuma camada com suporte`);
+  }
+  // mesa cheia: a pilha passa do limite → camadas puladas por igual, sem passar do teto
+  const { r, previa } = pelaTela("bbl-p1s", "normal", T);
+  const total = pilhaDoSuporte(previa, r.alturas).parte.length, cortada = pilhaDoSuporte(previa, r.alturas, Math.ceil(total / 3));
+  ok(cortada.parte.length <= Math.ceil(total / 3) + 1 && cortada.parte.length > 0, `pilha acima do limite: ${total} → ${cortada.parte.length} segmentos`);
 }
 
 console.log(falhas ? `\n${falhas} falha(s)` : "\nWJSlicer3D: tudo certo");
