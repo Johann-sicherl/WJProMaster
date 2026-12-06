@@ -481,7 +481,7 @@ Botão **Selecionar ▾** na aba Sketch (a seta escolhe o modo; o botão repete 
 - Caneta desenha; dedo navega; sem caneta o dedo desenha com encaixes maiores e **lupa** ✅
 - Computador: botão esquerdo desenha/seleciona, **meio gira** (Ctrl + meio arrasta), roda aproxima
   no cursor, **direito abre o menu de contexto** ✅
-- Atalhos ✅: L linha · R retângulo · C círculo · A arco · S spline · P polígono · T aparar ·
+- Atalhos ✅ (no perfil Computador valem os do CAD de referência: K spline, Shift+O offset, S barra de atalhos; ver `regras.md` §3): L linha · R retângulo · C círculo · A arco · S spline · P polígono · T aparar ·
   D cota · O offset · M espelhar · V selecionar · Enter conclui · Esc cancela · Delete exclui
 - Tecla S → barra de atalhos ✅ · menu de contexto do botão direito ✅
 - Gestos de mouse/caneta (guia radial): **fora do projeto** (decisão do Johann)
