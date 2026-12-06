@@ -660,3 +660,11 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   do símbolo; `definirFerramenta`/`cancelarFerramenta` zeram. Armadilha de roteiro: o 2º toque precisa sair em
   < 450 ms (calcular a posição antes dos dois toques).
 
+
+## Atalhos de teclado do perfil Computador (03/12/2026)
+
+- Decisão do Johann: mesmos atalhos do CAD de referência, **só em `body.disp-computador`**; tablet e celular sem mudança; em conflito vale a referência; extras nossos sem conflito ficam (Ctrl+1…8, Espaço, F, 1, X/V filtro, A/P/M/V no esboço).
+- Tabela pura em `src/ui/atalhosCad.ts` (`ATALHOS`, `SUBSTITUIDOS`, `combinacao`, `acharAtalho`, `conflitos`); `src/main.ts` chama `atalhoComputador(e)` no início do `keydown` da Peça e só segue para o tratamento antigo se ele devolver `false`. Comandos reaproveitam `executarComando` (mesmo caminho do botão); relações do esboço usam `editor.relacoesPossiveis()` (sem tocar `editor.ts`).
+- Armadilhas: Alt+letra devolve caractere composto (¬) → `combinacao` usa `e.code`; tecla solta/Shift+ **não age com comando aberto** (não confirma sem querer); Ctrl+Alt+S no tablet segue sendo Salvar (código antigo ignora Alt).
+- Trocas: S no esboço = barra de atalhos (Spline = K); O solto avisa "cota ordenada não existe" (Offset = Shift+O); E = Flange de aresta (filtro de arestas pelo funil/F5); Ctrl+Shift+Z = Vista anterior (Refazer = Ctrl+Y). Montagem e Desenho ficam como estavam (I, M, H, F, D).
+- Testes: `scripts/teste-atalhos.ts` (Node) e `scripts/roteiro-atalhos.cjs` (computador 1440×900 e tablet 1280×800).

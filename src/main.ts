@@ -88,6 +88,7 @@ import { registrarComAtualizacao } from "./comum/atualizacao";
 import { instalarCalculadoras } from "./comum/calculadora";
 import { instalarLateralAjustavel } from "./ui/lateral";
 import { abrirConfiguracoesCad, type IdSecao } from "./ui/configuracoesCad";
+import { acharAtalho, acharSubstituido, combinacao, listaParaJanela, teclasDoComando, type AcaoAtalho } from "./ui/atalhosCad";
 import { aoMudarPrefsCad, relacoesAutoLigadas, type PrefsCad } from "./ui/preferenciasCad";
 import { abrirEmNovaJanela, gravarNaJanela, lerDaJanela, podarJanelas } from "./comum/janelas";
 
@@ -620,7 +621,7 @@ function renderizarAbas() {
     seta.setAttribute("aria-label", seta.title);
     seta.textContent = "▾";
     seta.onclick = () => abrirPopover(seta, c.itens!.map((it) => ({
-      rotulo: it.emBreve ? `${it.rotulo} (em breve)` : it.rotulo,
+      rotulo: (it.emBreve ? `${it.rotulo} (em breve)` : it.rotulo) + dicaAtalho(aba.id, it.id, "").replace(" — atalho ", "  ·  "),
       icone: it.icone,
       marcado: it.id === atual.id,
       acao: () => {
@@ -638,11 +639,19 @@ function renderizarAbas() {
   }
 }
 
+/** No perfil Computador a dica do botão mostra o atalho de teclado do comando (tablet e celular: nada). */
+function dicaAtalho(aba: string, id: string, dica: string): string {
+  if (!document.body.classList.contains("disp-computador")) return "";
+  const t = teclasDoComando(aba, id);
+  return t && !dica.includes(`(${t})`) ? ` — atalho ${t}` : "";
+}
+
 /** Botão da faixa de comandos (estado "pressionado" da ferramenta/variante de esboço ativa). */
 function botaoComando(c: Comando, aba: IdAba): HTMLButtonElement {
   const b = document.createElement("button");
   b.className = "cmd";
   b.title = c.fase ? `${c.dica} — chega na Fase ${c.fase}` : c.emBreve ? `${c.dica} — em breve` : c.dica;
+  b.title += dicaAtalho(aba, c.id, b.title);
   const sairDoEsboco = aba === "sketch" && c.id === "esboco" && editor;
   b.innerHTML = sairDoEsboco ? `${ICONES.concluir}<span>Sair do esboço</span>` : `${ICONES[c.icone]}<span>${c.rotulo}</span>`;
   if (c.fase || c.emBreve || c.soMontagem) {
@@ -4847,6 +4856,16 @@ function fecharMenu() {
 }
 
 function mostrarAtalhos() {
+  if (document.body.classList.contains("disp-computador")) {
+    // perfil Computador: os atalhos do CAD de referência, gerados da mesma tabela que os aplica
+    abrirJanela("Atalhos de teclado", tabela([
+      ["Mouse: botão do meio", "Girar (Ctrl + meio: arrastar a vista)"],
+      ["Mouse: roda", "Aproximar/afastar no cursor (sentido e passo na ⚙ Configurações)"],
+      ["Mouse: botão direito", "Menu de contexto"],
+    ]) + listaParaJanela().map((g) => `<h4>${g.grupo}</h4>${tabela(g.linhas)}`).join("")
+      + `<p class="dica">Só no perfil Computador. Teclas sem Ctrl/Alt não agem com um comando aberto. Tablet e celular não usam estes atalhos.</p>`);
+    return;
+  }
   abrirJanela("Atalhos", tabela([
     ["Mouse: botão do meio", "Girar (Ctrl + meio: arrastar a vista)"],
     ["Mouse: roda", "Aproximar/afastar no cursor (sentido e passo na ⚙ Configurações)"],
@@ -5309,6 +5328,10 @@ document.addEventListener("keydown", (e) => {
   if (!aberto) return; // sem documento não há o que editar
   const ctrl = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
+  if (document.body.classList.contains("disp-computador") && atalhoComputador(e)) {
+    e.preventDefault();
+    return;
+  }
   if (ctrl && /^[1-8]$/.test(e.key)) {
     const i = Number(e.key) - 1;
     if (i === 7) normalA();
@@ -5361,6 +5384,62 @@ document.addEventListener("keydown", (e) => {
   } else return;
   e.preventDefault();
 });
+
+/** Procura um comando da faixa pelo id (inclusive dentro dos menus ▾). */
+function acharComandoDaFaixa(aba: IdAba, id: string): Comando | undefined {
+  const rec = (l: Comando[]): Comando | undefined => {
+    for (const c of l) {
+      if (c.id === id) return c;
+      const f = c.itens && rec(c.itens);
+      if (f) return f;
+    }
+    return undefined;
+  };
+  return rec(ABAS.find((a) => a.id === aba)?.comandos ?? []);
+}
+
+/**
+ * Atalhos do CAD de referência (só perfil Computador; tabela em `src/ui/atalhosCad.ts`).
+ * Devolve `true` quando tratou a tecla (o `keydown` então não segue para o tratamento antigo).
+ * Teclas sem Ctrl/Alt não agem com um comando aberto (não confirmam sem querer).
+ */
+function atalhoComputador(e: KeyboardEvent): boolean {
+  const teclas = combinacao(e);
+  if (!teclas) return false;
+  const ctx = editor ? "esboco" : "peca";
+  const solta = !(e.ctrlKey || e.metaKey || e.altKey);
+  if (solta && comando) return false;
+  const sub = acharSubstituido(ctx, teclas);
+  if (sub) {
+    if (sub.avisa) avisar(sub.avisa);
+    return true;
+  }
+  const a = acharAtalho(ctx, teclas);
+  if (!a) return false;
+  executarAtalho(a.faz);
+  return true;
+}
+
+function executarAtalho(f: AcaoAtalho) {
+  if ("comando" in f) {
+    const c = acharComandoDaFaixa(f.aba, f.comando);
+    if (c) executarComando(c, f.aba, $("faixa-comandos"));
+  } else if ("relacao" in f) {
+    const op = editor?.relacoesPossiveis().find((o) => o.rotulo.startsWith(f.relacao));
+    if (op) op.aplicar();
+    else avisar(`Relação ${f.relacao}: selecione no esboço as entidades que cabem nela.`);
+  } else {
+    switch (f.acao) {
+      case "aparencia": return abrirAparencia({});
+      case "opcoes": return abrirConfiguracoes();
+      case "vistaAnterior": return viewport.temVistaAnterior ? viewport.vistaAnterior() : avisar("Não há vista anterior.");
+      case "arvore": return document.querySelector<HTMLElement>(".lateral-recolher")?.click();
+      case "zoomArea": return iniciarZoomArea();
+      case "seletorVistas": return abrirSeletorVistas($("barra-vistas"));
+      case "barraAtalhos": return barraDeAtalhos();
+    }
+  }
+}
 
 /** Tecla S: comandos mais usados do contexto, no cursor. */
 function barraDeAtalhos() {

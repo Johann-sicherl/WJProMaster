@@ -11,6 +11,10 @@ e pediu para analisar e comparar com os recursos do WJCAD. Este arquivo é só *
   e, quando ajuda a casar com a lista do Johann, o termo em inglês entre parênteses.
 - **Atalhos** do CAD de referência ficam entre colchetes só quando o WJCAD tem um atalho equivalente
   (o WJCAD usa os seus: Ctrl+1…8, Espaço, F, S, Ctrl+B, Ctrl+Z/Y/S; ver `regras.md` §3).
+- **Atalhos implementados (03/12/2026):** no perfil **Computador** os atalhos entre colchetes já valem
+  (Ctrl+E, Shift+E, Alt+L, Alt+M, Ctrl+Alt+S, B, E, Ctrl+D, Shift+M, Alt+A, U, Ctrl+Shift+Z, Ctrl+Espaço, Z, F9, S;
+  no esboço L, R, C, K, Shift+O, J, T, X, D, Alt+M, Alt+H/V/P, Ctrl+Alt+C); tabela em `src/ui/atalhosCad.ts`.
+  Continuam sem atalho os comandos que não existem (O, Y, N, Ctrl+H, F4, Ctrl+F, Ctrl+T) e F10/F11/F3/G.
 - **Gestos de mouse (guia radial): o Johann não quer** (`regras.md` §3). Não entram na comparação.
 
 Legenda: ✅ tem · 🟡 parcial · ❌ falta · ⛔ fora do escopo por decisão do Johann.

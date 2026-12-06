@@ -179,6 +179,10 @@
 - **Sem gestos de mouse/caneta** (guia radial): o Johann não quer.
 - Atalhos: Ctrl+1…8 vistas, Espaço orientação, F enquadrar, S barra de atalhos, Ctrl+B reconstruir,
   Enter/Esc OK/Cancelar, Ctrl+Z/Y/S; no esboço L, R, C, A, S, P, T, D, O, M, V, Delete.
+  **Perfil Computador (03/12/2026, Johann): mesmos atalhos do CAD de referência**, só em `body.disp-computador` (tablet e
+  celular sem mudança); em conflito vale a referência (E = Flange de aresta, S no esboço = barra de atalhos e Spline = K,
+  O → Shift+O, Ctrl+Shift+Z = Vista anterior); dicas dos botões e janela "Atalhos de teclado" mostram as teclas
+  (`src/ui/atalhosCad.ts`).
 - **Duplo clique = duplo toque** (dois toques no mesmo item em até ~0,45 s), em listas e no modelo.
 
 ## 4. Interface comum
