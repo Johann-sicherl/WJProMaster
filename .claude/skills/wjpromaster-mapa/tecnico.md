@@ -129,7 +129,8 @@ impressão 3D manda a malha para o WJSlicer3D. Tudo local no aparelho até o ser
   **Abrir no WJCAD** (`abrirArquivoNoApp` → `perguntarModoDeAbrir`, regra pura `modoDeAbrir`): GO-OUT ou
   consulta; em consulta, `salvarNoCofre` das faces `cad/asm/drw` pede o GO-OUT antes. Montagem: situação
   de cada peça em cache (`situacaoNoCofre`, atualizado por `aoMudarCofre`) para o menu abrir na hora;
-  painel com `opcoes.componentes`. **Armadilha (GO-IN travado, 10/11/2026)**: a renovação do Google no
+  painel com `opcoes.componentes`. **Armadilha (login que nunca conecta, 06/12/2026)**: `prompt: none` numa janela em branco (PWA do Chrome/COOP) fecha sem erro útil (`popup_closed`) e o código só marcava "pedir interação" para `interaction_required` → laço eterno; a trava (120 s) também ficava presa se a janela fechasse. Hoje: qualquer falha da silenciosa liga `wjgoogle:interacao` e `wjgoogle:pausaAuto`; "Conectar agora" = `conectarAgora` (select_account, ignora trava, novo `pedidoUnico`); erro em `wjgoogle:erro` → `textoDoErro` → faixa e registro.
+  **Armadilha (GO-IN travado, 10/11/2026)**: a renovação do Google no
   `pointerup` (`sincroniaAutomatica`) e o clique do GO-IN pediam a janela juntos; o Google responde a um só
   e a promessa do outro nunca terminava, prendendo a fila de sincronia e o painel esmaecido. Agora
   `pedirAcesso` é `pedidoUnico` (um pedido por vez, prazo de 2 min, desiste 4 s depois de o app voltar ao
@@ -667,3 +668,11 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   (`cotasDoPasso`; `alternarReferencia` recusa com `cotaPassoAte`). `podarExternas` não poda a aresta usada por
   `ate1`. Editor: campo `ate1` do `campoPadrao`, `padraoLin.dir1.{usarAte, ate, offset}`, `passoAteCalculado`.
 
+
+## Atalhos de teclado do perfil Computador (03/12/2026)
+
+- Decisão do Johann: mesmos atalhos do CAD de referência, **só em `body.disp-computador`**; tablet e celular sem mudança; em conflito vale a referência; extras nossos sem conflito ficam (Ctrl+1…8, Espaço, F, 1, X/V filtro, A/P/M/V no esboço).
+- Tabela pura em `src/ui/atalhosCad.ts` (`ATALHOS`, `SUBSTITUIDOS`, `combinacao`, `acharAtalho`, `conflitos`); `src/main.ts` chama `atalhoComputador(e)` no início do `keydown` da Peça e só segue para o tratamento antigo se ele devolver `false`. Comandos reaproveitam `executarComando` (mesmo caminho do botão); relações do esboço usam `editor.relacoesPossiveis()` (sem tocar `editor.ts`).
+- Armadilhas: Alt+letra devolve caractere composto (¬) → `combinacao` usa `e.code`; tecla solta/Shift+ **não age com comando aberto** (não confirma sem querer); Ctrl+Alt+S no tablet segue sendo Salvar (código antigo ignora Alt).
+- Trocas: S no esboço = barra de atalhos (Spline = K); O solto avisa "cota ordenada não existe" (Offset = Shift+O); E = Flange de aresta (filtro de arestas pelo funil/F5); Ctrl+Shift+Z = Vista anterior (Refazer = Ctrl+Y). Montagem e Desenho ficam como estavam (I, M, H, F, D).
+- Testes: `scripts/teste-atalhos.ts` (Node) e `scripts/roteiro-atalhos.cjs` (computador 1440×900 e tablet 1280×800).
