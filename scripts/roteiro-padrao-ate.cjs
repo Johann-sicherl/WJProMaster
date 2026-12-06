@@ -141,6 +141,14 @@ const perto = (a, b, tol = 0.05) => Math.abs(a - b) <= tol;
   await ed(() => window.__cad.editor().definirFerramenta("padraoLinearEsboco"));
   await caneta([10, 2]);
   ok("caneta no contorno põe a semente na lista", (await ed(() => [...window.__cad.editor().selecao])).includes(semente));
+  // a chave tem de estar à vista ao abrir o painel, sem rolar (o Johann não a encontrava)
+  const chave = await p.evaluate(() => {
+    const l = [...document.querySelectorAll("label.interruptor")].find((x) => /Até a referência/.test(x.textContent));
+    const r = l?.getBoundingClientRect();
+    return r ? { topo: Math.round(r.top), base: Math.round(r.bottom), alt: Math.round(r.height), tela: innerHeight } : null;
+  });
+  ok("chave 'Até a referência' visível sem rolar, alvo ≥ 44 px", !!chave && chave.base <= chave.tela && chave.topo >= 0 && chave.alt >= 44, JSON.stringify(chave));
+  if (PASTA) await p.screenshot({ path: `${PASTA}/0-painel-aberto.png` });
   await campo("Nº de instâncias", 4);
   await p.locator("label.interruptor", { hasText: "Até a referência" }).first().tap();
   await p.waitForTimeout(400);
