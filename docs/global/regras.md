@@ -535,6 +535,9 @@
   gravados no orçamento** (mudar a biblioteca não muda orçamento antigo). **Proposta comercial** gerada no WJWrite a partir do
   modelo do .docx dele, salva no cofre (Documentos › Propostas), com a vista isométrica automática de cada peça e as vistas
   guardadas no WJCAD (menu → "Guardar esta vista para a proposta"); exporta PDF (imprimir) e **DOCX** (botão novo do WJWrite).
+  **06/12/2026 (relato do Johann): fatiar só por pedido**, como nos fatiadores profissionais — botão **Fatiar** (≥ 44 px) e Ctrl+R;
+  carregar/posicionar/girar/configurar não fatia, o resultado anterior fica **marcado como desatualizado** (não some), mudança durante o
+  fatiamento o cancela, Início/Orçamento avisam; o **suporte aparece** na Prévia (pilha das camadas de baixo) e na mesa do Preparar.
 - **WJTaskPlan — prazo da etapa ≤ prazo da tarefa** (10/11/2026; tarefa sem prazo = etapas sem limite):
   calendário da etapa limitado ao prazo da tarefa; data depois dele ou antecipar o prazo da tarefa avisa as etapas que passariam
   (com os nomes); dado já errado (antigo ou da sincronia) **não é alterado sozinho**: fica marcado e se corrige

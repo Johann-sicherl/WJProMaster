@@ -58,7 +58,7 @@ function stlCaixas(lista) {
     const pecas = () => S(() => window.__slicer.pecas());
     const esperar = async () => {
       await p.waitForTimeout(500);
-      await p.waitForFunction(() => document.getElementById("sl-ocupado").hidden && !document.getElementById("sl-resultado").hidden, null, { timeout: 90000 });
+      await p.waitForTimeout(500); await p.waitForFunction(() => window.__slicer.pecas().length > 0, null, { timeout: 30000 }); await p.evaluate(() => window.__slicer.fatiar()); await p.waitForFunction(() => window.__slicer.estado() === "valido", null, { timeout: 90000 }); // fatiar só por pedido (06/12/2026)
       return parseFloat((await p.locator("#sl-massa").textContent()).replace(",", "."));
     };
     const adicionar = async (arq, botao = "#sl-adicionar") => {
@@ -244,7 +244,7 @@ function stlCaixas(lista) {
       w.pedir({ tipo: "cores", id, cores });
     }, idT);
     if (!(await p.locator("#sl-torre").isChecked())) await p.locator("#sl-torre").check();
-    await p.evaluate(() => window.__slicer.recalcular(0));
+    await p.evaluate(() => window.__slicer.fatiar());
     await esperar();
     const torreOcupa = await S(() => window.__slicer.resultado().trocas.torreOcupa);
     ok("com duas cores e torre ligada, o motor devolve a torre", torreOcupa > 0, `${torreOcupa} mm`);

@@ -62,7 +62,7 @@ function stlCubo(L, n) {
 
   const esperarResultado = async () => {
     await p.waitForTimeout(900);
-    await p.waitForFunction(() => document.getElementById("sl-ocupado").hidden && !document.getElementById("sl-resultado").hidden, null, { timeout: 90000 });
+    await p.waitForTimeout(500); await p.waitForFunction(() => window.__slicer.pecas().length > 0, null, { timeout: 30000 }); await p.evaluate(() => window.__slicer.fatiar()); await p.waitForFunction(() => window.__slicer.estado() === "valido", null, { timeout: 90000 }); // fatiar só por pedido (06/12/2026)
     return { tempo: await p.locator("#sl-tempo").textContent(), massa: parseFloat((await p.locator("#sl-massa").textContent()).replace(",", ".")) };
   };
   const porCorOculto = () => p.evaluate(() => document.getElementById("sl-por-cor").hidden);
@@ -171,7 +171,7 @@ function stlCubo(L, n) {
   await p.locator(".wje-lista li[data-k^='a:']").first().dblclick();
   await p.waitForLoadState("load");
   await p.waitForTimeout(2500);
-  await p.waitForFunction(() => document.getElementById("sl-ocupado").hidden && !document.getElementById("sl-resultado").hidden, null, { timeout: 90000 });
+  await p.waitForTimeout(500); await p.waitForFunction(() => window.__slicer.pecas().length > 0, null, { timeout: 30000 }); await p.evaluate(() => window.__slicer.fatiar()); await p.waitForFunction(() => window.__slicer.estado() === "valido", null, { timeout: 90000 }); // fatiar só por pedido (06/12/2026)
   const rA = parseFloat((await p.locator("#sl-massa").textContent()).replace(",", "."));
   await p.locator("#sl-aba-preparar").tap();
   if (!(await p.locator("#sl-det-troca").evaluate((d) => d.open))) await p.locator("#sl-det-troca summary").tap();

@@ -4,7 +4,7 @@
 
 import { ajustesDe, PERFIL_PADRAO, resolver } from "./camadas";
 import type { Plano } from "./esquema";
-import { fatiarPlaca, type MalhaImpressao, type Previa, type Resultado } from "./fatiar";
+import { fatiarPlaca, pilhaDoSuporte, type MalhaImpressao, type PilhaSuporte, type Previa, type Resultado } from "./fatiar";
 import type { Filamento } from "./cores";
 import { acharLugar, apoiarNaFace, autoOrientar, centralizar, escalarMalha, girarGraus, limitarNaMesa, malhaDeStl, malhaDeTriangulos, orientarMalha, organizar, type Eixo } from "./malha";
 import { maquinaPorId, materialDa, type ConfigTroca, type IdMaterial } from "./perfis";
@@ -52,7 +52,8 @@ export type RespostaSlicer =
   | { tipo: "pecas"; lista: PecaInfo[]; malhas: { id: number; pos: Float32Array; tri: Uint32Array; cores: Uint8Array }[]; historico: { desfazer: boolean; refazer: boolean }; restaurou?: boolean; nota?: string }
   | { tipo: "projetoPecas"; pecas: { nome: string; copias: number; pos: Float32Array; tri: Uint32Array; cores: Uint8Array }[] }
   | { tipo: "progresso"; seq: number; f: number }
-  | { tipo: "resultado"; seq: number; r: Resultado }
+  /** `suporte`: pilha do suporte de todas as camadas (só com suporte ligado), para a vista */
+  | { tipo: "resultado"; seq: number; r: Resultado; suporte: PilhaSuporte | null }
   | { tipo: "camada"; seq: number; i: number; z: number; seg: Float32Array; parte: Uint8Array }
   | { tipo: "erro"; seq?: number; msg: string };
 
@@ -256,7 +257,8 @@ self.onmessage = (e: MessageEvent<PedidoSlicer>) => {
       previa = pv;
       alturas = r.alturas;
       seqPrevia = p.seq;
-      enviar({ tipo: "resultado", seq: p.seq, r });
+      const pilha = r.partes.suporte.volume + r.partes.interface.volume > 0 ? pilhaDoSuporte(pv, r.alturas) : null;
+      enviar({ tipo: "resultado", seq: p.seq, r, suporte: pilha }, pilha ? [pilha.pos.buffer, pilha.parte.buffer, pilha.inicio.buffer] : []);
     } else if (p.tipo === "camada") {
       if (!previa || p.seq !== seqPrevia) return;
       const i = Math.max(0, Math.min(previa.seg.length - 1, p.i));

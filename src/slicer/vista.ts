@@ -19,6 +19,9 @@ export class VistaMesa {
   private pecas = new THREE.Group();
   private mesa = new THREE.Group();
   private caminhos: THREE.LineSegments | null = null;
+  /** pilha do suporte (todas as camadas) e o primeiro segmento de cada camada */
+  private suporte: THREE.LineSegments | null = null;
+  private supInicio: Uint32Array | null = null;
   private geos = new Map<number, THREE.BufferGeometry>();
   /** corte na altura da camada: os planos de corte ficam nas coordenadas do mundo (Y para cima) */
   private corte = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6);
@@ -481,6 +484,45 @@ export class VistaMesa {
       this.caminhos = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true }));
       this.mundo.add(this.caminhos);
     }
+    this.desenhar();
+  }
+
+  /**
+   * Pilha do suporte de todas as camadas (do último fatiamento). `null` tira. A pilha fica escondida
+   * até `mostrarSuporte` dizer até qual camada desenhar.
+   */
+  definirSuporte(s: { pos: Float32Array; parte: Uint8Array; inicio: Uint32Array; cores: number[] } | null) {
+    if (this.suporte) {
+      this.suporte.geometry.dispose();
+      (this.suporte.material as THREE.Material).dispose();
+      this.mundo.remove(this.suporte);
+      this.suporte = null;
+      this.supInicio = null;
+    }
+    if (s && s.parte.length) {
+      const n = s.parte.length, cor = new Float32Array(n * 6), tmp = new THREE.Color();
+      for (let k = 0; k < n; k++) {
+        tmp.setHex(s.cores[s.parte[k]] ?? 0x888888);
+        cor.set([tmp.r, tmp.g, tmp.b, tmp.r, tmp.g, tmp.b], k * 6);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(s.pos, 3));
+      g.setAttribute("color", new THREE.BufferAttribute(cor, 3));
+      this.suporte = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true }));
+      this.suporte.visible = false;
+      this.supInicio = s.inicio;
+      this.mundo.add(this.suporte);
+    }
+    this.desenhar();
+  }
+
+  /** Mostra a pilha do suporte: `false` esconde; `null` todas as camadas; `i` as camadas abaixo de i (a camada i vem de `mostrarCamada`). */
+  mostrarSuporte(ate: number | null | false) {
+    if (!this.suporte || !this.supInicio) return;
+    this.suporte.visible = ate !== false;
+    const ini = this.supInicio, ult = ini.length - 1;
+    const fim = ate === false || ate === null ? ini[ult] : ini[Math.max(0, Math.min(ult, ate))];
+    this.suporte.geometry.setDrawRange(0, fim * 2);
     this.desenhar();
   }
 
