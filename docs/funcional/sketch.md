@@ -304,7 +304,15 @@ Parâmetros: X/Y.
   **a cota do passo comanda todas as instâncias** (editar 20 → 25 afasta todas); apagada a cota, fica o
   último passo. Apagar uma cópia leva só as relações dela. Padrões feitos antes de 03/12 continuam soltos
   (refazer o padrão para ganhar o vínculo).
-- Pendente: cotar ângulo entre eixos; editar nº de instâncias depois de aplicado
+- **Padrão editável** ✅ (03/12/2026, pedido do Johann): **duplo toque/duplo clique numa cópia ou no símbolo
+  ⊞/⟳** reabre o painel do padrão com os valores de hoje (N, passo/ângulo, direção, puladas; o passo mudado
+  pela cota aparece já atualizado; cópia apagada à mão entra nas puladas). Mudar e ✓ ("Aplicar alterações")
+  regenera as cópias **presas à semente**: N menor apaga as cópias extras com as relações/cotas delas; N maior
+  cria cópias novas vinculadas; relações extras das cópias que ficam continuam. ✕ não muda nada; **Ctrl+Z desfaz
+  a edição inteira**. A semente fica a mesma na edição. O grupo do padrão fica guardado no esboço (`padroes`):
+  salvar e reabrir mantém editável; padrões presos feitos antes do grupo também abrem (refeito pelas relações);
+  padrões bem antigos (sem vínculo) continuam soltos.
+- Pendente: cotar ângulo entre eixos
 
 ### Padrão circular de esboço — ✅
 - Centro (ponto do esboço ou X/Y; origem padrão) ✅, inverter ✅, ângulo ✅, **espaçamento igual** ✅,
@@ -313,6 +321,8 @@ Parâmetros: X/Y.
 - **Cópias presas à semente** ✅ (03/12/2026): relação **Padrão circular** (⟳) por ponto — mesmo raio e o
   ângulo da instância em torno do centro; centro num ponto do esboço (ou a origem) faz o padrão acompanhar
   quando o centro anda; centro solto (X/Y) fica fixo. Círculos também com **Igual**.
+- **Padrão editável** ✅ (03/12/2026): como no linear (duplo toque na cópia ou no ⟳; N, ângulo, espaçamento
+  igual, inverter, centro e puladas).
 - Pendente: cotar espaçamento angular; editar raio/ângulo do arco
 
 ### Outras — ⏸

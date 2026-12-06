@@ -647,4 +647,15 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   `esp` do padrão a cada resolução. Ids de restrição não estão em `referencias()`, então a relação não some com a cota.
 - Armadilha de teste no tablet: depois de usar a caneta o dedo só navega (`dedoDesenha`); e com círculo pequeno o
   raio de toque do dedo (24 px) acha o ponto do centro antes do contorno — o roteiro seleciona com caneta.
+- **Padrão editável** (03/12/2026): `FeatureEsboco.padroes` (`GrupoPadraoEsboco` = id, tipo, semente, opções do
+  painel com `ref*`/`inv*` só para reabrir). As instâncias **não são guardadas**: saem das relações (`inst` =
+  "<grupo>:<i>:<j>" ou "<grupo>:<i>"; curvas da instância = as que só usam pontos `b` dela). `aplicarGrupo`
+  (`operacoes.ts`) serve para criar e editar: apaga as chaves que sobram (curvas + relações → `excluir`/`limpar`
+  levam cotas e relações delas), reescreve a relação e reposiciona as que ficam (mantém `cota1/cota2`), cria as que
+  faltam; `cotasDoPasso` mantém/cria/tira a cota do passo. `opcoesAtuaisPadrao` lê o passo da relação (a cota pode
+  tê-lo mudado) e põe nas puladas as instâncias apagadas à mão; `grupoPadrao` refaz o grupo pelas relações para
+  padrões presos de antes (sem `padroes`). `limpar` tira grupos sem nenhuma relação.
+- Editor: `editandoPadrao` (id do grupo) — duplo toque em `toqueSelecionar` (mesmo lugar < 450 ms) e no `onclick`
+  do símbolo; `definirFerramenta`/`cancelarFerramenta` zeram. Armadilha de roteiro: o 2º toque precisa sair em
+  < 450 ms (calcular a posição antes dos dois toques).
 

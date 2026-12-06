@@ -241,13 +241,16 @@ export function renderizarPainelEsboco(
         ck.title = "Escolha um ponto do esboço como centro para cotar o raio";
         (ck.querySelector("input") as HTMLInputElement).disabled = true;
       }
-      painel.append(ck);
+      if (!ed.editandoPadrao) painel.append(ck);
       const ps = ed.posicaoSementeCircular;
       if (ps) painel.append(el("p", "dica", `Raio ${ps.raio.toFixed(3)} mm · ângulo do arco ${ps.angulo.toFixed(2)}°`));
     }
     painel.append(el("h3", "prop-titulo", "Entidades a padronizar"));
-    painel.append(...campoSelecao("Entidades", false, ed.campoPadrao === "entidades", "Toque as entidades", n ? [`${n} entidade${n > 1 ? "s" : ""}`] : [],
-      () => ed.definirCampoPadrao("entidades"), () => ed.limparSelecao()));
+    if (ed.editandoPadrao) painel.append(el("p", "dica", `Semente: ${n} entidade${n > 1 ? "s" : ""} (fica a mesma na edição).`));
+    else {
+      painel.append(...campoSelecao("Entidades", false, ed.campoPadrao === "entidades", "Toque as entidades", n ? [`${n} entidade${n > 1 ? "s" : ""}`] : [],
+        () => ed.definirCampoPadrao("entidades"), () => ed.limparSelecao()));
+    }
     const alvo = ed.ferramenta === "padraoLinearEsboco" ? ed.padraoLin : ed.padraoCirc;
     const pular = el("label", "campo");
     pular.append(el("span", "campo-rotulo", ed.ferramenta === "padraoLinearEsboco" ? "Instâncias a pular (ex.: 3, 2-2)" : "Instâncias a pular (ex.: 2, 4)"));
@@ -256,7 +259,7 @@ export function renderizarPainelEsboco(
     ip.onchange = () => { alvo.pular = ip.value; ed.mudouPadrao(); };
     pular.append(ip);
     painel.append(pular);
-    if (n) painel.append(botao("Aplicar padrão", () => ed.aplicarPadrao(), "destaque largo"));
+    if (n) painel.append(botao(ed.editandoPadrao ? "Aplicar alterações" : "Aplicar padrão", () => ed.aplicarPadrao(), "destaque largo"));
   }
   if (ed.ferramenta === "texto") {
     const o = ed.textoOpc;
