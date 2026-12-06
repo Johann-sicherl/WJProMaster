@@ -271,7 +271,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   inteiras ≥ 1). Calculadora: `src/comum/calculadora.ts`; em modo automático o campo é **envolvido** com o botão
   (`.calc-envolve`, ocupa a célula da grade; botão solto quebrava grades) e o passo "− campo +" fica de fora (não
   cabe); o botão abre no **pointerup** (sobre a vista 3D o toque não vira `click`); a calculadora fica em
-  `z-index: 10000` (abria atrás das janelas). Linha sobre a aresta: `aplicarAutoModelo`/`previaLinhaSobreModelo`
+  `z-index: 10000` (abria atrás das janelas). **Armadilha (03/12/2026)**: o `click` fantasma do mesmo toque caía na calculadora recém-aberta sob o dedo (botão no pé do painel da Extrusão → fechava no Cancelar); `engolirCliqueFantasma` engole só esse 1º click dentro de `.tc` (um novo `pointerdown` desarma). Linha sobre a aresta: `aplicarAutoModelo`/`previaLinhaSobreModelo`
   em `relacoesAuto.ts` (puros), arestas projetadas em cache no editor (`arestasDoModelo`).
 
 - **Caixa de seleção ativa e seleção rápida de arestas** (15/11/2026): `campoInicial` (primeira caixa vazia; sem
