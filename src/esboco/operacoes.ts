@@ -13,6 +13,7 @@ import {
   elipseDe, esc2, extremidades, IDS_IMPLICITOS, parabolaDe, paramElipse, paramParabola, pontoElipse, pontoParabola, intersecoes, mapaPontos, mult, norm, ORIGEM, paramNoArco, polar,
   pontosDaGeo, soma, sub, tracosDaGeo, type MapaPontos, type P2,
 } from "./geometria";
+import { passoAte } from "./padraoAte";
 
 type Geo<T extends GeoEsboco["tipo"]> = Extract<GeoEsboco, { tipo: T }>;
 type SemId<T> = T extends unknown ? Omit<T, "id"> : never;
@@ -1322,6 +1323,11 @@ function regraDaInstancia(esb: FeatureEsboco, g: GrupoPadraoEsboco, chave: strin
 function aplicarGrupo(esb: FeatureEsboco, g: GrupoPadraoEsboco): string[] {
   const semente = g.semente.filter((id) => esb.geos.some((x) => x.id === id));
   g.semente = semente;
+  if (g.tipo === "linear") {
+    // "até a referência": o passo sai da posição da referência (sem ela, fica o último passo)
+    const e = passoAte(esb, semente, g.opc);
+    if (e !== null) g.opc.esp1 = e;
+  }
   const atuais = instanciasDoGrupo(esb, g.id);
   const desejadas = chavesDesejadas(g);
   const fora: string[] = [];
@@ -1364,6 +1370,8 @@ function cotasDoPasso(esb: FeatureEsboco, g: Extract<GrupoPadraoEsboco, { tipo: 
     const esp = n === 1 ? o.esp1 : o.esp2 ?? 0;
     let cid = rels.map((r) => r[campo]).find((id) => id && ids.has(id));
     const pedida = usa && (n === 1 ? o.cotar1 : o.cotar2);
+    // passo vindo da referência ("até"): a cota só mede (de referência, entre parênteses)
+    const dirigida = n === 1 && !!o.ate1;
     if (cid && !pedida) {
       excluir(esb, [cid]);
       cid = undefined;
@@ -1373,11 +1381,17 @@ function cotasDoPasso(esb: FeatureEsboco, g: Extract<GrupoPadraoEsboco, { tipo: 
         c.valor = Math.abs(esp);
         delete c.expr;
       }
+      if (dirigida) {
+        c.referencia = true;
+        delete c.expr;
+      } else delete c.referencia;
     } else if (pedida) {
       const ref = pontoReferencia(esb, semente);
       const chave = n === 1 ? `${g.id}:2:1` : `${g.id}:1:2`;
       const b = rels.find((r) => r.inst === chave && r.a === ref)?.b ?? null;
       cid = cotarPasso(esb, ref, b, esp, n === 1 ? o.ang1 : o.ang2 ?? 90);
+      const c = cid && (esb.restricoes.find((r) => r.id === cid) as CotaEsboco | undefined);
+      if (c && dirigida) c.referencia = true;
     }
     for (const r of rels) {
       if (cid && (n === 1 || r.j !== undefined)) r[campo] = cid;
@@ -1447,6 +1461,12 @@ export function grupoPadrao(esb: FeatureEsboco, gid: string): GrupoPadraoEsboco 
     id: gid, tipo: "circular", semente,
     opc: { centro: { x: rMin.cx, y: rMin.cy }, n, angulo: passo, igual: false, pular, centroId: rMin.p ?? null },
   };
+}
+
+/** A cota é o passo de um padrão "até a referência" (só mede: não pode virar cota que comanda). */
+export function cotaPassoAte(esb: FeatureEsboco, cid: string): boolean {
+  const ate = new Set(esb.padroes?.filter((g) => g.tipo === "linear" && g.opc.ate1).map((g) => g.id));
+  return ate.size > 0 && esb.restricoes.some((r) => r.tipo === "padraoLinear" && r.cota1 === cid && ate.has(grupoDaInst(r.inst)));
 }
 
 /** Curvas de todas as cópias do padrão (a semente fica de fora). */

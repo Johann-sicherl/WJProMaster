@@ -10,6 +10,7 @@ import {
   angulosArco, EIXO_H, EIXO_V, elipseDe, extremidades, mapaPontos, ORIGEM, parabolaDe, paramElipse, paramParabola,
   parametrosArcoElipse, pontosDaGeo, rot90,
 } from "./geometria";
+import { atualizarPassosAte } from "./padraoAte";
 
 export type Definicao = "subdefinido" | "definido" | "superdefinido";
 
@@ -69,6 +70,15 @@ export class SolverEsboco {
 
   /** Resolve o esboço e grava as novas posições/raios nele. */
   resolver(esb: FeatureEsboco, arrasto?: Arrasto): ResultadoSolver {
+    // padrão linear "até a referência": o passo segue a referência (e a semente) a cada resolução; resolve
+    // de novo enquanto ele mudar (a referência e a semente não dependem das cópias, converge em 1–2 voltas)
+    atualizarPassosAte(esb);
+    let res = this.resolverUmaVez(esb, arrasto);
+    for (let k = 0; k < 4 && res.ok && atualizarPassosAte(esb); k++) res = this.resolverUmaVez(esb, arrasto);
+    return res;
+  }
+
+  private resolverUmaVez(esb: FeatureEsboco, arrasto?: Arrasto): ResultadoSolver {
     const { prims, ids } = montar(esb, arrasto);
     const w = this.w;
     w.clear_data();

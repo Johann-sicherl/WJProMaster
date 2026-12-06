@@ -17,6 +17,7 @@ import { avaliarTeclado } from "../src/ui/tecladoCota";
 import { readFileSync } from "node:fs";
 import * as opentype from "opentype.js";
 import { gerarContornos, OPCOES_TEXTO_PADRAO } from "../src/esboco/texto";
+import { passoAte } from "../src/esboco/padraoAte";
 
 const require = createRequire(import.meta.url);
 const OC = await (opencascade as any)({ locateFile: () => require.resolve("replicad-opencascadejs/wasm") });
@@ -1010,6 +1011,114 @@ const extrusao = (esb: FeatureEsboco, prof: number, cortar = false): FeatureExtr
     s.restricoes = s.restricoes.filter((r) => r.tipo !== "padraoLinear" && r.tipo !== "igual");
     op.limpar(s);
     verdade("padrão solto: sem grupo (continua solto)", op.grupoDaCopia(s, soltas[0]) === null && !s.padroes);
+  }
+}
+
+// 16d. Padrão linear "até a referência" (03/12/2026): a última cópia fica na referência (linha do esboço,
+// eixo ou aresta da peça) + offset; vínculo vivo — mover a referência leva as cópias; cota do passo dirigida
+{
+  const P = (e: FeatureEsboco, id: string) => e.pontos.find((p) => p.id === id)!;
+  const reabrir = (e: FeatureEsboco): FeatureEsboco => JSON.parse(JSON.stringify(e));
+  const xs = (e: FeatureEsboco) => e.geos.filter((g) => g.tipo === "circulo").map((g) => P(e, (g as { c: string }).c).x).sort((a, b) => a - b);
+  const semente = () => {
+    const e = plano();
+    const cc = op.ponto(e, { x: 5, y: 5 });
+    const c = op.circulo(e, cc, 2);
+    op.restringir(e, { tipo: "distanciaH", a: ORIGEM, b: cc, valor: 5 });
+    op.restringir(e, { tipo: "distanciaV", a: ORIGEM, b: cc, valor: 5 });
+    op.restringir(e, { tipo: "diametro", a: c.id, valor: 4 });
+    return { e, c };
+  };
+
+  // referência = linha do esboço vertical em x = 45, presa por cota: 5 instâncias → passo 10
+  {
+    const { e, c } = semente();
+    const l = op.linha(e, op.ponto(e, { x: 45, y: -10 }), op.ponto(e, { x: 45, y: 30 }));
+    op.restringir(e, { tipo: "vertical", a: l.id });
+    const cx = op.restringir(e, { tipo: "distanciaH", a: ORIGEM, b: l.p1, valor: 45 });
+    op.restringir(e, { tipo: "distanciaV", a: ORIGEM, b: l.p1, valor: -10 });
+    op.restringir(e, { tipo: "distancia", a: l.id, valor: 40 });
+    const o: op.OpcoesPadraoLinear = { n1: 5, esp1: 99, ang1: 0, cotar1: true, ate1: l.id, offset1: 0 };
+    confere("até: passo calculado antes de aplicar = 10", passoAte(e, [c.id], o)!, 10);
+    op.padraoLinearEsboco(e, [c.id], o);
+    let r = solver.resolver(e);
+    verdade("até: resolve sem conflito e totalmente definido", r.ok && r.conflitantes.length === 0 && r.gl === 0);
+    xs(e).forEach((x, k) => confere(`até: instância ${k + 1} em x = 5 + 10·${k}`, x, 5 + 10 * k));
+    const cotaPasso = e.restricoes.find((x) => x.tipo === "distanciaH" && x.a !== ORIGEM) as { id: string; valor: number; referencia?: boolean };
+    verdade("até: cota do passo é de referência (dirigida)", !!cotaPasso?.referencia && Math.abs(cotaPasso.valor - 10) < 1e-9);
+    verdade("até: a cota do passo não pode virar cota que comanda", op.cotaPassoAte(e, cotaPasso.id));
+    // mover a referência (cota da linha 45 → 65): as cópias acompanham, a última fica na linha
+    (e.restricoes.find((x) => x.id === cx) as { valor: number }).valor = 65;
+    r = solver.resolver(e);
+    verdade("mover a referência: resolve", r.ok && r.conflitantes.length === 0);
+    confere("mover a referência: última cópia na linha (x = 65)", xs(e)[4], 65);
+    confere("mover a referência: 3ª cópia no meio (x = 35)", xs(e)[2], 35);
+    confere("mover a referência: cota do passo (referência) = 15", cotaPasso.valor, 15);
+    // mover a semente: a última continua na referência
+    (e.restricoes.find((x) => x.tipo === "distanciaH" && x.a === ORIGEM && x.b !== l.p1) as { valor: number }).valor = 25;
+    solver.resolver(e);
+    confere("mover a semente: última cópia continua em x = 65", xs(e)[4], 65);
+    confere("mover a semente: passo (65 − 25)/4 = 10", xs(e)[1], 35);
+    // offset +5 (passa da referência) e −5 (antes dela), pela edição do grupo
+    const gid = e.padroes![0].id;
+    const ed = (extra: Partial<op.OpcoesPadraoLinear>) => {
+      op.editarPadraoEsboco(e, gid, { ...(op.opcoesAtuaisPadrao(e, gid)!.opc as op.OpcoesPadraoLinear), ...extra });
+      return solver.resolver(e);
+    };
+    ed({ offset1: 5 });
+    confere("offset +5: última cópia em x = 70", xs(e)[4], 70);
+    ed({ offset1: -5 });
+    confere("offset −5: última cópia em x = 60", xs(e)[4], 60);
+    verdade("offset: guardado no grupo", (op.opcoesAtuaisPadrao(e, gid)!.opc as op.OpcoesPadraoLinear).offset1 === -5);
+    // editar N: 5 → 3, a última continua na referência − 5
+    r = ed({ n1: 3 });
+    verdade("editar N: 3 instâncias, resolve", xs(e).length === 3 && r.ok && r.conflitantes.length === 0);
+    confere("editar N: última em x = 60", xs(e)[2], 60);
+    confere("editar N: do meio em x = 42,5", xs(e)[1], 42.5);
+    // salvar e reabrir: o vínculo continua vivo
+    const e2 = reabrir(e);
+    (e2.restricoes.find((x) => x.id === cx) as { valor: number }).valor = 85;
+    r = solver.resolver(e2);
+    verdade("reaberto: resolve", r.ok && r.conflitantes.length === 0);
+    confere("reaberto: mover a referência para 85 → última em 80", xs(e2)[2], 80);
+    verdade("reaberto: opções com a referência", (op.opcoesAtuaisPadrao(e2, gid)!.opc as op.OpcoesPadraoLinear).ate1 === l.id);
+    // desligar o "até": volta a passo fixo e a cota volta a comandar
+    op.editarPadraoEsboco(e2, gid, { ...(op.opcoesAtuaisPadrao(e2, gid)!.opc as op.OpcoesPadraoLinear), ate1: undefined, offset1: undefined, esp1: 12 });
+    solver.resolver(e2);
+    const cp2 = e2.restricoes.find((x) => x.tipo === "distanciaH" && x.a !== ORIGEM && x.b !== l.p1) as { valor: number; referencia?: boolean };
+    verdade("sem o até: cota do passo comanda de novo (12)", !cp2.referencia && cp2.valor === 12);
+    confere("sem o até: 3ª em x = 25 + 24", xs(e2)[2], 49);
+    // referência paralela à direção: sem passo (fica o último)
+    verdade("referência paralela: passo indefinido", passoAte(e2, [c.id], { n1: 3, esp1: 10, ang1: 90, ate1: l.id }) === null);
+  }
+
+  // referência = aresta da peça (externa oculta): a peça muda e as cópias acompanham; a aresta não é podada
+  {
+    const { e, c } = semente();
+    const r0 = referencial(e.suporte);
+    const ass = (x: number) => ({ geom: "linha" as const, a: [x, -20, 0] as [number, number, number], b: [x, 20, 0] as [number, number, number], meio: [x, 0, 0] as [number, number, number], comprimento: 40 });
+    const ref = { tipo: "aresta" as const, ass: ass(40) };
+    const ext = criarExterna(e, projetar(ref, r0)!, ref, true);
+    op.padraoLinearEsboco(e, [c.id], { n1: 4, esp1: 1, ang1: 0, ate1: ext.id, offset1: -2 });
+    let r = solver.resolver(e);
+    verdade("aresta: resolve sem conflito", r.ok && r.conflitantes.length === 0);
+    confere("aresta: última em x = 40 − 2", xs(e)[3], 38);
+    podarExternas(e, new Set());
+    verdade("aresta: referência do padrão não é podada", e.geos.some((g) => g.id === ext.id));
+    const res = atualizarExternas(e, { vertices: [], arestas: [ass(50)] }, r0);
+    verdade("aresta: peça mudou (1 referência)", res.mudaram === 1);
+    r = solver.resolver(e);
+    verdade("aresta: resolve depois da mudança", r.ok && r.conflitantes.length === 0);
+    confere("aresta: última acompanhou (x = 48)", xs(e)[3], 48);
+    confere("aresta: 2ª no passo (48 − 5)/3", xs(e)[1], 5 + 43 / 3);
+    // referência atrás da semente (direção invertida pela referência): as cópias vão para lá
+    const e3 = reabrir(e);
+    const atras = { tipo: "aresta" as const, ass: ass(-25) };
+    const ext3 = criarExterna(e3, projetar(atras, r0)!, atras, true);
+    const gid = e3.padroes![0].id;
+    op.editarPadraoEsboco(e3, gid, { ...(op.opcoesAtuaisPadrao(e3, gid)!.opc as op.OpcoesPadraoLinear), ate1: ext3.id, offset1: 0 });
+    solver.resolver(e3);
+    confere("referência atrás: última em x = −25", xs(e3)[0], -25);
   }
 }
 

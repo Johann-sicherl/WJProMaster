@@ -233,9 +233,11 @@ export function idsExternos(esb: FeatureEsboco): Set<string> {
  */
 export function podarExternas(esb: FeatureEsboco, manter: Set<string>): boolean {
   const remover: string[] = [];
+  // aresta da peça usada como referência de um padrão "até" fica (o padrão a acompanha)
+  const doPadrao = new Set(esb.padroes?.flatMap((g) => (g.tipo === "linear" && g.opc.ate1 ? [g.opc.ate1] : [])));
   for (const g of esb.geos) {
     // convertida em geometria real (não construção): o usuário quer usá-la no perfil
-    if (!g.externa || !g.construcao || manter.has(g.id) || pontosDaGeo(g).some((p) => manter.has(p))) continue;
+    if (!g.externa || !g.construcao || manter.has(g.id) || doPadrao.has(g.id) || pontosDaGeo(g).some((p) => manter.has(p))) continue;
     const ids = new Set([g.id, ...pontosDaGeo(g)]);
     const usadaPorGeo = esb.geos.some((o) => o.id !== g.id && pontosDaGeo(o).some((p) => ids.has(p)));
     const usadaPorRestricao = esb.restricoes.some((r) => r.tipo !== "fixo" && op.referencias(r).some((x) => ids.has(x)));

@@ -17,6 +17,7 @@ import { gerarContornos, OPCOES_TEXTO_PADRAO, type GuiaTexto } from "./texto";
 import type { Font } from "opentype.js";
 import { apararConvertida, atualizarExternas, criarExterna, idsExternos, idsOcultos, ocultarRefsAuxiliares, podarExternas, pontoNaProjecao, projetar, type ProjecaoExterna } from "./externas";
 import { referencial, type Referencial } from "./referencial";
+import { passoAte } from "./padraoAte";
 import { ALVO_MODELO, alvoDoArraste, aplicarAutoLinha, aplicarAutoModelo, candidatosLinha, LINHA_NOVA, previaLinhaSobreModelo, tentarRelacao, type ArestaProjetada, type CandidatoAuto } from "./relacoesAuto";
 import { abrirTecladoCota, avaliarTeclado, numeroVisor } from "../ui/tecladoCota";
 
@@ -117,6 +118,7 @@ function instrucao(f: Ferramenta, n: number, ed?: EditorEsboco): string {
         return "Editando o padrão: mude o nº de instâncias, o passo, a direção ou as puladas e toque ✓. As cópias continuam presas à semente; ✕ sai sem mudar nada.";
       }
       return c === "dir1" || c === "dir2" ? "Toque a direção: linha do esboço, eixo ou aresta reta da peça."
+        : c === "ate1" ? "Toque a referência onde a última cópia fica: linha do esboço, eixo ou aresta reta da peça (as cópias acompanham se ela se mover)."
         : c === "centro" ? "Toque o ponto de centro (ou um círculo/arco: vale o centro dele)."
         : "Toque as entidades a padronizar, ou arraste no vazio para a caixa (esquerda→direita: só o que fica dentro; ao contrário: também o que cruza).";
     }
@@ -184,6 +186,9 @@ export const SIMBOLO_RELACAO: Record<string, string> = {
 const LUPA = 132;
 const ZOOM_LUPA = 2.5;
 
+/** Campos do "Até a referência" do padrão linear (só a direção 1 usa). */
+const semAte = () => ({ usarAte: false, ate: null as string | null, offset: 0 });
+
 export class EditorEsboco {
   ferramenta: Ferramenta = "selecionar";
   selecao = new Set<string>();
@@ -198,14 +203,14 @@ export class EditorEsboco {
   ultimoPoligono: { geos: string[]; circ: string; centro: string; vertice: string } | null = null;
   /** Padrão linear de esboço (painel): direções 1 e 2 e instâncias a pular ("2, 3-2"). */
   padraoLin = {
-    dir1: { ref: null as string | null, ang: 0, esp: 20, n: 3, inverter: false, cotar: true },
-    dir2: { ref: null as string | null, ang: 90, esp: 20, n: 1, inverter: false, cotar: true },
+    dir1: { ref: null as string | null, ang: 0, esp: 20, n: 3, inverter: false, cotar: true, ...semAte() },
+    dir2: { ref: null as string | null, ang: 90, esp: 20, n: 1, inverter: false, cotar: true, ...semAte() },
     pular: "",
   };
   /** Padrão circular de esboço (painel). */
   padraoCirc = { centro: null as string | null, cx: 0, cy: 0, angulo: 360, igual: true, n: 4, inverter: false, cotarRaio: false, pular: "" };
   /** Campo de seleção ativo nos painéis de padrão. */
-  campoPadrao: "entidades" | "dir1" | "dir2" | "centro" = "entidades";
+  campoPadrao: "entidades" | "dir1" | "dir2" | "centro" | "ate1" = "entidades";
   /** Grupo do padrão reaberto para edição (duplo toque numa cópia ou no símbolo ⊞/⟳); null = padrão novo. */
   editandoPadrao: string | null = null;
   private ultimoToqueSimbolo: { inst: string; t: number } | null = null;
@@ -1853,10 +1858,13 @@ export class EditorEsboco {
     if (g.tipo === "linear") {
       const o = g.opc;
       this.padraoLin = {
-        dir1: { ref: existe(o.ref1), ang: o.ang1 - (o.inv1 ? 180 : 0), esp: Math.abs(o.esp1), n: o.n1, inverter: !!o.inv1, cotar: !!o.cotar1 },
+        dir1: {
+          ref: existe(o.ref1), ang: o.ang1 - (o.inv1 ? 180 : 0), esp: Math.abs(o.esp1), n: o.n1, inverter: !!o.inv1, cotar: !!o.cotar1,
+          usarAte: !!o.ate1, ate: existe(o.ate1), offset: o.offset1 ?? 0,
+        },
         dir2: {
           ref: existe(o.ref2), ang: (o.ang2 ?? 90) - (o.inv2 ? 180 : 0), esp: Math.abs(o.esp2 ?? 0) || 20, n: o.n2 ?? 1,
-          inverter: !!o.inv2, cotar: o.cotar2 ?? true,
+          inverter: !!o.inv2, cotar: o.cotar2 ?? true, ...semAte(),
         },
         pular: (o.pular ?? []).map(([i, j]) => (j === 1 ? `${i}` : `${i}-${j}`)).join(", "),
       };
@@ -1899,7 +1907,14 @@ export class EditorEsboco {
         id = ge?.tipo === "linha" ? ge.id : null;
         g = ge ?? undefined;
       }
-      if (!id) return this.h.avisar("Toque uma linha, um eixo ou uma aresta reta da peça para a direção.");
+      if (!id) return this.h.avisar(`Toque uma linha, um eixo ou uma aresta reta da peça para ${c === "ate1" ? "a referência" : "a direção"}.`);
+      if (c === "ate1") {
+        this.padraoLin.dir1.ate = id;
+        this.campoPadrao = "entidades";
+        if (this.passoAteCalculado === null) this.h.avisar("A referência é paralela à direção 1: a última cópia não a encontra. Escolha outra referência ou mude a direção.");
+        this.redesenhar();
+        return this.h.atualizarInterface();
+      }
       let ang = id === EIXO_V ? 90 : 0;
       if (g?.tipo === "linha") {
         const pts = mapaPontos(this.esb);
@@ -1944,6 +1959,13 @@ export class EditorEsboco {
     return { raio: dist(c, p), angulo: (angulo(c, p) * 180) / Math.PI };
   }
 
+  /** Passo calculado pelo "Até a referência" (direção 1, com sinal), ou null sem referência válida. */
+  get passoAteCalculado(): number | null {
+    if (this.ferramenta !== "padraoLinearEsboco") return null;
+    const o = this.opcoesPadrao();
+    return "n1" in o ? passoAte(this.esb, this.geosSelecionadas(), o) : null;
+  }
+
   /** Opções do painel de padrão como o modelo guarda (ângulos já com a inversão). */
   private opcoesPadrao(): op.OpcoesPadraoLinear | op.OpcoesPadraoCircular {
     if (this.ferramenta === "padraoLinearEsboco") {
@@ -1952,6 +1974,7 @@ export class EditorEsboco {
         n1: a.n, esp1: a.esp, ang1: a.ang + (a.inverter ? 180 : 0), cotar1: a.cotar,
         n2: b.n, esp2: b.esp, ang2: b.ang + (b.inverter ? 180 : 0), cotar2: b.cotar,
         pular: EditorEsboco.lerPular(pular), ref1: a.ref, ref2: b.ref, inv1: a.inverter, inv2: b.inverter,
+        ...(a.usarAte && a.ate && { ate1: a.ate, offset1: a.offset }),
       };
     }
     const c = this.padraoCirc;
@@ -2242,6 +2265,9 @@ export class EditorEsboco {
   alternarReferencia(id: string) {
     const c = this.esb.restricoes.find((r) => r.id === id);
     if (!c || !ehCota(c)) return;
+    if (c.referencia && op.cotaPassoAte(this.esb, c.id)) {
+      return this.h.avisar("Este passo vem da referência (padrão até a referência): a cota só mede. Para comandar o passo, edite o padrão e desligue \"Até a referência\".");
+    }
     if (c.referencia) {
       c.referencia = false;
       c.valor = medirCota(c, this.esb);

@@ -312,7 +312,16 @@ Parâmetros: X/Y.
   a edição inteira**. A semente fica a mesma na edição. O grupo do padrão fica guardado no esboço (`padroes`):
   salvar e reabrir mantém editável; padrões presos feitos antes do grupo também abrem (refeito pelas relações);
   padrões bem antigos (sem vínculo) continuam soltos.
-- Pendente: cotar ângulo entre eixos
+- **Aplicar padrão até** ✅ (03/12/2026, pedido do Johann): na direção 1, chave **"Até a referência"** → toque a
+  referência (linha do esboço, eixo ou aresta reta da peça), **Offset** com sinal (positivo passa da referência,
+  negativo fica antes; com o botão da calculadora) e o **passo calculado** só para leitura = (distância da semente
+  até a referência ao longo da direção + offset) / (N − 1), N contando a semente; a distância é medida do 1º ponto
+  da semente (no círculo, o centro). **Vínculo vivo (decisão do Johann):** se a referência se mover (arrastar, cota,
+  peça mudou), as cópias acompanham — a última fica sempre na referência + offset e o passo é recalculado a cada
+  resolução; mover a semente também recalcula. A cota do passo vira **cota de referência** (entre parênteses; não
+  pode passar a comandar enquanto o "até" estiver ligado). Editável pelo duplo toque (referência, offset e N);
+  desligar o "até" volta ao passo fixo. Referência paralela à direção: aviso e fica o último passo.
+- Pendente: cotar ângulo entre eixos; "até" na direção 2
 
 ### Padrão circular de esboço — ✅
 - Centro (ponto do esboço ou X/Y; origem padrão) ✅, inverter ✅, ângulo ✅, **espaçamento igual** ✅,
