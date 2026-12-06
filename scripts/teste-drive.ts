@@ -2,7 +2,7 @@
 // responde como a API REST v3 (consulta q, pastas, upload multipart, atualização de conteúdo,
 // download e exclusão). Confere a estrutura Meu Drive/WJPDM/..., atualização no lugar (mesmo id,
 // o Drive guarda as revisões), exclusão e acesso vencido (401).
-import { pedidoUnico, registrar, RepositorioDrive, resumoAberturas, travadoPorOutra, type AberturaGoogle } from "../src/comum/drive";
+import { pedidoUnico, registrar, RepositorioDrive, resumoAberturas, textoDoErro, travadoPorOutra, type AberturaGoogle } from "../src/comum/drive";
 import { caminhoDoArquivo, indiceVazio, indiceZerado, sincronizar, type Indice, type Repositorio } from "../src/pdm/sincronia";
 import type { Arquivo } from "../src/pdm/regras";
 
@@ -290,6 +290,14 @@ igual("pasta excluída vai para a lixeira do Drive", [pastaNoDrive("Projetos")?.
   igual("13.3 últimas 24 h: abertas, evitadas, sem seletor", [r.abertas, r.evitadas, r.semSeletor], [3, 1, 2]);
   igual("13.4 por página, por janela e por quê", [r.porPagina, r.porJanela, r.porMotivo], [{ cad: 2, pdm: 1 }, { j1: 2, j2: 1 }, { "primeiro toque": 2, "sincronizar com toque": 1 }]);
   igual("13.5 por hora (3 horas diferentes)", Object.keys(r.porHora).length, 3);
+  igual("13.7 motivos em texto claro", [textoDoErro("interaction_required"), textoDoErro("popup_closed"), textoDoErro("popup_failed_to_open"), textoDoErro("sem_resposta"), textoDoErro("")], [
+    "O Google pediu para entrar de novo — toque Conectar agora.",
+    "A janela do Google foi fechada antes de terminar — toque Conectar agora e conclua nela.",
+    "O navegador bloqueou a janela do Google — permita janelas deste app e toque Conectar agora.",
+    "A janela do Google não respondeu (ficou em branco ou foi bloqueada) — toque Conectar agora.",
+    "",
+  ]);
+  igual("13.8 código desconhecido aparece no texto", textoDoErro("xyz").includes("xyz"), true);
   for (let k = 0; k < 250; k++) lista = registrar(lista, lista[0]);
   igual("13.6 registro limitado a 200", lista.length, 200);
 }

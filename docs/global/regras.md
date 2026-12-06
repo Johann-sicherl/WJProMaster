@@ -297,8 +297,14 @@
   a janela do Google pisca e fecha, sem botão. **Uma renovação só para todas as páginas e janelas**
   (15/11/2026): trava comum no aparelho, nunca duas janelas do Google ao mesmo tempo, token renovado por uma
   janela vale para as outras; abre **sem seletor de conta** (`login_hint` com a conta já autorizada e
-  `prompt: none`; se o Google pedir interação, a próxima abre normal). Cada abertura fica registrada (página,
-  janela, hora, motivo): WJPDM → Ferramentas → **Login do Google**. O que sobra até a G5: a janela ainda pisca
+  `prompt: none`; se a silenciosa falhar por qualquer motivo — pedir interação, janela em branco que fecha, sem resposta —
+  a renovação automática **para** até alguém tocar em "Conectar agora"). Cada abertura fica registrada (página,
+  janela, hora, motivo, erro): WJPDM → Ferramentas → **Login do Google**.
+- **"Conectar agora" é gesto explícito** (06/12/2026, o Johann: a janela do Google abria em branco, fechava e nunca conectava):
+  sempre abre a **escolha de conta** (`prompt: select_account`, nunca `none`), ignora trava presa de outra janela
+  (a trava vale no máximo 45 s) e descarta pedido pendurado. A faixa **mostra o motivo** em texto claro (ex.: "O
+  Google pediu para entrar de novo", "A janela do Google foi fechada/bloqueada", "não respondeu"); o registro
+  guarda cada tentativa e o código do erro. O que sobra até a G5: a janela ainda pisca
   uma vez por hora de uso; sem nenhum toque (app parado/fechado) só com servidor próprio guardando o token de
   renovação (G5); a chave secreta nunca vai no app.
 
