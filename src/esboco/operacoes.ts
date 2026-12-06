@@ -178,7 +178,8 @@ interface Corte {
 function cortesNaGeo(esb: FeatureEsboco, g: GeoEsboco, pts: MapaPontos, cortadores?: string[]): Corte[] {
   const cortes: Corte[] = [];
   for (const o of esb.geos) {
-    if (o.id === g.id || (cortadores && !cortadores.includes(o.id))) continue;
+    // referência oculta da peça (cota, relação, convertida aparada) não corta: não aparece no esboço
+    if (o.id === g.id || o.oculta || (cortadores && !cortadores.includes(o.id))) continue;
     for (const p of intersecoes(g, o, pts)) cortes.push({ p, param: 0, cortador: o.id });
   }
   if (g.tipo === "linha") {

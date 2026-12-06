@@ -3,12 +3,12 @@
 import opencascade from "replicad-opencascadejs";
 import { setOC } from "replicad";
 import { createRequire } from "node:module";
-import { novaFeature, novoEsboco, type FeatureEsboco, type FeatureExtrusao, type FeatureRevolucao } from "../src/model";
+import { novaFeature, novoEsboco, type AssinaturaAresta, type FeatureEsboco, type Referencia, type FeatureExtrusao, type FeatureRevolucao } from "../src/model";
 import { regenerar } from "../src/kernel/regenerar";
 import { SolverEsboco } from "../src/esboco/solver";
 import * as op from "../src/esboco/operacoes";
 import { aninhamento, areaAssinada, encontrarLacos, idsNaSelecao, pontosDaGeo, ORIGEM, EIXO_H, EIXO_V } from "../src/esboco/geometria";
-import { atualizarExternas, criarExterna, idsOcultos, ocultarRefsAuxiliares, ocultarRefsDeCota, podarExternas, projetar } from "../src/esboco/externas";
+import { apararConvertida, atualizarExternas, criarExterna, idsOcultos, ocultarRefsAuxiliares, ocultarRefsDeCota, podarExternas, projetar } from "../src/esboco/externas";
 import { referencial } from "../src/esboco/referencial";
 import { cortarMalha, entidadesDe, silhuetaMalha } from "../src/esboco/malhaPlano";
 import { ajustarTextoCota, desenharCota, geometriaAngulo, medirCota, PASSO_COTA_PX, textoComprimentoSelecao, textoPadrao } from "../src/esboco/cotas";
@@ -1192,6 +1192,157 @@ const extrusao = (esb: FeatureEsboco, prof: number, cortar = false): FeatureExtr
   verdade("status: ponto → null", textoComprimentoSelecao(e, new Set([l.p1])) === null);
   l.p2 && (e.pontos.find((p) => p.id === l.p2)!.x = 60);
   verdade("status: acompanha a alteração da linha", textoComprimentoSelecao(e, new Set([l.id])) === "Comprimento 72,111 mm");
+}
+
+// Aparar entidades convertidas (relato do Johann, 03/12/2026): a convertida é cortada como qualquer
+// entidade; o trecho que fica continua preso à aresta da peça (referência oculta + relações), sem
+// redundância, e a reconstrução da peça mantém o corte.
+{
+  type V3 = [number, number, number];
+  const r = referencial(plano("XY", 0).suporte);
+  const reta = (a: V3, b: V3) => ({ tipo: "aresta" as const, ass: { geom: "linha" as const, a, b, meio: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0] as V3, comprimento: Math.hypot(b[0] - a[0], b[1] - a[1]) } });
+  const converter = (e: FeatureEsboco, ref: ReturnType<typeof reta> | Referencia) => {
+    const g = criarExterna(e, projetar(ref, r)!, ref);
+    g.construcao = undefined; // Converter entidades: geometria real, sem construção
+    return g;
+  };
+  const P = (e: FeatureEsboco, id: string) => e.pontos.find((p) => p.id === id)!;
+  const limpo = (nome: string, e: FeatureEsboco) => {
+    const res = solver.resolver(e);
+    // o "fixo" da própria referência da peça (arco: centro, raio e pontas) já era redundante antes e não aparece
+    const fixosRef = new Set(e.restricoes.filter((x) => x.tipo === "fixo").map((x) => x.id));
+    verdade(`${nome}: resolve sem conflito nem redundância`, res.ok && !res.conflitantes.length && res.redundantes.every((id) => fixosRef.has(id)));
+    verdade(`${nome}: nenhuma linha roxa (referência fica oculta)`, e.geos.every((g) => !g.externa || g.oculta || !g.construcao));
+  };
+
+  // A. linha convertida cortada por linha desenhada: sai o trecho tocado, fica 0..40
+  {
+    const e = plano();
+    const g = converter(e, reta([0, 0, 0], [100, 0, 0]));
+    op.linha(e, op.ponto(e, { x: 40, y: -10 }), op.ponto(e, { x: 40, y: 10 }));
+    const prev = op.trechoAparado(e, g.id, { x: 70, y: 0 });
+    verdade("A: prévia mostra o trecho 40..100", prev.length === 1 && Math.abs(prev[0][0].x - 40) < 1e-6 && Math.abs(prev[0][1].x - 100) < 1e-6);
+    verdade("A: aparar convertida", apararConvertida(e, g.id, () => op.aparar(e, g.id, { x: 70, y: 0 })));
+    const gl = e.geos.find((x) => x.id === g.id) as { p1: string; p2: string; externa?: unknown };
+    verdade("A: a entidade deixou de ser a referência fixa", !gl.externa);
+    confere("A: ponta cortada em x = 40", P(e, gl.p2).x, 40);
+    limpo("A", e);
+    // a peça mudou: a aresta subiu para y = 5 → o trecho acompanha, o corte continua
+    const topo = { vertices: [], arestas: [reta([0, 5, 0], [100, 5, 0]).ass] };
+    verdade("A: reconstrução acha a aresta", atualizarExternas(e, topo, r).mudaram === 1);
+    solver.resolver(e);
+    confere("A: ponta original acompanhou (y = 5)", P(e, gl.p1).y, 5);
+    confere("A: ponta cortada acompanhou (y = 5)", P(e, gl.p2).y, 5);
+    confere("A: corte mantido (x = 40)", P(e, gl.p2).x, 40);
+    // segundo corte na mesma entidade (já solta): continua presa à aresta
+    op.linha(e, op.ponto(e, { x: 10, y: -10 }), op.ponto(e, { x: 10, y: 20 }));
+    solver.resolver(e);
+    verdade("A: segundo aparar na mesma entidade", apararConvertida(e, g.id, () => op.aparar(e, g.id, { x: 5, y: 5 })));
+    limpo("A (2º corte)", e);
+    confere("A: 2º corte em x = 10", P(e, gl.p1).x, 10);
+  }
+
+  // B. corte no meio (entre duas linhas desenhadas): vira dois trechos, ambos presos à peça
+  {
+    const e = plano();
+    const g = converter(e, reta([0, 0, 0], [100, 0, 0]));
+    op.linha(e, op.ponto(e, { x: 30, y: -10 }), op.ponto(e, { x: 30, y: 10 }));
+    op.linha(e, op.ponto(e, { x: 60, y: -10 }), op.ponto(e, { x: 60, y: 10 }));
+    apararConvertida(e, g.id, () => op.aparar(e, g.id, { x: 45, y: 0 }));
+    const pecas = e.geos.filter((x) => x.tipo === "linha" && !x.construcao && !x.externa && Math.abs(P(e, (x as { p1: string }).p1).y) < 1e-6 && Math.abs(P(e, (x as { p2: string }).p2).y) < 1e-6);
+    verdade("B: dois trechos sobre a aresta", pecas.length === 2);
+    limpo("B", e);
+    atualizarExternas(e, { vertices: [], arestas: [reta([0, -8, 0], [100, -8, 0]).ass] }, r);
+    solver.resolver(e);
+    verdade("B: os dois trechos acompanham a peça", pecas.every((x) => [(x as { p1: string }).p1, (x as { p2: string }).p2].every((p) => Math.abs(P(e, p).y + 8) < 1e-6)));
+  }
+
+  // C. convertida cortada por outra convertida (as duas da peça), e depois a outra também
+  {
+    const e = plano();
+    const g1 = converter(e, reta([0, 0, 0], [100, 0, 0]));
+    const g2 = converter(e, reta([50, -50, 0], [50, 50, 0]));
+    verdade("C: aparar convertida na outra convertida", apararConvertida(e, g1.id, () => op.aparar(e, g1.id, { x: 80, y: 0 })));
+    limpo("C (1ª)", e);
+    verdade("C: aparar a segunda convertida", apararConvertida(e, g2.id, () => op.aparar(e, g2.id, { x: 50, y: 30 })));
+    limpo("C (2ª)", e);
+    confere("C: primeira termina em x = 50", P(e, (g1 as { p2: string }).p2).x, 50);
+    confere("C: segunda termina em y = 0", P(e, (g2 as { p2: string }).p2).y, 0);
+  }
+
+  // D. arco convertido (quarto de círculo R20) cortado por linha desenhada a 45°
+  {
+    const e = plano();
+    const ref: Referencia = { tipo: "aresta", ass: { geom: "circulo", a: [20, 0, 0], b: [0, 20, 0], meio: [20 * Math.SQRT1_2, 20 * Math.SQRT1_2, 0], comprimento: 10 * Math.PI, centro: [0, 0, 0], eixo: [0, 0, 1], raio: 20 } };
+    const g = converter(e, ref) as { id: string; tipo: string; ini: string; fim: string };
+    verdade("D: arco convertido", g.tipo === "arco");
+    op.linha(e, op.ponto(e, { x: 0, y: 0 }), op.ponto(e, { x: 30, y: 30 }));
+    const toque = { x: 20 * Math.cos(0.3), y: 20 * Math.sin(0.3) };
+    verdade("D: prévia do arco", op.trechoAparado(e, g.id, toque).length === 1);
+    verdade("D: aparar arco convertido", apararConvertida(e, g.id, () => op.aparar(e, g.id, toque)));
+    limpo("D", e);
+    const pi = P(e, g.ini);
+    confere("D: corte a 45°", Math.atan2(pi.y, pi.x), Math.PI / 4);
+    // reconstrução: o raio passou a 25 → o trecho acompanha
+    atualizarExternas(e, { vertices: [], arestas: [{ ...(ref as { ass: AssinaturaAresta }).ass, a: [25, 0, 0], b: [0, 25, 0], meio: [25 * Math.SQRT1_2, 25 * Math.SQRT1_2, 0], comprimento: 12.5 * Math.PI, raio: 25 }] }, r);
+    solver.resolver(e);
+    confere("D: ponta original acompanhou o raio 25", P(e, g.fim).y, 25);
+    confere("D: ponto de corte no raio 25", Math.hypot(P(e, g.ini).x, P(e, g.ini).y), 25);
+  }
+
+  // E. círculo convertido cortado por duas linhas: vira arco de raio igual ao da peça
+  {
+    const e = plano();
+    const ref: Referencia = { tipo: "aresta", ass: { geom: "circulo", a: [10, 0, 0], b: [10, 0, 0], meio: [-10, 0, 0], comprimento: 20 * Math.PI, centro: [0, 0, 0], eixo: [0, 0, 1], raio: 10 } };
+    const g = converter(e, ref);
+    op.linha(e, op.ponto(e, { x: -20, y: 2 }), op.ponto(e, { x: 20, y: 2 }));
+    op.linha(e, op.ponto(e, { x: -20, y: -2 }), op.ponto(e, { x: 20, y: -2 }));
+    verdade("E: aparar círculo convertido", apararConvertida(e, g.id, () => op.aparar(e, g.id, { x: 10, y: 0 })));
+    verdade("E: virou arco", e.geos.find((x) => x.id === g.id)?.tipo === "arco");
+    limpo("E", e);
+  }
+
+  // F. aparar dentro / fora numa convertida, com duas linhas desenhadas de limite
+  for (const dentro of [true, false]) {
+    const e = plano();
+    const g = converter(e, reta([0, 0, 0], [100, 0, 0]));
+    const l1 = op.linha(e, op.ponto(e, { x: 30, y: -10 }), op.ponto(e, { x: 30, y: 10 }));
+    const l2 = op.linha(e, op.ponto(e, { x: 70, y: -10 }), op.ponto(e, { x: 70, y: 10 }));
+    const nome = dentro ? "F dentro" : "F fora";
+    verdade(`${nome}: aparou`, apararConvertida(e, g.id, () => op.apararEntre(e, g.id, [l1.id, l2.id], dentro)));
+    limpo(nome, e);
+    const comp = e.geos.filter((x) => x.tipo === "linha" && !x.construcao && x.id !== l1.id && x.id !== l2.id)
+      .reduce((s, x) => s + Math.abs(P(e, (x as { p2: string }).p2).x - P(e, (x as { p1: string }).p1).x), 0);
+    confere(`${nome}: comprimento que ficou`, comp, dentro ? 60 : 40);
+  }
+
+  // G. nada a aparar (limites não cruzam): o esboço fica intacto, a convertida segue fixa
+  {
+    const e = plano();
+    const g = converter(e, reta([0, 0, 0], [100, 0, 0]));
+    const l1 = op.linha(e, op.ponto(e, { x: 30, y: 5 }), op.ponto(e, { x: 30, y: 10 }));
+    const l2 = op.linha(e, op.ponto(e, { x: 70, y: -10 }), op.ponto(e, { x: 70, y: 10 }));
+    const antes = JSON.stringify(e);
+    verdade("G: sem cruzar os dois limites não apara", !apararConvertida(e, g.id, () => op.apararEntre(e, g.id, [l1.id, l2.id], true)));
+    verdade("G: esboço intacto", JSON.stringify(e) === antes);
+  }
+
+  // H. construção sem corte (manter como construção): volta a ser referência de construção da peça
+  {
+    const e = plano();
+    const g = converter(e, reta([0, 0, 0], [100, 0, 0]));
+    apararConvertida(e, g.id, () => op.aparar(e, g.id, { x: 50, y: 0 }, { construcao: true }));
+    const gg = e.geos.find((x) => x.id === g.id)!;
+    verdade("H: virou construção ainda presa à peça", !!gg.construcao && !!gg.externa && e.geos.length === 1);
+  }
+
+  // I. referência oculta (de cota) não corta outras entidades
+  {
+    const e = plano();
+    criarExterna(e, projetar(reta([50, -50, 0], [50, 50, 0]), r)!, reta([50, -50, 0], [50, 50, 0]), true);
+    const l = op.linha(e, op.ponto(e, { x: 0, y: 0 }), op.ponto(e, { x: 100, y: 0 }));
+    verdade("I: referência oculta não corta (linha sai inteira)", op.trechoAparado(e, l.id, { x: 70, y: 0 })[0]?.length === 2 && Math.abs(op.trechoAparado(e, l.id, { x: 70, y: 0 })[0][0].x) < 1e-6);
+  }
 }
 
 if (falhas) {
