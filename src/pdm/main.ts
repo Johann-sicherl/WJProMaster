@@ -5,7 +5,7 @@
 import "./pdm.css";
 import { $, baixar, Casca, el, escapar, janela, menu, registrarOffline, salvarArquivo } from "../comum/casca";
 import { abrirArquivoNoApp, abrirCopias, aoMudarCofre, APPS, EVENTO_ZERADO, goIn, janelaGoIn, perguntar, sincronizarCofre, zerarCofre } from "../comum/cofre";
-import { aberturasGoogle, contaGoogle, resumoAberturas } from "../comum/drive";
+import { aberturasGoogle, contaGoogle, resumoAberturas, textoDoErro } from "../comum/drive";
 import { ignorarNaImportacao, planejarImportacao, registroImportado, resumoImportacao, type EntradaImportar, type Repetido } from "./importar";
 import { IC } from "../comum/icones";
 import { Armazem, deBase64, paraBase64 } from "../comum/armazem";
@@ -818,7 +818,7 @@ function loginGoogle() {
     <p>Conta: <b>${escapar(contaGoogle() || "ainda não identificada (aparece depois da próxima renovação)")}</b></p>
     <p>Últimas 24 h: <b>${r.abertas}</b> janela(s) do Google aberta(s) (${r.semSeletor} sem seletor de conta) · <b>${r.evitadas}</b> evitada(s) (outra janela já estava renovando).</p>
     ${tabela("Por página", r.porPagina)}${tabela("Por janela", r.porJanela)}${tabela("Por hora", r.porHora)}${tabela("Por quê", r.porMotivo)}
-    ${lista.length ? `<p><b>Últimas</b></p><ul class="pd-lista-curta">${lista.slice(0, 12).map((a) => `<li>${fmt(a.quando)} · ${escapar(a.pagina)} · janela ${escapar(a.janela)} · ${escapar(a.motivo)} · ${a.modo === "none" ? "sem seletor" : a.modo === "consent" ? "autorização" : "normal"} · ${escapar(a.resultado ?? "")}</li>`).join("")}</ul>` : "<p>Nenhuma abertura registrada neste aparelho.</p>"}
+    ${lista.length ? `<p><b>Últimas</b></p><ul class="pd-lista-curta">${lista.slice(0, 12).map((a) => `<li>${fmt(a.quando)} · ${escapar(a.pagina)} · janela ${escapar(a.janela)} · ${escapar(a.motivo)} · ${a.modo === "none" ? "sem seletor" : a.modo === "consent" ? "autorização" : a.modo === "select_account" ? "escolha de conta" : "normal"}${a.explicito ? " (Conectar agora)" : ""} · ${escapar(a.resultado ?? "")}${a.erro ? ` · erro: ${escapar(a.erro)} — ${escapar(textoDoErro(a.erro))}` : ""}</li>`).join("")}</ul>` : "<p>Nenhuma abertura registrada neste aparelho.</p>"}
     <p class="pd-nota">Uma renovação só para todas as páginas e janelas, com a conta já autorizada e sem seletor. O que sobra até a G5: o acesso do Google vale 1 hora e o navegador só deixa abrir a janela do Google num toque, então ela ainda pisca e fecha uma vez por hora de uso. Renovar sem nenhum toque precisa de um servidor próprio guardando o token de renovação (G5).</p>`, [{ rotulo: "Fechar" }], true);
 }
 

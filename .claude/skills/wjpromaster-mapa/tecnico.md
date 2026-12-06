@@ -129,7 +129,8 @@ impressão 3D manda a malha para o WJSlicer3D. Tudo local no aparelho até o ser
   **Abrir no WJCAD** (`abrirArquivoNoApp` → `perguntarModoDeAbrir`, regra pura `modoDeAbrir`): GO-OUT ou
   consulta; em consulta, `salvarNoCofre` das faces `cad/asm/drw` pede o GO-OUT antes. Montagem: situação
   de cada peça em cache (`situacaoNoCofre`, atualizado por `aoMudarCofre`) para o menu abrir na hora;
-  painel com `opcoes.componentes`. **Armadilha (GO-IN travado, 10/11/2026)**: a renovação do Google no
+  painel com `opcoes.componentes`. **Armadilha (login que nunca conecta, 06/12/2026)**: `prompt: none` numa janela em branco (PWA do Chrome/COOP) fecha sem erro útil (`popup_closed`) e o código só marcava "pedir interação" para `interaction_required` → laço eterno; a trava (120 s) também ficava presa se a janela fechasse. Hoje: qualquer falha da silenciosa liga `wjgoogle:interacao` e `wjgoogle:pausaAuto`; "Conectar agora" = `conectarAgora` (select_account, ignora trava, novo `pedidoUnico`); erro em `wjgoogle:erro` → `textoDoErro` → faixa e registro.
+  **Armadilha (GO-IN travado, 10/11/2026)**: a renovação do Google no
   `pointerup` (`sincroniaAutomatica`) e o clique do GO-IN pediam a janela juntos; o Google responde a um só
   e a promessa do outro nunca terminava, prendendo a fila de sincronia e o painel esmaecido. Agora
   `pedirAcesso` é `pedidoUnico` (um pedido por vez, prazo de 2 min, desiste 4 s depois de o app voltar ao

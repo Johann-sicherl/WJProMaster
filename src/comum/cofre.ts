@@ -307,7 +307,11 @@ function sincroniaAutomatica() {
   // entre TODAS as páginas e janelas, e uma janela do Google por vez (trava em drive.ts)
   const noGesto = () => {
     if (!nuvem?.vencendo?.(RENOVAR_ANTES) || !navigator.onLine) return;
-    void nuvem.renovarAgora?.().then((ok) => ok && tentar(true));
+    void nuvem.renovarAgora?.().then((ok) => {
+      if (ok) return tentar(true);
+      // não conectou: a faixa volta com o motivo em texto claro (em vez de ficar calada)
+      if (nuvem?.ultimoErro?.() && !document.querySelector(".wjc-faixa .wjc-erro")) faixaConexoes(ultima?.texto ?? "Google Drive com acesso vencido (toque em Conectar agora)");
+    });
   };
   // eventos que o navegador aceita como gesto para abrir a janela do Google
   addEventListener("pointerup", noGesto, true);
@@ -353,10 +357,12 @@ function faixaConexoes(m: string) {
     const conectar = ROTULO_COPIA.some(([k]) => s[k] === "toque" || s[k] === "desconectado" || s[k] === "offline") || /sem permissão|vencido|desconectado/.test(texto);
     const pendente = conectar || precisaToque(texto);
     const nenhuma = ROTULO_COPIA.every(([k]) => s[k] === "nao");
+    // por que o Google não conectou (texto claro), em vez de a faixa voltar calada
+    const erroGoogle = s.drive === "toque" || s.drive === "desconectado" ? (nuvem?.ultimoErro?.() ?? "") : "";
     // arquivos sem pasta levados para "Recuperados" nesta sincronia: quantos e quais
     const recuperados = texto.replace(/\.$/, "").split(" · ").find((x) => x.includes("pasta Recuperados"));
     f.classList.toggle("ok", !pendente && !nenhuma);
-    f.innerHTML = `<span class="wjc-cops"><b>Cofre:</b> ${ROTULO_COPIA.map(([k, r]) => `<i class="wjc-cop ${s[k]}" title="${r}: ${TEXTO_ESTADO[s[k]][1]}">${TEXTO_ESTADO[s[k]][0]} ${r}</i>`).join("")}${nenhuma ? "<small>Nenhuma cópia: os arquivos ficam só no banco deste navegador.</small>" : ""}${recuperados ? `<small class="wjc-rec">${esc(recuperados.replace(/^\d+/, (n) => `⚠ ${n}`))}.</small>` : ""}</span>
+    f.innerHTML = `<span class="wjc-cops"><b>Cofre:</b> ${ROTULO_COPIA.map(([k, r]) => `<i class="wjc-cop ${s[k]}" title="${r}: ${TEXTO_ESTADO[s[k]][1]}">${TEXTO_ESTADO[s[k]][0]} ${r}</i>`).join("")}${nenhuma ? "<small>Nenhuma cópia: os arquivos ficam só no banco deste navegador.</small>" : ""}${recuperados ? `<small class="wjc-rec">${esc(recuperados.replace(/^\d+/, (n) => `⚠ ${n}`))}.</small>` : ""}${conectar && erroGoogle ? `<small class="wjc-rec wjc-erro" role="alert">⚠ ${esc(erroGoogle)}</small>` : ""}</span>
       ${conectar ? `<button class="destaque" data-s>Conectar agora</button>` : ""}<button data-c>Cópias…</button><button data-n title="Não mostrar mais este aviso neste aparelho (religa em Cópias do cofre)">Não mostrar de novo</button><button data-x title="Fechar" aria-label="Fechar">✕</button>`;
     f.querySelector<HTMLElement>("[data-x]")!.onclick = () => f.remove();
     f.querySelector<HTMLElement>("[data-n]")!.onclick = () => {
@@ -368,8 +374,10 @@ function faixaConexoes(m: string) {
     if (b) b.onclick = async () => {
       b.disabled = true;
       b.textContent = "Conectando…";
-      // a renovação do Google sai já, dentro do toque (senão o navegador bloqueia a janela)
-      const r = await sincronizarCofre({ pedir: true, publicar: true }).catch((x: Error) => x.message);
+      // a renovação do Google sai já, dentro do toque (senão o navegador bloqueia a janela); gesto
+      // explícito: sempre a escolha de conta (nunca a renovação silenciosa) e ignora trava presa
+      const renovacao = nuvem?.conectarAgora ? nuvem.conectarAgora("Conectar agora (faixa)").catch(() => false) : renovarNuvem(true, "Conectar agora (faixa)");
+      const r = await sincronizarCofre({ pedir: true, publicar: true, renovacao }).catch((x: Error) => x.message);
       avisarMudanca();
       window.dispatchEvent(new Event(EVENTO_SINCRONIZADO));
       desenhar(r);

@@ -31,6 +31,10 @@ export interface DestinoNuvem {
   conectar(): Promise<void>;
   /** Renova o acesso vencido (abre a janela do Google; precisa de um toque recente). `motivo`: registro das aberturas. */
   renovar(motivo?: string): Promise<boolean>;
+  /** Gesto explícito do usuário ("Conectar agora"): sempre abre a escolha de conta, ignora trava presa. */
+  conectarAgora?(motivo?: string): Promise<boolean>;
+  /** Motivo, em texto claro, da última tentativa que não conectou ("" se a última deu certo). */
+  ultimoErro?(): string;
   /** Já autorizado e o acesso vence em menos de `ms` (ou já venceu): vale renovar no próximo toque. */
   vencendo?(ms: number): boolean;
   /** Renova já (dentro de um toque), mesmo que ainda não tenha vencido. */
@@ -419,6 +423,8 @@ const TRAVA = "wjgoogle:trava";
 const ABERTURAS = "wjgoogle:aberturas";
 const INTERACAO = "wjgoogle:interacao";
 const ULTIMA_AUTO = "wjgoogle:ultimaAuto";
+const ERRO = "wjgoogle:erro"; // código da última tentativa que falhou (some quando conecta)
+const PAUSA_AUTO = "wjgoogle:pausaAuto"; // renovação silenciosa falhou: só o botão tenta de novo
 
 const ler = (k: string) => {
   try {
@@ -510,6 +516,23 @@ export interface AberturaGoogle {
   modo: string;
   /** ok, recusado (fechada/erro), sem resposta, evitada (token já renovado por outra janela) */
   resultado?: "ok" | "recusado" | "sem resposta" | "evitada";
+  /** código do erro (popup_closed, interaction_required…), quando houve */
+  erro?: string;
+  /** "Conectar agora" (gesto explícito) */
+  explicito?: boolean;
+}
+
+/** Texto claro para o código do erro do Google (aparece na faixa "Cofre:"). */
+export function textoDoErro(codigo: string): string {
+  const c = codigo.toLowerCase();
+  if (!c) return "";
+  if (c === "sem_internet") return "Sem internet para falar com o Google — confira a conexão e toque Conectar agora.";
+  if (c === "popup_failed_to_open") return "O navegador bloqueou a janela do Google — permita janelas deste app e toque Conectar agora.";
+  if (c === "popup_closed") return "A janela do Google foi fechada antes de terminar — toque Conectar agora e conclua nela.";
+  if (c === "sem_resposta") return "A janela do Google não respondeu (ficou em branco ou foi bloqueada) — toque Conectar agora.";
+  if (/interaction|login_required|consent|account_selection/.test(c)) return "O Google pediu para entrar de novo — toque Conectar agora.";
+  if (/access_denied/.test(c)) return "O Google negou o acesso (conta fora da lista de teste ou permissão recusada) — toque Conectar agora e escolha a conta certa.";
+  return `O Google não liberou o acesso (${codigo}) — toque Conectar agora.`;
 }
 export const MAX_ABERTURAS = 200;
 
@@ -560,13 +583,16 @@ const eu = () => {
 const pagina = () => location.pathname.replace(/\/index\.html$/, "/").split("/").filter(Boolean).filter((x) => x !== "WJProMaster").join("/") || "início";
 const lerTrava = (): TravaGoogle | null => {
   try {
-    return JSON.parse(ler(TRAVA) ?? "null");
+    const t = JSON.parse(ler(TRAVA) ?? "null") as TravaGoogle | null;
+    // trava presa (janela fechada no meio do pedido) ou lixo: expira sozinha
+    return t && typeof t.ate === "number" && t.ate - Date.now() <= PRAZO_TRAVA ? t : null;
   } catch {
     return null;
   }
 };
 
-const PRAZO_GOOGLE = 120000; // a janela do Google nunca segura o app mais que isto
+const PRAZO_GOOGLE = 120000;
+const PRAZO_TRAVA = 45000; // trava de outra janela: vale no máximo isto (janela fechada não a solta) // a janela do Google nunca segura o app mais que isto
 const ESPERA_AO_VOLTAR = 4000; // voltou para o app sem resposta: a janela foi fechada sem aviso
 const RENOVAR_AUTO = 10 * 60 * 1000; // renovação automática (primeiro toque): uma por 10 min entre todas as janelas
 
@@ -588,27 +614,39 @@ function esperarOutraJanela(ate: number): Promise<boolean> {
 }
 
 let pedido: { modo: string; conta: string } = { modo: "", conta: "" };
-const pedirUmaVez = pedidoUnico<"ok" | "recusado" | "sem resposta" | "interacao">((terminar) => {
-  void carregarGoogle().then((g) => {
-    // fechada sem o Google avisar (acontece no Android): ao voltar para o app, desiste em 4 s
-    const aoVoltar = () => setTimeout(() => terminar("sem resposta"), ESPERA_AO_VOLTAR);
-    addEventListener("focus", aoVoltar, { once: true });
-    const c = g.accounts.oauth2.initTokenClient({
-      client_id: CLIENTE_GOOGLE,
-      scope: ESCOPO,
-      ...(pedido.conta ? { login_hint: pedido.conta } : {}),
-      callback: (r) => {
-        removeEventListener("focus", aoVoltar);
-        if (!r.access_token) return terminar(/interaction|login|consent|account/.test(r.error ?? "") ? "interacao" : "recusado");
-        gravar(CHAVE, JSON.stringify({ token: r.access_token, expira: Date.now() + (r.expires_in ?? 3600) * 1000 }));
-        gravar("wjgoogle:autorizado", "1");
-        terminar("ok");
-      },
-      error_callback: () => terminar("recusado"), // janela fechada ou bloqueada
-    });
-    c.requestAccessToken({ prompt: pedido.modo, ...(pedido.conta ? { login_hint: pedido.conta } : {}) });
-  }, () => terminar("recusado"));
-}, PRAZO_GOOGLE, "sem resposta");
+let detalhe = ""; // código do erro da última resposta do Google
+type Resposta = "ok" | "recusado" | "sem resposta" | "interacao";
+const criarPedido = () =>
+  pedidoUnico<Resposta>((terminar) => {
+    void carregarGoogle().then((g) => {
+      // fechada sem o Google avisar (acontece no Android/PWA): ao voltar para o app, desiste em 4 s
+      const aoVoltar = () => setTimeout(() => ((detalhe ||= "sem_resposta"), terminar("sem resposta")), ESPERA_AO_VOLTAR);
+      addEventListener("focus", aoVoltar, { once: true });
+      const c = g.accounts.oauth2.initTokenClient({
+        client_id: CLIENTE_GOOGLE,
+        scope: ESCOPO,
+        ...(pedido.conta ? { login_hint: pedido.conta } : {}),
+        callback: (r) => {
+          removeEventListener("focus", aoVoltar);
+          if (!r.access_token) {
+            detalhe = r.error || "unknown";
+            return terminar(/interaction|login|consent|account/.test(r.error ?? "") ? "interacao" : "recusado");
+          }
+          gravar(CHAVE, JSON.stringify({ token: r.access_token, expira: Date.now() + (r.expires_in ?? 3600) * 1000 }));
+          gravar("wjgoogle:autorizado", "1");
+          terminar("ok");
+        },
+        error_callback: (e) => {
+          removeEventListener("focus", aoVoltar);
+          detalhe = e?.type || "popup_closed"; // janela fechada ou bloqueada
+          terminar("recusado");
+        },
+      });
+      // prompt "" (vazio) não manda o parâmetro: o Google decide (conta já autorizada passa direto)
+      c.requestAccessToken({ prompt: pedido.modo, ...(pedido.conta ? { login_hint: pedido.conta } : {}) });
+    }, () => ((detalhe = "sem_internet"), terminar("recusado")));
+  }, PRAZO_GOOGLE, "sem resposta");
+let pedirUmaVez = criarPedido();
 
 /** E-mail da conta autorizada (para o login_hint), lido uma vez do próprio Drive. */
 async function guardarConta() {
@@ -622,27 +660,41 @@ async function guardarConta() {
 
 /**
  * Pede o acesso (janela do Google), uma vez para todas as janelas. `consentir`: tela de permissão (1ª
- * vez). `forcar`: renova mesmo com o token ainda válido (perto de vencer).
+ * vez). `forcar`: renova mesmo com o token ainda válido (perto de vencer). `explicito`: gesto do
+ * usuário ("Conectar agora") — nunca silencioso (sem `prompt: none`), ignora a trava de outra janela e
+ * descarta um pedido anterior que ficou pendurado (janela em branco).
  */
-async function pedirAcesso(consentir: boolean, motivo: string, forcar = false): Promise<boolean> {
-  if (!forcar && valido()) return true; // outra janela já renovou
-  const base = { quando: new Date().toISOString(), pagina: pagina(), janela: eu(), motivo };
-  const t = lerTrava();
-  if (travadoPorOutra(t, eu(), Date.now())) {
+async function pedirAcesso(consentir: boolean, motivo: string, forcar = false, explicito = false): Promise<boolean> {
+  if (!forcar && !explicito && valido()) return true; // outra janela já renovou
+  const base = { quando: new Date().toISOString(), pagina: pagina(), janela: eu(), motivo, ...(explicito ? { explicito: true } : {}) };
+  const t = explicito ? null : lerTrava();
+  if (t && travadoPorOutra(t, eu(), Date.now())) {
     anotar({ ...base, modo: "", resultado: "evitada" });
-    return esperarOutraJanela(t!.ate);
+    return esperarOutraJanela(t.ate);
   }
-  gravar(TRAVA, JSON.stringify({ dono: eu(), ate: Date.now() + PRAZO_GOOGLE }));
+  gravar(TRAVA, JSON.stringify({ dono: eu(), ate: Date.now() + PRAZO_TRAVA }));
   const conta = ler(CONTA) ?? "";
-  pedido = { conta, modo: consentir || !autorizado() ? "consent" : conta && ler(INTERACAO) !== "1" ? "none" : "" };
+  // automática: sem seletor enquanto der (`none`); depois de uma falha, só o botão tenta de novo.
+  // explícita: sempre a escolha de conta (1ª vez: tela de permissão)
+  const modo = consentir || !autorizado() ? "consent" : explicito ? "select_account" : conta && ler(INTERACAO) !== "1" ? "none" : "";
+  pedido = { conta, modo };
+  detalhe = "";
+  if (explicito) pedirUmaVez = criarPedido();
   try {
     const r = await pedirUmaVez();
-    anotar({ ...base, modo: pedido.modo, resultado: r === "interacao" ? "recusado" : r });
-    // sem seletor não deu (sessão do Google encerrada): a próxima vez abre normal, com a conta sugerida
-    if (r === "interacao" && pedido.modo === "none") gravar(INTERACAO, "1");
+    const erro = r === "ok" ? "" : detalhe || (r === "sem resposta" ? "sem_resposta" : r === "interacao" ? "interaction_required" : "unknown");
+    anotar({ ...base, modo, resultado: r === "interacao" ? "recusado" : r, ...(erro ? { erro } : {}) });
     if (r === "ok") {
       gravar(INTERACAO, null);
+      gravar(ERRO, null);
+      gravar(PAUSA_AUTO, null);
       void guardarConta();
+    } else {
+      gravar(ERRO, erro);
+      // a silenciosa falhou por qualquer motivo (inclusive janela em branco/fechada): a próxima abre normal
+      // e a renovação automática para até alguém tocar em "Conectar agora"
+      if (modo === "none") gravar(INTERACAO, "1");
+      gravar(PAUSA_AUTO, "1");
     }
     return r === "ok";
   } finally {
@@ -670,13 +722,15 @@ export const nuvemGoogle: DestinoNuvem = {
     return "Não conectado. Toque em Conectar e autorize com a sua conta Google (o app só vê as pastas que ele cria: WJPDM e WJTaskPlan).";
   },
   async conectar() {
-    if (!(await pedirAcesso(!autorizado(), "conectar (Cópias do cofre)", true))) throw new Error("O Google não liberou o acesso (janela fechada, bloqueada ou usuário fora da lista de teste).");
+    if (!(await pedirAcesso(!autorizado(), "conectar (Cópias do cofre)", true, true))) throw new Error(textoDoErro(ler(ERRO) ?? "") || "O Google não liberou o acesso (janela fechada, bloqueada ou usuário fora da lista de teste).");
   },
   renovar: (motivo = "ação com toque") => (valido() ? Promise.resolve(true) : autorizado() ? pedirAcesso(false, motivo).catch(() => false) : Promise.resolve(false)),
   vencendo: (ms) => autorizado() && (lerAcesso()?.expira ?? 0) - Date.now() < ms,
+  conectarAgora: (motivo = "Conectar agora") => pedirAcesso(!autorizado(), motivo, true, true).catch(() => false),
+  ultimoErro: () => (valido() ? "" : textoDoErro(ler(ERRO) ?? "")),
   renovarAgora: (motivo = "primeiro toque (acesso perto de vencer)") => {
-    // automática: uma tentativa a cada 10 min entre TODAS as janelas e páginas
-    if (!autorizado() || Date.now() - Number(ler(ULTIMA_AUTO) ?? 0) < RENOVAR_AUTO) return Promise.resolve(valido());
+    // automática: uma tentativa a cada 10 min entre TODAS as janelas e páginas; parada depois de uma falha
+    if (!autorizado() || ler(PAUSA_AUTO) === "1" || Date.now() - Number(ler(ULTIMA_AUTO) ?? 0) < RENOVAR_AUTO) return Promise.resolve(valido());
     gravar(ULTIMA_AUTO, String(Date.now()));
     return pedirAcesso(false, motivo, true).catch(() => false);
   },
