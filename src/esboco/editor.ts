@@ -113,6 +113,9 @@ function instrucao(f: Ferramenta, n: number, ed?: EditorEsboco): string {
     case "padraoLinearEsboco":
     case "padraoCircularEsboco": {
       const c = ed?.campoPadrao;
+      if (ed?.editandoPadrao && c === "entidades") {
+        return "Editando o padrão: mude o nº de instâncias, o passo, a direção ou as puladas e toque ✓. As cópias continuam presas à semente; ✕ sai sem mudar nada.";
+      }
       return c === "dir1" || c === "dir2" ? "Toque a direção: linha do esboço, eixo ou aresta reta da peça."
         : c === "centro" ? "Toque o ponto de centro (ou um círculo/arco: vale o centro dele)."
         : "Toque as entidades a padronizar, ou arraste no vazio para a caixa (esquerda→direita: só o que fica dentro; ao contrário: também o que cruza).";
@@ -203,6 +206,9 @@ export class EditorEsboco {
   padraoCirc = { centro: null as string | null, cx: 0, cy: 0, angulo: 360, igual: true, n: 4, inverter: false, cotarRaio: false, pular: "" };
   /** Campo de seleção ativo nos painéis de padrão. */
   campoPadrao: "entidades" | "dir1" | "dir2" | "centro" = "entidades";
+  /** Grupo do padrão reaberto para edição (duplo toque numa cópia ou no símbolo ⊞/⟳); null = padrão novo. */
+  editandoPadrao: string | null = null;
+  private ultimoToqueSimbolo: { inst: string; t: number } | null = null;
   poligonoCircunscrito = false;
   raioFilete = 3;
   cotarFilete = true;
@@ -359,6 +365,7 @@ export class EditorEsboco {
     this.aparoRefs = [];
     this.fecharCaixaRelacoes();
     if (f === "padraoLinearEsboco" || f === "padraoCircularEsboco") this.campoPadrao = "entidades";
+    this.editandoPadrao = null;
     if (f === "texto" && !this.editandoTexto) {
       this.ultimoTexto = null;
       this.campoTexto = "posicao";
@@ -835,11 +842,11 @@ export class EditorEsboco {
   private caixaNoComando(): boolean {
     const f = this.ferramenta;
     return (f === "espelhar" && this.espelho.campo === "entidades") || f === "offset"
-      || ((f === "padraoLinearEsboco" || f === "padraoCircularEsboco") && this.campoPadrao === "entidades");
+      || ((f === "padraoLinearEsboco" || f === "padraoCircularEsboco") && this.campoPadrao === "entidades" && !this.editandoPadrao);
   }
 
   /** Último toque do Selecionar numa entidade: tocar de novo no mesmo lugar alterna esboço ↔ peça. */
-  private ultimoToque: { x: number; y: number; esboco: string; peca: string | null } | null = null;
+  private ultimoToque: { x: number; y: number; esboco: string; peca: string | null; t?: number } | null = null;
 
   /**
    * Toque do Selecionar numa entidade do esboço (ela vence a aresta/vértice da peça que estiver
@@ -849,6 +856,16 @@ export class EditorEsboco {
   private toqueSelecionar(alvo: Alvo, x: number, y: number, tipo: string) {
     const u = this.ultimoToque;
     const mesmoLugar = !!u && u.esboco === alvo.id && Math.hypot(x - u.x, y - u.y) <= (tipo === "touch" ? 16 : 8);
+    // duplo toque/duplo clique numa cópia de padrão: reabre o painel do padrão para editar
+    const agora = performance.now();
+    if (u && mesmoLugar && !u.peca && u.t !== undefined && agora - u.t < 450) {
+      const gid = op.grupoDaCopia(this.esb, alvo.id);
+      if (gid) {
+        this.ultimoToque = null;
+        this.abrirEdicaoPadrao(gid);
+        return;
+      }
+    }
     if (u && mesmoLugar && u.peca && this.selecao.has(u.peca)) {
       this.selecao.delete(u.peca);
       this.selecao.add(alvo.id);
@@ -872,7 +889,7 @@ export class EditorEsboco {
       }
       if (g) this.resolver(false); // a referência criada à toa sai
     }
-    this.ultimoToque = { x, y, esboco: alvo.id, peca: null };
+    this.ultimoToque = { x, y, esboco: alvo.id, peca: null, t: agora };
     this.alternarSelecao(alvo.id);
     this.abrirCaixaRelacoes(x, y);
   }
@@ -1518,6 +1535,7 @@ export class EditorEsboco {
     this.cotaEntidades = [];
     this.cantosFilete = [];
     this.espelho = { campo: "entidades", eixo: null, copiar: this.espelho.copiar };
+    this.editandoPadrao = null;
     this.selecao.clear();
     const mudou = ini !== null && ini !== JSON.stringify(this.esb);
     if (mudou) {
@@ -1820,8 +1838,45 @@ export class EditorEsboco {
     this.h.atualizarInterface();
   }
 
+  /**
+   * Reabre o painel do padrão com os valores de hoje (N, passo/ângulo, direção, puladas). O ✓ regenera as
+   * cópias presas à semente (um passo de desfazer); o ✕ sai sem mudar nada.
+   */
+  abrirEdicaoPadrao(gid: string) {
+    const g = op.opcoesAtuaisPadrao(this.esb, gid);
+    if (!g?.semente.length) return this.h.avisar("Este padrão não pode ser editado: a semente não existe mais.");
+    this.definirFerramenta(g.tipo === "linear" ? "padraoLinearEsboco" : "padraoCircularEsboco");
+    this.editandoPadrao = gid;
+    this.selecao.clear();
+    for (const id of g.semente) this.selecao.add(id);
+    const existe = (id?: string | null) => (id && (id === EIXO_H || id === EIXO_V || this.esb.geos.some((x) => x.id === id)) ? id : null);
+    if (g.tipo === "linear") {
+      const o = g.opc;
+      this.padraoLin = {
+        dir1: { ref: existe(o.ref1), ang: o.ang1 - (o.inv1 ? 180 : 0), esp: Math.abs(o.esp1), n: o.n1, inverter: !!o.inv1, cotar: !!o.cotar1 },
+        dir2: {
+          ref: existe(o.ref2), ang: (o.ang2 ?? 90) - (o.inv2 ? 180 : 0), esp: Math.abs(o.esp2 ?? 0) || 20, n: o.n2 ?? 1,
+          inverter: !!o.inv2, cotar: o.cotar2 ?? true,
+        },
+        pular: (o.pular ?? []).map(([i, j]) => (j === 1 ? `${i}` : `${i}-${j}`)).join(", "),
+      };
+    } else {
+      const o = g.opc;
+      this.padraoCirc = {
+        centro: o.centroId ?? null, cx: o.centro.x, cy: o.centro.y, angulo: o.inv ? -o.angulo : o.angulo, igual: o.igual !== false,
+        n: o.n, inverter: !!o.inv, cotarRaio: false, pular: (o.pular ?? []).join(", "),
+      };
+    }
+    this.redesenhar();
+    this.h.atualizarInterface();
+    this.h.avisar("Editando o padrão: mude os valores e toque ✓ (✕ sai sem mudar nada).");
+  }
+
   private toquePadrao(alvo: Alvo | null) {
     const c = this.campoPadrao;
+    if (c === "entidades" && this.editandoPadrao) {
+      return this.h.avisar("Na edição do padrão a semente fica a mesma; para outra semente, faça um padrão novo.");
+    }
     if (c === "entidades") {
       if (alvo?.tipo !== "geo" || alvo.id === EIXO_H || alvo.id === EIXO_V) return;
       if (this.selecao.has(alvo.id)) this.selecao.delete(alvo.id);
@@ -1889,29 +1944,39 @@ export class EditorEsboco {
     return { raio: dist(c, p), angulo: (angulo(c, p) * 180) / Math.PI };
   }
 
-  private executarPadrao(esb: FeatureEsboco): string[] {
-    const geos = this.geosSelecionadas();
-    if (!geos.length) return [];
+  /** Opções do painel de padrão como o modelo guarda (ângulos já com a inversão). */
+  private opcoesPadrao(): op.OpcoesPadraoLinear | op.OpcoesPadraoCircular {
     if (this.ferramenta === "padraoLinearEsboco") {
       const { dir1: a, dir2: b, pular } = this.padraoLin;
-      return op.padraoLinearEsboco(esb, geos, {
+      return {
         n1: a.n, esp1: a.esp, ang1: a.ang + (a.inverter ? 180 : 0), cotar1: a.cotar,
         n2: b.n, esp2: b.esp, ang2: b.ang + (b.inverter ? 180 : 0), cotar2: b.cotar,
-        pular: EditorEsboco.lerPular(pular),
-      });
+        pular: EditorEsboco.lerPular(pular), ref1: a.ref, ref2: b.ref, inv1: a.inverter, inv2: b.inverter,
+      };
     }
     const c = this.padraoCirc;
-    return op.padraoCircularEsboco(esb, geos, {
+    return {
       centro: { x: c.cx, y: c.cy }, n: c.n, angulo: c.inverter ? -c.angulo : c.angulo, igual: c.igual,
-      pular: EditorEsboco.lerPular(c.pular).map(([i]) => i), centroId: c.centro, cotarRaio: c.cotarRaio,
-    });
+      pular: EditorEsboco.lerPular(c.pular).map(([i]) => i), centroId: c.centro, cotarRaio: c.cotarRaio, inv: c.inverter,
+    };
+  }
+
+  /** Cria o padrão (ou edita o reaberto). Devolve as curvas criadas. */
+  private executarPadrao(esb: FeatureEsboco): string[] {
+    if (this.editandoPadrao) return op.editarPadraoEsboco(esb, this.editandoPadrao, this.opcoesPadrao()) ?? [];
+    const geos = this.geosSelecionadas();
+    if (!geos.length) return [];
+    const o = this.opcoesPadrao();
+    return "n1" in o ? op.padraoLinearEsboco(esb, geos, o) : op.padraoCircularEsboco(esb, geos, o);
   }
 
   private previaPadrao(): { segmentos: P2[]; pontos: P2[] } | undefined {
     if (!this.geosSelecionadas().length) return undefined;
     const copia: FeatureEsboco = structuredClone(this.esb);
     try {
-      return this.contornoDasNovas(copia, this.executarPadrao(copia));
+      const novas = this.executarPadrao(copia);
+      // na edição a prévia mostra todas as cópias como vão ficar
+      return this.contornoDasNovas(copia, this.editandoPadrao ? op.copiasDoPadrao(copia, this.editandoPadrao) : novas);
     } catch {
       return undefined;
     }
@@ -1923,8 +1988,10 @@ export class EditorEsboco {
   }
 
   aplicarPadrao() {
+    const editando = this.editandoPadrao;
     const novas = this.executarPadrao(this.esb);
-    if (!novas.length) return this.h.avisar("Nada a repetir: selecione as entidades e confira o nº de instâncias.");
+    if (!editando && !novas.length) return this.h.avisar("Nada a repetir: selecione as entidades e confira o nº de instâncias.");
+    this.editandoPadrao = null;
     this.selecao.clear();
     this.ferramenta = "selecionar";
     this.resolver(true);
@@ -2931,6 +2998,17 @@ export class EditorEsboco {
               }
             };
             el.onclick = () => {
+              // duplo toque/duplo clique no símbolo ⊞/⟳ reabre o painel do padrão
+              if (!repassado && (r.tipo === "padraoLinear" || r.tipo === "padraoCircular")) {
+                const agora = performance.now(), u = this.ultimoToqueSimbolo;
+                this.ultimoToqueSimbolo = { inst: r.inst, t: agora };
+                const gid = op.grupoDaInst(r.inst);
+                if (u?.inst === r.inst && agora - u.t < 450 && op.grupoPadrao(this.esb, gid)) {
+                  this.ultimoToqueSimbolo = null;
+                  this.abrirEdicaoPadrao(gid);
+                  return;
+                }
+              }
               if (!repassado) this.alternarSelecao(r.id);
               repassado = false;
             };
