@@ -79,7 +79,7 @@ ou fase entregue → `tecnico.md` (e `docs/global/regras.md` se for decisão do 
 | WJFlow | `src/flow/main.ts`, `gpu.ts` (WebGPU), `lbm.ts`, `geometria.ts`, `estudo.ts`, `campo.ts`, `vista3d.ts`, `aparelho.ts`, workers `cpu-worker.ts`, `pos-worker.ts`, `preparo-worker.ts` | `docs/global/wjflow.md` |
 | Integrações entre faces | — | `docs/global/integracoes.md` |
 | Central de eficiência (aprimorar pedidos, conferir entregas, registro de custo e acerto) | — | `docs/global/central.md` · fila e prompts: `docs/global/fila-central.md` |
-| Status geral do CAD / lacunas priorizadas | — | `docs/funcional/README.md`, `referencia-introducao.md` |
+| Status geral do CAD / lacunas priorizadas | — | `docs/funcional/README.md`, `referencia-introducao.md`, `comparacao-comandos.md` (comando a comando × CAD de referência, contagens, 20 lacunas) |
 
 ## 2. Testes (Node, sem DOM) — `pnpm teste` roda todos
 

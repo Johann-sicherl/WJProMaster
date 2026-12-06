@@ -23,6 +23,7 @@ Arquivos:
 | Biblioteca de componentes: fixação (parafusos, porcas, arruelas, rebites, pinos; encaixe em furos) e **engrenagens** (perfil evolvente, pares) | [biblioteca.md](biblioteca.md) |
 | Desenho (folhas, vistas, cotas, anotações, tabelas, PDF/DXF) | [desenho.md](desenho.md) |
 | Comparação com o guia introdutório do CAD de referência (lacunas priorizadas) | [referencia-introducao.md](referencia-introducao.md) |
+| Comparação comando a comando com a lista de menus do CAD de referência (✅/🟡/❌/⛔, contagens e 20 lacunas) | [comparacao-comandos.md](comparacao-comandos.md) |
 
 ## Estado da implementação (22/10/2026)
 
