@@ -267,6 +267,12 @@ Parâmetros: X/Y.
 - **Manter entidades aparadas como construção** ✅ · Ignorar aparar geometria de construção ✅
 - **Prévia**: ao passar o cursor/caneta, o trecho que vai sair fica em vermelho (potente e mais
   próximo) ✅; o corte aparece na hora, inclusive enquanto se risca ✅
+- **Entidades convertidas** (Converter entidades: aresta da peça projetada, linha, arco ou círculo) ✅
+  (03/12/2026): aparar potente, mais próximo, dentro/fora e a prévia valem como nas desenhadas; o corte é na
+  interseção com outra entidade (desenhada ou convertida). O trecho que fica deixa de ser a referência fixa
+  e continua **preso à aresta da peça por relações** (referência oculta, sem linha roxa): ponta original
+  Coincidente com a ponta da aresta, ponto de corte sobre a aresta (linha), centro Coincidente e raio Igual
+  (arco). Mudou a peça → o trecho acompanha e o corte continua. Canto numa convertida avisa (use o potente).
 - Pendente: canto entre linha e arco; aparar potente estendendo ao arrastar pela ponta
 
 ### Estender entidades — ✅

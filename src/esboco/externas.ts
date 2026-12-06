@@ -296,3 +296,116 @@ function trocarPonto(g: GeoEsboco, de: string, para: string) {
 
 /** Nome antigo (esboços com cota até a peça): agora cobre também as relações. */
 export const ocultarRefsDeCota = (esb: FeatureEsboco) => ocultarRefsAuxiliares(esb);
+
+// ---------- aparar entidades convertidas ----------
+
+/** Ids da geometria e dos pontos de uma entidade. */
+const idsDe = (g: GeoEsboco): Set<string> => new Set([g.id, ...pontosDaGeo(g)]);
+
+/** Ponta de uma linha ou arco (o centro do arco não conta). */
+function pontasDe(g: GeoEsboco): string[] {
+  if (g.tipo === "linha") return [g.p1, g.p2];
+  if (g.tipo === "arco") return [g.ini, g.fim];
+  return [];
+}
+
+/**
+ * Referência oculta da peça à qual uma entidade já aparada continua presa (Coincidente de uma
+ * ponta/centro com a referência). Null se a entidade não vem de uma convertida.
+ */
+function refDaPeca(esb: FeatureEsboco, g: GeoEsboco): GeoEsboco | null {
+  if (g.tipo !== "linha" && g.tipo !== "arco") return null;
+  const meus = new Set(pontosDaGeo(g));
+  for (const r of esb.restricoes) {
+    if (r.tipo !== "coincidente") continue;
+    const outro = meus.has(r.a) ? r.b : meus.has(r.b) ? r.a : null;
+    if (!outro) continue;
+    const ref: GeoEsboco | undefined = esb.geos.find((o) => o.externa && o.oculta && o.id !== g.id && idsDe(o).has(outro));
+    if (ref && (ref.tipo === g.tipo || (g.tipo === "arco" && ref.tipo === "circulo"))) return ref;
+  }
+  return null;
+}
+
+/**
+ * Aparar (ou aparar dentro/fora) uma entidade convertida da peça. A convertida deixa de ser a
+ * referência fixa: uma referência **oculta** (sem linha roxa) fica no lugar da aresta da peça e o que
+ * sobra da entidade continua preso a ela por relações — ponta original Coincidente com a ponta da
+ * aresta; ponto de corte sobre a aresta (linha); arco concêntrico e de raio igual. Assim a
+ * reconstrução da peça arrasta o trecho que ficou, sem desfazer o corte. Entidade que não é
+ * convertida: só executa `acao`. Se `acao` não mudar nada, o esboço volta como estava.
+ */
+export function apararConvertida(esb: FeatureEsboco, geoId: string, acao: () => boolean): boolean {
+  const g = esb.geos.find((x) => x.id === geoId);
+  if (!g) return false;
+  const convertida = !!g.externa && !g.construcao && !g.oculta && (g.tipo === "linha" || g.tipo === "arco" || g.tipo === "circulo");
+  let ref: GeoEsboco | null = convertida ? null : refDaPeca(esb, g);
+  if (!convertida && !ref) return acao();
+  const copia = JSON.stringify({ geos: esb.geos, pontos: esb.pontos, restricoes: esb.restricoes });
+  const voltar = () => Object.assign(esb, JSON.parse(copia));
+  // pontos originais (ainda não presos) → ponto correspondente da referência
+  const original = new Map<string, string>();
+  if (convertida) {
+    const pts = mapaPontos(esb);
+    const proj: ProjecaoExterna = g.tipo === "linha"
+      ? { tipo: "linha", a: pts.get(g.p1)!, b: pts.get(g.p2)! }
+      : g.tipo === "circulo" ? { tipo: "circulo", c: pts.get(g.c)!, r: g.r }
+      : { tipo: "arco", c: pts.get(g.c)!, r: g.r, ini: pts.get(g.ini)!, fim: pts.get(g.fim)! };
+    ref = criarExterna(esb, proj, g.externa!, true);
+    const ids = idsDe(g);
+    esb.restricoes = esb.restricoes.filter((r) => !(r.tipo === "fixo" && ids.has(r.a)));
+    delete g.externa;
+    const pr = pontosDaGeo(ref), pg = pontosDaGeo(g);
+    pg.forEach((p, i) => original.set(p, pr[i]));
+  }
+  const antes = new Set(esb.geos.map((x) => x.id));
+  const restrAntes = new Set(esb.restricoes.map((r) => r.id));
+  if (!acao()) {
+    voltar();
+    return false;
+  }
+  const R = ref!;
+  const atual = esb.geos.find((x) => x.id === geoId);
+  // sem corte, virou construção inteira: volta a ser a referência de construção da peça
+  if (convertida && atual?.construcao && !esb.geos.some((x) => !antes.has(x.id) && !x.construcao)) {
+    voltar();
+    const gg = esb.geos.find((x) => x.id === geoId)!;
+    gg.construcao = true;
+    return true;
+  }
+  // pedaços que ficaram (o original e os criados no corte, fora as sobras de construção)
+  const pecas = esb.geos.filter((x) => (x.id === geoId || !antes.has(x.id)) && x.tipo === (g.tipo === "circulo" ? "arco" : g.tipo) && !!x.construcao === !!g.construcao);
+  if (!pecas.length) {
+    // apagada inteira: a referência oculta só sai se ninguém mais a usa
+    if (convertida && !esb.restricoes.some((r) => r.tipo !== "fixo" && op.referencias(r).some((x) => idsDe(R).has(x)))) op.excluir(esb, [R.id]);
+    return true;
+  }
+  const idsPecas = new Set(pecas.map((x) => x.id));
+  // a colinear / igual entre os pedaços (do corte no meio) seria redundante com a amarração na peça
+  esb.restricoes = esb.restricoes.filter((r) => restrAntes.has(r.id) || !((r.tipo === "colinear" || r.tipo === "igual") && idsPecas.has(r.a) && idsPecas.has(r.b)));
+  const pontosR = new Set(pontosDaGeo(R));
+  const presoAR = (p: string) => esb.restricoes.some((r) => r.tipo === "coincidente" && ((r.a === p && (pontosR.has(r.b) || r.b === R.id)) || (r.b === p && pontosR.has(r.a))));
+  const fixoNaPeca = (p: string) => esb.geos.some((o) => o.externa && pontosDaGeo(o).includes(p));
+  const tem = (tipo: string, a: string, b: string) => esb.restricoes.some((r) => r.tipo === tipo && "b" in r && ((r.a === a && r.b === b) || (r.a === b && r.b === a)));
+  const ligar = (tipo: "coincidente" | "igual", a: string, b: string) => { if (!tem(tipo, a, b)) op.restringir(esb, { tipo, a, b }); };
+  for (const pc of pecas) {
+    // ponto de corte reaproveitado que estava "sobre" esta mesma entidade: agora é a ponta dela
+    esb.restricoes = esb.restricoes.filter((r) => !(r.tipo === "coincidente" && r.b === pc.id && pontasDe(pc).includes(r.a)));
+    if (pc.tipo === "arco") {
+      const cR = R.tipo === "arco" || R.tipo === "circulo" ? R.c : null;
+      if (cR && !presoAR(pc.c)) ligar("coincidente", pc.c, cR);
+    }
+    let pontaNaPeca = false;
+    for (const p of pontasDe(pc)) {
+      const alvo = original.get(p);
+      if (alvo) {
+        ligar("coincidente", p, alvo);
+        pontaNaPeca = true;
+      } else if (presoAR(p)) {
+        pontaNaPeca ||= esb.restricoes.some((r) => r.tipo === "coincidente" && ((r.a === p && pontosR.has(r.b)) || (r.b === p && pontosR.has(r.a))));
+      } else if (pc.tipo === "linha" && !fixoNaPeca(p)) ligar("coincidente", p, R.id);
+    }
+    // arco sem nenhuma ponta original: o raio vem da peça
+    if (pc.tipo === "arco" && !pontaNaPeca) ligar("igual", pc.id, R.id);
+  }
+  return true;
+}

@@ -15,7 +15,7 @@ import * as op from "./operacoes";
 import { carregarFonte, fonteLida } from "./fontesTexto";
 import { gerarContornos, OPCOES_TEXTO_PADRAO, type GuiaTexto } from "./texto";
 import type { Font } from "opentype.js";
-import { atualizarExternas, criarExterna, idsExternos, idsOcultos, ocultarRefsAuxiliares, podarExternas, pontoNaProjecao, projetar, type ProjecaoExterna } from "./externas";
+import { apararConvertida, atualizarExternas, criarExterna, idsExternos, idsOcultos, ocultarRefsAuxiliares, podarExternas, pontoNaProjecao, projetar, type ProjecaoExterna } from "./externas";
 import { referencial, type Referencial } from "./referencial";
 import { passoAte } from "./padraoAte";
 import { ALVO_MODELO, alvoDoArraste, aplicarAutoLinha, aplicarAutoModelo, candidatosLinha, LINHA_NOVA, previaLinhaSobreModelo, tentarRelacao, type ArestaProjetada, type CandidatoAuto } from "./relacoesAuto";
@@ -1115,7 +1115,9 @@ export class EditorEsboco {
     if (["estender", "aparar", "offset", "fileteEsboco", "chanfroEsboco"].includes(f)) {
       const alvo = this.achar(enc.p, tol);
       const g = alvo && this.esb.geos.find((x) => x.id === alvo.id);
-      if (g?.externa) return this.h.avisar("Referência do modelo é fixa: não pode ser alterada (apague-a se não precisar).");
+      // entidade convertida (externa, não construção) pode ser aparada; o resto da peça é fixo
+      if (g?.externa && f === "aparar" && !g.construcao && this.aparo.modo === "canto") return this.h.avisar("Canto não vale para aresta convertida: use o Aparar potente ou o mais próximo.");
+      if (g?.externa && (f !== "aparar" || g.construcao)) return this.h.avisar("Referência do modelo é fixa: não pode ser alterada (apague-a se não precisar).");
     }
     if (f === "dividir") {
       const alvo = this.achar(enc.p, tol);
@@ -1166,7 +1168,7 @@ export class EditorEsboco {
       const g = esb.geos.find((x) => x.id === id);
       if (g?.construcao && this.aparo.ignorarConstrucao) return;
       const lim: [string, string] = [this.aparoRefs[0].id, this.aparoRefs[1].id];
-      if (op.apararEntre(esb, id, lim, m === "dentro", this.aparo.construcao)) this.resolver(true);
+      if (apararConvertida(esb, id, () => op.apararEntre(esb, id, lim, m === "dentro", this.aparo.construcao))) this.resolver(true);
       else this.h.avisar("A entidade precisa cruzar as duas entidades de limite.");
       return;
     }
@@ -2021,8 +2023,8 @@ export class EditorEsboco {
   /** Apara (o mais próximo) a geometria no ponto, respeitando as opções do painel. */
   private aparoNoPonto(id: string, p: P2): boolean {
     const g = this.esb.geos.find((x) => x.id === id);
-    if (!g || g.externa || (g.construcao && this.aparo.ignorarConstrucao)) return false;
-    return op.aparar(this.esb, id, p, { construcao: this.aparo.construcao });
+    if (!g || (g.externa && g.construcao) || (g.construcao && this.aparo.ignorarConstrucao)) return false;
+    return apararConvertida(this.esb, id, () => op.aparar(this.esb, id, p, { construcao: this.aparo.construcao }));
   }
 
   /** Mudou o modo do aparar: recomeça a escolha de limites. */
@@ -2889,7 +2891,7 @@ export class EditorEsboco {
     const alvo = this.achar(this.cursor.p, tol);
     if (alvo?.tipo !== "geo" || alvo.id === EIXO_H || alvo.id === EIXO_V) return undefined;
     const g = this.esb.geos.find((x) => x.id === alvo.id);
-    if (!g || g.externa || (g.construcao && this.aparo.ignorarConstrucao)) return undefined;
+    if (!g || (g.externa && g.construcao) || (g.construcao && this.aparo.ignorarConstrucao)) return undefined;
     const m = this.aparo.modo;
     if (m !== "potente" && m !== "proximo") return undefined;
     const trechos = op.trechoAparado(this.esb, alvo.id, this.cursor.p);
