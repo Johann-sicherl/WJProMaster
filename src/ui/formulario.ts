@@ -5,6 +5,7 @@
 
 import type { Referencia } from "../model";
 import { ligarCalculadora } from "../comum/calculadora";
+import { GLOBO_SVG } from "../globais";
 
 export type TipoSel = "face" | "aresta" | "vertice" | "plano" | "eixo" | "esboco" | "recurso" | "curva" | "corpo";
 
@@ -55,6 +56,10 @@ export interface ContextoFormulario {
   equacao(cam: string): string | undefined;
   definirEquacao(cam: string, expr: string | null): void;
   avaliar(expr: string): number;
+  /** Campo ligado a variável global: nome (null = expressão com conta), dica e aviso "Muda também N". */
+  globalDe?(cam: string): { nome: string | null; dica: string; aviso: string } | null;
+  /** Número digitado/calculado num campo ligado a variável simples: muda a global (leva as outras). */
+  definirGlobal?(nome: string, valor: number): void;
   abaAtiva?: string;
   mudarAba?(a: string): void;
   recolhidas: Set<string>;
@@ -291,9 +296,11 @@ function campo<F>(f: F, c: Campo<F>, ctx: ContextoFormulario): HTMLElement {
       const inp = el("input");
       inp.inputMode = "decimal";
       const eq = ctx.equacao(c.cam);
-      inp.value = eq ?? fmt(Number(ler(f, c.cam) ?? 0));
-      if (eq) inp.title = `= ${fmt(Number(ler(f, c.cam) ?? 0))}`;
-      inp.classList.toggle("com-equacao", !!eq);
+      const glob = eq ? ctx.globalDe?.(c.cam) ?? null : null;
+      const simples = glob?.nome ?? null; // ligado a uma variável só: o número edita a global
+      inp.value = eq && !simples ? eq : fmt(Number(ler(f, c.cam) ?? 0));
+      if (eq) inp.title = glob?.dica ?? `= ${fmt(Number(ler(f, c.cam) ?? 0))}`;
+      inp.classList.toggle("com-equacao", !!eq && !simples);
       const mais = el("button", "", "+");
       mais.type = "button";
       const passo = c.passo ?? 1;
@@ -317,21 +324,36 @@ function campo<F>(f: F, c: Campo<F>, ctx: ContextoFormulario): HTMLElement {
           aplicar(v, true);
           return;
         }
-        if (final && ctx.equacao(c.cam)) ctx.definirEquacao(c.cam, null);
         const v = ctx.avaliar(t);
+        if (simples && ctx.definirGlobal) {
+          if (!final) return aplicar(v, false);
+          if (!Number.isFinite(v)) return void inp.classList.add("invalido");
+          ctx.definirGlobal(simples, v);
+          return ctx.aoMudar(true);
+        }
+        if (final && ctx.equacao(c.cam)) ctx.definirEquacao(c.cam, null);
         aplicar(v, final);
+      };
+      // −/+ e calculadora: em campo ligado a variável, mudam a global; senão, soltam a equação do campo
+      const mudar = (v: number) => {
+        if (simples && ctx.definirGlobal) {
+          ctx.definirGlobal(simples, Math.round(v * 10000) / 10000);
+          return ctx.aoMudar(true);
+        }
+        ctx.definirEquacao(c.cam, null);
+        aplicar(v, true);
       };
       inp.oninput = () => ler2(false);
       inp.onchange = () => ler2(true);
       inp.onkeydown = (e) => e.stopPropagation();
-      menos.onclick = () => {
-        ctx.definirEquacao(c.cam, null);
-        aplicar(Number(ler(f, c.cam) ?? 0) - passo, true);
-      };
-      mais.onclick = () => {
-        ctx.definirEquacao(c.cam, null);
-        aplicar(Number(ler(f, c.cam) ?? 0) + passo, true);
-      };
+      menos.onclick = () => mudar(Number(ler(f, c.cam) ?? 0) - passo);
+      mais.onclick = () => mudar(Number(ler(f, c.cam) ?? 0) + passo);
+      if (glob) {
+        const globo = el("span", "campo-globo");
+        globo.innerHTML = GLOBO_SVG;
+        globo.title = glob.dica;
+        g.append(globo);
+      }
       g.append(menos, inp, mais, el("span", "unidade", c.un ?? ""));
       // calculadora (a mesma das cotas): o resultado entra como valor e desfaz a equação do campo
       ligarCalculadora(inp, {
@@ -339,12 +361,24 @@ function campo<F>(f: F, c: Campo<F>, ctx: ContextoFormulario): HTMLElement {
         unidade: c.un ?? "",
         depoisDe: mais,
         valor: () => Number(ler(f, c.cam) ?? 0),
-        aoAplicar: (v) => {
-          ctx.definirEquacao(c.cam, null);
-          aplicar(v, true);
-        },
+        aoAplicar: (v) => mudar(v),
       });
       l.append(g);
+      if (glob) {
+        // aviso antes de confirmar + Desvincular (tira o vínculo só deste campo)
+        const linha = el("div", "campo-globo-linha");
+        linha.append(el("span", "campo-aviso", `${glob.nome ?? "Expressão"}${glob.aviso ? ` · ${glob.aviso}` : ""}`));
+        const desv = el("button", "campo-desv", "Desvincular");
+        desv.type = "button";
+        desv.title = "Tira o vínculo só deste campo (fica com o valor próprio)";
+        desv.onclick = (ev) => {
+          ev.preventDefault();
+          ctx.definirEquacao(c.cam, null);
+          ctx.aoMudar(true);
+        };
+        linha.append(desv);
+        l.append(linha);
+      }
       return l;
     }
   }

@@ -82,6 +82,7 @@ import { ler, renderizarFormulario, type ContextoFormulario, type Esquema, type 
 import { ajustarCampo, campoInicial, camposDeSelecao, proximoCampo } from "./ui/caixasSelecao";
 import { opcoesSelecaoRapida } from "./selecaoArestas";
 import { aplicarEquacoes, avaliarExpressao, resolverVariaveis } from "./equacoes";
+import { avisoMudaTambem, definirGlobal, dicaGlobal, infoGlobal, planoDeEdicao } from "./globais";
 import type { Analise } from "./analises";
 import { absorvidosDe, excluirRecursos, filhosDe } from "./dependencias";
 import { registrarComAtualizacao } from "./comum/atualizacao";
@@ -316,6 +317,31 @@ function regenerar(atraso = 0) {
     kernel.regenerar(ativas(), planificado, previaAtiva() ? comando!.f.id : undefined);
   }, atraso);
 }
+
+/** Depois de mudar uma variável global: campos e cotas ligados acompanham; esboços alterados são resolvidos. */
+function propagarGlobal() {
+  const { esbocosAlterados } = aplicarEquacoes(doc);
+  if (!esbocosAlterados.length) return;
+  void obterSolver().then((sv) => {
+    for (const id of esbocosAlterados) {
+      const e = doc.features.find((f) => f.id === id);
+      if (e?.tipo === "esboco") sv.resolver(e);
+    }
+  });
+}
+
+/** Ligação a global de uma cota/campo, para o rótulo e a caixa de edição no modelo (undefined: sem vínculo). */
+function ligacaoGlobal(expr: string | undefined, desvincular: () => void): RotuloModelo["global"] {
+  const info = infoGlobal(expr, doc.variaveis);
+  if (!info) return undefined;
+  return { dica: dicaGlobal(info), nome: info.simples, aviso: info.simples ? avisoMudaTambem(doc, info.simples) : "", desvincular };
+}
+/** Texto da caixa de edição: o número da global (variável simples) ou a expressão com conta. */
+const edicaoLigada = (expr: string | undefined, valor: number) => {
+  const info = infoGlobal(expr, doc.variaveis);
+  if (!info) return expr ?? String(Number(valor.toFixed(4)));
+  return info.simples ? String(Number((info.valor ?? valor).toFixed(4))) : info.expr;
+};
 
 /** Prévia ligada: há um comando aberto e o recurso não pediu para escondê-la. */
 function previaAtiva() {
@@ -1292,6 +1318,13 @@ function renderizarComando() {
       else delete doc.equacoes[k];
     },
     avaliar: (t) => avaliarExpressao(t, resolverVariaveis(doc.variaveis).valores),
+    globalDe: (cam) => {
+      const info = infoGlobal(doc.equacoes?.[`${c.f.id}.${cam}`], doc.variaveis);
+      return info ? { nome: info.simples, dica: dicaGlobal(info), aviso: info.simples ? avisoMudaTambem(doc, info.simples) : "" } : null;
+    },
+    definirGlobal: (nome, valor) => {
+      if (definirGlobal(doc, nome, valor)) propagarGlobal();
+    },
     abaAtiva: c.aba,
     mudarAba: (a) => {
       c.aba = a;
@@ -2771,7 +2804,6 @@ function mostrarTodasAsCotas() {
 
 /** Rótulos de um recurso: cotas dos esboços que ele usa (os de `vistos` são pulados) e os próprios valores. */
 function rotulosDoRecurso(f: Feature, vistos: Set<string>): RotuloModelo[] {
-  const valores = () => resolverVariaveis(doc.variaveis).valores;
   const fmt = (v: number) => Number(v.toFixed(3)).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
   const rotulos: RotuloModelo[] = [];
   const { w, h } = viewport.tamanho();
@@ -2799,15 +2831,25 @@ function rotulosDoRecurso(f: Feature, vistos: Set<string>): RotuloModelo[] {
       if (!d) continue;
       rotulos.push({
         texto: textoCota(c),
-        edicao: c.expr ?? String(Number(c.valor.toFixed(4))),
+        edicao: edicaoLigada(c.expr, c.valor),
         pos: paraMundo(ref, d.texto.x, d.texto.y),
         fixo: !!c.referencia,
+        global: c.referencia ? undefined : ligacaoGlobal(c.expr, () => {
+          delete c.expr;
+          alterou(true);
+        }),
         aplicar: (t) => {
-          const v = avaliarExpressao(t, valores());
-          if (!Number.isFinite(v) || v <= 0) return false;
-          c.valor = v;
-          if (t.trim().startsWith("=")) c.expr = t.trim();
-          else delete c.expr;
+          // número em cota ligada a variável muda a global (leva as outras); "=…" vale só para esta
+          const p = planoDeEdicao(c.expr, t, doc.variaveis);
+          if (p.acao === "invalido" || p.valor <= 0) return false;
+          if (p.acao === "global") {
+            if (!definirGlobal(doc, p.nome, p.valor)) return false;
+            propagarGlobal();
+          } else {
+            c.valor = p.valor;
+            if (p.acao === "expr") c.expr = p.expr;
+            else delete c.expr;
+          }
           void obterSolver().then((s) => {
             s.resolver(esb);
             alterou(true);
@@ -2828,17 +2870,26 @@ function rotulosDoRecurso(f: Feature, vistos: Set<string>): RotuloModelo[] {
     const chave = `${f.id}.${cam}`;
     rotulos.push({
       texto: `${rot} ${fmt(v)}${un ? (un === "°" ? "°" : ` ${un}`) : ""}`,
-      edicao: doc.equacoes?.[chave] ?? String(v),
+      edicao: edicaoLigada(doc.equacoes?.[chave], v),
       pos: lugar.pos,
       desloc: (i - (params.length - 1) / 2) * 30,
+      global: ligacaoGlobal(doc.equacoes?.[chave], () => {
+        delete doc.equacoes?.[chave];
+        alterou(true);
+      }),
       aplicar: (t) => {
-        const n = avaliarExpressao(t, valores());
+        const p = planoDeEdicao(doc.equacoes?.[chave], t, doc.variaveis);
         // conforme o campo do painel: ΔX = −20 vale no Mover corpo; profundidade zero, não
-        if (!valorAceito(f, cam, n)) return false;
-        gravarCaminho(f as unknown as Record<string, unknown>, cam, n);
-        doc.equacoes ??= {};
-        if (t.trim().startsWith("=")) doc.equacoes[chave] = t.trim();
-        else delete doc.equacoes[chave];
+        if (p.acao === "invalido" || !valorAceito(f, cam, p.valor)) return false;
+        if (p.acao === "global") {
+          if (!definirGlobal(doc, p.nome, p.valor)) return false;
+          propagarGlobal();
+        } else {
+          gravarCaminho(f as unknown as Record<string, unknown>, cam, p.valor);
+          doc.equacoes ??= {};
+          if (p.acao === "expr") doc.equacoes[chave] = p.expr;
+          else delete doc.equacoes[chave];
+        }
         alterou(true);
         return true;
       },
@@ -2905,15 +2956,26 @@ function atualizarAlcas() {
     const v = ler(f, cam) as number;
     return {
       texto: `${rot} ${fmt(v)} mm`,
-      edicao: doc.equacoes?.[`${f.id}.${cam}`] ?? String(v),
+      edicao: edicaoLigada(doc.equacoes?.[`${f.id}.${cam}`], v),
       pos: em(meio),
+      global: ligacaoGlobal(doc.equacoes?.[`${f.id}.${cam}`], () => {
+        delete doc.equacoes?.[`${f.id}.${cam}`];
+        salvarAutosave();
+        renderizarComando();
+        atualizarAlcas();
+      }),
       aplicar: (t) => {
-        const n = avaliarExpressao(t, resolverVariaveis(doc.variaveis).valores);
-        if (!Number.isFinite(n) || n <= 0) return false;
-        gravarCaminho(f as unknown as Record<string, unknown>, cam, Number(n.toFixed(4)));
-        doc.equacoes ??= {};
-        if (t.trim().startsWith("=")) doc.equacoes[`${f.id}.${cam}`] = t.trim();
-        else delete doc.equacoes[`${f.id}.${cam}`];
+        const p = planoDeEdicao(doc.equacoes?.[`${f.id}.${cam}`], t, doc.variaveis);
+        if (p.acao === "invalido" || p.valor <= 0) return false;
+        if (p.acao === "global") {
+          if (!definirGlobal(doc, p.nome, p.valor)) return false;
+          propagarGlobal();
+        } else {
+          gravarCaminho(f as unknown as Record<string, unknown>, cam, Number(p.valor.toFixed(4)));
+          doc.equacoes ??= {};
+          if (p.acao === "expr") doc.equacoes[`${f.id}.${cam}`] = p.expr;
+          else delete doc.equacoes[`${f.id}.${cam}`];
+        }
         salvarAutosave();
         renderizarComando();
         regenerarPrevia(0);
@@ -3676,6 +3738,11 @@ async function editarEsboco(esb: FeatureEsboco, ferramenta?: Ferramenta) {
       atualizarStatus();
     },
     avisar,
+    documento: () => doc,
+    definirGlobal: (nome, valor) => {
+      // as cotas ligadas acompanham já; o esboço em edição o editor resolve a seguir
+      if (definirGlobal(doc, nome, valor)) propagarGlobal();
+    },
     // edição em contexto: arestas, vértices e faces dos outros componentes (converter entidades)
     ...(contexto ? {
       refDoContexto: (x: number, y: number, filtro: TipoEntidade[], tolPx: number) => {
