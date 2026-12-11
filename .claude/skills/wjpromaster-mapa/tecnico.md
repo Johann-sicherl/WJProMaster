@@ -691,3 +691,9 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - Armadilhas: Alt+letra devolve caractere composto (¬) → `combinacao` usa `e.code`; tecla solta/Shift+ **não age com comando aberto** (não confirma sem querer); Ctrl+Alt+S no tablet segue sendo Salvar (código antigo ignora Alt).
 - Trocas: S no esboço = barra de atalhos (Spline = K); O solto avisa "cota ordenada não existe" (Offset = Shift+O); E = Flange de aresta (filtro de arestas pelo funil/F5); Ctrl+Shift+Z = Vista anterior (Refazer = Ctrl+Y). Montagem e Desenho ficam como estavam (I, M, H, F, D).
 - Testes: `scripts/teste-atalhos.ts` (Node) e `scripts/roteiro-atalhos.cjs` (computador 1440×900 e tablet 1280×800).
+
+## Globo nas cotas ligadas a variável global (11/12/2026)
+- `src/globais.ts` (puro): `infoGlobal(expr, vars)` (depende de global? qual? simples ou conta), `usosGlobal`, `avisoMudaTambem`, `planoDeEdicao` (número em cota ligada a variável simples → muda a global; "=…" → só a expressão; conta + número → valor próprio), `definirGlobal`, `GLOBO_SVG` (traço fino, `currentColor`).
+- Ligações: esboço (`Hospedeiro.documento/definirGlobal` no `editor.ts`: rótulo com globo + dica, caixa com nome, "Muda também N" e Desvincular), cotas no modelo (`RotuloModelo.global` em `cotasModelo.ts`; `rotulosDoRecurso` e D1/D2 em `main.ts`), campos do painel (`formulario.ts`, ctx `globalDe/definirGlobal`; −/+ e calculadora também mudam a global).
+- `propagarGlobal()` (main.ts) roda `aplicarEquacoes` e resolve os esboços alterados; sem isso só o esboço em edição seria resolvido. Ctrl+Z desfaz a global inteira (snapshot do documento).
+- Armadilha: com Selecionar/Cota, o 1º toque na cota do esboço já abre a caixa; o 2º toque fecha aplicando (no roteiro, um toque basta). Pendência: o campo "Valor" do painel de seleção da cota ainda não mostra o globo.

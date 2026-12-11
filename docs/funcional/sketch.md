@@ -578,3 +578,6 @@ mm e cm; ±0,1 mm no ponteiro escolhido; "mm inteiro"; Girar (horizontal/vertica
   `desenhoDoEsboco` (kernel) e marca em `src/esboco/visual.ts`. Teste em `teste-recursos.ts` com a
   geometria da peça do Johann.
 
+
+### Cota ligada a variável global (11/12/2026) — ✅
+Cota com `expr` (ex.: `=Vao`, Ferramentas › Equações) mostra um **globo** antes do valor (dica "Variável global Vao = 14,5"). Tocar abre a caixa "🌐 Vao = 14,5" com o aviso "Muda também N cotas/campos": digitar 15,5 muda a variável global (todas as cotas e campos ligados acompanham; Ctrl+Z desfaz tudo). Expressão com conta (`=A-B`): a caixa mostra a expressão editável. **Desvincular** tira o vínculo só desta cota. Roteiro: `scripts/roteiro-globos.cjs`.

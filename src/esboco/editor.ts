@@ -3,8 +3,9 @@
 // e lupa de precisão); no computador o botão esquerdo desenha, o do meio arrasta, o direito gira.
 
 import type * as THREE from "three";
-import type { CotaEsboco, FeatureEsboco, GeoEsboco, OpcoesTexto, Referencia, RestricaoEsboco } from "../model";
+import type { CotaEsboco, Documento, FeatureEsboco, GeoEsboco, OpcoesTexto, Referencia, RestricaoEsboco } from "../model";
 import { ehCota, novoId } from "../model";
+import { GLOBO_SVG, avisoMudaTambem, dicaGlobal, infoGlobal, planoDeEdicao, type InfoGlobal } from "../globais";
 import type { TipoEntidade, Viewport } from "../viewport";
 import { ajustarTextoCota, desenharCota, medirCota, moverLinhaCota, textoCota } from "./cotas";
 import {
@@ -138,6 +139,10 @@ export interface Hospedeiro {
   /** Redesenhar painel, barra de status e faixa de comandos. */
   atualizarInterface(): void;
   avisar(texto: string): void;
+  /** Documento (variáveis globais): cotas ligadas ganham o globo e editam a global. Ausente = sem globais. */
+  documento?(): Documento;
+  /** Grava o número na variável global e leva as outras cotas/campos ligados a ela. */
+  definirGlobal?(nome: string, valor: number): void;
   /**
    * Edição em contexto: aresta/vértice de outro componente sob o toque, como referência (com a
    * geometria dele no sistema da peça e o componente de onde veio). Ausente fora do contexto.
@@ -2294,11 +2299,18 @@ export class EditorEsboco {
     const titulo = c.tipo === "angulo" ? "Ângulo" : c.tipo === "raio" ? "Raio" : c.tipo === "diametro" ? "Diâmetro" : "Distância";
     const caixa = document.createElement("form");
     caixa.className = "cota-edicao";
-    caixa.innerHTML = `<input inputmode="decimal" data-calculadora aria-label="Valor da cota (${un})" /><span class="ce-un">${un}</span>`
+    // ligada a variável global: globo (+ nome), número da global (ou a expressão com conta), aviso e Desvincular
+    const info = this.infoGlobalDe(c);
+    const doc = this.h.documento?.();
+    const aviso = info?.simples && doc ? avisoMudaTambem(doc, info.simples) : "";
+    caixa.classList.toggle("com-globo", !!info);
+    caixa.innerHTML = (info ? `<span class="ce-globo" title="${dicaGlobal(info)}">${GLOBO_SVG}${info.simples ? ` ${info.simples} =` : ""}</span>` : "")
+      + `<input inputmode="decimal" data-calculadora aria-label="Valor da cota (${un})" /><span class="ce-un">${un}</span>`
       + `<button type="button" class="ce-calc" title="Calculadora (normal e científica)" aria-label="Abrir a calculadora">${ICONE_CALCULADORA}</button>`
-      + `<button type="submit" class="ce-ok" title="Aplicar (Enter)" aria-label="Aplicar">✓</button>`;
+      + `<button type="submit" class="ce-ok" title="Aplicar (Enter)" aria-label="Aplicar">✓</button>`
+      + (info ? `<div class="ce-linha2"><span class="ce-aviso">${aviso}</span><button type="button" class="ce-desv" title="Tira o vínculo só desta cota (ela fica com o valor próprio)">Desvincular</button></div>` : "");
     const inp = caixa.querySelector("input")!;
-    inp.value = numeroVisor(c.valor, 3);
+    inp.value = info && !info.simples ? info.expr : numeroVisor(info?.simples && info.valor !== null ? info.valor : c.valor, 3);
     // a caixa nasce onde o dedo tocou para pôr a cota: o clique desse mesmo toque não pode acionar
     // o botão que apareceu embaixo dele
     const criadaEm = performance.now();
@@ -2317,11 +2329,41 @@ export class EditorEsboco {
       }
     };
     const aplicar = () => {
-      const v = avaliarTeclado(inp.value);
+      const texto = inp.value.trim();
       fechar();
+      const dd = this.h.documento?.();
+      if (dd) {
+        // "=expressão" vale só para esta cota; número em cota ligada a uma variável muda a global
+        const n = texto.startsWith("=") ? NaN : avaliarTeclado(texto);
+        const plano = planoDeEdicao(c.expr, texto.startsWith("=") ? texto : Number.isFinite(n) ? String(n) : "", dd.variaveis);
+        if (plano.acao === "invalido") this.h.avisar("Valor da cota inválido: digite um número, uma conta (ex.: 20/2) ou =variável.");
+        else if (plano.acao === "global") {
+          if (info?.valor === undefined || info.valor === null || Math.abs(plano.valor - info.valor) > 1e-9) {
+            this.h.definirGlobal?.(plano.nome, plano.valor);
+            this.resolver(true);
+          }
+        } else if (plano.acao === "expr") {
+          const antiga = c.expr;
+          c.expr = plano.expr;
+          this.definirValorCota(id, plano.valor);
+          if (Math.abs(c.valor - plano.valor) > 1e-6) c.expr = antiga; // geometria impossível: volta o vínculo
+        } else {
+          delete c.expr;
+          this.definirValorCota(id, plano.valor);
+        }
+        return;
+      }
+      const v = avaliarTeclado(inp.value);
       if (Number.isFinite(v)) this.definirValorCota(id, v);
       else this.h.avisar("Valor da cota inválido: digite um número ou uma conta (ex.: 20/2).");
     };
+    const botaoDesv = caixa.querySelector<HTMLButtonElement>(".ce-desv");
+    if (botaoDesv)
+      botaoDesv.onclick = () => {
+        fechar();
+        delete c.expr;
+        this.resolver(true);
+      };
     // toque fora da caixa e da calculadora: aplica o que estiver digitado (como antes)
     const fora = (ev: PointerEvent) => {
       const alvo = ev.target as Element | null;
@@ -2368,6 +2410,11 @@ export class EditorEsboco {
       inp.focus();
       inp.select();
     }
+  }
+  /** Dependência de variável global desta cota (null: sem vínculo ou sem documento). */
+  private infoGlobalDe(r: RestricaoEsboco): InfoGlobal | null {
+    if (!ehCota(r) || r.referencia) return null;
+    return infoGlobal(r.expr, this.h.documento?.().variaveis);
   }
   private edicaoCota: { el: HTMLElement; id: string; fechar: () => void } | null = null;
   private ultimoToqueCota: { id: string; t: number } | null = null;
@@ -2955,7 +3002,14 @@ export class EditorEsboco {
       el.classList.toggle("selecionado", this.selecao.has(r.id));
       el.classList.toggle("conflito", this.conflito.has(r.id));
       el.classList.toggle("referencia", !!r.referencia);
-      el.textContent = textoCota(r);
+      const infoG = this.infoGlobalDe(r);
+      if (infoG) {
+        el.innerHTML = `${GLOBO_SVG}<span>${textoCota(r)}</span>`;
+        el.title = dicaGlobal(infoG);
+      } else {
+        el.textContent = textoCota(r);
+        el.removeAttribute("title");
+      }
       if (!reusoT) {
         this.prenderArrasteCota(el, r, "texto");
         ov.appendChild(el);

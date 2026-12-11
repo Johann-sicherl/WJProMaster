@@ -5,6 +5,7 @@
 import type { Vec3 } from "../model";
 import type { Viewport } from "../viewport";
 import { ligarCalculadora } from "../comum/calculadora";
+import { GLOBO_SVG } from "../globais";
 
 export interface RotuloModelo {
   /** Texto mostrado (ex.: "Ø20", "D1 10 mm"). */
@@ -14,6 +15,8 @@ export interface RotuloModelo {
   pos: Vec3;
   /** Deslocamento na tela (px) para rótulos que caem no mesmo ponto. */
   desloc?: number;
+  /** Ligada a variável global: globo no rótulo e, ao editar, o número muda a global (aviso + Desvincular). */
+  global?: { dica: string; nome: string | null; aviso: string; desvincular(): void };
   /** Só leitura (cota de referência). */
   fixo?: boolean;
   /** Aplica o texto digitado; false = valor inválido (a caixa continua aberta). */
@@ -41,8 +44,9 @@ export class CotasNoModelo {
       const el = document.createElement("button");
       el.type = "button";
       el.className = `cota-modelo${r.fixo ? " fixa" : ""}`;
-      el.textContent = r.texto;
-      el.title = r.fixo ? "Cota de referência (só mede)" : "Toque para editar";
+      if (r.global) el.innerHTML = `${GLOBO_SVG}<span></span>`;
+      (r.global ? el.lastElementChild! : el).textContent = r.texto;
+      el.title = r.fixo ? "Cota de referência (só mede)" : r.global ? `${r.global.dica}. Toque para editar` : "Toque para editar";
       // edição já no pointerdown: outros ouvintes do documento mexem na tela antes do "click"
       el.onpointerdown = (e) => {
         e.stopPropagation();
@@ -62,6 +66,28 @@ export class CotasNoModelo {
     inp.inputMode = "decimal";
     inp.value = r.edicao;
     el.replaceWith(inp);
+    // ligada a global: faixa sob a caixa com o globo e o nome, o aviso "Muda também N" e Desvincular
+    let extra: HTMLElement | null = null;
+    if (r.global) {
+      extra = document.createElement("div");
+      extra.className = "cota-modelo-extra";
+      extra.innerHTML = `<span class="cme-nome" title="${r.global.dica}">${GLOBO_SVG}${r.global.nome ? ` ${r.global.nome}` : ""}</span>`
+        + (r.global.aviso ? `<span class="cme-aviso">${r.global.aviso}</span>` : "")
+        + `<button type="button" class="cme-desv" title="Tira o vínculo só desta cota (ela fica com o valor próprio)">Desvincular</button>`;
+      extra.onpointerdown = (e) => {
+        e.stopPropagation();
+        e.preventDefault(); // não tira o foco da caixa antes do clique
+      };
+      extra.onmousedown = (e) => e.preventDefault();
+      extra.querySelector<HTMLButtonElement>(".cme-desv")!.onclick = () => {
+        feito = true;
+        extra?.remove();
+        botao?.remove();
+        inp.remove();
+        r.global!.desvincular();
+      };
+      this.camada.appendChild(extra);
+    }
     // calculadora (a mesma das cotas do esboço) ao lado da caixa; aberta, a caixa não fecha ao perder o foco
     let calcAberta = false;
     const botao = ligarCalculadora(inp, {
@@ -91,6 +117,7 @@ export class CotasNoModelo {
       if (feito || !inp.isConnected) return;
       feito = true;
       botao?.remove();
+      extra?.remove();
       inp.replaceWith(el);
     };
     inp.onkeydown = (e) => {
@@ -106,6 +133,7 @@ export class CotasNoModelo {
     if (i >= 0) this.itens[i].el = el; // o rótulo volta no lugar da caixa
     Object.assign(inp.style, { left: el.style.left, top: el.style.top });
     if (botao) Object.assign(botao.style, { left: el.style.left, top: el.style.top });
+    if (extra) Object.assign(extra.style, { left: el.style.left, top: el.style.top });
   }
 
   posicionar() {
@@ -114,12 +142,12 @@ export class CotasNoModelo {
       el.style.left = `${t.x}px`;
       el.style.top = `${t.y + (r.desloc ?? 0)}px`;
     }
-    for (const inp of this.camada.querySelectorAll<HTMLElement>(".cota-modelo-edicao, .cota-modelo-calc")) inp.style.zIndex = "2";
+    for (const inp of this.camada.querySelectorAll<HTMLElement>(".cota-modelo-edicao, .cota-modelo-calc, .cota-modelo-extra")) inp.style.zIndex = "2";
   }
 
   limpar() {
     for (const { el } of this.itens) el.remove();
-    this.camada.querySelectorAll(".cota-modelo-edicao, .cota-modelo-calc").forEach((x) => x.remove());
+    this.camada.querySelectorAll(".cota-modelo-edicao, .cota-modelo-calc, .cota-modelo-extra").forEach((x) => x.remove());
     this.itens = [];
     this.vp.ouvintesCamera.delete(this.ouvinte);
   }
