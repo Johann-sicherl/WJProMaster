@@ -261,6 +261,15 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 
 ## Observações técnicas
 
+- **Armadilha da rosca real (16/12/2026, porca do estepe do Corsa)**: a varredura do V numa hélice de várias
+  voltas (`ferramentaRosca`, `src/kernel/recursosExtras.ts`) é um sólido válido, mas a booleana do OpenCascade às
+  vezes não acha a interseção das faces helicoidais com o furo/pino e devolve a peça **intacta, sem erro nem aviso**
+  (furo de 28 mm: 28/3, 28/3,5, 33/4 conforme o arranjo; estender a hélice ou `SetFuzzyValue` **não** resolve).
+  Correção: a ferramenta vai em **trechos de uma volta** (todos começam no mesmo ângulo; resto < 0,1 volta entra no
+  último) num composto. Rosca até a borda: a hélice passa um passo além (o sulco sai limpo); se além de uma ponta
+  há material (cabeça, ressalto; esfera de teste ∩ peça), a ferramenta é aparada no plano dela. **Conferida pelo
+  volume** (`avisoRosca`: tirado entre 20 % e 300 % do sulco estimado prof²·tg30°·2π·r·voltas); fora disso a peça
+  volta à de antes e o recurso ganha aviso. Comprimento maior que a face: limitado, com aviso.
 - **Pedido C4 (15/11/2026): cotas do recurso, calculadora em todo campo e linha sobre a aresta da peça.**
   **Armadilha corrigida**: Mover corpo e Escala refazem todas as faces; o `RastreadorFaces` as dava ao recurso
   que move (ou a ninguém, na Escala) e o duplo toque no corpo mostrava só ΔX, nunca o D1 da extrusão. Agora o

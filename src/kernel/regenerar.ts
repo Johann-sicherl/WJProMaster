@@ -14,9 +14,11 @@ import {
   drawRoundedRectangle,
   drawRectangle,
   makeBox,
+  makeCylinder,
   makeOffset,
   makePolygon,
   makeSolid,
+  makeSphere,
   measureShapeVolumeProperties,
   measureVolume,
   Plane,
@@ -297,6 +299,7 @@ function mesclaNaPeca(f: Feature): boolean {
   }
 }
 
+const volTexto = (v: number) => `${Math.max(0, v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mm³`;
 const mmTexto = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: v < 0.1 ? 4 : 2 })} mm`;
 
 /**
@@ -2876,13 +2879,34 @@ function corposEscolhidos(refs: Referencia[], ctx: Ctx): { solidos: number[]; ma
 
 const juntarSolidos = (l: Shape3D[]): Shape3D | null => (l.length ? (l.length === 1 ? l[0] : (makeCompound(l as never) as unknown as Shape3D)) : null);
 
-/** Rosca modelada numa face cilíndrica (pino: externa; furo: interna). */
-function rosca(f: FeatureRosca, ctx: Ctx): Shape3D {
+/**
+ * Conferência da rosca pelo volume (a booleana pode devolver a peça intacta, ou lixo, sem erro do
+ * kernel): o volume tirado tem de ficar entre 20 % e 300 % do sulco estimado. Fora disso devolve o aviso
+ * (e quem chama volta a peça de antes, sem derrubar os recursos seguintes); dentro, `null`.
+ */
+export function avisoRosca(tirado: number, estimado: number): string | null {
+  if (tirado > 0.2 * estimado && tirado < 3 * estimado) return null;
+  if (tirado > 0.2 * estimado) return `A rosca não cortou o material direito: o kernel tirou ${volTexto(tirado)} em vez de ~${volTexto(estimado)}. A peça ficou sem a rosca; mude o comprimento ou o passo.`;
+  return `A rosca não cortou o material: o kernel não tirou volume (esperado ~${volTexto(estimado)}). A peça ficou sem a rosca; mude o comprimento um pouco ou use a rosca cosmética.`;
+}
+
+/**
+ * Rosca modelada numa face cilíndrica (pino: externa; furo: interna). Devolve a ferramenta de corte,
+ * a estimativa do volume do sulco (para conferir a booleana) e os avisos.
+ *
+ * A ferramenta vem em trechos de uma volta (armadilha da booleana em `ferramentaRosca`). Rosca até a
+ * borda da face: a hélice passa um passo além dela, para o sulco sair limpo; se além de uma ponta houver
+ * material (ressalto, cabeça do parafuso), a ferramenta é aparada no plano dessa ponta para não cortar
+ * fora da face. A conferência pelo volume (`avisoRosca`) fica no `case "rosca"`.
+ */
+function rosca(f: FeatureRosca, ctx: Ctx): { tool: Shape3D; estimado: number; avisos: string[] } {
   const peca = exigirPeca(ctx, "A rosca");
   if (f.face?.tipo !== "face" || f.face.ctx) throw new Error("Rosca: escolha a face cilíndrica (pino ou furo) da peça.");
   const face = acharFace(peca, f.face.ass);
   const a = assinaturaFace(face);
   if (a.geom !== "cilindro" || !a.eixo || !a.pontoEixo || !a.raio) throw new Error("Rosca: a face escolhida não é cilíndrica.");
+  if (!(f.passo > 0)) throw new Error("Rosca: o passo deve ser maior que zero.");
+  if (!(f.comprimento > 0)) throw new Error("Rosca: o comprimento deve ser maior que zero.");
   // pontas da face ao longo do eixo (pelas arestas da face)
   const ts: number[] = [];
   for (const e of listarTopo(face, "aresta")) for (const k of [0, 0.5, 1]) {
@@ -2890,16 +2914,45 @@ function rosca(f: FeatureRosca, ctx: Ctx): Shape3D {
     ts.push(esc3(sub3([p.x, p.y, p.z], a.pontoEixo), a.eixo));
   }
   const t0 = Math.min(...ts), t1 = Math.max(...ts);
-  const comp = Math.min(f.comprimento, t1 - t0);
+  const altura = t1 - t0;
+  const avisos: string[] = [];
+  const tolBorda = Math.max(1e-6, 1e-3 * f.passo);
+  if (f.comprimento > altura + tolBorda) avisos.push(`O comprimento da rosca (${mmTexto(f.comprimento)}) passa da face (${mmTexto(altura)}): a rosca foi feita até a borda.`);
+  const comp = Math.min(f.comprimento, altura);
+  const ateBorda = comp >= altura - tolBorda;
   const inicio = f.inverter ? soma3(a.pontoEixo, mul3(a.eixo, t1)) : soma3(a.pontoEixo, mul3(a.eixo, t0));
   const dir = f.inverter ? mul3(a.eixo, -1) : a.eixo;
   // furo: a normal da face aponta para o eixo
   const meio = face.pointOnSurface(0.5, 0.5);
   const pm: Vec3 = [meio.x, meio.y, meio.z];
   const nm = face.normalAt(meio);
-  const radial = sub3(pm, soma3(a.pontoEixo, mul3(a.eixo, esc3(sub3(pm, a.pontoEixo), a.eixo))));
-  const interna = esc3([nm.x, nm.y, nm.z], radial) < 0;
-  return ferramentaRosca(inicio, dir, a.raio, f.passo, comp, interna, f.esquerda);
+  const radialM = sub3(pm, soma3(a.pontoEixo, mul3(a.eixo, esc3(sub3(pm, a.pontoEixo), a.eixo))));
+  const interna = esc3([nm.x, nm.y, nm.z], radialM) < 0;
+  const prof = (interna ? 0.5413 : 0.6134) * f.passo;
+  let tool = ferramentaRosca(inicio, dir, a.raio, f.passo, comp, interna, f.esquerda, ateBorda ? f.passo : 0);
+  // material logo além da ponta (no anel que o sulco ocuparia)? então apara a ferramenta no plano dela
+  const ru = normalizar(radialM);
+  const rTeste = a.raio + (interna ? 0.5 : -0.5) * prof;
+  const temMaterialAlem = (base: Vec3, sentido: Vec3) => {
+    // base fica no eixo (início/fim da rosca); esfera pequena meio passo além, no anel do sulco
+    const centro = soma3(base, soma3(mul3(sentido, 0.5 * f.passo), mul3(ru, rTeste)));
+    const rb = 0.15 * f.passo;
+    const esfera = makeSphere(rb).translate(centro) as unknown as Shape3D;
+    return measureVolume(peca.intersect(esfera)) > 0.5 * (4 / 3) * Math.PI * rb ** 3;
+  };
+  const fimP = soma3(inicio, mul3(dir, comp));
+  const apararInicio = temMaterialAlem(inicio, mul3(dir, -1));
+  const apararFim = ateBorda && temMaterialAlem(fimP, dir);
+  if (apararInicio || apararFim) {
+    // cilindro que cobre só o trecho da rosca nas pontas com material (raio com folga para o perfil)
+    const ini = apararInicio ? inicio : soma3(inicio, mul3(dir, -2 * f.passo));
+    const ate = apararFim ? fimP : soma3(fimP, mul3(dir, 2 * f.passo));
+    tool = tool.intersect(makeCylinder(a.raio + 3 * f.passo, esc3(sub3(ate, ini), dir), ini, dir) as unknown as Shape3D);
+  }
+  // volume aproximado do sulco: triângulo do V dentro do material × desenvolvimento da hélice
+  const rm = a.raio + (interna ? 0.5 : -0.5) * prof;
+  const estimado = prof * prof * Math.tan(Math.PI / 6) * 2 * Math.PI * rm * (comp / f.passo);
+  return { tool, estimado, avisos };
 }
 
 /** Linha de partição: o esboço projetado (nos dois sentidos da normal) divide as faces. */
@@ -3468,11 +3521,21 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       return excluirCorpo(f, ctx);
     case "rosca":
     {
-      const tool = rosca(f, ctx);
+      const { tool, estimado, avisos } = rosca(f, ctx);
+      for (const m of avisos) (ctx.avisos ??= []).push({ id: f.id, mensagem: m });
+      const antes = ctx.peca as Shape3D;
+      const v0 = measureVolume(antes);
       // cilindro extrudado de esboço tem a lateral em duas metades: a booleana com a hélice falha
       // na costura; unificar as faces do mesmo cilindro antes resolve
-      ctx.peca = (ctx.peca as Shape3D).simplify();
-      return aplicar(ctx, f.id, [{ tool, op: "cortar" }]);
+      ctx.peca = antes.simplify();
+      aplicar(ctx, f.id, [{ tool, op: "cortar" }]);
+      // conferida pelo volume: a booleana pode devolver o mesmo sólido (ou lixo) sem erro do kernel
+      const aviso = avisoRosca(v0 - measureVolume(ctx.peca as Shape3D), estimado);
+      if (aviso) {
+        ctx.peca = antes;
+        (ctx.avisos ??= []).push({ id: f.id, mensagem: aviso });
+      }
+      return;
     }
     case "linhaParticao":
       return linhaParticao(f, ctx);
