@@ -2,7 +2,7 @@
 // Escala, Domo, Ponto de referência e Sistema de coordenadas. Puro sobre o replicad; testado em
 // scripts/teste-recursos.ts.
 
-import { assembleWire, basicFaceExtrusion, cast, genericSweep, getOC, makeCylinder, makeHelix, makeLine, makeSphere, measureShapeVolumeProperties, Vector, type Face, type Shape3D } from "replicad";
+import { assembleWire, basicFaceExtrusion, cast, genericSweep, getOC, makeCompound, makeCylinder, makeHelix, makeLine, makeSphere, measureShapeVolumeProperties, Vector, type Face, type Shape3D } from "replicad";
 import type { Vec3 } from "../model";
 import { listarTopo } from "./topologia";
 
@@ -123,29 +123,56 @@ export function eixosDoSistema(x0: Vec3 | null, y0: Vec3 | null): { x: Vec3; y: 
  * 0,6134 P). Interna: o V sai do furo para fora (0,5413 P). Começa um passo antes da ponta
  * (`inicio`), para a rosca abrir limpa na face, e anda `comprimento` ao longo de `dir`.
  */
-export function ferramentaRosca(inicio: Vec3, dir: Vec3, raio: number, passo: number, comprimento: number, interna: boolean, esquerda: boolean): Shape3D {
+/**
+ * Ferramenta de corte da rosca: perfil em V varrido numa hélice que começa um passo antes de `inicio`
+ * e termina `extraFim` além de `inicio + comprimento` (quem chama passa um passo quando a rosca vai até
+ * a borda da face, para o sulco sair limpo pela borda).
+ *
+ * Armadilha (16/12/2026): uma varredura só, de várias voltas, é um sólido válido, mas a booleana do
+ * OpenCascade às vezes não acha a interseção das faces helicoidais com o furo/pino e devolve a peça
+ * intacta, sem erro nem aviso (28/3 e 28/3,5 num furo de 28 mm; dependia do número de voltas). A
+ * ferramenta é feita em trechos de UMA volta (cada um começa no mesmo ângulo, então as tampas encostam
+ * certinho) e vai como um composto: a interseção de cada trecho com a face fica simples e confiável.
+ */
+export function ferramentaRosca(inicio: Vec3, dir: Vec3, raio: number, passo: number, comprimento: number, interna: boolean, esquerda: boolean, extraFim = 0): Shape3D {
   if (!(passo > 0)) throw new Error("Rosca: o passo deve ser maior que zero.");
   if (!(comprimento > 0)) throw new Error("Rosca: o comprimento deve ser maior que zero.");
-  const voltas = (comprimento + passo) / passo;
+  const total = comprimento + passo + extraFim;
+  const voltas = total / passo;
   if (voltas > 400) throw new Error(`Rosca: voltas demais (${Math.round(voltas)}); o máximo é 400.`);
   const n = unit(dir);
   const c0 = sub(inicio, mul(n, passo));
-  const helice = makeHelix(passo, comprimento + passo, raio, c0, n, esquerda);
-  const p0 = tupla((helice as unknown as { startPoint: { x: number; y: number; z: number } }).startPoint);
-  const radial = unit(sub(sub(p0, c0), mul(n, esc(sub(p0, c0), n))));
   const t = Math.tan(Math.PI / 6);
   const prof = interna ? 0.5413 * passo : 0.6134 * passo;
   const folga = 0.15 * passo; // o V começa um pouco fora do material (corte limpo)
-  // perfil no plano (radial, eixo) do início da hélice: base fora do material, ponta para dentro
   const s = interna ? 1 : -1; // externa: ponta para o eixo; interna: ponta para fora
-  const base = mul(radial, -s * folga);
-  const pts: Vec3[] = [
-    soma(soma(p0, base), mul(n, -(prof + folga) * t)),
-    soma(p0, mul(radial, s * prof)),
-    soma(soma(p0, base), mul(n, (prof + folga) * t)),
-  ];
-  const fio = assembleWire([makeLine(pts[0], pts[1]), makeLine(pts[1], pts[2]), makeLine(pts[2], pts[0])]);
-  return genericSweep(fio, helice, { frenet: true }) as Shape3D;
+  // alturas dos trechos: voltas inteiras; um resto pequeno (< 0,1 volta) entra no último trecho
+  const alturas: number[] = [];
+  let resto = total;
+  while (resto > 1e-9) {
+    const h = resto < 1.1 * passo ? resto : passo;
+    alturas.push(h);
+    resto -= h;
+  }
+  const trechos: Shape3D[] = [];
+  let z = 0;
+  for (const h of alturas) {
+    const ck = soma(c0, mul(n, z));
+    z += h;
+    const helice = makeHelix(passo, h, raio, ck, n, esquerda);
+    const p0 = tupla((helice as unknown as { startPoint: { x: number; y: number; z: number } }).startPoint);
+    const radial = unit(sub(sub(p0, ck), mul(n, esc(sub(p0, ck), n))));
+    // perfil no plano (radial, eixo) do início do trecho: base fora do material, ponta para dentro
+    const base = mul(radial, -s * folga);
+    const pts: Vec3[] = [
+      soma(soma(p0, base), mul(n, -(prof + folga) * t)),
+      soma(p0, mul(radial, s * prof)),
+      soma(soma(p0, base), mul(n, (prof + folga) * t)),
+    ];
+    const fio = assembleWire([makeLine(pts[0], pts[1]), makeLine(pts[1], pts[2]), makeLine(pts[2], pts[0])]);
+    trechos.push(genericSweep(fio, helice, { frenet: true }) as Shape3D);
+  }
+  return trechos.length === 1 ? trechos[0] : (makeCompound(trechos as never) as unknown as Shape3D);
 }
 
 /** Diâmetro nominal de um tamanho ISO ("M10" → 10, "M2,5" → 2,5). */

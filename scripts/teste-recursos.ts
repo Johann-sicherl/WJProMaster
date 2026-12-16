@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import {
   documentoExemplo, documentoImportado, nomeUnico, novaFeature, novoEsboco, validarDocumento, type Feature, type FeatureEsboco, type FeatureExcluirFace, type FeatureExtrusao, type FeatureFilete, type FeatureMoverFace, type FeatureSubstituirFace, type Referencia,
 } from "../src/model";
-import { exportar, exportarDxf, fundir, regenerar } from "../src/kernel/regenerar";
+import { avisoRosca, exportar, exportarDxf, fundir, regenerar } from "../src/kernel/regenerar";
 import { listarSolidos } from "../src/kernel/topologia";
 import { makeBox } from "replicad";
 import { readFileSync } from "node:fs";
@@ -1096,6 +1096,60 @@ verdade("nome repetido ganha o próximo número", nomeUnico(["Extrusão1", "Cort
   const ri = regenerar([...placa, nf("rosca", { face: { tipo: "face", ass: furoF }, passo: 1.5, comprimento: 15 })]);
   semErros("rosca interna", ri);
   verdade("rosca interna tira material da parede do furo", (rp.volume ?? 0) - (ri.volume ?? 0) > 40);
+  // rosca até a borda (16/12/2026): furo Ø11,67 passante num bloco de 28 mm; antes 28/3,5 (e 28/3, 33/4
+  // conforme o arranjo) não cortava nada, sem aviso. Volume conferido pela conta do sulco (±10 %).
+  {
+    const b0 = retangulo(40, 40, "XZ");
+    const h0 = novoEsboco(2, { tipo: "plano", plano: "XZ", deslocamento: 0 });
+    op.circulo(h0, op.ponto(h0, { x: 0, y: 0 }), 11.67 / 2);
+    const bloco = [b0, ext(b0, 28), h0, ext(h0, 28, { operacao: "cortar", condicao: { tipo: "passanteAmbos", dist: 28 } } as Partial<FeatureExtrusao>)] as Feature[];
+    const rb = regenerar(bloco);
+    const furo = rb.topologia!.faces.find((x) => x.geom === "cilindro")!;
+    /** sulco interno: triângulo do V no material (prof² · tg 30°) × hélice no raio médio; até a borda o
+     *  sulco sai inteiro pela face (meio perfil a mais) */
+    const sulco = (c: number, p: number) => {
+      const prof = 0.5413 * p;
+      return prof * prof * Math.tan(Math.PI / 6) * 2 * Math.PI * (11.67 / 2 + prof / 2) * (c / p);
+    };
+    for (const p of [3, 4, 3.5]) for (const [nome, c] of [["total", 28], ["total − ½ passo", 28 - p / 2], ["fração", 10.3], ["maior que a face", 33]] as const) for (const inverter of [false, true]) {
+      const r = regenerar([...bloco, nf("rosca", { face: { tipo: "face", ass: furo }, passo: p, comprimento: c, inverter })]);
+      semErros(`rosca ${nome} ${c}/${p}`, r);
+      const tirado = (rb.volume ?? 0) - (r.volume ?? 0);
+      const esperado = sulco(Math.min(c, 28), p);
+      verdade(`rosca ${nome} ${c}/${p}${inverter ? " invertida" : ""}: tirou ${tirado.toFixed(1)} mm³ (conta ${esperado.toFixed(1)} ±10 %)`, Math.abs(tirado - esperado) <= 0.1 * esperado);
+      const avs = (r.avisos ?? []).map((a) => a.mensagem);
+      verdade(`rosca ${nome} ${c}/${p}: ${c > 28 ? "avisa que passou da face" : "sem aviso"}`, c > 28 ? avs.some((m) => m.includes("passa da face")) : avs.length === 0);
+    }
+  }
+  // rosca externa até a borda num pino com cabeça: o sulco sai pela ponta livre e não corta a cabeça
+  {
+    const cab = novoEsboco(1, { tipo: "plano", plano: "XZ", deslocamento: 0 });
+    op.circulo(cab, op.ponto(cab, { x: 0, y: 0 }), 10);
+    const haste = novoEsboco(2, { tipo: "plano", plano: "XZ", deslocamento: 5 });
+    op.circulo(haste, op.ponto(haste, { x: 0, y: 0 }), 5);
+    const pc = [cab, ext(cab, 5), haste, ext(haste, 20)] as Feature[];
+    const rpc = regenerar(pc);
+    const lat = rpc.topologia!.faces.find((x) => x.geom === "cilindro" && Math.abs((x.raio ?? 0) - 5) < 1e-6)!;
+    const prof = 0.6134 * 1.5;
+    const conta = prof * prof * Math.tan(Math.PI / 6) * 2 * Math.PI * (5 - prof / 2) * (20 / 1.5);
+    for (const inverter of [false, true]) {
+      const r = regenerar([...pc, nf("rosca", { face: { tipo: "face", ass: lat }, passo: 1.5, comprimento: 20, inverter })]);
+      semErros("rosca externa até a borda", r);
+      const tirado = (rpc.volume ?? 0) - (r.volume ?? 0);
+      verdade(`rosca externa até a borda${inverter ? " invertida" : ""}: tirou ${tirado.toFixed(1)} mm³ (conta ${conta.toFixed(1)} ±10 %)`, Math.abs(tirado - conta) <= 0.1 * conta);
+      // mesmo pino sem cabeça: o sulco dentro da haste tem de ser o mesmo (a cabeça não perdeu nada)
+      const solta = [haste, ext(haste, 20)] as Feature[];
+      const rs0 = regenerar(solta);
+      const latS = rs0.topologia!.faces.find((x) => x.geom === "cilindro")!;
+      const rs = regenerar([...solta, nf("rosca", { face: { tipo: "face", ass: latS }, passo: 1.5, comprimento: 20, inverter })]);
+      const tiradoSolta = (rs0.volume ?? 0) - (rs.volume ?? 0);
+      verdade(`a cabeça do pino não foi cortada (${tirado.toFixed(1)} × ${tiradoSolta.toFixed(1)} mm³ sem cabeça)`, Math.abs(tirado - tiradoSolta) <= 0.01 * tiradoSolta);
+    }
+  }
+  // nunca em silêncio: booleana sem volume tirado (ou fora da conta) vira aviso
+  verdade("rosca que não tirou volume avisa", (avisoRosca(0, 500) ?? "").startsWith("A rosca não cortou o material"));
+  verdade("rosca que tirou volume demais avisa", (avisoRosca(5000, 500) ?? "").includes("não cortou o material direito"));
+  verdade("rosca coerente não avisa", avisoRosca(480, 500) === null);
   // linha de partição: círculo Ø10 no topo da placa divide a face de cima (volume igual, 1 face a mais)
   const lp = novoEsboco(3, { tipo: "plano", plano: "XZ", deslocamento: 15 });
   op.circulo(lp, op.ponto(lp, { x: 8, y: 8 }), 3);
