@@ -1692,6 +1692,16 @@ export class Viewport {
     this.moverCamera(centro, centro.clone().add(dir.multiplyScalar(this.distCam)), animado, zoom);
   }
 
+  /** Enquadra a caixa (mm, no plano do esboço) na vista; com escala real travada não mexe no zoom. */
+  enquadrarCaixaDoPlano(ref: Referencial, x0: number, y0: number, x1: number, y1: number) {
+    if (this.escalaTravada) return;
+    const r = this.container.getBoundingClientRect();
+    const cantos = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => this.planoParaTela(ref, x, y));
+    const xs = cantos.map((c) => c.x), ys = cantos.map((c) => c.y);
+    const mx = Math.max(24, (Math.max(...xs) - Math.min(...xs)) * 0.1), my = Math.max(24, (Math.max(...ys) - Math.min(...ys)) * 0.1);
+    this.ampliarArea(r.left + Math.min(...xs) - mx, r.top + Math.min(...ys) - my, r.left + Math.max(...xs) + mx, r.top + Math.max(...ys) + my);
+  }
+
   /** Zoom por área: o retângulo da tela (coordenadas do cliente) passa a ocupar a vista. */
   ampliarArea(x0: number, y0: number, x1: number, y1: number) {
     const r = this.container.getBoundingClientRect();

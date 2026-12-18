@@ -27,6 +27,7 @@ const ICONE_CALCULADORA = `<svg viewBox="0 0 24 24" width="22" height="22" fill=
 import { aplicarValorGradual, type ResultadoSolver, type SolverEsboco } from "./solver";
 import { construirCamada, descartarCamada } from "./visual";
 import { celulaSilhueta, cortarMalha, entidadesDe, silhuetaMalha } from "./malhaPlano";
+import { importarDxfNoEsboco, type DxfLido, type OpcoesImportarDxf, type RelatorioDxf } from "./importarDxf";
 
 export type Ferramenta =
   | "selecionar" | "ponto" | "linha" | "retangulo" | "circulo" | "arco" | "rasgo" | "poligono" | "spline"
@@ -620,6 +621,18 @@ export class EditorEsboco {
     this.resolver(true);
     this.h.avisar(`${tipo === "intersecao" ? "Curva de interseção" : "Entidades de silhueta"}: ${ents.length} entidade(s) no esboço.`);
     return ents.length;
+  }
+
+  /**
+   * Importar DXF: acrescenta o desenho ao esboço (pontas a menos da tolerância viram o mesmo ponto), resolve,
+   * enquadra e devolve o relatório. Erro (nada a importar, entidades demais) lança e não deixa nada pela metade.
+   */
+  importarDxf(l: DxfLido, o: OpcoesImportarDxf): RelatorioDxf {
+    const rel = importarDxfNoEsboco(this.esb, l, o);
+    this.selecao.clear();
+    this.resolver(true);
+    if (rel.caixa) this.h.viewport.enquadrarCaixaDoPlano(this.ref, rel.caixa.x0, rel.caixa.y0, rel.caixa.x1, rel.caixa.y1);
+    return rel;
   }
 
   /** Converter entidades: a aresta/vértice da peça vira geometria do esboço (fixa, não construção). */

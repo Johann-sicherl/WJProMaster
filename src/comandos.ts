@@ -220,6 +220,7 @@ export const ABAS: Aba[] = [
           { id: "intersecao", rotulo: "Curva de interseção", icone: "intersecao", dica: "Onde o plano do esboço corta a peça (também STL)", grupo: 3 },
         ],
       },
+      { id: "importarDxf", rotulo: "Importar DXF", icone: "importarDxf", dica: "Traz um desenho DXF (do cofre ou do aparelho) como esboço editável: unidades, camadas e origem à escolha", grupo: 3 },
       { id: "offset", rotulo: "Offset", icone: "offset", dica: "Copia uma cadeia de entidades a uma distância (O)", grupo: 3 },
       {
         id: "grupo-espelhar-esboco", rotulo: "Espelhar", icone: "espelharEsboco", dica: "Espelhar entidades", grupo: 3,
