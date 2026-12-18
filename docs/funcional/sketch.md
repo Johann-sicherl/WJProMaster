@@ -257,6 +257,24 @@ Parâmetros: X/Y.
   ficam de fora).
 - Pendente: esboços de uma vez · Selecionar cadeia · círculos inclinados (projetam como elipse)
 
+### Importar DXF como esboço — ✅ (18/12/2026; DWG fica para depois)
+- Aba **Sketch → Importar DXF** e **Arquivo → Importar DXF como esboço…** (menu de 2 itens: **do cofre (WJPDM)**, extensão `.dxf`,
+  ou **deste aparelho**). Sem plano/face escolhido, o app pede o plano na árvore ou a face plana (como o Esboço novo) e só
+  então importa; com esboço aberto, o desenho é **acrescentado** a ele. Um passo de desfazer.
+- Leitor ASCII próprio (`src/esboco/importarDxf.ts`, sem dependência): **LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE (bojo vira arco),
+  SPLINE, ELLIPSE (inteira e parcial), POINT**; normal de extrusão −Z espelha em x. SPLINE com pontos de ajuste passa por eles;
+  só com pontos de controle (NURBS, de Boor com pesos) é amostrada e vira spline por pontos (**aproximação**, dita no relatório).
+- Janela (`src/ui/importarDxf.ts`): **unidade** pelo `$INSUNITS` (mm, cm, m, pol, pé, mil, µm; sem unidade → mm com aviso),
+  **camadas** (caixas, Todas/Nenhuma), **posição** (ponto (0,0) do arquivo · canto inferior esquerdo na origem · centro na
+  origem) e **tolerância de união** (padrão 0,01 mm).
+- **União das pontas:** pontas a menos da tolerância viram **o mesmo ponto do esboço** (não há relação redundante possível;
+  contorno fecha e extruda). Pontas de arco de elipse, criadas pela própria elipse, ganham **Coincidente**.
+  Entidades repetidas e de tamanho nulo são ignoradas e contadas. Limite de 5 000 entidades por importação.
+- **Relatório** (nunca silencioso): aviso na janela com o que não é suportado (TEXT, MTEXT, DIMENSION, HATCH, INSERT, POLYLINE
+  3D/malha, espaço do papel…), por tipo e camada; depois de importar, o resumo (n linhas, arcos…, pontas unidas, repetidas,
+  nulas) e, se algo ficou de fora, janela com a tabela. Blocos (INSERT): explodir no CAD de origem.
+- Testes: `scripts/teste-importar-dxf.ts` (Node) e `scripts/roteiro-importar-dxf.cjs` (tablet e computador).
+
 ### Interseção de curvas — ⏸
 ### Segmento (dividir em N partes com pontos) — ⏸
 

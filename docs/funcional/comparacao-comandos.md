@@ -257,7 +257,7 @@ Legenda: ✅ tem · 🟡 parcial · ❌ falta · ⛔ fora do escopo por decisão
 | Esboço derivado | ❌ | Converter entidades projeta só aresta/face |
 | Esboço do desenho | ❌ | |
 | Fatiamento (slicing) | 🟡 | WJSlicer3D fatia para impressão; fatiar a peça em chapas para corte não existe |
-| DXF/DWG | 🟡 | exporta DXF (planificado e desenho); DWG e importar DXF não |
+| DXF/DWG | 🟡 | exporta DXF (planificado e desenho) e **importa DXF como esboço** (18/12/2026, `sketch.md`); DWG não |
 | Estudo de projeto / parâmetros | 🟡 | Configurações e Equações/variáveis ✅; sem estudo que varre valores |
 | Lista de materiais (BOM) | ✅ | Montagem (Avaliar, CSV) e tabela no Desenho |
 | Tabela de projeto | 🟡 | Tabela de configurações (ver §2) |
@@ -600,7 +600,7 @@ P = até 1 dia · M = alguns dias · G = uma fase inteira. Modelo: **Sonnet** = 
 | # | Lacuna | Esforço | Modelo | Por que vale |
 |---|---|---|---|---|
 | 1 | **Definir totalmente o esboço** (Fully Define): aplicar cotas e relações que faltam | M | Opus (solver) | hoje o grau de liberdade só é visto, não fechado com um toque |
-| 2 | **Importar DXF** como esboço (DWG depois) | M | Sonnet (interface) | o dia a dia traz perfis de clientes e de corte a laser em DXF |
+| 2 ✅ | **Importar DXF** como esboço (DWG depois) — entregue 18/12/2026 | M | Sonnet (interface) | o dia a dia traz perfis de clientes e de corte a laser em DXF |
 | 3 | **Cotas de linha de base, em cadeia e ordenada** no esboço | M | Sonnet | cotagem por coordenada é padrão em peça usinada |
 | 4 | **Editar plano do esboço** (trocar o plano/face de suporte) | M | Opus | evita refazer o esboço quando a face muda |
 | 5 | **Encaixes rápidos que faltam**: centro, quadrante, interseção, tangente, perpendicular, e linhas de inferência | M | Sonnet | desenhar rápido no tablet com a caneta |

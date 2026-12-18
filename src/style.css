@@ -1346,3 +1346,17 @@ body.disp-tablet .cota-edicao .ce-desv, body.disp-celular .cota-edicao .ce-desv,
 .cota-modelo-extra .cme-nome { display: inline-flex; align-items: center; color: var(--acento); font-weight: 600; }
 .campo-globo { display: inline-flex; align-items: center; color: var(--acento); font-size: 16px; }
 .campo-globo-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+
+/* janela "Importar DXF" */
+.dialogo-dxf { width: min(520px, 100%); }
+.dxf-campo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
+.dxf-campo select { flex: 1; min-width: 0; max-width: 300px; min-height: 44px; }
+.dxf-campo input { width: 110px; min-height: 44px; }
+.dxf-camadas-titulo { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.dxf-camadas-titulo button { min-height: 36px; margin-left: 6px; padding: 0 12px; }
+.dxf-camadas { display: flex; flex-direction: column; border: 1px solid var(--linha); border-radius: 8px; max-height: 190px; overflow: auto; margin: 6px 0 8px; }
+.dxf-camada { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-bottom: 1px solid var(--linha); }
+.dxf-camada:last-child { border-bottom: 0; }
+.dxf-camada input { width: 22px; height: 22px; flex: none; }
+.dxf-camada span { flex: 1; overflow-wrap: anywhere; }
+.dxf-camada small { color: var(--texto-2); white-space: nowrap; }
