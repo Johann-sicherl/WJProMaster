@@ -457,6 +457,8 @@
 - Medir e propriedades de massa funcionam em corpos importados (STEP e malha STL).
 - Arquivo `.wjcad` (abre `.jlscad`/`.cadt`). Chaves internas `jlscad:` ficam como estão.
 
+- **Modelar/remodelar peça do Johann a partir de STL, foto ou anúncio** (18/12/2026): seguir `docs/global/modelagem-wjcad.md` (perguntas prévias, Opus, esboços 0 GL com variáveis globais, ordem filete × casca, conferência em Node, entrega em WJPDM_ENTRADA / IMPRESSOES_3D; nunca arquivo do Johann no repositório).
+
 ### Cotas e campos ligados a variável global (decisão do Johann, 11/12/2026)
 - Tudo que depende de variável global (cota do esboço, cota do recurso no modelo, campo numérico de painel, caixa de valor) mostra um **globo SVG nosso** (traço fino, cor do texto) antes do número; dica "Variável global Vao = 14,5". Expressão com conta também ganha o globo (a dica mostra a expressão).
 - Editar o número de algo ligado a **uma variável** muda a **global** (leva todas as cotas/campos; a caixa avisa "Muda também N"); ligado a **expressão com conta**: a caixa mostra a expressão editável. **Desvincular** (caixa/painel) tira o vínculo só dali. Ctrl+Z desfaz a mudança da global inteira.
