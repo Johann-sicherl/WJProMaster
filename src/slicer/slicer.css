@@ -289,6 +289,10 @@ body.disp-tablet .sl-matriz input, body.disp-tablet .sl-matriz .sl-mz-diag { min
 /* T1: ferramentas da mesa (mover, girar, escala) */
 .sl-transf { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 6; width: min(360px, calc(100% - 20px)); padding: 10px 12px; background: rgba(255, 255, 255, 0.97); border: 1px solid var(--linha); border-radius: 12px; box-shadow: var(--sombra); }
 .sl-transf[hidden] { display: none; }
+/* tablet e computador: o painel fica no canto de cima à direita, para a peça no meio da mesa continuar à vista */
+@media (min-width: 700px) {
+  .sl-transf { left: auto; right: 48px; top: 10px; bottom: auto; transform: none; max-height: calc(100% - 96px); overflow-y: auto; }
+}
 .sl-transf-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .sl-transf-cab button { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 16px; }
 .sl-transf-grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -297,6 +301,16 @@ body.disp-tablet .sl-matriz input, body.disp-tablet .sl-matriz .sl-mz-diag { min
 .sl-transf .sl-linha { display: flex; gap: 8px; margin-top: 8px; }
 .sl-transf .sl-primario { min-height: 44px; flex: 1; }
 .sl-transf select { min-height: 44px; }
+.sl-transf .sl-linha-campo { display: flex; align-items: center; gap: 6px; }
+.sl-transf .sl-linha-campo input { min-height: 44px; flex: 1; box-sizing: border-box; }
+.sl-transf .sl-campo.sl-linha { align-items: center; min-height: 44px; }
+.sl-transf .sl-campo.sl-linha input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
+.sl-transf .sl-linha button:not(.sl-primario) { min-height: 44px; min-width: 76px; }
+.sl-alinhar { display: flex; gap: 4px; margin-top: 8px; }
+.sl-alinhar button { flex: 1; min-height: 44px; font-size: 12px; padding: 0 4px; }
+.sl-modos { display: flex; gap: 4px; margin-bottom: 8px; }
+.sl-modos button { flex: 1; min-height: 44px; }
+.sl-modos button[aria-pressed="true"] { background: var(--acento); color: #fff; }
 .sl-primario { background: var(--acento); color: #fff; border: 0; border-radius: 8px; font-weight: 600; }
 
 /* Fatiar só por pedido (06/12/2026): botão grande, resultado desatualizado esmaecido com a faixa de aviso */

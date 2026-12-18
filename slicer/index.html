@@ -168,6 +168,14 @@
             </div>
             <div id="sl-legenda" class="sl-legenda"></div>
           </div>
+          <div class="sl-transf" id="sl-org" role="dialog" aria-label="Organizar as peças na mesa" hidden>
+            <div class="sl-transf-cab"><b>Organizar a mesa</b><button id="sl-org-fechar" aria-label="Fechar">✕</button></div>
+            <label class="sl-campo">Espaçamento entre as peças <span class="sl-linha-campo"><input id="sl-org-esp" type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" /> <small>mm</small></span></label>
+            <p class="sl-nota" id="sl-org-auto">0 = automático</p>
+            <label class="sl-campo sl-linha"><input id="sl-org-girar" type="checkbox" /> Auto-girar (testa 90° em Z para caber melhor)</label>
+            <label class="sl-campo sl-linha"><input id="sl-org-y" type="checkbox" /> Alinhar ao Y (enche colunas ao longo de Y)</label>
+            <div class="sl-linha"><button id="sl-org-ok" class="sl-primario">Organizar</button><button id="sl-org-repor" title="Volta a mesa para antes do último Organizar e zera estas opções">Repor</button></div>
+          </div>
           <div class="sl-transf" id="sl-transf" role="dialog" aria-label="Transformar a peça escolhida" hidden>
             <div class="sl-transf-cab"><b id="sl-transf-titulo"></b><button id="sl-transf-fechar" aria-label="Fechar">✕</button></div>
             <div data-painel="mover">
@@ -177,24 +185,40 @@
                 <label>Y <input id="sl-mv-y" type="number" step="0.1" inputmode="decimal" /> <small>mm</small></label>
                 <label>Z <input id="sl-mv-z" type="number" value="0" disabled title="A peça sempre fica na mesa" /> <small>mm</small></label>
               </div>
-              <p class="sl-nota">X e Y são o centro da peça, a partir do centro da mesa. Z fica em 0: a peça nunca sai da mesa. Caneta ou mouse também arrastam a peça na mesa.</p>
+              <p class="sl-nota">X e Y são o centro da peça, a partir do centro da mesa. Z fica em 0: a peça nunca sai da mesa. Caneta ou mouse arrastam o corpo ou as setas (um eixo só).</p>
               <div class="sl-linha"><button id="sl-mv-ok" class="sl-primario">Aplicar</button></div>
+              <div class="sl-alinhar" role="group" aria-label="Alinhar na mesa">
+                <button data-alinhar="centro" title="Centro da mesa">Centro</button>
+                <button data-alinhar="esquerda" title="Encostar na esquerda da mesa">← Esq.</button>
+                <button data-alinhar="direita" title="Encostar na direita da mesa">Dir. →</button>
+                <button data-alinhar="frente" title="Encostar na frente da mesa">Frente</button>
+                <button data-alinhar="fundo" title="Encostar no fundo da mesa">Fundo</button>
+              </div>
             </div>
             <div data-painel="girar" hidden>
+              <div class="sl-modos" role="group" aria-label="Modo do giro">
+                <button id="sl-gr-rel" aria-pressed="true">Relativo</button>
+                <button id="sl-gr-abs" aria-pressed="false">Absoluto</button>
+              </div>
               <div class="sl-transf-grade">
                 <label>X <input id="sl-gr-x" type="number" step="1" value="0" inputmode="decimal" /> <small>°</small></label>
                 <label>Y <input id="sl-gr-y" type="number" step="1" value="0" inputmode="decimal" /> <small>°</small></label>
                 <label>Z <input id="sl-gr-z" type="number" step="1" value="0" inputmode="decimal" /> <small>°</small></label>
               </div>
-              <p class="sl-nota">Gira a peça escolhida em torno dos eixos dela (X, depois Y, depois Z) e a volta para a mesa. O anel laranja gira em Z com caneta ou mouse.</p>
+              <p class="sl-nota" id="sl-gr-nota">Relativo: gira a peça escolhida a partir de agora (X, depois Y, depois Z) e a volta para a mesa. Os três anéis giram com caneta ou mouse.</p>
               <div class="sl-linha"><button id="sl-gr-ok" class="sl-primario">Aplicar</button></div>
             </div>
             <div data-painel="escala" hidden>
-              <label class="sl-campo sl-linha"><input id="sl-es-prop" type="checkbox" checked /> Proporcional</label>
+              <label class="sl-campo sl-linha"><input id="sl-es-prop" type="checkbox" checked /> Uniforme (os três eixos juntos)</label>
               <div class="sl-transf-grade">
                 <label>X <input id="sl-es-x" type="number" step="1" min="1" value="100" inputmode="decimal" /> <small>%</small></label>
                 <label>Y <input id="sl-es-y" type="number" step="1" min="1" value="100" inputmode="decimal" /> <small>%</small></label>
                 <label>Z <input id="sl-es-z" type="number" step="1" min="1" value="100" inputmode="decimal" /> <small>%</small></label>
+              </div>
+              <div class="sl-transf-grade">
+                <label>X <input id="sl-es-mx" type="number" step="0.1" min="0.01" inputmode="decimal" /> <small>mm</small></label>
+                <label>Y <input id="sl-es-my" type="number" step="0.1" min="0.01" inputmode="decimal" /> <small>mm</small></label>
+                <label>Z <input id="sl-es-mz" type="number" step="0.1" min="0.01" inputmode="decimal" /> <small>mm</small></label>
               </div>
               <p id="sl-es-med" class="sl-nota"></p>
               <div class="sl-linha"><button id="sl-es-ok" class="sl-primario">Aplicar</button></div>
@@ -202,7 +226,7 @@
           </div>
           <div class="sl-ferr" id="sl-ferr" role="toolbar" aria-label="Ferramentas da mesa">
             <button id="sl-adicionar" title="Pôr um STL na mesa (cofre ou aparelho)"><i class="sl-ic" data-ic="objeto"></i><span>Objeto</span></button>
-            <button id="sl-organizar" title="Reorganizar as peças na mesa"><i class="sl-ic" data-ic="organizar"></i><span>Organizar</span></button>
+            <button id="sl-organizar" aria-pressed="false" title="Organizar as peças na mesa: espaçamento, auto-girar, alinhar ao Y"><i class="sl-ic" data-ic="organizar"></i><span>Organizar</span></button>
             <button id="sl-apoio" disabled title="Acha a melhor orientação da peça escolhida: menor altura e menos suporte"><i class="sl-ic" data-ic="apoio"></i><span>Auto-orientar</span></button>
             <button id="sl-face" disabled aria-pressed="false" title="Apoiar na face: toque numa face da peça e ela vai para a mesa"><i class="sl-ic" data-ic="face"></i><span>Apoiar na face</span></button>
             <span class="sl-ferr-sep" aria-hidden="true"></span>
@@ -214,7 +238,7 @@
             <button id="sl-pintar" aria-pressed="false" title="Pintar a peça escolhida: caneta ou mouse pintam, o dedo gira a vista"><i class="sl-ic" data-ic="pintar"></i><span>Pintar</span></button>
             <span class="sl-ferr-sep" aria-hidden="true"></span>
             <button data-transf="mover" disabled aria-pressed="false" title="Mover com valores ou arrastando na mesa (caneta ou mouse; o dedo gira a vista)"><i class="sl-ic" data-ic="mover"></i><span>Mover</span></button>
-            <button data-transf="escala" disabled aria-pressed="false" title="Escala em % (proporcional ou por eixo)"><i class="sl-ic" data-ic="escala"></i><span>Escala</span></button>
+            <button data-transf="escala" disabled aria-pressed="false" title="Escala em %, em mm ou arrastando as alças (uniforme ou por eixo)"><i class="sl-ic" data-ic="escala"></i><span>Escala</span></button>
             <span class="sl-ferr-sep" aria-hidden="true"></span>
             <button id="sl-desfazer-mesa" disabled title="Desfazer a última mudança na mesa (mover, girar, escala, orientar, cópias)"><i class="sl-ic" data-ic="desfazer"></i><span>Desfazer</span></button>
             <button id="sl-refazer-mesa" disabled title="Refazer a mudança desfeita na mesa"><i class="sl-ic" data-ic="refazer"></i><span>Refazer</span></button>

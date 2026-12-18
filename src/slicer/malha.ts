@@ -145,9 +145,9 @@ export function organizar(pecas: { malha: MalhaImpressao; copias: number }[], me
 // Tudo puro e sem mexer na malha de entrada. Depois de cada transformação a peça volta para a mesa
 // (Z mínimo = 0, caixa centrada em X e Y): a peça nunca fica abaixo da mesa nem no ar.
 
-type Mat3 = [number, number, number, number, number, number, number, number, number];
+export type Mat3 = [number, number, number, number, number, number, number, number, number];
 
-function aplicar(m: MalhaImpressao, r: Mat3): MalhaImpressao {
+export function aplicar(m: MalhaImpressao, r: Mat3): MalhaImpressao {
   const p = m.pos.slice();
   for (let i = 0; i < p.length; i += 3) {
     const x = p[i], y = p[i + 1], z = p[i + 2];
@@ -159,7 +159,7 @@ function aplicar(m: MalhaImpressao, r: Mat3): MalhaImpressao {
 }
 
 /** Rotação de `graus` em torno do eixo (regra da mão direita). */
-function matrizEixo(eixo: Eixo, graus: number): Mat3 {
+export function matrizEixo(eixo: Eixo, graus: number): Mat3 {
   const a = (graus * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
   if (eixo === "x") return [1, 0, 0, 0, c, -s, 0, s, c];
   if (eixo === "y") return [c, 0, s, 0, 1, 0, -s, 0, c];
@@ -167,7 +167,7 @@ function matrizEixo(eixo: Eixo, graus: number): Mat3 {
 }
 
 /** Rotação mínima que leva o vetor unitário `de` até `para` (Rodrigues). */
-function matrizEntre(de: [number, number, number], para: [number, number, number]): Mat3 {
+export function matrizEntre(de: [number, number, number], para: [number, number, number]): Mat3 {
   const [ax, ay, az] = de, [bx, by, bz] = para;
   const vx = ay * bz - az * by, vy = az * bx - ax * bz, vz = ax * by - ay * bx;
   const c = ax * bx + ay * by + az * bz;
@@ -215,6 +215,17 @@ export function normalDoTriangulo(m: MalhaImpressao, t: number): [number, number
   return [nx / l, ny / l, nz / l];
 }
 
+/** Gira a malha por uma matriz de rotação qualquer e a volta para a mesa (usado no giro absoluto). */
+export function girarMatriz(m: MalhaImpressao, r: Mat3): MalhaImpressao {
+  return centralizar(aplicar(m, r));
+}
+
+/** Matriz que apoia na mesa a face do triângulo `t` (null se o triângulo não existe). */
+export function matrizDaFace(m: MalhaImpressao, t: number): Mat3 | null {
+  if (!(t >= 0 && t < m.tri.length / 3)) return null;
+  return matrizEntre(normalDoTriangulo(m, t), [0, 0, -1]);
+}
+
 /** Apoia na mesa a face do triângulo `t`: a normal dela passa a apontar para baixo. */
 export function apoiarNaFace(m: MalhaImpressao, t: number): MalhaImpressao {
   if (!(t >= 0 && t < m.tri.length / 3)) return m;
@@ -247,7 +258,7 @@ export interface AvaliacaoApoio {
  * que ficam a até 2 % do volume da peça do menor suporte; empate: maior área na mesa.
  * Devolve a malha já na mesa e as avaliações (para teste e aviso).
  */
-export function autoOrientar(m: MalhaImpressao, anguloMax = 45): { malha: MalhaImpressao; escolhida: AvaliacaoApoio; candidatas: number } {
+export function autoOrientar(m: MalhaImpressao, anguloMax = 45): { malha: MalhaImpressao; escolhida: AvaliacaoApoio; candidatas: number; r: Mat3 } {
   const { pos: p, tri } = m;
   const nt = tri.length / 3;
   const nor = new Float32Array(nt * 3), area = new Float32Array(nt);
@@ -299,7 +310,7 @@ export function autoOrientar(m: MalhaImpressao, anguloMax = 45): { malha: MalhaI
   const aceitas = lista.filter((c) => c.av.suporte <= menor + 0.02 * volume);
   aceitas.sort((a, b) => a.av.altura - b.av.altura || b.av.areaMesa - a.av.areaMesa);
   const melhor = aceitas[0];
-  return { malha: centralizar(aplicar(m, melhor.r)), escolhida: melhor.av, candidatas: lista.length };
+  return { malha: centralizar(aplicar(m, melhor.r)), escolhida: melhor.av, candidatas: lista.length, r: melhor.r };
 }
 
 /** Caixa (X, Y) de uma malha. */
