@@ -713,3 +713,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - Fluxo sem plano escolhido: `aguardando.dxf` (main.ts) guarda o DXF pronto; `suporteEscolhido` passa para `dxfPendente`, consumido no fim de `editarEsboco` (`aplicarDxfPendente`). Atrelar o pedido ao `aguardando` evita importação "velha" depois de um Esc.
 - Armadilha de teste: botão do comando fica fora da tela na faixa rolável (usar `scrollIntoViewIfNeeded`); `button.cmd`, não o item do menu escondido com o mesmo texto. DXF no cofre para o roteiro: `gravarArquivoFixo("cad", nome, blob)`.
 - Pendente: DWG, INSERT (blocos), TEXT/hachura/cota; unidades fora da lista (usa mm + aviso).
+
+## Modelagem de peças pelo script (18/12/2026)
+- Armadilha: revolução — a face cilíndrica não tem nome persistente; furo e rosca devem ser **corte próprio** (esboço + extrusão de corte), senão a referência se perde ao mudar uma cota. Passo a passo: `docs/global/modelagem-wjcad.md`.
+- Armadilha: `send_message` (claude-code-remote) aceita no máximo **64 KB**; o `.wjcad` (9–16 KB) cabe, o STL (100 KB–1 MB) não — usar subagente local (Agent) quando a entrega incluir STL.

@@ -19,6 +19,7 @@ ou fase entregue → `tecnico.md` (e `docs/global/regras.md` se for decisão do 
 | Pedido sobre… | Abrir primeiro | Especificação |
 |---|---|---|
 | Comando de Features (extrusão, filete, padrão, furo…) | `src/ui/esquemas.ts` (painel campo a campo) → `src/kernel/regenerar.ts` (geometria, 3 000 l) → `src/model.ts` (tipo do recurso) | `docs/funcional/features.md` |
+| Modelar/remodelar uma peça do Johann a partir de STL, foto ou anúncio | `docs/global/modelagem-wjcad.md` (sem mexer em `src/`; script gerador no scratchpad, formato em `src/model.ts`) | `modelagem-wjcad.md` |
 | Varredura / loft / curvas 3D / recursos do menu Inserir | `src/kernel/varredura.ts`, `loft.ts`, `curvas.ts`, `recursosExtras.ts` | `features.md` §13, §15 |
 | Furo assistido (tabelas ISO) | `src/kernel/furos.ts` | `features.md` |
 | Edição direta (mover/excluir/substituir face) | `src/kernel/edicaoDireta.ts` | `features.md` §18 |
