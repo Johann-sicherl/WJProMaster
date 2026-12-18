@@ -164,10 +164,10 @@ Materiais de fábrica de hoje: PLA, PLA alta velocidade, PETG, ABS, ASA, TPU (+ 
 | ＋ Objeto | adicionar STL (cofre, aparelho, WJCAD) | ✅ |
 | ＋ Mesa | **várias mesas** (cada uma fatia e orça à parte; "unidades por mesa" do orçamento passa a vir daqui) | 🔶 |
 | Auto-orientar | achar a melhor orientação (menos suporte / maior apoio) | ✅ T1 (menor altura e menos suporte) |
-| Organizar | arrumar peças na mesa (fileiras hoje; **empacotamento 2D** depois) | 🟡 |
+| Organizar | arrumar peças na mesa: **menu com espaçamento (0 = automático), auto-girar, alinhar ao Y, Organizar e Repor** (fila 1, 06/12/2026); **empacotamento 2D** depois | 🟡 |
 | Camadas variáveis | altura de camada variável (automática e pintada) | 🔶 |
-| Mover / Girar / Escala | com **campos numéricos** (X, Y, Z, graus, %) e arraste na mesa; escala proporcional ou por eixo | ✅ T1 (Z fixo em 0; arraste de caneta/mouse para mover e girar em Z) |
-| Apoiar na face | tocar uma face e colocá-la na mesa | ✅ T1 |
+| Mover / Girar / Escala | com **campos numéricos** (X, Y, Z, graus, % e mm) e arraste na mesa; escala uniforme ou por eixo | ✅ T1 + fila 1 (setas, 3 anéis, alças, giro relativo/absoluto, alinhar na mesa, caixa do objeto; Z fixo em 0) |
+| Apoiar na face | tocar uma face e colocá-la na mesa (faces candidatas em laranja, fila 1) | ✅ T1 |
 | Cortar | plano de corte (liso, com **pinos de encaixe**), manter as duas partes ou uma | 🔶 |
 | Mesclar / Partes | unir ou separar partes do objeto (desativados quando não há seleção, como na referência) | 🔶 |
 | Pintar cor | pincel, balde, ângulo, corpo (já existe) | ✅ |

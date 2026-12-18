@@ -23,6 +23,7 @@ import { CORES_MATRIZ, MAQUINAS, maquinaPorId, materiaisDa, materialDa, matrizDe
 import { balde, filamentosPadrao, MAX_CORES, pincel, pintarCorpo, topologia, type Filamento, type Topologia } from "./cores";
 import { desempacotar, empacotar, EXTENSAO_PROJETO, type ProjetoSlicer } from "./projeto";
 import { VistaMesa } from "./vista";
+import { alinharNaMesa, facesCandidatas, fatoresPorTamanho, type AlinharMesa, type FaceCandidata } from "./transformar";
 import { vistaIsometrica } from "./isometrica";
 import { iniciarOrcamento } from "./orcamentoUi";
 import type { PecaInfo, PedidoSlicer, RespostaSlicer } from "./worker";
@@ -228,6 +229,7 @@ const temPintura = (id: number) => !!malhas.get(id)?.cores.some((c) => c > 0);
 const coloridas = () => new Set(pecas.filter((p) => pintando || temPintura(p.id)).map((p) => p.id));
 const desenharPecas = () => {
   vista.definirPecas(pecas, escolhida, foraDaMesa(), coloridas());
+  if (vista.faceAtiva) atualizarFaces();
   desenharTorre();
 };
 
@@ -282,7 +284,6 @@ const menuAbrir = (b: HTMLElement) =>
 $("sl-adicionar").onclick = () => menuAbrir($("sl-adicionar"));
 $("sl-vazio-abrir").onclick = () => menuAbrir($("sl-vazio-abrir"));
 $("sl-ini-adicionar").onclick = () => menuAbrir($("sl-ini-adicionar"));
-$("sl-organizar").onclick = () => (pecas.length ? avisarMesa(true) : avisar("Ponha uma peça na mesa primeiro."));
 
 // ---------- peças na mesa ----------
 
@@ -356,14 +357,33 @@ function aplicarModosVista() {
   const vale = aba === "preparar" && !pintando;
   vista.moverAtivo = vale && transf === "mover";
   vista.girarAtivo = vale && transf === "girar";
+  vista.escalaAtiva = vale && transf === "escala";
+  vista.escalaUniforme = $<HTMLInputElement>("sl-es-prop").checked;
   vista.faceAtiva = vale && faceModo;
-  vista.atualizarGizmo();
+  vista.caixaAtiva = aba === "preparar";
+  atualizarFaces(); // redesenha também o gizmo (caixa, setas, anéis, alças)
 }
+
+/** Faces candidatas do "Apoiar na face" (peça escolhida): calculadas ao ligar o modo e guardadas por malha. */
+let cacheFaces: { pos: Float32Array; lista: FaceCandidata[] } | null = null;
+function atualizarFaces() {
+  const d = escolhida !== null && vista.faceAtiva ? malhas.get(escolhida) : null;
+  if (!d || escolhida === null) {
+    vista.definirFacesCandidatas(null);
+    return;
+  }
+  if (cacheFaces?.pos !== d.pos) cacheFaces = { pos: d.pos, lista: facesCandidatas({ pos: d.pos, tri: d.tri }) };
+  // uma entrada por face (tons alternados na vista)
+  vista.definirFacesCandidatas(cacheFaces.lista.map((f) => ({ id: escolhida as number, tris: f.tris })));
+}
+
 
 function fecharFerramentaMesa() {
   transf = null;
   faceModo = false;
   $("sl-transf").hidden = true;
+  $("sl-org").hidden = true;
+  $("sl-organizar").setAttribute("aria-pressed", "false");
   for (const b of document.querySelectorAll<HTMLElement>("[data-transf]")) b.setAttribute("aria-pressed", "false");
   $("sl-face").setAttribute("aria-pressed", "false");
   aplicarModosVista();
@@ -372,6 +392,8 @@ function fecharFerramentaMesa() {
 function abrirFerramentaMesa(t: Transf | null) {
   if (t !== null && pintando) ligarPintura(false);
   faceModo = false;
+  $("sl-org").hidden = true;
+  $("sl-organizar").setAttribute("aria-pressed", "false");
   $("sl-face").setAttribute("aria-pressed", "false");
   transf = t === transf ? null : t;
   for (const b of document.querySelectorAll<HTMLElement>("[data-transf]")) b.setAttribute("aria-pressed", String(b.dataset.transf === transf));
@@ -393,7 +415,10 @@ $("sl-face").onclick = () => {
   faceModo = ligar;
   $("sl-face").setAttribute("aria-pressed", String(ligar));
   aplicarModosVista();
-  if (ligar) avisar("Toque numa face da peça: ela vai para a mesa.", 6000);
+  if (ligar) {
+    const n = cacheFaces?.lista.length ?? 0;
+    avisar(n ? `${n} face${n > 1 ? "s" : ""} em laranja podem ficar na mesa. Toque numa delas (ou em qualquer face).` : "Toque numa face da peça: ela vai para a mesa.", 7000);
+  }
 };
 vista.aoApoiarFace = ({ id, tri }) => {
   pedir({ tipo: "apoiarFace", id, tri });
@@ -415,7 +440,13 @@ function preencherTransf() {
     const [x, y] = p.posicoes[atual] ?? [0, 0];
     $<HTMLInputElement>("sl-mv-x").value = String(Math.round(x * 100) / 100);
     $<HTMLInputElement>("sl-mv-y").value = String(Math.round(y * 100) / 100);
-  } else if (transf === "escala") atualizarMedidasEscala();
+  } else if (transf === "girar") {
+    const v = girarAbsoluto ? p.angulos : [0, 0, 0];
+    ["sl-gr-x", "sl-gr-y", "sl-gr-z"].forEach((i, k) => ($<HTMLInputElement>(i).value = String(v[k])));
+  } else if (transf === "escala") {
+    for (const i of ES_PCT) $<HTMLInputElement>(i).value = "100";
+    atualizarMedidasEscala();
+  }
 }
 $("sl-mv-copia").onchange = preencherTransf;
 $("sl-mv-ok").onclick = () => {
@@ -424,38 +455,121 @@ $("sl-mv-ok").onclick = () => {
   pedir({ tipo: "mover", id: p.id, copia: Number($<HTMLSelectElement>("sl-mv-copia").value) || 0, x, y });
 };
 vista.aoMoverCopia = ({ id, copia, x, y }) => pedir({ tipo: "mover", id, copia, x, y });
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-alinhar]"))
+  b.onclick = () => {
+    const p = peçaEscolhida();
+    if (!p) return;
+    const copia = Number($<HTMLSelectElement>("sl-mv-copia").value) || 0, [x, y] = p.posicoes[copia] ?? [0, 0];
+    const [nx, ny] = alinharNaMesa(x, y, p.dims[0], p.dims[1], maquina().mesa, b.dataset.alinhar as AlinharMesa, 3);
+    pedir({ tipo: "mover", id: p.id, copia, x: nx, y: ny });
+  };
 
+let girarAbsoluto = false;
+function modoGirar(abs: boolean) {
+  girarAbsoluto = abs;
+  $("sl-gr-rel").setAttribute("aria-pressed", String(!abs));
+  $("sl-gr-abs").setAttribute("aria-pressed", String(abs));
+  $("sl-gr-nota").textContent = abs
+    ? "Absoluto: os ângulos X, Y, Z da peça em relação ao arquivo (gira X, depois Y, depois Z). Digite o ângulo que a peça deve ter."
+    : "Relativo: gira a peça escolhida a partir de agora (X, depois Y, depois Z) e a volta para a mesa. Os três anéis giram com caneta ou mouse.";
+  preencherTransf();
+}
+$("sl-gr-rel").onclick = () => modoGirar(false);
+$("sl-gr-abs").onclick = () => modoGirar(true);
 $("sl-gr-ok").onclick = () => {
   const p = peçaEscolhida(), gx = num0("sl-gr-x") || 0, gy = num0("sl-gr-y") || 0, gz = num0("sl-gr-z") || 0;
   if (!p) return;
   if (![gx, gy, gz].every(Number.isFinite)) return avisar("Digite os ângulos em graus.");
+  if (girarAbsoluto) {
+    if (p.angulos.every((v, k) => Math.abs(v - [gx, gy, gz][k]) < 1e-6)) return avisar("A peça já está nesses ângulos.");
+    return pedir({ tipo: "girarAbsoluto", id: p.id, gx, gy, gz });
+  }
   if (!gx && !gy && !gz) return avisar("Todos os ângulos estão em 0°: nada a girar.");
   pedir({ tipo: "girarGraus", id: p.id, gx, gy, gz });
   for (const i of ["sl-gr-x", "sl-gr-y", "sl-gr-z"]) $<HTMLInputElement>(i).value = "0";
 };
-vista.aoGirarZ = ({ id, graus }) => pedir({ tipo: "girarGraus", id, gx: 0, gy: 0, gz: graus });
+vista.aoGirar = ({ id, eixo, graus }) => pedir({ tipo: "girarGraus", id, gx: eixo === "x" ? graus : 0, gy: eixo === "y" ? graus : 0, gz: eixo === "z" ? graus : 0 });
+vista.aoDica = (t) => {
+  if (t) avisar(t, 1500);
+};
 
+const ES_PCT = ["sl-es-x", "sl-es-y", "sl-es-z"], ES_MM = ["sl-es-mx", "sl-es-my", "sl-es-mz"];
+const arred2 = (v: number) => String(Math.round(v * 100) / 100);
 function atualizarMedidasEscala() {
   const p = peçaEscolhida();
   if (!p) return;
-  const f = ["sl-es-x", "sl-es-y", "sl-es-z"].map((i) => num0(i) / 100);
+  const f = ES_PCT.map((i) => num0(i) / 100);
+  ES_MM.forEach((i, k) => {
+    if (document.activeElement?.id !== i) $<HTMLInputElement>(i).value = Number.isFinite(f[k]) ? arred2(p.dims[k] * f[k]) : "";
+  });
   $("sl-es-med").textContent = f.every((v) => Number.isFinite(v) && v > 0)
     ? `${num(p.dims[0], 1)} × ${num(p.dims[1], 1)} × ${num(p.dims[2], 1)} mm → ${num(p.dims[0] * f[0], 1)} × ${num(p.dims[1] * f[1], 1)} × ${num(p.dims[2] * f[2], 1)} mm`
-    : "Digite a escala em % (de 1 a 10 000).";
+    : "Digite a escala em % (de 1 a 10 000) ou o tamanho em mm.";
 }
-for (const i of ["sl-es-x", "sl-es-y", "sl-es-z"])
+ES_PCT.forEach((i) =>
   $(i).addEventListener("input", () => {
-    if ($<HTMLInputElement>("sl-es-prop").checked) for (const j of ["sl-es-x", "sl-es-y", "sl-es-z"]) if (j !== i) $<HTMLInputElement>(j).value = $<HTMLInputElement>(i).value;
+    if ($<HTMLInputElement>("sl-es-prop").checked) for (const j of ES_PCT) if (j !== i) $<HTMLInputElement>(j).value = $<HTMLInputElement>(i).value;
     atualizarMedidasEscala();
-  });
+  }),
+);
+ES_MM.forEach((i, k) =>
+  $(i).addEventListener("input", () => {
+    const p = peçaEscolhida(), alvo: (number | null)[] = [null, null, null];
+    alvo[k] = num0(i);
+    if (!p || !(alvo[k]! > 0)) return;
+    const f = fatoresPorTamanho(p.dims, alvo, $<HTMLInputElement>("sl-es-prop").checked);
+    ES_PCT.forEach((j, e) => {
+      if ($<HTMLInputElement>("sl-es-prop").checked || e === k) $<HTMLInputElement>(j).value = arred2(f[e] * 100);
+    });
+    atualizarMedidasEscala();
+  }),
+);
+$("sl-es-prop").addEventListener("change", () => {
+  vista.escalaUniforme = $<HTMLInputElement>("sl-es-prop").checked;
+});
 $("sl-es-ok").onclick = () => {
   const p = peçaEscolhida();
-  const f = ["sl-es-x", "sl-es-y", "sl-es-z"].map((i) => num0(i) / 100);
+  const f = ES_PCT.map((i) => num0(i) / 100);
   if (!p) return;
   if (!f.every((v) => Number.isFinite(v) && v >= 0.01 && v <= 100)) return avisar("A escala vai de 1 % a 10 000 %.");
   if (f.every((v) => Math.abs(v - 1) < 1e-9)) return avisar("A escala está em 100 %: nada a mudar.");
   pedir({ tipo: "escala", id: p.id, fx: f[0], fy: f[1], fz: f[2] });
-  for (const i of ["sl-es-x", "sl-es-y", "sl-es-z"]) $<HTMLInputElement>(i).value = "100";
+};
+vista.aoEscalar = ({ id, fx, fy, fz }) => pedir({ tipo: "escala", id, fx, fy, fz });
+
+// ---------- Organizar (menu com opções) ----------
+const orgOpc = { espaco: 0, girar: false, alinharY: false };
+/** espaçamento em mm: o digitado, ou (0 = automático) a folga da impressora (6 mm + borda) */
+const espacoResolvido = () => (orgOpc.espaco > 0 ? orgOpc.espaco : folgaMesa());
+function lerOrganizar() {
+  const v = num0("sl-org-esp");
+  orgOpc.espaco = Number.isFinite(v) && v > 0 ? Math.min(200, v) : 0;
+  orgOpc.girar = $<HTMLInputElement>("sl-org-girar").checked;
+  orgOpc.alinharY = $<HTMLInputElement>("sl-org-y").checked;
+}
+$("sl-organizar").onclick = () => {
+  if (!pecas.length) return avisar("Ponha uma peça na mesa primeiro.");
+  const abrir = $("sl-org").hidden;
+  abrirFerramentaMesa(null);
+  if (pintando) ligarPintura(false);
+  $("sl-org").hidden = !abrir;
+  $("sl-organizar").setAttribute("aria-pressed", String(abrir));
+  $("sl-org-auto").textContent = `Automático: ${num(folgaMesa(), 0)} mm`;
+};
+$("sl-org-fechar").onclick = () => {
+  $("sl-org").hidden = true;
+  $("sl-organizar").setAttribute("aria-pressed", "false");
+};
+$("sl-org-ok").onclick = () => {
+  lerOrganizar();
+  pedir({ tipo: "organizar", mesa: maquina().mesa, folga: espacoResolvido(), autoGirar: orgOpc.girar, alinharY: orgOpc.alinharY });
+};
+$("sl-org-repor").onclick = () => {
+  $<HTMLInputElement>("sl-org-esp").value = "0";
+  $<HTMLInputElement>("sl-org-girar").checked = false;
+  $<HTMLInputElement>("sl-org-y").checked = false;
+  lerOrganizar();
+  pedir({ tipo: "repor" });
 };
 
 // ---- torre de purga na mesa: aparece depois de fatiar e se arrasta com caneta ou mouse ----
@@ -498,7 +612,7 @@ const selMaq = $<HTMLSelectElement>("sl-maquina");
 for (const m of MAQUINAS) selMaq.append(new Option(`${m.marca} ${m.modelo}`, m.id));
 /** folga entre as peças na organização (a borda precisa de espaço) */
 const folgaMesa = () => 6 + (valoresAtuais().borda ? 2 * Number(valoresAtuais().bordaLargura) : 0);
-const avisarMesa = (desfazivel = false) => pedir({ tipo: "mesa", mesa: maquina().mesa, folga: folgaMesa(), desfazivel });
+const avisarMesa = (desfazivel = false) => pedir({ tipo: "mesa", mesa: maquina().mesa, folga: espacoResolvido(), desfazivel, alinharY: orgOpc.alinharY });
 
 // ---- perfis do usuário (.wjprf): lista no aparelho, igual no cofre (perfisUsuario.ts) ----
 const CHAVE_PERFIS = "wjslicer:perfis";
@@ -1418,4 +1532,4 @@ if (location.hash === "#peca-do-cad") void pecaDoCad();
 else if (location.hash === "#abrir-autosave") void abrirDoAutosave();
 
 // só no desenvolvimento: o roteiro do tablet (scripts/roteiro-slicer-mesa.cjs) acha as peças na tela e confere o estado
-if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__slicer = { vista, pedir, pecas: () => pecas, resultado: () => ultimo, valores: valoresAtuais, fatiar, estado, escolhida: () => escolhida };
+if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__slicer = { vista, pedir, pecas: () => pecas, resultado: () => ultimo, valores: valoresAtuais, fatiar, estado, escolhida: () => escolhida, faces: () => cacheFaces?.lista ?? [], malha: (id: number) => malhas.get(id) };

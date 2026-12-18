@@ -229,6 +229,7 @@ function stlCaixas(lista) {
 
     // ---- Organizar zera a mão e dá para desfazer ----
     await ferr("#sl-organizar");
+    await ferr("#sl-org-ok");
     await p.waitForTimeout(500);
     ok("organizar é desfazível", await p.locator("#sl-desfazer-mesa").isEnabled());
     await esperar();

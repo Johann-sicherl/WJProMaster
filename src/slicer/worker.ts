@@ -6,7 +6,8 @@ import { ajustesDe, PERFIL_PADRAO, resolver } from "./camadas";
 import type { Plano } from "./esquema";
 import { fatiarPlaca, pilhaDoSuporte, type MalhaImpressao, type PilhaSuporte, type Previa, type Resultado } from "./fatiar";
 import type { Filamento } from "./cores";
-import { acharLugar, apoiarNaFace, autoOrientar, centralizar, escalarMalha, girarGraus, limitarNaMesa, malhaDeStl, malhaDeTriangulos, orientarMalha, organizar, type Eixo } from "./malha";
+import { acharLugar, autoOrientar, centralizar, escalarMalha, girarMatriz, limitarNaMesa, malhaDeStl, malhaDeTriangulos, matrizDaFace, matrizEixo, orientarMalha, type Eixo, type Mat3 } from "./malha";
+import { eulerDe, giroParaAlvo, IDENTIDADE, matrizDeEuler, multiplicar, planejarOrganizacao } from "./transformar";
 import { maquinaPorId, materialDa, type ConfigTroca, type IdMaterial } from "./perfis";
 
 export type PedidoSlicer =
@@ -18,6 +19,12 @@ export type PedidoSlicer =
   | { tipo: "apoio"; id: number }
   /** girar por ângulo (graus) em torno de um eixo (T1) */
   | { tipo: "girarGraus"; id: number; gx: number; gy: number; gz: number }
+  /** giro absoluto: leva a peça aos ângulos X, Y, Z em relação ao arquivo (fila 1) */
+  | { tipo: "girarAbsoluto"; id: number; gx: number; gy: number; gz: number }
+  /** organizar com opções: `folga` já resolvida (0 = automático é decidido na tela); só depois do pedido, nunca sozinho */
+  | { tipo: "organizar"; mesa: [number, number]; folga: number; autoGirar: boolean; alinharY: boolean }
+  /** volta ao que a mesa era antes do último Organizar (posições e giros) */
+  | { tipo: "repor" }
   /** escala por eixo (1 = 100 %), base na mesa (T1) */
   | { tipo: "escala"; id: number; fx: number; fy: number; fz: number }
   /** apoiar na mesa a face do triângulo tocado (T1) */
@@ -29,7 +36,7 @@ export type PedidoSlicer =
   | { tipo: "copias"; id: number; n: number }
   | { tipo: "remover"; id: number }
   /** mesa da máquina e folga entre as peças: reorganiza */
-  | { tipo: "mesa"; mesa: [number, number]; folga: number; desfazivel?: boolean }
+  | { tipo: "mesa"; mesa: [number, number]; folga: number; desfazivel?: boolean; alinharY?: boolean }
   /** pintura de uma peça (cor 0–3 de cada triângulo) */
   | { tipo: "cores"; id: number; cores: Uint8Array }
   /** abre um projeto salvo: troca todas as peças da mesa */
@@ -45,6 +52,8 @@ export interface PecaInfo {
   triangulos: number;
   dims: [number, number, number];
   posicoes: [number, number][];
+  /** ângulos X, Y, Z (graus) da peça em relação ao arquivo, para o giro absoluto */
+  angulos: [number, number, number];
 }
 
 export type RespostaSlicer =
@@ -65,12 +74,18 @@ interface Peca {
   posicoes: [number, number][];
   /** cor (0–3) de cada triângulo */
   cores: Uint8Array;
+  /** orientação acumulada em relação ao arquivo (só rotações; cada giro troca a matriz, nunca a muda no lugar) */
+  orient: Mat3;
 }
 
 let pecas: Peca[] = [];
 let proximoId = 1;
 let mesa: [number, number] = [256, 256];
 let folga = 6;
+/** como a mesa é reorganizada sozinha ao entrar peça nova (o Organizar com opções ajusta isto) */
+let alinharY = false;
+/** foto de antes do último Organizar (para o Repor) */
+let antesOrganizar: Foto | null = null;
 let previa: Previa | null = null;
 let alturas: number[] = [];
 let seqPrevia = 0;
@@ -121,8 +136,8 @@ function ajustarPosicoes(): boolean {
 }
 
 function reorganizar() {
-  const pos = organizar(pecas.map((p) => ({ malha: p.malha, copias: p.copias })), mesa, folga);
-  pecas.forEach((p, k) => (p.posicoes = pos[k]));
+  const plano = planejarOrganizacao(pecas.map((p) => { const d = dims(p.malha); return { w: d[0], d: d[1], copias: p.copias }; }), mesa, { espaco: folga, autoGirar: false, alinharY });
+  pecas.forEach((p, k) => (p.posicoes = plano.pos[k]));
   manual = false;
 }
 
@@ -133,7 +148,7 @@ function publicar(mudaram: Peca[], opc: { reorganizar?: boolean; restaurou?: boo
   previa = null;
   enviar({
     tipo: "pecas",
-    lista: pecas.map((p) => ({ id: p.id, nome: p.nome, triangulos: p.malha.tri.length / 3, dims: dims(p.malha), posicoes: p.posicoes })),
+    lista: pecas.map((p) => ({ id: p.id, nome: p.nome, triangulos: p.malha.tri.length / 3, dims: dims(p.malha), posicoes: p.posicoes, angulos: eulerDe(p.orient) })),
     malhas: mudaram.map((p) => ({ id: p.id, pos: p.malha.pos.slice(), tri: p.malha.tri, cores: p.cores.slice() })),
     historico: { desfazer: passado.length > 0, refazer: futuro.length > 0 },
     restaurou: opc.restaurou,
@@ -151,7 +166,7 @@ function restaurar(f: Foto) {
 
 function nova(nome: string, m: MalhaImpressao, cores?: Uint8Array, copias = 1) {
   guardar();
-  const p: Peca = { id: proximoId++, nome, malha: centralizar(m), copias, posicoes: [], cores: cores ?? new Uint8Array(m.tri.length / 3) };
+  const p: Peca = { id: proximoId++, nome, malha: centralizar(m), copias, posicoes: [], cores: cores ?? new Uint8Array(m.tri.length / 3), orient: IDENTIDADE };
   pecas.push(p);
   publicar([p]);
 }
@@ -171,12 +186,47 @@ self.onmessage = (e: MessageEvent<PedidoSlicer>) => {
       const x = peca(p.id);
       guardar();
       x.malha = centralizar(orientarMalha(x.malha, p.eixo, p.quartos));
+      x.orient = multiplicar(matrizEixo(p.eixo, 90 * (((p.quartos % 4) + 4) % 4)), x.orient);
       publicar([x]);
     } else if (p.tipo === "girarGraus") {
       const x = peca(p.id);
       guardar();
-      for (const [eixo, g] of [["x", p.gx], ["y", p.gy], ["z", p.gz]] as const) if (g) x.malha = girarGraus(x.malha, eixo, g);
+      const r = matrizDeEuler(p.gx, p.gy, p.gz); // primeiro X, depois Y, depois Z
+      x.malha = girarMatriz(x.malha, r);
+      x.orient = multiplicar(r, x.orient);
       publicar([x]);
+    } else if (p.tipo === "girarAbsoluto") {
+      const x = peca(p.id);
+      const alvo = matrizDeEuler(p.gx, p.gy, p.gz), r = giroParaAlvo(x.orient, alvo);
+      guardar();
+      x.malha = girarMatriz(x.malha, r);
+      x.orient = alvo;
+      publicar([x]);
+    } else if (p.tipo === "organizar") {
+      const antes = clonar();
+      guardar();
+      mesa = p.mesa;
+      folga = p.folga;
+      alinharY = p.alinharY;
+      const plano = planejarOrganizacao(pecas.map((x) => { const d = dims(x.malha); return { w: d[0], d: d[1], copias: x.copias }; }), mesa, { espaco: folga, autoGirar: p.autoGirar, alinharY });
+      const giradas: Peca[] = [];
+      pecas.forEach((x, k) => {
+        if (plano.girar[k]) {
+          x.malha = centralizar(orientarMalha(x.malha, "z", 1));
+          x.orient = multiplicar(matrizEixo("z", 90), x.orient);
+          giradas.push(x);
+        }
+        x.posicoes = plano.pos[k];
+      });
+      manual = false;
+      antesOrganizar = antes;
+      publicar(giradas, { reorganizar: false, nota: plano.cabe ? (giradas.length ? `Organizar: ${giradas.length} peça${giradas.length > 1 ? "s" : ""} girada${giradas.length > 1 ? "s" : ""} 90° para caber melhor.` : undefined) : "Organizar: as peças não cabem na mesa. Tire uma peça ou deixe o espaçamento menor." });
+    } else if (p.tipo === "repor") {
+      const f = antesOrganizar;
+      if (!f) return publicar([], { reorganizar: false, nota: "Nada para repor: ainda não houve Organizar." });
+      antesOrganizar = null;
+      guardar();
+      restaurar(f);
     } else if (p.tipo === "escala") {
       const x = peca(p.id);
       guardar();
@@ -185,7 +235,11 @@ self.onmessage = (e: MessageEvent<PedidoSlicer>) => {
     } else if (p.tipo === "apoiarFace") {
       const x = peca(p.id);
       guardar();
-      x.malha = apoiarNaFace(x.malha, p.tri);
+      const r = matrizDaFace(x.malha, p.tri);
+      if (r) {
+        x.malha = girarMatriz(x.malha, r);
+        x.orient = multiplicar(r, x.orient);
+      }
       publicar([x]);
     } else if (p.tipo === "apoio") {
       const x = peca(p.id);
@@ -193,6 +247,7 @@ self.onmessage = (e: MessageEvent<PedidoSlicer>) => {
       const o = autoOrientar(x.malha);
       guardar();
       x.malha = o.malha;
+      x.orient = multiplicar(o.r, x.orient);
       const supMm3 = o.escolhida.suporte;
       publicar([x], { nota: `Auto-orientar: ${alturaAntes.toFixed(1)} → ${o.escolhida.altura.toFixed(1)} mm de altura, ${supMm3 < 1 ? "sem suporte estimado" : `suporte estimado ≈ ${(supMm3 / 1000).toFixed(1)} cm³`}.` });
     } else if (p.tipo === "mover") {
@@ -216,8 +271,9 @@ self.onmessage = (e: MessageEvent<PedidoSlicer>) => {
       pecas = [];
       passado = [];
       futuro = [];
+      antesOrganizar = null;
       manual = false;
-      const novas: Peca[] = p.pecas.map((q) => ({ id: proximoId++, nome: q.nome, malha: { pos: q.pos, tri: q.tri }, copias: q.copias, posicoes: [], cores: q.cores }));
+      const novas: Peca[] = p.pecas.map((q) => ({ id: proximoId++, nome: q.nome, malha: { pos: q.pos, tri: q.tri }, copias: q.copias, posicoes: [], cores: q.cores, orient: IDENTIDADE }));
       pecas = novas;
       publicar(novas);
     } else if (p.tipo === "exportar") {
@@ -235,6 +291,7 @@ self.onmessage = (e: MessageEvent<PedidoSlicer>) => {
       if (p.desfazivel) guardar();
       mesa = p.mesa;
       folga = p.folga;
+      if (p.alinharY !== undefined) alinharY = p.alinharY;
       publicar([], { reorganizar: true });
     } else if (p.tipo === "estimar") {
       if (!pecas.length) throw new Error("Abra um STL primeiro.");
