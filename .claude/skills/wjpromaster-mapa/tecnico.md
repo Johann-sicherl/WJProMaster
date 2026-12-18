@@ -713,3 +713,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - Ligações: esboço (`Hospedeiro.documento/definirGlobal` no `editor.ts`: rótulo com globo + dica, caixa com nome, "Muda também N" e Desvincular), cotas no modelo (`RotuloModelo.global` em `cotasModelo.ts`; `rotulosDoRecurso` e D1/D2 em `main.ts`), campos do painel (`formulario.ts`, ctx `globalDe/definirGlobal`; −/+ e calculadora também mudam a global).
 - `propagarGlobal()` (main.ts) roda `aplicarEquacoes` e resolve os esboços alterados; sem isso só o esboço em edição seria resolvido. Ctrl+Z desfaz a global inteira (snapshot do documento).
 - Armadilha: com Selecionar/Cota, o 1º toque na cota do esboço já abre a caixa; o 2º toque fecha aplicando (no roteiro, um toque basta). Pendência: o campo "Valor" do painel de seleção da cota ainda não mostra o globo.
+
+## Modelagem de peças pelo script (18/12/2026)
+- Armadilha: revolução — a face cilíndrica não tem nome persistente; furo e rosca devem ser **corte próprio** (esboço + extrusão de corte), senão a referência se perde ao mudar uma cota. Passo a passo: `docs/global/modelagem-wjcad.md`.
+- Armadilha: `send_message` (claude-code-remote) aceita no máximo **64 KB**; o `.wjcad` (9–16 KB) cabe, o STL (100 KB–1 MB) não — usar subagente local (Agent) quando a entrega incluir STL.
