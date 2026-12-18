@@ -706,3 +706,10 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - Ligações: esboço (`Hospedeiro.documento/definirGlobal` no `editor.ts`: rótulo com globo + dica, caixa com nome, "Muda também N" e Desvincular), cotas no modelo (`RotuloModelo.global` em `cotasModelo.ts`; `rotulosDoRecurso` e D1/D2 em `main.ts`), campos do painel (`formulario.ts`, ctx `globalDe/definirGlobal`; −/+ e calculadora também mudam a global).
 - `propagarGlobal()` (main.ts) roda `aplicarEquacoes` e resolve os esboços alterados; sem isso só o esboço em edição seria resolvido. Ctrl+Z desfaz a global inteira (snapshot do documento).
 - Armadilha: com Selecionar/Cota, o 1º toque na cota do esboço já abre a caixa; o 2º toque fecha aplicando (no roteiro, um toque basta). Pendência: o campo "Valor" do painel de seleção da cota ainda não mostra o globo.
+
+## Importar DXF como esboço (WJCAD, 18/12/2026, lacuna 2)
+- Motor puro em `src/esboco/importarDxf.ts`: `lerDxf` (ASCII; binário e DWG dão erro claro) → `importarDxfNoEsboco(esb, lido, opções)` (acrescenta ao esboço; em erro desfaz o que pôs). A janela é `src/ui/importarDxf.ts`; `EditorEsboco.importarDxf` resolve, enquadra (`Viewport.enquadrarCaixaDoPlano`) e dá um passo de desfazer.
+- Decisão (menor risco): pontas a menos da tolerância **compartilham o ponto** em vez de criar Coincidente (nada redundante); só as pontas de arco de elipse usam Coincidente. `encontrarLacos` liga por posição (1e-4), então o contorno fecha.
+- Fluxo sem plano escolhido: `aguardando.dxf` (main.ts) guarda o DXF pronto; `suporteEscolhido` passa para `dxfPendente`, consumido no fim de `editarEsboco` (`aplicarDxfPendente`). Atrelar o pedido ao `aguardando` evita importação "velha" depois de um Esc.
+- Armadilha de teste: botão do comando fica fora da tela na faixa rolável (usar `scrollIntoViewIfNeeded`); `button.cmd`, não o item do menu escondido com o mesmo texto. DXF no cofre para o roteiro: `gravarArquivoFixo("cad", nome, blob)`.
+- Pendente: DWG, INSERT (blocos), TEXT/hachura/cota; unidades fora da lista (usa mm + aviso).

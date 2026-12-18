@@ -60,6 +60,7 @@ export const ICONES = {
   conica: svg(`<path d="M4 19C6 8 9 5 12 5s6 3 8 14" stroke="${C}"/><path d="M4 19 12 2l8 17" stroke-dasharray="2 2" stroke-opacity=".5"/>`),
   texto: svg(`<path d="M5 20 12 4l7 16M8 14h8" stroke="${C}"/>`),
   converter: svg(`<path d="M3 9l6-4 12 4-6 4z" stroke-opacity=".5"/><path d="M3 9v7l6 4 12-4V9" stroke-opacity=".5"/><path d="M9 13v7" stroke="${C}" stroke-width="2.2"/><path d="M15 13v7" stroke="${C}" stroke-dasharray="2 2"/>`),
+  importarDxf: svg(`<path d="M5 15v5h14v-5"/><path d="M12 3v11M8 10l4 4 4-4" stroke="${C}"/><path d="M8 18h8" stroke-opacity=".5" stroke-dasharray="2 2"/>`),
   silhueta: svg(`<path d="M4 18 8 6h8l4 12z" stroke="${C}" stroke-width="2"/><path d="M8 6c2 4 6 4 8 0" stroke-opacity=".5"/>`),
   intersecao: svg(`<path d="M3 8l9-4 9 4-9 4z" stroke-opacity=".5"/><path d="M3 15l9 5 9-5" stroke-opacity=".5"/><path d="M3 12l9 4 9-4" stroke="${C}" stroke-width="2"/>`),
   padraoLinearEsboco: svg(`<circle cx="5" cy="12" r="2.4"/><circle cx="12" cy="12" r="2.4" stroke="${C}"/><circle cx="19" cy="12" r="2.4" stroke="${C}"/><path d="M3 18h18M18 16l3 2-3 2"/>`),

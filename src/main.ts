@@ -62,6 +62,9 @@ import { CotasNoModelo, type RotuloModelo } from "./ui/cotasModelo";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
 import { ISO } from "./kernel/furos";
+import { lerDxf, resumoImportacao, type DxfLido, type OpcoesImportarDxf, type RelatorioDxf } from "./esboco/importarDxf";
+import { abrirDialogoImportarDxf } from "./ui/importarDxf";
+import { escolherArquivo } from "./comum/casca";
 import { abrirCopias, abrirDoCofre, desligar, escolherDoCofre, exportarComo, instalarPainelCofre, lerDoCofre, ligar, salvarNoCofre, sincronizarAoAbrir } from "./comum/cofre";
 import { botaoDiagnostico, registrarMetrica } from "./comum/diagnostico";
 import { Armazem } from "./comum/armazem";
@@ -255,7 +258,10 @@ let arestasAposEsboco: Referencia[] = [];
 let comando: ComandoAtivo | null = null;
 let avaliacao: FerramentaAvaliar | null = null;
 /** Esperando o usuário tocar um plano/face para começar um esboço ou furo. */
-let aguardando: { para: "esboco" | "furo"; ferramenta?: Ferramenta } | null = null;
+let aguardando: { para: "esboco" | "furo"; ferramenta?: Ferramenta; dxf?: DxfPronto } | null = null;
+/** DXF já lido e configurado, esperando o esboço abrir (plano/face ainda por escolher). */
+type DxfPronto = { l: DxfLido; o: OpcoesImportarDxf };
+let dxfPendente: DxfPronto | null = null;
 
 const viewport = new Viewport($("viewport"));
 
@@ -3617,6 +3623,8 @@ async function comandoEsboco(c: Comando, botao: HTMLElement) {
         renderizarPainelEdicaoEsboco();
       }
       return;
+    case "importarDxf":
+      return escolherFonteDxf(botao);
     case "escalaReal":
       return void alternarEscalaReal();
     case "calibrarTela":
@@ -3645,7 +3653,7 @@ async function comandoEsboco(c: Comando, botao: HTMLElement) {
 }
 
 /** Esboço selecionado (edita), ou novo no plano/face selecionado; senão pede plano/face. */
-async function iniciarEsboco(ferramenta?: Ferramenta): Promise<boolean> {
+async function iniciarEsboco(ferramenta?: Ferramenta, dxf?: DxfPronto): Promise<boolean> {
   const f = featureSelecionada();
   if (f?.tipo === "esboco") {
     await editarEsboco(f, ferramenta);
@@ -3672,8 +3680,8 @@ async function iniciarEsboco(ferramenta?: Ferramenta): Promise<boolean> {
     await suporteEscolhido(faceComoSuporte(face.ass.centro, face.ass.normal, face.ass), null, ferramenta);
     return true;
   }
-  aguardando = { para: "esboco", ferramenta };
-  avisar("Toque um plano na árvore ou uma face plana da peça para esboçar.");
+  aguardando = { para: "esboco", ferramenta, ...(dxf ? { dxf } : {}) };
+  avisar(dxf ? "Toque o plano na árvore ou a face plana da peça onde o DXF será importado." : "Toque um plano na árvore ou uma face plana da peça para esboçar.");
   atualizarStatus();
   return false;
 }
@@ -3693,6 +3701,7 @@ function faceComoSuporte(ponto: Vec3, normal: Vec3, face?: AssinaturaFace, ctx?:
 async function suporteEscolhido(suporte: SuporteEsboco, pontoTocado: Vec3 | null, ferramenta?: Ferramenta) {
   const para = aguardando?.para ?? "esboco";
   ferramenta ??= aguardando?.ferramenta;
+  if (aguardando?.dxf) dxfPendente = aguardando.dxf;
   aguardando = null;
   limparSelPeca();
   if (para === "furo") return criarFuro(suporte, pontoTocado);
@@ -3775,6 +3784,92 @@ async function editarEsboco(esb: FeatureEsboco, ferramenta?: Ferramenta) {
   aplicarEscalaReal();
   renderizarAbas();
   renderizarTudo();
+  aplicarDxfPendente();
+}
+
+// ---------- importar DXF como esboço ----------
+
+/** Escolhe de onde vem o DXF (cofre ou aparelho); o plano/face vem depois, como no Esboço novo. */
+function escolherFonteDxf(ancora: HTMLElement = $("btn-menu")) {
+  abrirPopover(ancora, [
+    { rotulo: "Importar DXF do cofre (WJPDM)…", icone: "pasta", acao: () => void importarDxfDe("cofre") },
+    { rotulo: "Importar DXF deste aparelho…", icone: "abrir", acao: () => void importarDxfDe("aparelho") },
+  ]);
+}
+
+async function importarDxfDe(fonte: "cofre" | "aparelho") {
+  let nome: string, texto: string;
+  try {
+    if (fonte === "cofre") {
+      const a = await escolherDoCofre("cad", "Importar DXF do cofre", ["dxf"], "Desenhos DXF: .dxf", "Importar");
+      if (!a) return;
+      const r = await lerDoCofre(a.id);
+      if (!r) return avisar("Não foi possível ler o DXF no cofre.");
+      nome = a.nome;
+      texto = r.texto;
+    } else {
+      const r = await escolherArquivo();
+      if (!r?.texto && r?.texto !== "") return;
+      nome = r.nome;
+      texto = r.texto ?? "";
+    }
+  } catch (e) {
+    return avisar(`Importar DXF: ${(e as Error).message}`);
+  }
+  let l: DxfLido;
+  try {
+    l = lerDxf(texto);
+  } catch (e) {
+    return avisar(`Importar DXF: ${(e as Error).message}`);
+  }
+  if (!l.ents.length) {
+    abrirRelatorioDxf(nome, null, l);
+    return;
+  }
+  const o = await abrirDialogoImportarDxf(nome, l);
+  if (!o) return;
+  const dxf: DxfPronto = { l, o };
+  if (editor) {
+    dxfPendente = dxf;
+    return aplicarDxfPendente();
+  }
+  dxfPendente = dxf;
+  const aberto = await iniciarEsboco(undefined, dxf);
+  if (aberto) aplicarDxfPendente(); // caminhos sem editarEsboco no meio já consumiram; o resto fica nulo
+  else dxfPendente = null; // esperando o plano/face: o pedido segue em `aguardando`
+}
+
+/** Importa no esboço aberto o DXF que estava esperando (e mostra o que entrou e o que ficou de fora). */
+function aplicarDxfPendente() {
+  const p = dxfPendente;
+  dxfPendente = null;
+  if (!p || !editor) return;
+  try {
+    const rel = editor.importarDxf(p.l, p.o);
+    renderizarPainelEdicaoEsboco();
+    avisar(resumoImportacao(rel));
+    if (rel.naoSuportadas.size || rel.splinesAproximadas) abrirRelatorioDxf("", rel, p.l);
+  } catch (e) {
+    avisar(`Importar DXF: ${(e as Error).message}`);
+  }
+}
+
+/** Relatório claro: o que entrou, o que foi aproximado e o que não é suportado (por tipo e camada). */
+function abrirRelatorioDxf(nome: string, rel: RelatorioDxf | null, l: DxfLido) {
+  const porTipo = new Map<string, Map<string, number>>();
+  for (const n of l.nao) {
+    const m = porTipo.get(n.tipo) ?? new Map<string, number>();
+    m.set(n.camada, (m.get(n.camada) ?? 0) + 1);
+    porTipo.set(n.tipo, m);
+  }
+  const linhasNao = [...porTipo].map(([t, m]): [string, string] => [t, [...m].map(([c, q]) => `${q} em ${c}`).join(", ")]);
+  abrirJanela(
+    "Importar DXF — relatório",
+    `${rel ? `<p>${escapar(resumoImportacao(rel).split(" ⚠")[0])}</p>` : `<p><strong>${escapar(nome)}</strong>: não há nenhuma entidade que eu saiba importar.</p>`}
+     ${linhasNao.length ? `<p><strong>Não suportadas, ficaram de fora do esboço:</strong></p>${tabela(linhasNao)}
+     <p class="dica">Suportado: linha, arco, círculo, polilinha (com bojo), spline, elipse e ponto. Blocos (INSERT): explodir no CAD de origem. Texto, cotas e hachuras não entram no esboço.</p>` : ""}
+     ${rel?.splinesAproximadas ? `<p class="dica">${rel.splinesAproximadas} spline(s) definida(s) por pontos de controle (NURBS) virou spline do esboço passando por pontos da curva (aproximação fiel).</p>` : ""}`,
+  );
 }
 
 function renderizarPainelEdicaoEsboco() {
@@ -4816,6 +4911,7 @@ function salvarPeca(): Promise<string> {
 const ACOES: Record<string, { rotulo: string; icone: NomeIcone; fazer: () => void }> = {
   novo: { rotulo: "Novo…", icone: "nova", fazer: abrirDialogoNovo },
   abrir: { rotulo: "Abrir arquivo do aparelho (.wjcad, STEP, STL)…", icone: "abrir", fazer: () => $<HTMLInputElement>("arquivo").click() },
+  importarDxf: { rotulo: "Importar DXF como esboço…", icone: "importarDxf", fazer: () => escolherFonteDxf() },
   salvar: {
     rotulo: "Salvar (.wjcad)",
     icone: "salvar",
