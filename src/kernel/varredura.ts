@@ -53,8 +53,8 @@ export function arestaDe(t: Trecho): Edge {
   }
 }
 
-/** Trechos da geometria (não de construção) de um esboço, no espaço. */
-export function trechosDoEsboco(esb: FeatureEsboco, r: Referencial): Trecho[] {
+/** Trechos da geometria (não de construção) de um esboço, no espaço. Elipse sai em pontos a cada `passoElipse` (rad). */
+export function trechosDoEsboco(esb: FeatureEsboco, r: Referencial, passoElipse = Math.PI / 48): Trecho[] {
   const pts = mapaPontos(esb);
   const P = (id: string) => pts.get(id)!;
   const M = (p: { x: number; y: number }) => paraMundo(r, p.x, p.y);
@@ -76,7 +76,7 @@ export function trechosDoEsboco(esb: FeatureEsboco, r: Referencial): Trecho[] {
       const a = P(g.ini), b = P(g.fim);
       out.push({ tipo: "bezier", pts: [M(a), M(controleParabola(pb, paramParabola(pb, a), paramParabola(pb, b))), M(b)] });
     } else if (g.tipo === "elipse" || g.tipo === "arcoElipse") {
-      const am = amostrar(g, pts, Math.PI / 48).map(M);
+      const am = amostrar(g, pts, passoElipse).map(M);
       if (g.tipo === "elipse") am[am.length - 1] = am[0];
       out.push({ tipo: "pontos", pts: am });
     }

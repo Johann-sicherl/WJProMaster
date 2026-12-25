@@ -158,7 +158,9 @@ const captura = (p, nome) => p.screenshot({ path: path.join(CAPTURAS, `${nome}.p
     await captura(p, "tablet-detalhe");
     await tap(p.locator('[data-b="usar"]'));
     await p.waitForSelector(".dialogo-perfis", { state: "detached" });
-    conferir((await p.locator("body").innerText()).includes(`Perfil ${nome} escolhido`), `tablet: Usar devolve ${nome} e avisa da Asa`);
+    await p.waitForTimeout(1500);
+    const criada = await p.evaluate(() => window.__cad.doc().features.find((f) => f.tipo === "asa")?.perfis.map((x) => x.nome).join());
+    conferir(criada === nome, `tablet: Usar cria a Asa com ${nome}`);
 
     // recarregar: importados, favoritos e recentes continuam
     await p.goto(BASE + "cad/?2#novo");

@@ -37,6 +37,15 @@ export function usarPerfil(asa: Pick<ParamAsa, "perfis" | "estacoes">, i: number
 /** Id para uma estação nova (as que já existem mantêm o delas: os nomes das faces dependem disso). */
 export const idEstacao = (estacoes: EstacaoAsa[]) => Math.max(0, ...estacoes.map((e) => e.id)) + 1;
 
+/** Todas as estações com o mesmo perfil e a corda da raiz, sem enflechamento, diedro nem torção. */
+export function asaRetangular(asa: ParamAsa, perfil: Pick<PerfilAero, "nome" | "extradorso" | "intradorso">) {
+  const corda = asa.estacoes[0].corda;
+  asa.estacoes.forEach((e, i) => {
+    Object.assign(e, { corda, recuo: 0, enflechamento: 0, altura: 0, diedro: 0, torcao: 0, espessura: 100 });
+    usarPerfil(asa, i, perfil);
+  });
+}
+
 /** Asa de fábrica: trapezoidal, NACA 2412, 1 m de envergadura. */
 export function paramAsaPadrao(): ParamAsa {
   const e = { perfil: 1, recuo: 0, enflechamento: 0, altura: 0, diedro: 0, torcao: 0, espessura: 100 };
@@ -45,12 +54,15 @@ export function paramAsaPadrao(): ParamAsa {
     perfis: [{ id: 1, nome, extradorso, intradorso }],
     estacoes: [{ ...e, id: 1, corda: 200, posicao: 0 }, { ...e, id: 2, corda: 120, posicao: 500, recuo: 20 }],
     modoEnflechamento: "recuo", modoDiedro: "altura", inteira: true, vertical: false, incidencia: 0, fugaMinima: 0.8,
-    ponta: "reta", transicao: "regrada", mesclar: true,
+    ponta: "reta", transicao: "regrada", mesclar: true, guiada: false, envergaduraMax: 0,
   };
 }
 
 /** "painel 2 (estação 2 → 3)": como a interface e os erros chamam o painel que termina na estação `i`. */
 export const nomePainel = (i: number) => `painel ${i} (estação ${i} → ${i + 1})`;
+
+/** O mesmo na asa por curvas, onde as estações não aparecem na tabela. */
+export const nomeTrecho = (a: number, b: number) => `trecho de ${mm(a)} a ${mm(b)} da raiz`;
 
 /** Primeiro erro da tabela, em texto para o usuário; null = tabela boa. */
 export function conferirTabela(p: ParamAsa): string | null {
@@ -78,7 +90,7 @@ export function conferirTabela(p: ParamAsa): string | null {
   return null;
 }
 
-const mm = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mm`;
+export const mm = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mm`;
 
 /** Planta de uma estação, em mm: bordo de ataque (x, y, z) antes da torção e da incidência. */
 export interface PlantaEstacao {
@@ -102,6 +114,22 @@ export function planta(p: Pick<ParamAsa, "estacoes" | "modoEnflechamento" | "mod
     });
   });
   return out;
+}
+
+/** Troca mm ↔ graus sem mexer na forma da asa. */
+export function converterModo(p: ParamAsa, campo: "modoEnflechamento" | "modoDiedro", modo: string) {
+  const pl = planta(p), r = (v: number) => Math.round(v * 1e4) / 1e4;
+  p.estacoes.forEach((e, i) => {
+    if (!i) return;
+    const a = pl[i - 1], b = pl[i], dz = b.z - a.z;
+    if (campo === "modoDiedro") {
+      if (modo === "altura") e.altura = r(b.y);
+      else if (dz > 0) e.diedro = r(graus(Math.atan2(b.y - a.y, dz)));
+    } else if (modo === "recuo") e.recuo = r(b.x);
+    else if (dz > 0) e.enflechamento = r(graus(Math.atan2(b.x + b.corda / 4 - a.x - a.corda / 4, dz)));
+  });
+  if (campo === "modoDiedro") p.modoDiedro = modo as ParamAsa["modoDiedro"];
+  else p.modoEnflechamento = modo as ParamAsa["modoEnflechamento"];
 }
 
 // ---------- seção ----------
@@ -232,9 +260,41 @@ function polosDaSecao(ext: P2[], int: P2[]): { ext: P2[]; int: P2[] } {
   return { ext: juntar("ext"), int: juntar("int") };
 }
 
+/** Uma estação pronta para virar seção: perfil em corda 1, planta e torção. */
+export interface EstacaoPronta extends PlantaEstacao {
+  /** dá nome às faces do painel que termina aqui */
+  nome: string;
+  extradorso: P2[];
+  intradorso: P2[];
+  espessura: number;
+  torcao: number;
+}
+
+/** Asa tirada das curvas (src/aerofolios/asaCurvas.ts). */
+export interface AsaGuiada {
+  estacoes: EstacaoPronta[];
+  /** −1: as curvas estão no lado negativo da envergadura */
+  lado: 1 | -1;
+  /** maior distância entre os painéis e as curvas (mm) */
+  desvio: number;
+  /** curva em que a envergadura acabou; null = no valor digitado */
+  limite: string | null;
+  avisos: string[];
+}
+
+/** O que o painel mostra da asa por curvas (vem do kernel, que é quem lê os esboços). */
+export interface AsaCalculada {
+  estacoes: PlantaEstacao[];
+  desvio: number;
+  limite: string | null;
+}
+
 export interface MontagemAsa {
   /** da raiz para a ponta */
   secoes: SecaoAsa[];
+  estacoes: EstacaoPronta[];
+  /** −1: metade no lado negativo da envergadura (curvas desenhadas lá) */
+  lado: 1 | -1;
   nos: number[];
   /** fuga aberta em todas as seções (3 arestas) ou fechada em todas (2) */
   aberta: boolean;
@@ -250,14 +310,23 @@ export function naPeca(p: Pick<ParamAsa, "incidencia" | "vertical">): (x: number
   };
 }
 
-/** Seções 3D da metade +Z (ou da deriva), com a tabela conferida. */
-export function montarAsa(p: ParamAsa): MontagemAsa {
+/** Estações da tabela, já conferida. */
+function estacoesDaTabela(p: ParamAsa): EstacaoPronta[] {
   const erro = conferirTabela(p);
   if (erro) throw new ErroAerofolio(erro);
-  const avisos: string[] = [];
-  let lados = p.estacoes.map((e): LadosEstacao => {
-    const pf = p.perfis.find((x) => x.id === e.perfil) as PerfilAsa;
-    const g = engrossar(pf.extradorso, pf.intradorso, e.espessura / 100);
+  const pl = planta(p);
+  return p.estacoes.map((e, i) => {
+    const { extradorso, intradorso } = p.perfis.find((x) => x.id === e.perfil) as PerfilAsa;
+    return { ...pl[i], nome: String(e.id), extradorso, intradorso, espessura: e.espessura, torcao: e.torcao };
+  });
+}
+
+/** Seções 3D de uma metade (ou da deriva), pela tabela ou pelas estações tiradas das curvas. */
+export function montarAsa(p: ParamAsa, guiada?: AsaGuiada): MontagemAsa {
+  const estacoes = guiada?.estacoes ?? estacoesDaTabela(p);
+  const avisos: string[] = [...(guiada?.avisos ?? [])];
+  let lados = estacoes.map((e): LadosEstacao => {
+    const g = engrossar(e.extradorso, e.intradorso, e.espessura / 100);
     const mult = (l: P2[]) => l.map(([x, y]): P2 => [x * e.corda, y * e.corda]);
     const ext = mult(g.ext), int = mult(g.int);
     return abrirFuga({ ext, int, fuga: aberturaFuga(ext, int) }, p.fugaMinima);
@@ -268,10 +337,15 @@ export function montarAsa(p: ParamAsa): MontagemAsa {
     lados = lados.map((l) => abrirFuga(l, FUGA_MISTA));
     avisos.push(`Há estações com o bordo de fuga aberto e outras com ele fechado: as fechadas foram abertas em ${mm(FUGA_MISTA)}.`);
   }
-  const pl = planta(p), peca = naPeca(p);
+  // a incidência gira em torno do bordo de ataque da raiz, onde quer que as curvas o ponham
+  const raiz = estacoes[0], girar = naPeca(p), lado = guiada?.lado ?? 1, base = naPeca({ incidencia: 0, vertical: p.vertical })(raiz.x, raiz.y, 0);
+  const peca = (x: number, y: number, z: number): Vec3 => {
+    const q = girar(x - raiz.x, y - raiz.y, lado * z);
+    return [q[0] + base[0], q[1] + base[1], q[2] + base[2]];
+  };
   const secoes = lados.map((l, i): SecaoAsa => {
-    const { x: x0, y: y0, z, corda } = pl[i];
-    const t = rad(p.estacoes[i].torcao), c = Math.cos(t), s = Math.sin(t), pivo = corda / 4;
+    const { x: x0, y: y0, z, corda } = estacoes[i];
+    const t = rad(estacoes[i].torcao), c = Math.cos(t), s = Math.sin(t), pivo = corda / 4;
     // nariz para cima com torção positiva, em torno de 25 % da corda
     const noPlano = ([x, y]: P2): P2 => [x0 + pivo + (x - pivo) * c + y * s, y0 + y * c - (x - pivo) * s];
     if (!aberta) {
@@ -281,7 +355,7 @@ export function montarAsa(p: ParamAsa): MontagemAsa {
     }
     const contorno = [...[...l.ext].reverse(), ...l.int.slice(1, aberta ? undefined : -1)];
     const x = cruzamento(contorno);
-    if (x) throw new ErroAerofolio(`Estação ${i + 1}: o perfil se cruza a ${Math.round((100 * x[0]) / corda)} % da corda. Aumente a espessura mínima do bordo de fuga ou troque o perfil.`);
+    if (x) throw new ErroAerofolio(`${guiada ? `A ${mm(z)} da raiz` : `Estação ${i + 1}`}: o perfil se cruza a ${Math.round((100 * x[0]) / corda)} % da corda. Aumente a espessura mínima do bordo de fuga ou troque o perfil.`);
     const po = polosDaSecao(l.ext, l.int);
     const p3 = (q: P2): Vec3 => peca(...noPlano(q), z);
     return {
@@ -289,7 +363,41 @@ export function montarAsa(p: ParamAsa): MontagemAsa {
       fuga: aberta ? l.fuga : 0, contorno: contorno.map(noPlano), z,
     };
   });
-  return { secoes, nos: nosDaSecao(lados[0].ext.length), aberta, avisos };
+  return { secoes, estacoes, lado, nos: nosDaSecao(lados[0].ext.length), aberta, avisos };
+}
+
+/** Ponta arredondada: cada ponto do perfil da ponta faz meia volta do extradorso ao intradorso. */
+export interface PontaRedonda {
+  /** polos da superfície: 4 fileiras (extradorso → intradorso) nos nós da seção; pesos 1, 1/3, 1/3, 1 (meia elipse exata) */
+  fileiras: Vec3[][];
+  pesos: number[];
+  /** ponto mais afastado do arco que fecha a fuga (mm, na peça) */
+  meioDaFuga: Vec3;
+  /** quanto a ponta avança na envergadura (mm) */
+  avanco: number;
+  volume: number;
+}
+
+export function pontaRedonda(m: MontagemAsa, p: Pick<ParamAsa, "vertical">): PontaRedonda {
+  const s = m.secoes[m.secoes.length - 1], u = m.nos;
+  // meia espessura em cada nó, na mesma base das duas curvas
+  const h = s.extradorso.map((a, i) => Math.hypot(...a.map((v, k) => v - s.intradorso[i][k])) / 2);
+  if (!m.aberta) h[h.length - 1] = 0;
+  const polos = polosCubica(u, h, derivadas(u, h)).map((v) => Math.max(0, v));
+  const k = p.vertical ? 1 : 2;
+  const avancar = (q: Vec3, d: number) => q.map((v, i) => (i === k ? v + m.lado * d : v)) as Vec3;
+  const fora = (l: Vec3[]) => l.map((q, i) => avancar(q, 2 * polos[i]));
+  const f = h.length - 1, [a, b] = [s.extradorso[f], s.intradorso[f]];
+  let volume = 0;
+  for (let i = 1; i < h.length; i++) {
+    const meio = (j: number) => s.extradorso[j].map((v, q) => (v + s.intradorso[j][q]) / 2);
+    const [q, r] = [meio(i - 1), meio(i)];
+    volume += (Math.PI / 6) * Math.hypot(...q.map((v, j) => r[j] - v)) * (h[i] ** 2 + h[i] * h[i - 1] + h[i - 1] ** 2);
+  }
+  return {
+    fileiras: [s.polosExtradorso, fora(s.polosExtradorso), fora(s.polosIntradorso), s.polosIntradorso], pesos: [1, 1 / 3, 1 / 3, 1],
+    meioDaFuga: avancar(a.map((v, i) => (v + b[i]) / 2) as Vec3, h[f]), avanco: Math.max(...h), volume,
+  };
 }
 
 /** Motivo provável de o painel entre as seções `a` e `b` não dar um sólido; null = nada de errado na forma. */
@@ -339,8 +447,13 @@ export interface ValoresAsa {
 }
 
 /** Valores ao vivo da asa inteira (a meia asa conta como metade dela), em projeção na planta. */
-export function valoresAsa(p: Pick<ParamAsa, "estacoes" | "modoEnflechamento" | "modoDiedro">, voo?: Omit<CondicaoVoo, "cordaMm">): ValoresAsa {
-  const pl = planta(p), n = pl.length - 1;
+export const valoresAsa = (p: Pick<ParamAsa, "estacoes" | "modoEnflechamento" | "modoDiedro">, voo?: Omit<CondicaoVoo, "cordaMm">): ValoresAsa =>
+  valoresDaPlanta(planta(p), voo);
+
+/** O mesmo pela planta pronta (asa por curvas), onde quer que a raiz esteja. */
+export function valoresDaPlanta(pl: PlantaEstacao[], voo?: Omit<CondicaoVoo, "cordaMm">): ValoresAsa {
+  const n = pl.length - 1, o = pl[0];
+  pl = pl.map((e) => ({ ...e, x: e.x - o.x, y: e.y - o.y, z: e.z - o.z }));
   let S = 0, c2 = 0;
   const q: Vec3 = [0, 0, 0];
   for (let i = 1; i <= n; i++) {
@@ -363,10 +476,4 @@ export function valoresAsa(p: Pick<ParamAsa, "estacoes" | "modoEnflechamento" | 
     enflechamento: graus(Math.atan2(pl[n].x + pl[n].corda / 4 - pl[0].corda / 4, pl[n].z)),
     reynolds: res.every((r) => r !== undefined) ? { raiz: res[0]!, media: res[1]!, ponta: res[2]! } : null,
   };
-}
-
-/** Resumo da tabela, uma linha por estação. */
-export function resumoAsa(p: ParamAsa): string {
-  const pl = planta(p);
-  return p.estacoes.map((e, i) => `${i + 1}: ${p.perfis.find((x) => x.id === e.perfil)?.nome ?? "(sem perfil)"}, corda ${mm(e.corda)}, a ${mm(pl[i].z)} da raiz`).join(" · ");
 }

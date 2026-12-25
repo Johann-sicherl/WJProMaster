@@ -831,7 +831,7 @@ let abaAtiva = "montagem";
 async function abrirPerfisAero() {
   const { abrirSeletorPerfis } = await import("../ui/seletorPerfis");
   const p = await abrirSeletorPerfis();
-  if (p) avisar(`Perfil ${p.nome} escolhido. A Asa chega nas próximas versões.`, 6000);
+  if (p) avisar(`Perfil ${p.nome} escolhido. A Asa é criada na Peça: abra ou crie uma peça e use Toolbox → Asa.`, 6000);
 }
 
 function renderizarAbas() {

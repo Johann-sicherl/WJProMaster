@@ -365,6 +365,15 @@ button svg { width: 22px; height: 22px; flex: none; }
 body.disp-tablet .lista-regioes .regiao-nome, body.disp-celular .lista-regioes .regiao-nome { min-height: 44px; }
 body.disp-tablet .lista-regioes .regiao input, body.disp-celular .lista-regioes .regiao input { width: 28px; height: 28px; }
 body.disp-tablet .lista-regioes .regioes-botoes button, body.disp-celular .lista-regioes .regioes-botoes button { min-height: 44px; }
+/* painel da Asa */
+.asa-perfil button { text-align: left; font-weight: 600; min-height: var(--toque); }
+.asa-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.asa-botoes button, .painel-comando button.asa-largo { min-height: var(--toque); }
+.asa-valores { font-size: 13px; }
+.asa-valores dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; }
+.asa-valores dt { color: var(--texto-2); }
+.asa-valores dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.asa-valores .dica { margin: 6px 0 0; }
 .prop-erro {
   margin: 4px 0 8px;
   padding: 8px 10px;
