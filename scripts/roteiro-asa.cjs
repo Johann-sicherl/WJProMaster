@@ -343,6 +343,15 @@ const ok = (nome, cond, extra = "") => {
   if (await p.locator("#arvore-mini").isVisible()) await p.locator("#btn-arvore-flutuante").tap();
   a = await asa();
   ok("três toques na árvore enchem as três caixas", !!a.curvaAtaque && !!a.curvaFuga && !!a.curvaDiedro);
+  // cada toque numa referência é um passo do desfazer dentro do painel
+  await p.keyboard.press("Control+z");
+  await pronto();
+  a = await asa();
+  ok("um Ctrl+Z desfaz só a última curva tocada", !!a.curvaAtaque && !!a.curvaFuga && !a.curvaDiedro);
+  await p.keyboard.press("Control+y");
+  await pronto();
+  a = await asa();
+  ok("refazer devolve a curva", !!a.curvaDiedro);
   const v = await valores();
   ok("valores pelas curvas: envergadura 1.240 mm e estações geradas", /Envergadura 1\.240 mm/.test(v) && /\d+ estações geradas/.test(v), v.slice(-150));
   ok("corda, recuo e altura somem da tabela", !(await painel.locator(".pc-caixa", { hasText: "Estação 2" }).locator("label.campo", { hasText: /Corda|Recuo|Altura|Posição/ }).count()));

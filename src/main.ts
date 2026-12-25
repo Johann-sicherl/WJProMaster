@@ -2357,6 +2357,7 @@ function adicionarAoCampo(r: Referencia) {
     // seleção única: a vez passa para a próxima caixa vazia (nenhuma = nenhuma ativa)
     comando.campo = proximoCampo(camposDeSelecao(esquemaComando(comando), comando.f, comando.aba), comando.f, cam);
   }
+  guardarPassoDoComando();
   renderizarComando();
   // sem espera: o cliente do kernel já deixa só a mais nova na fila quando os toques vêm seguidos
   regenerarPrevia(0);

@@ -136,10 +136,16 @@ function vistaDaPlanta(pl: PlantaEstacao[], inteira: boolean, numerar: boolean):
     const pts = [...meia.map((e) => `${px(e.z, lado)},${py(e.x)}`), ...[...meia].reverse().map((e) => `${px(e.z, lado)},${py(e.x + e.corda)}`)];
     s.append(no("polygon", { points: pts.join(" "), class: "asa-planta-contorno" }));
   }
-  const passo = Math.ceil(meia.length / 12);
+  // números sem embolar: só a 14 unidades do anterior, e a ponta sempre (as estações se juntam perto dela)
+  const fimX = px(meia[meia.length - 1].z, 1);
+  let ultimo = -Infinity;
   meia.forEach((e, i) => {
     for (const lado of lados) s.append(no("line", { x1: px(e.z, lado), x2: px(e.z, lado), y1: py(e.x), y2: py(e.x + e.corda), class: "asa-planta-estacao" }));
-    if (numerar && (i % passo === 0 || i === meia.length - 1)) s.append(no("text", { x: px(e.z, 1), y: 10, class: "asa-planta-num" }, String(i + 1)));
+    const x = px(e.z, 1);
+    if (numerar && (i === meia.length - 1 || (x - ultimo >= 14 && fimX - x >= 14))) {
+      ultimo = x;
+      s.append(no("text", { x, y: 10, class: "asa-planta-num" }, String(i + 1)));
+    }
   });
   if (temDiedro) {
     const base = alto + 24 + hY + 8;
