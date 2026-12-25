@@ -1,0 +1,343 @@
+# Perfis aerodinâmicos, Asa e Veículos no WJCAD (aerofólios)
+
+> Pedido do Johann (25/12/2026), levantado no `main` 6ceb5d8 (PR #193). Decisões no §3; fatias no §11.
+> Estado: **F1 em andamento**. Inspiração só de **função**; nomes de terceiros nunca na interface.
+
+## 1. Objetivo
+
+Escolher um perfil aerodinâmico por necessidade, dentro do WJCAD, e modelar com ele: asas, empenagens, corpos de revolução e, no fim, uma aeronave completa.
+
+Fluxo que eu quero:
+
+> Abrir a tela de perfis → filtrar → comparar → tocar em **Usar** → definir corda e demais medidas → sólido paramétrico pronto na árvore, editável com duplo toque.
+
+São quatro entregas:
+
+| | Entrega | Resumo |
+|---|---|---|
+| A | **Seletor de perfis** | Busca e filtros, desenho do perfil, polares, comparação |
+| B | **Perfil no esboço** | O perfil vira uma entidade de esboço presa pela corda, útil em qualquer recurso |
+| C | **Asa** e **Corpo de revolução** | Asa por estações (tipo loft); revolução só com perfil simétrico |
+| D | **Assistente de veículo** | Monta aeronave paramétrica na Montagem e calcula o básico de voo |
+
+**Aparelho:** tablet com caneta (principal) e dedo; também mouse no computador e celular.
+
+---
+
+## 2. Hoje no código
+
+**Não existe nada de perfil aerodinâmico.** Já existe e deve ser reaproveitado:
+
+| O quê | Onde | Para que serve aqui |
+|---|---|---|
+| Engrenagem: gerador paramétrico em um recurso | `src/biblioteca/engrenagens.ts` (motor puro), `src/kernel/engrenagem.ts` (sólido), `painelEngrenagens.ts`; `model.ts:716` e `:1159`, `regenerar.ts:3542`, `esquemas.ts:231`, `comandos.ts:307`, `iconeRecurso.ts:15` | **Molde a seguir** na Asa: motor puro + kernel + painel + recurso editável |
+| Aba **Toolbox** | `src/comandos.ts` e `ABAS_M` da Montagem | Lugar dos comandos novos |
+| Loft | `src/kernel/loft.ts`, `loftRecurso` em `regenerar.ts:1958` | Já aceita esboços como perfis |
+| Revolução | `revolucao` em `regenerar.ts:863` | Sem eixo escolhido, usa a 1ª linha de construção do esboço |
+| Texto de esboço | `GeoEsboco` tipo `texto`, em `model.ts` | **Molde da entidade de perfil**: guarda os contornos no documento e prende em ponto |
+| Montagem, massa e centro de massa | `src/montagem/` | Assistente de veículo |
+| WJFlow | `src/flow/`, `docs/global/wjflow.md` | Ver a asa pronta no túnel de vento; a polar 3D já está planejada lá (A4) |
+
+Observações:
+
+- `src/slicer/perfis.ts` são perfis de **impressão**. Para não confundir, usar a pasta `src/aerofolios/`.
+- O título do §5 de `docs/funcional/features.md` ainda diz "planejado" para o Loft, que já existe. Corrigir no mesmo PR da fatia F3.
+
+### Medições já feitas no kernel do projeto
+
+Teste avulso em Node, com `replicad` / OpenCascade do próprio repositório. **Reproduzir antes de confiar**; elas definem o método da seção 7.
+
+| Teste | Resultado | Conclusão |
+|---|---|---|
+| Asa NACA 2412, corda 200 → 120, com **duas B-splines** por seção (extradorso e intradorso, partidas no bordo de ataque), 61 estações por lado | Volume a −0,07 % (−0,09 % com bordo de fuga aberto) do valor teórico; sólido válido; ~50–80 ms | **Usar este método** |
+| Mesma asa com **uma única** B-spline contornando o perfil | Erro de volume de **−21 % a +10 %**; em alguns casos sólido inválido | **Proibido** |
+| Três estações (trecho reto + trecho afilado) com loft **suave** | Volume **+9,3 %**; a corda passa ~5 mm do bordo de fuga e ~7 mm do de ataque | O suave "embarriga" onde a planta quebra |
+| As mesmas três estações com loft **regrado** por painel | Volume a −0,09 %; bordos no lugar | **Padrão: regrado** |
+| 4415 na raiz → 0009 na ponta, com torção; inclusive com número de pontos diferente (35 × 60) | Sólido válido | Perfis diferentes na mesma asa funcionam |
+| Revolução do meio perfil NACA 0012 | Volume a −0,02 %, tangente a 90° no nariz, sólido válido | Nariz arredondado, sem bico |
+| Spline atual do esboço (Catmull-Rom uniforme) com as 35 coordenadas clássicas do 2412 | Desvio de **0,20 mm** em corda de 200 mm, junto ao bordo de ataque; com 121 pontos em cosseno, 0,008 mm | **Não** jogar os pontos do .dat direto na spline do esboço |
+
+Lido no código, não medido: o loft **com curva-guia ou linha de centro** reamostra cada contorno em 48 pontos iguais e refaz a seção com uma única spline. Isso tende a arredondar o bordo de fuga e deformar o bordo de ataque. Por isso a Asa não deve passar por esse caminho.
+
+---
+
+## 3. Decisões do Johann (25/12/2026)
+
+| # | Decisão | Escolha |
+|---|---|---|
+| 1 | Origem do catálogo | **NACA de 4 e 5 dígitos gerados por fórmula, já no app** + botão **Importar catálogo** (lê o `.zip` que o Johann baixar e guarda no aparelho/cofre). Nada da UIUC no repositório. |
+| 2 | Polares | **Calcular no app** com a rede NeuralFoil (licença MIT), só a inferência portada para TypeScript em Worker. **Os pesos não entram no git** (regra 1.12): são gerados no build. |
+| 3 | Importar polares | Também: arquivo de texto do XFOIL/XFLR5, mostrado por cima como "importada". |
+| 4 | Primeiro veículo do assistente | **Aeromodelo convencional**; asa voadora depois (⏸). |
+| 5 | Espessura mínima do bordo de fuga | **0,8 mm, editável**; 0 = perfil original. |
+
+**Pesos no build (decisão 2, obrigatório na F6):**
+1. Versão **fixa** do pacote e conferência do **SHA-256**; se não bater, o build falha com mensagem clara.
+2. **Cache dos pesos no CI**, para não baixar a cada publicação.
+3. Download falhou e não há cache: o app **publica sem as polares, com aviso**, e o resto funciona normal.
+4. Pesos **disponíveis offline** depois do primeiro uso (service worker).
+5. **Comando local** para gerar os pesos, para `pnpm dev` e `pnpm teste` funcionarem fora do CI (o teste das polares pula com aviso se os pesos não existirem).
+
+**Não raspar o airfoiltools.com.** Ele é referência de **função**, não de aparência: sem copiar textos, nomes, ícones ou layout.
+
+**Notas da central (conferência no `main` 6ceb5d8, 25/12/2026):** as referências do §2 conferem (`model.ts:717/1159`, `regenerar.ts:863/1958/3542`, `engrenagem.ts:26`, `loft.ts:103` N = 48, `features.md` §5 ainda "planejado"). Não há leitor de ZIP no projeto: usar `DecompressionStream("deflate-raw")` (navegador e Node 18+), sem dependência nova. As fórmulas de ar (ISA e Sutherland) estão em `docs/global/wjflow.md` §3 e no código de `src/flow/`: reaproveitar, sem duplicar.
+
+## 4. Motor puro: `src/aerofolios/` (sem DOM, testável em Node)
+
+### 4.1 Leitura de arquivos
+
+- Aceitar **Selig** (bordo de fuga → extradorso → bordo de ataque → intradorso → bordo de fuga) e **Lednicer** (contagem de pontos na 2ª linha, depois as duas superfícies do ataque para a fuga). Detectar sozinho.
+- Tratar: linhas em branco, cabeçalho ausente, vírgula decimal, pontos repetidos, sentido invertido, escala 0–100, corda fora de [0, 1].
+- Rejeitar com motivo claro: menos de 10 pontos, contorno que se cruza, superfície faltando.
+- Importar `.dat`, `.txt` e `.zip`. No fim, **relatório**: quantos entraram, quantos ficaram de fora e por quê. Nunca falhar em silêncio.
+- `.zip`: conferir se já há leitor no projeto antes de pensar em dependência nova. Limitar tamanho e número de arquivos, e nunca usar o nome interno como caminho.
+
+### 4.2 Normalização
+
+Bordo de ataque em (0; 0), bordo de fuga médio em (1; 0). Guardar os pontos originais e a transformação aplicada. Reamostrar em distribuição **cosseno**, 61 estações por lado, sobre uma curva parametrizada pelo comprimento, nunca por interpolação linear.
+
+### 4.3 Geradores
+
+NACA de 4 dígitos e de 5 dígitos (linha média simples e reflexa), com bordo de fuga aberto (original) ou fechado. Dígitos inválidos dão erro claro.
+
+### 4.4 Grandezas de cada perfil
+
+- Espessura máxima (% da corda) e posição
+- Arqueamento máximo (%) e posição
+- Raio do bordo de ataque (%)
+- Espessura do bordo de fuga (%)
+- Área da seção (÷ c²) e centroide
+- **Simétrico: sim/não**
+- **Família**, só quando for segura pelo nome (NACA 4, NACA 5, Eppler, Selig, Clark…); senão, "outros"
+
+**Critério de simétrico:** maior distância da linha média à corda ≤ **0,05 % da corda**. Não testar igualdade com zero: as coordenadas publicadas são arredondadas, e um NACA 0012 legítimo reprovaria. Quando passar, usar a média das duas superfícies, para ficar exatamente simétrico.
+
+### 4.5 Armazenamento
+
+- Índice leve em memória (nome + grandezas); coordenadas só sob demanda.
+- O catálogo importado funciona offline. Se for para o cofre, seguir o padrão do cofre atual.
+- **Toda peça guarda dentro dela as coordenadas do perfil usado.** O arquivo abre igual em outro aparelho, sem o catálogo (mesmo princípio do Texto de esboço).
+
+---
+
+## 5. Entrega A: seletor de perfis
+
+Comando **Toolbox → Perfis aerodinâmicos**. A mesma janela abre de dentro da Asa, do Corpo de revolução e do esboço.
+
+**Filtros** (combináveis, com contagem de resultados ao vivo):
+
+- Nome
+- Família
+- Espessura mín./máx.
+- Arqueamento mín./máx.
+- Só simétricos
+- Espessura mínima do bordo de fuga
+- Favoritos e usados recentemente
+
+**Condição de voo** (alimenta o Reynolds e as polares): corda, velocidade (m/s ou km/h), altitude e temperatura. Mostrar Re e Mach calculados. Reaproveitar as fórmulas de ar do WJFlow (`docs/global/wjflow.md` §3.1), sem duplicar.
+
+**Ordenar por:** nome, espessura, arqueamento e, com polares, Cl máximo, menor Cd no Cl desejado, melhor Cl/Cd e menor |Cm|.
+
+**Escolher pela necessidade** (atalhos que só preenchem filtros e ordenação, sempre visíveis e editáveis):
+
+| Atalho | Critério |
+|---|---|
+| Treinador / voo lento | Cl máximo alto, espessura 12–16 % |
+| Planador | Melhor Cl/Cd |
+| Acrobático | Simétrico, 10–15 % |
+| Velocidade | Cd baixo em Cl pequeno, 6–10 % |
+| Asa voadora | Cm ≥ 0 ou próximo de zero |
+| Empenagem | Simétrico, 6–10 % |
+| Carenagem / corpo de revolução | Simétrico |
+
+São pontos de partida para aeromodelo; dizer isso na dica.
+
+**Detalhe:** desenho em escala com linha média e corda, tabela de grandezas, gráficos e botões **Usar**, **Comparar** (até 4 sobrepostos), **Favoritar** e **Exportar .dat**.
+
+**Desempenho:** lista virtualizada; filtrar 1.700 perfis sem travar o tablet; cálculo pesado no Worker.
+
+---
+
+## 6. Entrega B: perfil no esboço
+
+Entidade nova de `GeoEsboco`: `aerofolio`, controlada por **dois pontos**, bordo de ataque e bordo de fuga.
+
+- A **corda é a distância** entre os dois pontos: aceita cota, variável global e relações. O ângulo da linha é a incidência.
+- Para o solver existem **só os dois pontos**. O contorno é calculado a partir deles. Não criar 120 pontos no PlaneGCS.
+- Opções: inverter (extradorso para baixo), espessura mínima do bordo de fuga, trocar perfil, **contorno completo** ou **metade**.
+- **Metade** (só simétricos): um lado do perfil + a reta ligando bordo de ataque a bordo de fuga. É o contorno da revolução.
+- No kernel, sai como duas B-splines + o segmento do bordo de fuga (se aberto), nunca pela Catmull-Rom do esboço.
+- Funciona em Extrusão, Corte, Revolução, Varredura e Loft.
+- Copiar, mover, girar, espelhar e padrões funcionam. Aparar e deslocar podem ficar de fora na primeira versão, com aviso claro.
+- Conferir todos os `switch` por tipo de `GeoEsboco` (desenho, seleção, distância, interseção, caixa de seleção, DXF, espelho).
+
+---
+
+## 7. Entrega C: Asa e Corpo de revolução
+
+### 7.1 Recurso `asa`
+
+Um **único recurso** na árvore, com tabela de estações. Não criar um plano e um esboço por estação.
+
+**Campos por estação** (mínimo 2, com adicionar, remover e reordenar):
+
+| Campo | Observação |
+|---|---|
+| Perfil | Abre o seletor; cada estação pode ter um diferente |
+| Corda (mm) | > 0 |
+| Posição na envergadura (mm) | Crescente, da raiz para a ponta |
+| Enflechamento | Recuo do bordo de ataque em mm **ou** ângulo no 1/4 da corda |
+| Diedro | Altura em mm **ou** ângulo do painel |
+| Torção (°) | Em torno de 25 % da corda; positivo = nariz para cima |
+| Espessura (%) | Escala da espessura; 100 = original |
+
+**Campos gerais:**
+
+- Asa inteira (espelhada) ou meia asa
+- Incidência
+- Espessura mínima do bordo de fuga
+- Ponta reta ou arredondada
+- Transição **regrada** (padrão) ou **suave**; no suave, avisar que a forma pode sair da planta e mostrar a diferença
+- Mesclar corpo
+
+**Atalhos de planta:** retangular, trapezoidal, reta + afilada, elíptica (≥ 8 estações), enflechada, delta. Só preenchem a tabela.
+
+**Sistema de eixos** (o app usa Y para cima): X = corda, do ataque para a fuga; Y = para cima; Z = envergadura. Origem no bordo de ataque da raiz. Opção **Vertical** para deriva.
+
+**Geometria:**
+
+1. Seção: extradorso e intradorso, cada um uma B-spline cúbica, com a mesma estrutura em todas as estações. Referência: `arestasDoContorno` em `src/kernel/engrenagem.ts`.
+2. Bordo de fuga aberto: fechar com uma reta. Se umas estações forem fechadas e outras abertas, igualar todas com a espessura mínima.
+3. Espessura mínima do bordo de fuga: abrir o perfil **progressivamente ao longo da corda**, sem degrau e sem cortar o perfil (cortar muda a corda).
+4. `ThruSections` por painel. A asa inteira é o espelho da metade, unido na raiz.
+5. Conferir o sólido (válido, volume > 0). Se falhar, dizer **qual painel** e o motivo provável.
+6. Dar nome persistente às faces (extradorso, intradorso, bordo de fuga, ponta, raiz, por painel), para filete, casca e esboço sobre face resistirem à edição.
+
+**Valores calculados no painel, ao vivo:**
+
+Com painéis de cordas c₁ e c₂ e largura Δ, na meia asa:
+
+- Área da meia asa: S½ = Σ Δ·(c₁ + c₂)/2; área total S = 2·S½
+- Alongamento: AR = b²/S
+- Corda média aerodinâmica: c̄ = [Σ Δ·(c₁² + c₁c₂ + c₂²)/3] / S½
+- Posição do 1/4 da corda média (x), por integração ponderada pela corda
+- Afilamento e enflechamento no 1/4 da corda
+- Reynolds na raiz, na corda média e na ponta
+
+### 7.2 Corpo de revolução
+
+Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, bico ou lastro.
+
+- O seletor abre **travado em simétricos**. Perfil com arqueamento não entra: o eixo é a corda, e os dois lados precisam ser espelho um do outro.
+- Campos: perfil, comprimento (= corda), diâmetro máximo (= espessura; travado à proporção do perfil ou livre), ângulo (360° padrão), furo traseiro opcional.
+- **Não criar motor novo:** o comando cria um esboço com a entidade `aerofolio` em modo **metade**, uma linha de construção na corda e o recurso **Revolução** existente em torno dela. Tudo fica editável.
+- **Não mostrar a polar 2D como desempenho do corpo.** Ela vale para seção de asa, não para corpo de revolução. Oferecer "Abrir no WJFlow".
+
+### 7.3 Loft com perfis
+
+Deve funcionar com o Loft atual e esboços que usem a entidade `aerofolio`, sem guia. Com guia ou linha de centro, medir a deformação do perfil: se passar de 0,1 % da corda, avisar no painel e recomendar o recurso Asa. Melhorar aquele caminho fica fora deste pedido.
+
+---
+
+## 8. Polares
+
+Se a decisão 2 for aprovada:
+
+- Portar **só a inferência** para TypeScript, em Worker: coordenadas → parâmetros CST de Kulfan (18 no total) → rede → Cl, Cd, Cm, transição e confiança.
+- Gerar o arquivo de pesos com um script versionado, a partir de uma versão **fixa** do pacote Python, e incluir o texto da licença MIT.
+- Carregar os pesos só ao abrir as polares e guardar para uso offline.
+- Calcular no **Reynolds da minha condição de voo**, não em faixas fixas.
+- Gráficos: Cl × α, Cd × α, Cl × Cd, Cm × α e Cl/Cd × α, com até 4 perfis sobrepostos e Ncrit ajustável (padrão 9).
+- Valores: Cl máximo, α de estol, α de Cl = 0, melhor Cl/Cd e seu α, dCl/dα, Cm no 1/4 da corda.
+- **Honestidade na tela:** etiqueta "estimado"; trecho com confiança baixa em tracejado; avisar perto do estol, em Re muito baixo e com Mach > 0,3. A referência da rede é o XFOIL, não ensaio em túnel.
+- Importar polar de arquivo de texto e mostrar por cima, identificada como importada.
+- XFOIL é GPL: **não** portar nem embutir.
+
+---
+
+## 9. Entrega D: Assistente de veículo
+
+Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromodelo convencional** (asa + fuselagem + estabilizador + deriva).
+
+**Entradas:** massa total estimada, velocidade de cruzeiro, velocidade de estol desejada, envergadura máxima, altitude e perfis (sugeridos e trocáveis).
+
+**Saída:** uma montagem com peças separadas, cada uma com seu recurso `asa` ou corpo de revolução editável, já posicionadas. Alterar uma peça não pode exigir refazer o assistente.
+
+**Cálculos** (motor puro, com unidade em tudo e as hipóteses à vista):
+
+| Grandeza | Expressão |
+|---|---|
+| Área pela velocidade de estol | S = 2W / (ρ · V_estol² · CL_máx), com CL_máx ≈ 0,9 · Cl_máx do perfil |
+| CL de cruzeiro | CL = 2W / (ρ · V² · S) |
+| Inclinação da asa finita (por rad) | a = 2π·AR / (2 + √(AR² + 4)) |
+| Arrasto induzido | CDi = CL² / (π · e · AR), e ≈ 0,8 editável |
+| Volume de cauda horizontal | V_h = S_h · l_h / (S · c̄), inicial 0,5 |
+| Volume de cauda vertical | V_v = S_v · l_v / (S · b), inicial 0,04 |
+| Ponto neutro (fração de c̄) | h_n ≈ h_ca + η · V_h · (a_h / a_w) · (1 − dε/dα), com dε/dα ≈ 2·a_w / (π·AR) e η ≈ 0,9 |
+| Margem estática | (x_n − x_CG) / c̄; faixa inicial de 5 a 15 % |
+
+- Mostrar na vista: centro de massa (o que a Montagem já calcula + massas pontuais que eu informar, como bateria e motor), ponto neutro, corda média e margem estática, com aviso se estiver instável.
+- Rótulo fixo: **"Pré-dimensionamento. Não substitui ensaio nem verificação estrutural."**
+- Usar o app só para aeromodelo, drone e estudo; nada de aeronave tripulada.
+
+**Depois, se eu pedir:** asa voadora, planador, VTOL, hidrofólio, aerofólio de carro, hélice por estações, longarinas, nervuras, alívio interno e encaixes entre partes da asa para a mesa da impressora. Registrar como ⏸, não implementar.
+
+---
+
+## 10. Critérios de aceite
+
+**Motor (Node, dentro do `pnpm teste`):**
+
+1. NACA 0012: espessura 12,0 % em ≈ 30 % da corda; simétrico = sim.
+2. NACA 2412: arqueamento 2,0 % em 40 %; simétrico = não.
+3. O mesmo perfil em Selig e em Lednicer dá as mesmas grandezas.
+4. Um simétrico com coordenadas arredondadas em 4 casas continua simétrico.
+5. Arquivos ruins (vazio, cruzado, 3 pontos, texto) geram erro claro, sem travar.
+6. Pontos do contorno no kernel a menos de 0,01 % da corda da curva teórica do NACA.
+7. Asa trapezoidal e asa com quebra de planta: volume a menos de 0,2 % do teórico, sólido válido, bordos no lugar.
+8. Asa com perfis diferentes, torção, diedro e bordo de fuga mínimo: sólido válido e espessura do bordo de fuga medida no sólido.
+9. Revolução do 0012: volume a menos de 0,2 % da integral π∫y²dx; tangente a 90° ± 0,5° no nariz.
+10. Corpo de revolução recusa o 2412 com mensagem que explica o motivo.
+11. Área, corda média e alongamento conferidos com asa retangular e trapezoidal feitas à mão.
+12. Polares: diferença desprezível contra valores gerados pelo pacote Python original, em pelo menos 5 perfis × 3 Reynolds × 5 ângulos, gravados como referência.
+13. Ponto neutro e margem estática conferidos com um exemplo resolvido passo a passo no documento.
+14. Salvar, fechar e reabrir sem o catálogo importado: a peça regenera igual. Arquivos antigos abrem sem mudança.
+
+**Interface (Playwright, tablet 1280×800 com toque; conferir também computador e celular):**
+
+15. Filtrar → comparar → Usar → asa pronta, sem teclado físico.
+16. Editar corda e trocar perfil com duplo toque; desfazer e refazer.
+17. Filete numa aresta da asa continua no lugar depois de mudar a corda.
+18. Asa exporta STEP e STL e abre no WJSlicer3D e no WJFlow.
+19. Medir e registrar no PR: tempo de reconstrução de uma asa de 3 estações e de uma elíptica de 10, e tempo de filtragem do catálogo inteiro.
+
+---
+
+## 11. Fatias (em sequência; Johann, 25/12/2026: trilha B, já)
+
+| Fatia | Conteúdo | Modelo | Depende de |
+|---|---|---|---|
+| **F1** | Motor `src/aerofolios/` (§4): leitura, NACA 4/5, grandezas, simétrico, importação `.zip`, testes | Opus | — |
+| **F2** | Seletor (§5), sem polares; importar catálogo; exportar `.dat` | Sonnet | F1 |
+| **F3** | Recurso `asa` no kernel (§7.1), nomes de faces, valores calculados, testes | Opus | F1 |
+| **F4** | Painel da Asa, atalhos de planta, prévia, roteiro no tablet | Sonnet | F2, F3 |
+| ⏸ | **Pausa**: o Johann testa no tablet; nesse intervalo entra a **lacuna 1 (Definir totalmente, Opus)** | — | F4 |
+| **F5** | Entidade `aerofolio` no esboço (§6), Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
+| **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |
+| **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
+| **F8** | Interface do assistente na Montagem | Sonnet | F7 |
+
+As fatias mexem em `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts`: nunca em paralelo entre si.
+Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras.md`.
+
+## 12. Fora do escopo
+
+- Raspar ou copiar o airfoiltools.com
+- Embutir o banco da UIUC no repositório sem minha autorização
+- Portar XFOIL
+- CFD novo (é papel do WJFlow)
+- Usar estas polares para pás de turbina ou compressor (cascata e Mach alto: não valem)
+- Cálculo estrutural
+- Refazer o Loft com guias
+
+---
