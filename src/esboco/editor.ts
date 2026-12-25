@@ -1727,6 +1727,9 @@ export class EditorEsboco {
       }
       this.resultadoDefinir = { texto, sobras: r.sobras.map((s) => s.id) };
       this.h.avisar(texto);
+    } catch (e) {
+      console.error(e);
+      this.h.avisar("Não foi possível definir o esboço: o cálculo falhou e nada foi alterado.");
     } finally {
       if (rodada === this.rodadaDefinir) this.definindo = false;
       this.h.atualizarInterface();

@@ -1,7 +1,7 @@
 // Teste em Node do comando "Definir totalmente" do esboço (src/esboco/definirTotal.ts) com o solver do
 // projeto: cria só as relações e cotas que faltam, sem redundância nem conflito, com a geometria parada.
 import { ehCota, novoEsboco, type FeatureEsboco } from "../src/model";
-import { SolverEsboco } from "../src/esboco/solver";
+import { SolverEsboco, TAMANHO_MAX_SOLVER, tamanhoSolver, type ResultadoSolver } from "../src/esboco/solver";
 import * as op from "../src/esboco/operacoes";
 import { criarExterna } from "../src/esboco/externas";
 import { mapaPontos, ORIGEM, type P2 } from "../src/esboco/geometria";
@@ -250,6 +250,74 @@ for (const n of [15, 30, 60]) {
   console.log(`     ${e.geos.length} entidades: ${ms.toFixed(0)} ms, ${c.restricoes.length} relações e cotas`);
   rodar(`esboço grande (${e.geos.length} entidades)`, e);
   verdade(`esboço grande (${e.geos.length} entidades): tempo razoável`, ms < 8000, `${ms} ms`);
+}
+
+// 15. Solver por partes (esboço acima do limite) contra o solver inteiro, no tamanho em que os dois cabem
+{
+  type Inteiro = { resolverParte(e: FeatureEsboco, a?: unknown): ResultadoSolver };
+  const inteiro = solver as unknown as Inteiro;
+  const pos = (e: FeatureEsboco) => [...e.pontos.flatMap((p) => [p.x, p.y]), ...e.geos.map((g) => ("r" in g ? g.r : 0))];
+  const dif = (a: FeatureEsboco, b: FeatureEsboco) => { const x = pos(a), y = pos(b); return x.reduce((m, v, i) => Math.max(m, Math.abs(v - y[i])), 0); };
+  const monta = (n: number) => {
+    const e = plano(), ret: string[][] = [], cir: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const x = (i % 10) * 40 + 5, y = Math.floor(i / 10) * 40 + 5;
+      ret.push(op.retangulo(e, pt(e, x, y), pt(e, x + 20 + i * 0.1, y + 12)).map((g) => g.id));
+      cir.push(op.circulo(e, pt(e, x + 8, y + 6), 2 + (i % 3) * 0.1).id);
+    }
+    return { e, ret, cir };
+  };
+  let vezes = 0, igualObj = true;
+  const original = inteiro.resolverParte;
+  const contar = (e: FeatureEsboco) => {
+    vezes = 0; igualObj = true;
+    inteiro.resolverParte = function (x, a) { vezes++; igualObj &&= x === e; return original.call(this, x, a); };
+    try { return solver.resolver(e); } finally { delete (inteiro as Partial<Inteiro>).resolverParte; }
+  };
+
+  const peq = monta(10).e;
+  verdade("partes: abaixo do limite, uma chamada só com o próprio esboço", tamanhoSolver(peq) <= TAMANHO_MAX_SOLVER && contar(peq) && vezes === 1 && igualObj);
+
+  // relações e cotas ligando figuras das duas pontas da lista (cairiam em partes diferentes)
+  const { e, ret, cir } = monta(62);
+  const c = (id: string) => (e.geos.find((g) => g.id === id) as { c: string }).c;
+  op.restringir(e, { tipo: "igual", a: cir[9], b: cir[61] });
+  op.restringir(e, { tipo: "distanciaH", a: c(cir[1]), b: c(cir[60]), valor: -43 });
+  op.restringir(e, { tipo: "igual", a: ret[2][0], b: ret[59][0] });
+  op.restringir(e, { tipo: "simetrico", a: c(cir[3]), b: c(cir[53]), g: ret[23][0] });
+  op.restringir(e, { tipo: "vertical", a: c(cir[4]), b: c(cir[54]) });
+  op.restringir(e, { tipo: "coincidente", a: c(cir[0]), b: ORIGEM });
+  op.restringir(e, { tipo: "raio", a: cir[6], valor: 2.5 });
+  verdade("partes: tamanho acima do limite", tamanhoSolver(e) > TAMANHO_MAX_SOLVER, `${tamanhoSolver(e)}`);
+  const a = structuredClone(e), b = structuredClone(e);
+  const rb = original.call(inteiro, b), ra = contar(a);
+  verdade("partes: dividiu mesmo", vezes > 1, `${vezes}`);
+  verdade("partes: mesmo grau de liberdade do solver inteiro", ra.ok && rb.ok && ra.gl === rb.gl && ra.definicao === rb.definicao, JSON.stringify([ra, rb]));
+  verdade("partes: grau de liberdade contado à mão", ra.gl === 62 * 7 - 1 - 1 - 1 - 2 - 1 - 2 - 1, `${ra.gl}`);
+  verdade("partes: toda relação e cota entre figuras cumprida", a.restricoes.filter(ehCota).every((x) => Math.abs(medirCota(x, a) - Math.abs(x.valor)) < 1e-6)
+    && Math.abs((a.geos.find((g) => g.id === cir[9]) as { r: number }).r - (a.geos.find((g) => g.id === cir[61]) as { r: number }).r) < 1e-6);
+  const e2 = structuredClone(a);
+  verdade("partes: resolver de novo não mexe em nada", solver.resolver(e2).gl === ra.gl && dif(a, e2) < 1e-6, `${dif(a, e2)}`);
+
+  // arrasto numa parte só mexe nela
+  const d = structuredClone(a), alvo = c(cir[20]), q = d.pontos.find((p) => p.id === alvo)!;
+  const rd = solver.resolver(d, { pontos: [{ id: alvo, x: q.x + 4, y: q.y + 1 }] });
+  verdade("partes: arrasto leva só o ponto puxado", rd.ok && d.pontos.every((p, i) => Math.hypot(p.x - a.pontos[i].x - (p.id === alvo ? 4 : 0), p.y - a.pontos[i].y - (p.id === alvo ? 1 : 0)) < 1e-6));
+
+  // redundância e conflito aparecem com o id certo; em conflito nada é gravado
+  const red = structuredClone(a), rr = op.restringir(red, { tipo: "igual", a: cir[61], b: cir[9] }) as { id: string } | null;
+  const s1 = solver.resolver(red), s2 = original.call(inteiro, structuredClone(red));
+  verdade("partes: relação repetida é apontada como no solver inteiro", !!rr && s1.gl === s2.gl && s1.redundantes.length > 0 && s1.redundantes.join() === s2.redundantes.join(), `${s1.redundantes} × ${s2.redundantes}`);
+  const conf = structuredClone(a);
+  op.restringir(conf, { tipo: "distanciaH", a: c(cir[1]), b: c(cir[60]), valor: 30 });
+  const antes = structuredClone(conf), s3 = solver.resolver(conf), s4 = original.call(inteiro, structuredClone(conf));
+  verdade("partes: conflito entre figuras distantes aparece", s3.definicao === "superdefinido" && s4.definicao === "superdefinido" && s3.ok === s4.ok, JSON.stringify([s3, s4]));
+  verdade("partes: com falha, nada é gravado", s3.ok || dif(conf, antes) === 0);
+
+  // quais entidades estão livres
+  const l = structuredClone(a);
+  const la = solver.livres(l);
+  verdade("partes: livres (a presa na origem com raio solto; a sem relação)", la.has(cir[0]) && !la.has(c(cir[0])) && la.has(cir[20]) && la.has(c(cir[1])) && !la.has("inexistente"));
 }
 
 console.log(falhas ? `\n${falhas} falha(s)` : "\nDefinir totalmente: tudo certo");

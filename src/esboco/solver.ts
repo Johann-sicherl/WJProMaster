@@ -82,6 +82,8 @@ export class SolverEsboco {
   private resolverUmaVez(esb: FeatureEsboco, arrasto?: Arrasto): ResultadoSolver {
     if (tamanhoSolver(esb) <= TAMANHO_MAX_SOLVER) return this.resolverParte(esb, arrasto);
     const res: ResultadoSolver = { ok: true, gl: 0, conflitantes: [], redundantes: [], definicao: "definido" };
+    // como no esboço pequeno, falhou = nada é gravado: guarda as posições para devolver se uma parte falhar
+    const pos = esb.pontos.map((p) => [p.x, p.y]), raios = esb.geos.map((g) => ("r" in g ? g.r : 0));
     for (const parte of agruparPartes(partesIndependentes(esb))) {
       const dentro = new Set([...parte.pontos, ...parte.geos].map((x) => x.id));
       const r = this.resolverParte(parte, arrasto && {
@@ -92,6 +94,10 @@ export class SolverEsboco {
       res.gl += r.gl;
       res.conflitantes.push(...r.conflitantes);
       res.redundantes.push(...r.redundantes);
+    }
+    if (!res.ok) {
+      esb.pontos.forEach((p, i) => ([p.x, p.y] = pos[i]));
+      esb.geos.forEach((g, i) => { if ("r" in g) g.r = raios[i]; });
     }
     res.definicao = res.conflitantes.length || !res.ok ? "superdefinido" : res.gl === 0 ? "definido" : "subdefinido";
     return res;
