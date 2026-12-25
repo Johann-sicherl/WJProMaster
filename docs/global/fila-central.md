@@ -16,6 +16,10 @@ CABEÇALHO (pôr antes de cada prompt):
   3. **Opus** — Corte planar (altura, giro, manter orientação, apoiar no corte) e Altura de camada variável (adaptativa qualidade/velocidade,
      suavizar, raio).
   Nomes de terceiros nunca na interface.
+**Estado (25/12/2026, 11ª central):** PRONTO #191 (docs da modelagem), #192 (Importar DXF, lacuna 2), #193 (Slicer 1: Organizar/Mover/Girar/Escala; 4 decisões aprovadas). Lacuna C pulada pelo Johann. Uso ao retomar: 5 h 11 %, semana 13 %.
+  **Trilha A (WJSlicer3D):** Slicer 2 (tempo da CACAMBA, Opus) em andamento → Slicer 3 (Opus). STL e projeto do fatiador de referência lidos do Drive pela central e passados só na mensagem (não versionar).
+  **Trilha B (WJCAD):** Aerofólios F1 (Opus) → F2 → F3 → F4 → ⏸ teste do Johann no tablet + **lacuna 1 (Definir totalmente, Opus)** → F5 → F6 → F7 → F8 (`docs/funcional/aerofolios.md` §11). Estimativa ≈ 24 % da semana nas 8 fatias.
+  **Dois Opus em paralelo:** janela de 5 h conferida com frequência; 70 % = push das duas e pausar a trilha B primeiro.
 **Medir contexto (03/12/2026):** o `context_usage.used_tokens` do `get_session` pode vir 0 mesmo com a conversa grande (a filha do padrão de esboço passou de 240 mil marcando 0). A central mede pelo `list_events` (kinds ["assistant"]), somando `cache_read_input_tokens` + `cache_creation_input_tokens` + `input_tokens` da última mensagem, sempre que o `get_session` der 0. Toda filha também confere o próprio tamanho e faz a passagem sozinha a ~180 mil.
 
 1. WJPDM — PRONTO PR #127 (15/11)

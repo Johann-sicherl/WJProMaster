@@ -454,7 +454,8 @@ entram com lucro 0 % (o WJERP não tem esse dado).
   - O resto da lentidão é física no nosso modelo: a 25 % a curva tem raio médio de ~1,4 mm e a velocidade fica presa no canto entre segmentos.
     **Em aberto:** a Kobra 3 usa hoje o jerk por eixo; a regra de canto do firmware dela (desvio de junção) deixaria o giroide ~20 % mais rápido (bloco de
     40 mm: 11,0 → 8,7 min), mas muda o tempo de **todas** as peças da Kobra 3: só com medida da referência e decisão do Johann.
-- **Tempo da CACAMBA −21 % (25/12/2026, fila 2: em aberto, nada calibrado)**. Relato: nosso 6 h 07 / 307,2 g × referência 7 h 44 / 303,4 g. Com o
+- **Tempo da CACAMBA −21 % (25/12/2026, fila 2: em aberto, nada calibrado)**. Relato: nosso 6 h 07 / 307,2 g × referência 7 h 44 / 303,4 g.
+  **Os 6 h 07 foram na P1S (confirmado pelo Johann) e os 7 h 44 são da Kobra 3: o −21 % comparava impressoras diferentes**, não mede erro do motor. Com o
   STL certo (o do cofre, de 03/12), ajustes de fábrica e sem mudar o motor:
 
   | Posição e caso | Tempo | Massa |
@@ -465,6 +466,6 @@ entram com lucro 0 % (o WJERP não tem esse dado).
   | Auto-orientar, P1S, PLA | 6 h 18 | 308,1 g |
   | Auto-orientar, Kobra 3, PLA alta velocidade | 7 h 44 | 296,1 g |
 
-  Nenhum reproduz os 6 h 07 / 307,2 g: **falta saber impressora, filamento, preenchimento, suporte e posição dos dois fatiamentos**, e o tempo por tipo
-  de linha da referência. Posição e impressora mudam mais o tempo que os 21 % procurados; semelhança de um número só não prova nada. (O primeiro
-  diagnóstico deste dia usou um STL antigo e foi descartado.) A tabela `REFERENCIAS` do teste segue vazia.
+  O caso mais perto dos 6 h 07 / 307,2 g é o da P1S com Auto-orientar: 6 h 18 / 308,1 g (+3 % de tempo); a posição daquele fatiamento não foi
+  confirmada. **Falta** o arquivo fatiado de 7 h 44 (Kobra 3) para comparar o motor na mesma configuração e posição, por tipo de linha e por camada.
+  (O primeiro diagnóstico deste dia usou um STL antigo e foi descartado.) A tabela `REFERENCIAS` do teste segue vazia.

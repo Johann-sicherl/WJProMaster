@@ -731,3 +731,13 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   grade tem cantos mais vivos na peça grande (célula maior) e o tempo sai alto: qualquer padrão curvo novo precisa do mesmo cuidado.
 - **Armadilha ao medir um STL em Node**: `fatiarPlaca`/`estimar` esperam a malha **já apoiada em Z = 0**; sem `centralizar(m)` a parte abaixo de 0 é
   ignorada em silêncio. Conferir sempre camadas × altura de camada = altura da peça.
+
+## Aerofólios — motor (F1, 25/12/2026)
+
+- **Corda publicada primeiro:** o bordo de ataque é o ponto da origem (ou o do nariz na altura da fuga média) quando o arquivo o traz; o ponto mais distante da fuga é só a reserva (arquivo girado). Usar sempre o mais distante gira a corda dos arqueados: o NACA 2412 passaria a ~1,9 % de arqueamento.
+- **Estações em cosseno do comprimento, não de x:** nos arqueados o extradorso passa um pouco de x = 0 (a espessura é perpendicular à linha média), então x não é monótono no nariz.
+- **Trecho longo colado em trecho curto é reta** (`CurvaSpline`): fundo reto dado só pelas duas pontas; com uma spline só, um perfil de 6 % media 31 %.
+- **Raio do ataque por ajuste** da meia espessura em √x (não pela curvatura num ponto), por causa das coordenadas arredondadas em 4 casas.
+- **5 dígitos:** constantes publicadas, que são a definição do perfil; no 210 e no 221 o Cl de projeto dá 0,308 e 0,305 (arredondamento da tabela original), não é erro.
+- **Família:** "NACA 63012" fica em "outros" (pode ser 63-012, série 6); "S" com 3 dígitos também.
+- `importarArquivos` leva ~2 ms por perfil no computador: chamar num Worker (F2).

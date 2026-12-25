@@ -145,6 +145,7 @@
     a ele em pop-up e devolve a resposta à filha. **Filha não usa AskUserQuestion.** A central também confere o
     `status_bucket` "blocked" das filhas a cada conferência.
   - **Toda central é Opus, sempre (Johann, 03/12/2026).**
+  - **Dois Opus em paralelo (Johann, 25/12/2026):** conferir a janela de 5 h com frequência; a 70 %, push das duas e **pausar a trilha B primeiro**.
   - **Dados antes de começar:** tarefa que dependa de medida, arquivo ou número do Johann só abre depois de a
     central cobrar esses dados (ou com registro explícito de que segue sem eles).
   - **A central pode fazer o merge** de um PR de conversa parada por limite, com CI verde e `expectedHeadSha`,
@@ -459,6 +460,12 @@
 
 - **Modelar/remodelar peça do Johann a partir de STL, foto ou anúncio** (18/12/2026): seguir `docs/global/modelagem-wjcad.md` (perguntas prévias, Opus, esboços 0 GL com variáveis globais, ordem filete × casca, conferência em Node, entrega em WJPDM_ENTRADA / IMPRESSOES_3D; nunca arquivo do Johann no repositório).
 
+### Perfis aerodinâmicos e Asa (decisões do Johann, 25/12/2026)
+- Catálogo: NACA de 4 e 5 dígitos por fórmula no app + **Importar catálogo** (`.zip` baixado por ele, guardado no aparelho/cofre); nada da UIUC no repositório; não raspar sites de perfis.
+- Polares calculadas no app pela rede NeuralFoil (MIT), em Worker; **pesos gerados no build** (versão fixa + SHA-256, cache no CI, sem pesos o app publica sem polares e com aviso, offline depois do 1º uso, comando local para `pnpm dev`/`pnpm teste`); nunca no git. Também importar polar de texto do XFOIL/XFLR5. XFOIL não é portado.
+- Primeiro veículo do assistente: aeromodelo convencional. Espessura mínima do bordo de fuga: 0,8 mm, editável (0 = original). Rótulo "Pré-dimensionamento"; nada de aeronave tripulada.
+- Fatias F1–F8 em sequência (`docs/funcional/aerofolios.md` §11); **pausa depois da F4** para o teste no tablet, com a lacuna 1 nesse intervalo; a F5 só depois da lacuna 1 publicada.
+
 ### Cotas e campos ligados a variável global (decisão do Johann, 11/12/2026)
 - Tudo que depende de variável global (cota do esboço, cota do recurso no modelo, campo numérico de painel, caixa de valor) mostra um **globo SVG nosso** (traço fino, cor do texto) antes do número; dica "Variável global Vao = 14,5". Expressão com conta também ganha o globo (a dica mostra a expressão).
 - Editar o número de algo ligado a **uma variável** muda a **global** (leva todas as cotas/campos; a caixa avisa "Muda também N"); ligado a **expressão com conta**: a caixa mostra a expressão editável. **Desvincular** (caixa/painel) tira o vínculo só dali. Ctrl+Z desfaz a mudança da global inteira.
@@ -544,6 +551,11 @@
   **06/12/2026 (relato do Johann): fatiar só por pedido**, como nos fatiadores profissionais — botão **Fatiar** (≥ 44 px) e Ctrl+R;
   carregar/posicionar/girar/configurar não fatia, o resultado anterior fica **marcado como desatualizado** (não some), mudança durante o
   fatiamento o cancela, Início/Orçamento avisam; o **suporte aparece** na Prévia (pilha das camadas de baixo) e na mesa do Preparar.
+  **18/12/2026 (PR #193, decisões confirmadas pelo Johann em 25/12):** "Alinhar ao Y" enche colunas ao longo de Y; "Repor" volta ao
+  estado de antes do último Organizar; o Z do Mover fica fixo em 0; o painel de ferramentas do Preparar fica no canto de cima à direita.
+  **Tempo (Slicer 2):** achar a diferença por tipo de linha e por camada contra o fatiador de referência antes de corrigir; corrigir a causa
+  física, **nunca fator multiplicador geral**; nenhuma peça já medida pode piorar; sem o detalhamento da referência, pedir ao Johann o print
+  ou o arquivo fatiado antes de calibrar.
 - **WJTaskPlan — prazo da etapa ≤ prazo da tarefa** (10/11/2026; tarefa sem prazo = etapas sem limite):
   calendário da etapa limitado ao prazo da tarefa; data depois dele ou antecipar o prazo da tarefa avisa as etapas que passariam
   (com os nomes); dado já errado (antigo ou da sincronia) **não é alterado sozinho**: fica marcado e se corrige

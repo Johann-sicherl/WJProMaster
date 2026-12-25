@@ -24,6 +24,7 @@ Arquivos:
 | Desenho (folhas, vistas, cotas, anotações, tabelas, PDF/DXF) | [desenho.md](desenho.md) |
 | Comparação com o guia introdutório do CAD de referência (lacunas priorizadas) | [referencia-introducao.md](referencia-introducao.md) |
 | Comparação comando a comando com a lista de menus do CAD de referência (✅/🟡/❌/⛔, contagens e 20 lacunas) | [comparacao-comandos.md](comparacao-comandos.md) |
+| Perfis aerodinâmicos, Asa, Corpo aerodinâmico e Assistente de aeronave (pedido de 25/12/2026, fatias F1–F8) | [aerofolios.md](aerofolios.md) |
 
 ## Estado da implementação (22/10/2026)
 
