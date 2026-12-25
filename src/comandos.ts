@@ -305,6 +305,7 @@ export const ABAS: Aba[] = [
     comandos: [
       { id: "biblioteca", rotulo: "Biblioteca de componentes", icone: "biblioteca", dica: "Parafusos, porcas, arruelas, rebites e pinos ISO/DIN: insere e encaixa nos furos (só na Montagem)", grupo: 0, soMontagem: true },
       { id: "engrenagem", rotulo: "Engrenagem", icone: "engrenagem", dica: "Engrenagem de perfil evolvente: retas, helicoidais, cremalheira, cônicas, sem-fim e coroa, internas", grupo: 0 },
+      { id: "perfis-aero", rotulo: "Perfis aerodinâmicos", icone: "aerofolio", dica: "Catálogo de perfis: NACA e importados, filtros, comparação e exportação .dat", grupo: 1 },
     ],
   },
 ];

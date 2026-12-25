@@ -1,7 +1,7 @@
 # Perfis aerodinâmicos, Asa e Veículos no WJCAD (aerofólios)
 
 > Pedido do Johann (25/12/2026), levantado no `main` 6ceb5d8 (PR #193). Decisões no §3; fatias no §11.
-> Estado: **F1 ✅ (25/12/2026)**; próxima: F2. Inspiração só de **função**; nomes de terceiros nunca na interface.
+> Estado: **F1 ✅ e F2 ✅ (25/12/2026)**; próxima: F3. Inspiração só de **função**; nomes de terceiros nunca na interface.
 
 ## 1. Objetivo
 
@@ -128,7 +128,7 @@ NACA de 4 dígitos e de 5 dígitos (linha média simples e reflexa), com bordo d
 - **Limites do `.zip`:** 50 MB, 10.000 arquivos, 1 MB por arquivo, 100 MB no total descompactado; senha, ZIP64 e `.zip` dentro de `.zip` são recusados com o motivo.
 - **Repetidos:** mesmo nome e mesma forma ficam de fora ("Repetido"); mesmo nome e outra forma entram como "nome (2)".
 - **Medido:** pontos a no máximo 0,00008 % da corda da curva teórica (NACA gerado) e 0,0064 % (arquivo com 35 pontos por lado e 6 casas); importação ≈ 2 ms por perfil no computador.
-- **Fica para a F2:** interface, onde guardar o catálogo (aparelho/cofre), Worker da importação e exportar `.dat`.
+- **Ficou para a F2** (entregue, §5.1): interface, onde guardar o catálogo, Worker da importação e exportar `.dat`.
 
 ---
 
@@ -167,6 +167,18 @@ São pontos de partida para aeromodelo; dizer isso na dica.
 **Detalhe:** desenho em escala com linha média e corda, tabela de grandezas, gráficos e botões **Usar**, **Comparar** (até 4 sobrepostos), **Favoritar** e **Exportar .dat**.
 
 **Desempenho:** lista virtualizada; filtrar 1.700 perfis sem travar o tablet; cálculo pesado no Worker.
+
+### 5.1 Como ficou (F2, 25/12/2026), sem polares
+
+- **Onde:** Toolbox → **Perfis aerodinâmicos** (Peça e Montagem). `abrirSeletorPerfis()` devolve o `PerfilAero` escolhido ou `null`; aceita `somenteSimetricos` (Corpo aerodinâmico) e `selecionado`. Por ora **Usar** só avisa que a Asa vem depois.
+- **Catálogo:** NACA de fábrica + importados. NACA fora da lista ("6412", "NACA 2312") aparece ao digitar o nome.
+- **Guardado no aparelho** (IndexedDB `wjaerofolios`), **não no cofre**: o cofre versiona arquivos, e um catálogo de ~1.700 perfis regravado a cada importação pesaria em todas as cópias. Cada aparelho importa o seu `.zip`; as peças levam as coordenadas dentro (§4.5). Favoritos, recentes (12) e condição de voo ficam no `localStorage`.
+- **Filtros:** comparam o valor como a tela mostra (1 casa). Arqueamento em módulo. **Bordo de fuga mínimo em mm**, na corda da condição de voo.
+- **Ordem:** nome, espessura, arqueamento; os critérios de polar aparecem desligados.
+- **Atalhos:** começam do zero e aplicam só a parte geométrica; Planador e Asa voadora não têm nenhuma e só avisam.
+- **Worker:** índice dos NACA e importação. A filtragem fica na tela porque é leve: 1.700 perfis sintéticos em ≤ 3 ms no Node e ≤ 4 ms no navegador com a CPU 4× mais lenta.
+- **Telas:** três colunas no tablet e no computador; no celular, uma por vez (Filtros, Lista, Detalhe).
+- **Pendente:** apagar ou exportar o catálogo importado.
 
 ---
 
@@ -251,6 +263,23 @@ Deve funcionar com o Loft atual e esboços que usem a entidade `aerofolio`, sem 
 
 ---
 
+### 7.4 Asa guiada por curvas
+
+Pedido do Johann (25/12/2026): variar o perfil da raiz e o da ponta, o enflechamento e a envergadura máxima, e usar como referência uma spline ou uma sequência de linhas do esboço para fazer asas com forma diferente de linha reta na vista de cima e na vista de frente: bordo de ataque e bordo de fuga curvos (enflechamento curvo) e diedro/anedro curvo.
+
+Como fazer (decisão da central, regra 1):
+
+- O recurso Asa aceita, como alternativa à tabela de estações, até 3 curvas de referência de esboços da peça (spline, linhas ou arcos, abertas e contínuas): **Bordo de ataque** e **Bordo de fuga** (vista de cima, plano envergadura × corda) e **Linha de diedro** (vista de frente, envergadura × altura). Cada uma é opcional: sem a curva do bordo de fuga, a corda vem da tabela; sem a linha de diedro, vale o diedro da tabela.
+- **Não** usar o Loft com guia (ele reamostra o perfil em 48 pontos e deforma os bordos). A Asa amostra as curvas e gera estações sozinha: em cada estação, corda = bordo de fuga − bordo de ataque, recuo = posição do bordo de ataque, altura = linha de diedro; mais estações onde a curva dobra mais (desvio entre painéis regrados e curva ≤ 0,05 mm; mínimo 8 estações, máximo 60).
+- **Envergadura máxima** = onde as curvas acabam ou o valor digitado (o menor dos dois); as curvas são cortadas nela.
+- **Perfil da raiz e perfil da ponta** (podem ser diferentes): as estações do meio recebem a interpolação das coordenadas (mesma estrutura de 61 pontos por lado), linear na envergadura; perfil por estação continua possível na tabela.
+- Torção e espessura % continuam na tabela e são interpoladas.
+- **Associativo:** mudar a curva no esboço atualiza a asa na reconstrução; curva removida = aviso no recurso dizendo qual.
+- **Critérios de aceite novos:** asa elíptica feita por spline com volume a < 0,2 % do teórico; bordos sobre as curvas a < 0,05 mm; diedro curvo e anedro com sólido válido; 4415 na raiz → 0009 na ponta com curvas; tempo de reconstrução medido.
+- **Fatias:** o motor entra na F3 e a escolha das curvas no painel, na F4.
+
+---
+
 ## 8. Polares
 
 Se a decisão 2 for aprovada:
@@ -331,9 +360,9 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 |---|---|---|---|
 | **F1** ✅ | Motor `src/aerofolios/` (§4): leitura, NACA 4/5, grandezas, simétrico, importação `.zip`, testes | Opus | — |
 | **F2** | Seletor (§5), sem polares; importar catálogo; exportar `.dat` | Sonnet | F1 |
-| **F3** | Recurso `asa` no kernel (§7.1), nomes de faces, valores calculados, testes | Opus | F1 |
-| **F4** | Painel da Asa, atalhos de planta, prévia, roteiro no tablet | Sonnet | F2, F3 |
-| ⏸ | **Pausa**: o Johann testa no tablet; nesse intervalo entra a **lacuna 1 (Definir totalmente, Opus)** | — | F4 |
+| **F3** | Recurso `asa` no kernel (§7.1) e asa guiada por curvas (motor, §7.4), nomes de faces, valores calculados, testes | Opus | F1 |
+| **F4** | Painel da Asa, atalhos de planta, escolha das curvas (§7.4), prévia, roteiro no tablet | Sonnet | F2, F3 |
+| — | **Lacuna 1 (Definir totalmente, Opus)**, sem pausa para teste | Opus | F4 |
 | **F5** | Entidade `aerofolio` no esboço (§6), Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
 | **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |

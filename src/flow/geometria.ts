@@ -7,6 +7,7 @@
 //   coluna): célula sólida quando o centro dela está dentro da peça.
 // - Propriedades do ar pela temperatura e altitude (gás ideal, atmosfera padrão, Sutherland).
 
+import { propriedadesAr, type PropriedadesAr } from "../comum/ar";
 import { EQ, SAIDA, SOLIDO } from "./lbm";
 
 export type Vec3 = [number, number, number];
@@ -253,26 +254,4 @@ export function esfera(r: number, c: Vec3 = [0, 0, 0], nLat = 24, nLon = 48): Ma
 // ---------------------------------------------------------------------------------------------
 // ar
 
-export interface PropriedadesAr {
-  /** K */
-  T: number;
-  /** Pa */
-  p: number;
-  /** kg/m³ */
-  rho: number;
-  /** Pa·s */
-  mu: number;
-  /** m²/s */
-  nu: number;
-  /** m/s */
-  som: number;
-}
-
-/** Ar seco pela temperatura (°C) e altitude (m): atmosfera padrão para a pressão, Sutherland para μ. */
-export function propriedadesAr(tC = 20, altitude = 0): PropriedadesAr {
-  const T = tC + 273.15;
-  const p = 101325 * Math.pow(1 - 2.25577e-5 * altitude, 5.25588);
-  const rho = p / (287.05 * T);
-  const mu = 1.716e-5 * Math.pow(T / 273.15, 1.5) * (273.15 + 110.4) / (T + 110.4);
-  return { T, p, rho, mu, nu: mu / rho, som: Math.sqrt(1.4 * 287.05 * T) };
-}
+export { propriedadesAr, type PropriedadesAr };

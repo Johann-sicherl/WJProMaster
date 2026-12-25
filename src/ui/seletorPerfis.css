@@ -1,0 +1,77 @@
+/* Janela "Perfis aerodinâmicos": três colunas (filtros, lista, detalhe); no celular, uma por vez. */
+/* acima da aba "Cofre" (900), abaixo da faixa do cofre (980) e da calculadora */
+.fundo-dialogo.perfis-fundo { padding: 8px; z-index: 960; }
+.dialogo.dialogo-perfis { width: min(1260px, 100%); height: 100%; max-height: 820px; display: flex; flex-direction: column; }
+.dialogo-perfis:focus { outline: none; }
+.dialogo-perfis button, .dialogo-perfis select, .dialogo-perfis input[type="text"], .dialogo-perfis input[type="search"] { min-height: var(--toque); min-width: var(--toque); }
+.dialogo-perfis header.pf-topo { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.pf-contagem { color: var(--texto-2); font-size: 14px; }
+.pf-espaco { flex: 1; }
+.pf-telas { display: none; }
+.pf-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(220px, 300px) 1fr; }
+.pf-corpo > section { min-height: 0; min-width: 0; }
+.pf-filtros { overflow: auto; padding: 8px 12px 24px; border-right: 1px solid var(--linha); display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+.pf-filtros h3, .pf-comparar h3 { margin: 8px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--acento); }
+.pf-filtros h3 small { display: block; text-transform: none; letter-spacing: 0; color: var(--texto-2); font-weight: 400; }
+.pf-filtros > * { flex: none; }
+.pf-atalhos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pf-atalhos button { font-size: 13px; line-height: 1.15; }
+.pf-campo { display: grid; gap: 2px; min-width: 0; }
+.pf-num { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pf-num input, .pf-num > select:only-child { flex: 1; min-width: 0; width: 0; font-size: 15px; padding: 0 8px; border: 1px solid var(--linha-forte); border-radius: 6px; }
+.pf-num .calc-envolve { flex: 1; display: flex; gap: 4px; min-width: 0; }
+.pf-par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+.pf-par .unidade { display: none; }
+.pf-chave { display: flex; align-items: center; gap: 10px; min-height: var(--toque); }
+.pf-chave input { width: 22px; height: 22px; accent-color: var(--acento); }
+.pf-ordem { display: flex; gap: 6px; }
+.pf-ordem select { flex: 1; min-width: 0; }
+.pf-re { margin: 0; font-size: 15px; }
+.pf-nota { margin: 4px 0; font-size: 13px; color: var(--texto-2); }
+.pf-lista { display: flex; flex-direction: column; border-right: 1px solid var(--linha); }
+.pf-rolagem { flex: 1; min-height: 0; overflow: auto; }
+.pf-rolagem:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.pf-altura { position: relative; overflow: hidden; }
+.pf-linhas { position: absolute; top: 0; left: 0; right: 0; }
+.dialogo-perfis .pf-linha { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; width: 100%; height: 52px; padding: 0 12px; border: none; border-bottom: 1px solid var(--linha); border-radius: 0; background: transparent; text-align: left; overflow: hidden; touch-action: manipulation; }
+.dialogo-perfis .pf-linha:active:not(:disabled) { transform: none; }
+.dialogo-perfis .pf-linha[aria-selected="true"] { background: var(--acento-suave); box-shadow: inset 3px 0 0 var(--acento); }
+.pf-nome { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pf-linha small { color: var(--texto-2); font-size: 12px; }
+.pf-vazio, .pf-progresso { padding: 12px; margin: 0; }
+.pf-relatorio { max-height: 55%; overflow: auto; padding: 8px 12px; background: var(--painel-2); border-bottom: 1px solid var(--linha); font-size: 13px; flex: none; }
+.pf-relatorio p { margin: 0 0 8px; }
+.pf-relatorio summary { min-height: var(--toque); display: flex; align-items: center; cursor: pointer; }
+.pf-relatorio ul { margin: 0 0 8px; padding-left: 18px; overflow-wrap: anywhere; }
+.pf-detalhe { overflow: auto; padding: 8px 16px 24px; }
+.pf-detalhe h2 { margin: 4px 0 8px; font-size: 18px; overflow-wrap: anywhere; }
+.pf-desenho, .pf-comparar > svg { border: 1px solid var(--linha); border-radius: 8px; padding: 8px; background: #fff; }
+.perfil-svg { display: block; width: 100%; height: 170px; }
+.pf-legenda { margin: 4px 0; font-size: 12px; color: var(--texto-2); }
+.pf-legenda .media { color: #d9641e; margin-left: 12px; }
+.pf-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.pf-acoes button { padding: 0 16px; }
+.dialogo-perfis button[aria-pressed="true"] { background: var(--acento-suave); color: var(--acento); border-color: var(--acento); }
+.dialogo-perfis button.destaque { background: var(--acento); color: var(--acento-texto); }
+.pf-tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pf-tabela th, .pf-tabela td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+.pf-tabela th { font-weight: 500; color: var(--texto-2); }
+.pf-comp i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+@media (max-width: 1100px) {
+  .pf-corpo { grid-template-columns: 270px 230px 1fr; }
+}
+@media (max-width: 760px) {
+  .fundo-dialogo.perfis-fundo { padding: 0; }
+  .dialogo.dialogo-perfis { max-height: none; border-radius: 0; }
+  .dialogo-perfis header.pf-topo { flex-wrap: wrap; gap: 6px; }
+  #pf-titulo { flex: 1 1 100%; }
+  .pf-telas { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--linha); }
+  .pf-telas button { border: none; border-radius: 0; border-bottom: 3px solid transparent; }
+  .dialogo-perfis .pf-telas button[aria-pressed="true"] { border-bottom-color: var(--acento); }
+  .pf-corpo { grid-template-columns: 1fr; }
+  .pf-corpo > section { display: none; border-right: none; }
+  .dialogo-perfis[data-tela="filtros"] .pf-filtros { display: flex; }
+  .dialogo-perfis[data-tela="lista"] .pf-lista { display: flex; }
+  .dialogo-perfis[data-tela="detalhe"] .pf-detalhe { display: block; }
+}

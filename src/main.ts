@@ -724,6 +724,7 @@ function executarComando(c: Comando, aba: IdAba, botao: HTMLElement) {
     return;
   }
   esconderBarraContexto();
+  if (c.id === "perfis-aero") return void abrirPerfisAero();
   if (aba === "sketch") return void comandoEsboco(c, botao);
   if (aba === "avaliar") return comandoAvaliar(c.id);
   if (aba === "chapa" && ["planificar", "dxf", "material"].includes(c.id)) return comandoChapa(c.id);
@@ -731,6 +732,13 @@ function executarComando(c: Comando, aba: IdAba, botao: HTMLElement) {
   if (planificado) alternarPlanificado(false);
   if (comando) confirmarComando();
   criarRecurso(c.id);
+}
+
+/** Catálogo de perfis (janela carregada só quando pedida). A Asa vai usar o perfil devolvido. */
+async function abrirPerfisAero() {
+  const { abrirSeletorPerfis } = await import("./ui/seletorPerfis");
+  const p = await abrirSeletorPerfis();
+  if (p) avisar(`Perfil ${p.nome} escolhido. A Asa chega nas próximas versões.`, 6000);
 }
 
 // ---------- criação de recursos ----------
