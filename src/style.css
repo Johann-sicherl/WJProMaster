@@ -374,6 +374,17 @@ body.disp-tablet .lista-regioes .regioes-botoes button, body.disp-celular .lista
 .asa-valores dt { color: var(--texto-2); }
 .asa-valores dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .asa-valores .dica { margin: 6px 0 0; }
+.asa-planta { display: block; width: 100%; max-height: 220px; margin-bottom: 8px; }
+.asa-planta-contorno { fill: var(--linha); fill-opacity: 0.45; stroke: var(--texto-2); stroke-width: 1; }
+.asa-planta-estacao { stroke: var(--texto-2); stroke-width: 0.8; stroke-dasharray: 3 2; }
+.asa-planta-frente { fill: none; stroke: var(--texto-2); stroke-width: 1.5; }
+.asa-planta-num { fill: var(--texto-2); font-size: 9px; text-anchor: middle; }
+.asa-atalho .campo { margin-bottom: 6px; }
+.asa-atalho select, .asa-atalho input { min-height: var(--toque); }
+.asa-num { display: flex; align-items: center; gap: 6px; }
+.asa-num input { flex: 1; min-width: 0; }
+.asa-indice { display: flex; flex-wrap: wrap; gap: 6px; }
+.asa-indice button { min-width: var(--toque); min-height: var(--toque); }
 .prop-erro {
   margin: 4px 0 8px;
   padding: 8px 10px;

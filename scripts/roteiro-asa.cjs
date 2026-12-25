@@ -1,6 +1,6 @@
 // Roteiro da Asa (F3b dos aerofólios) no tablet simulado (1280×800, toque): Toolbox → Perfis aerodinâmicos → Usar
 // cria a asa; duplo toque reabre o painel; filete continua no lugar quando a corda e a envergadura mudam (critério
-// 17); estações (pôr, reordenar, remover); três perfis com torções e eixos diferentes (F3c); asa guiada por três curvas de esboço; curva apagada avisa pelo nome.
+// 17); estações (pôr, reordenar, remover); três perfis com torções e eixos diferentes (F3c); atalhos de planta, Distribuir torção e desfazer no painel (F4); asa guiada por três curvas de esboço; curva apagada avisa pelo nome.
 //   pnpm dev --port 5199 e depois: node scripts/roteiro-asa.cjs [pasta-das-capturas]
 const { chromium } = require("playwright");
 const URL = process.env.URL_WJCAD ?? "http://localhost:5199/cad/";
@@ -194,6 +194,118 @@ const ok = (nome, cond, extra = "") => {
   ok("↓ leva o eixo da torção junto", a.estacoes.map((e) => e.eixoTorcao).join() === "0,100,50", a.estacoes.map((e) => e.eixoTorcao).join());
   await painel.locator(".pc-cancelar").tap();
   await pronto();
+
+  // ---------- 3c. F4: atalhos de planta, Distribuir torção, desfazer e variável ligada ----------
+  await p.evaluate(() => window.__cad.abrir({ formato: "wjcad", versao: 3, nome: "Asa atalhos", variaveis: [{ nome: "CordaR", expr: "200" }], features: [] }));
+  await pronto();
+  await p.getByRole("tab", { name: "Toolbox" }).tap();
+  await p.locator("#faixa-comandos button").filter({ hasText: /^Asa$/ }).tap();
+  await pronto();
+  await digitar(campo(1, "Corda"), "=CordaR");
+  const caixaDe = (titulo) => painel.locator(".pc-caixa").filter({ has: p.locator(".pc-caixa-titulo", { hasText: titulo }) }).first();
+  const abrirCaixa = async (titulo) => {
+    const t = painel.locator(".pc-caixa-titulo", { hasText: titulo }).first();
+    await t.scrollIntoViewIfNeeded();
+    if (!(await caixaDe(titulo).locator(".asa-atalho").isVisible().catch(() => false))) await t.tap();
+  };
+  ok("planta desenhada com as estações no painel", (await painel.locator(".asa-planta polygon").count()) === 2 && (await painel.locator(".asa-indice button").count()) === 2);
+  await abrirCaixa("Atalhos de planta");
+  const atalho = caixaDe("Atalhos de planta").locator(".asa-atalho");
+  const numero = async (rot, v) => {
+    const c = atalho.locator("label.campo", { hasText: new RegExp(`^\\s*${rot}`) }).locator("input");
+    await c.scrollIntoViewIfNeeded();
+    await c.tap();
+    await c.fill(String(v));
+    await c.press("Tab");
+    await p.waitForTimeout(150);
+  };
+  const preencher = async () => {
+    const bt = atalho.locator("button", { hasText: "Preencher a tabela" });
+    await bt.scrollIntoViewIfNeeded();
+    await bt.tap();
+    await pronto();
+  };
+  const escolherPlanta = async (v) => {
+    await atalho.locator("select").first().selectOption(v);
+    await p.waitForTimeout(150);
+  };
+  await escolherPlanta("eliptica");
+  await numero("Comprimento", 600);
+  await numero("Corda na raiz", 180);
+  ok("aviso diz o campo ligado a variável que vira número", /corda da estação 1/.test(await atalho.innerText()), (await atalho.locator(".prop-aviso").allInnerTexts()).join());
+  const antes = await asa();
+  await preencher();
+  a = await asa();
+  ok("elíptica: 10 estações na tabela", a.estacoes.length === 10 && a.estacoes[0].corda === 180 && a.estacoes[9].posicao === 600, `${a.estacoes.length}`);
+  ok("painel sem erro na elíptica", !(await painel.locator(".prop-erro").count()), (await painel.locator(".prop-erro").allInnerTexts()).join());
+  console.log("    elíptica de 10: " + (await p.locator("#st-tempo").innerText()));
+  await foto("asa-7-eliptica");
+  const eqAntes = await p.evaluate(() => Object.keys(window.__cad.doc().equacoes ?? {}).length);
+  ok("o vínculo da corda que mudou saiu", eqAntes === 0, `${eqAntes}`);
+  await p.locator("#btn-desfazer").tap();
+  await pronto();
+  a = await asa();
+  const eqDepois = await p.evaluate(() => Object.keys(window.__cad.doc().equacoes ?? {}).length);
+  ok("um Ctrl+Z desfaz o atalho inteiro, com o vínculo e o painel aberto", JSON.stringify(a.estacoes) === JSON.stringify(antes.estacoes) && eqDepois === 1 && (await painel.locator(".pc-titulo").isVisible()), `${a.estacoes.length} ${eqDepois}`);
+  await p.locator("#btn-refazer").tap();
+  await pronto();
+  a = await asa();
+  ok("refazer volta à elíptica", a.estacoes.length === 10, `${a.estacoes.length}`);
+  await abrirCaixa("Atalhos de planta");
+  for (const [v, n] of [["retangular", 2], ["trapezoidal", 2], ["reta-afilada", 3], ["enflechada", 2], ["delta", 2]]) {
+    await escolherPlanta(v);
+    await preencher();
+    a = await asa();
+    ok(`${v}: ${n} estações, sem erro`, a.estacoes.length === n && !(await painel.locator(".prop-erro").count()), `${a.estacoes.length} ${(await painel.locator(".prop-erro").allInnerTexts()).join()}`);
+  }
+  // Distribuir torção em posições desiguais
+  await escolherPlanta("reta-afilada");
+  await numero("Comprimento", 1000);
+  await numero("Parte reta", 10);
+  await preencher();
+  await painel.locator(".pc-caixa-titulo", { hasText: "Distribuir torção" }).first().tap();
+  const torcao = caixaDe("Distribuir torção").locator(".asa-atalho");
+  for (const [rot, v] of [["Torção na raiz", 2], ["Torção na ponta", -4]]) {
+    const c = torcao.locator("label.campo", { hasText: rot }).locator("input");
+    await c.scrollIntoViewIfNeeded();
+    await c.tap();
+    await c.fill(String(v));
+    await c.press("Tab");
+  }
+  await torcao.locator("button", { hasText: "Distribuir torção" }).tap();
+  await pronto();
+  a = await asa();
+  ok("torção em posições 0/100/1000: 2, 1,4 e −4", a.estacoes.map((e) => e.torcao).join() === "2,1.4,-4", a.estacoes.map((e) => `${e.posicao}:${e.torcao}`).join());
+  await digitar(campo(2, "Torção"), "-1");
+  a = await asa();
+  ok("o valor distribuído continua editável", a.estacoes[1].torcao === -1);
+  await p.locator("#btn-desfazer").tap();
+  await pronto();
+  await p.locator("#btn-desfazer").tap();
+  await pronto();
+  a = await asa();
+  ok("dois ↶: desfaz a edição e a distribuição", a.estacoes.every((e) => e.torcao === 0), a.estacoes.map((e) => e.torcao).join());
+  const botoesAtalho = await painel.locator(".asa-atalho button, .asa-indice button, .asa-atalho select, .asa-atalho input").evaluateAll((l) => l.filter((e) => e.offsetParent).map((e) => [e.textContent || e.tagName, e.getBoundingClientRect().height]).filter(([, h]) => h < 43.5));
+  ok("atalhos e índice com 44 px ou mais", !botoesAtalho.length, JSON.stringify(botoesAtalho));
+  const largos2 = await painel.evaluate((e) => [...e.querySelectorAll("*")].filter((x) => x.getBoundingClientRect().right > e.getBoundingClientRect().left + e.clientWidth + 0.5 && !x.closest(".pc-cabecalho")).map((x) => `${x.tagName}.${x.className}`));
+  ok("painel sem rolagem para o lado com os atalhos abertos", !largos2.length, largos2.slice(0, 5).join());
+  await painel.locator(".asa-indice button").last().tap();
+  await p.waitForTimeout(700);
+  await foto("asa-8-painel-atalhos");
+  await okPainel();
+  // critério 16: duplo toque, editar corda, ✓, desfazer e refazer
+  await duploToque(naArvore("Asa1"));
+  await digitar(campo(1, "Corda"), 210);
+  await okPainel();
+  await p.keyboard.press("Control+z");
+  await pronto();
+  a = await asa();
+  ok("critério 16: desfazer a corda", a.estacoes[0].corda !== 210, `${a.estacoes[0].corda}`);
+  await p.keyboard.press("Control+y");
+  await pronto();
+  a = await asa();
+  ok("critério 16: refazer a corda", a.estacoes[0].corda === 210, `${a.estacoes[0].corda}`);
+  if (process.env.SAIDA_ASA_F4) require("node:fs").writeFileSync(process.env.SAIDA_ASA_F4, JSON.stringify(await p.evaluate(() => window.__cad.doc())));
 
   // ---------- 4. asa guiada por curvas ----------
   await p.evaluate(async () => {
