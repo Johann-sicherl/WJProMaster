@@ -445,3 +445,27 @@ entram com lucro 0 % (o WJERP não tem esse dado).
   na **Prévia**, as camadas abaixo da escolhida (a escolhida vem inteira); no **Preparar**, a pilha inteira enquanto o resultado vale
   (some quando fica desatualizado). **Tempo e massa não mudaram.** Testes: `teste-slicer.ts` (suporte pelo caminho da tela nas 2
   impressoras × normal/árvore, cubo sem suporte, teto da pilha) e roteiro `scripts/roteiro-slicer-fatiar.cjs` (tablet e computador).
+- **Giroide lento demais em peça grande (25/12/2026, entregue; motor)**: a curva vinha da grade da peça (célula de até ~0,3 mm nas grandes); com
+  a célula grossa os cantos saíam mais vivos e o bico freava mais: a mesma curva andava a 51 mm/s numa placa de 180 × 100 mm e a 57 num bloco de
+  40 mm (Kobra 3, 25 %). `refinarGiroide` (`caminhos.ts`) põe os pontos na curva exata e a divide pela tolerância (0,0125 mm), não pela célula: agora
+  a velocidade é a mesma nas duas (P1S e Kobra 3). Sem fator; massa igual; só o giroide muda. Caçamba (STL de 03/12, 185 × 101 × 105 mm, 525 camadas,
+  Kobra 3, PLA, 25 %, sem suporte): **16 h 35 → 15 h 08**, 358,7 g. O cálculo do giroide ficou ~40 % mais demorado nessa peça (26 → 37 s no Node).
+  Teste em `teste-slicer.ts` (falha no código de antes).
+  - O resto da lentidão é física no nosso modelo: a 25 % a curva tem raio médio de ~1,4 mm e a velocidade fica presa no canto entre segmentos.
+    **Em aberto:** a Kobra 3 usa hoje o jerk por eixo; a regra de canto do firmware dela (desvio de junção) deixaria o giroide ~20 % mais rápido (bloco de
+    40 mm: 11,0 → 8,7 min), mas muda o tempo de **todas** as peças da Kobra 3: só com medida da referência e decisão do Johann.
+- **Tempo da CACAMBA −21 % (25/12/2026, fila 2: em aberto, nada calibrado)**. Relato: nosso 6 h 07 / 307,2 g × referência 7 h 44 / 303,4 g.
+  **Os 6 h 07 foram na P1S (confirmado pelo Johann) e os 7 h 44 são da Kobra 3: o −21 % comparava impressoras diferentes**, não mede erro do motor. Com o
+  STL certo (o do cofre, de 03/12), ajustes de fábrica e sem mudar o motor:
+
+  | Posição e caso | Tempo | Massa |
+  |---|---|---|
+  | Como no STL, Kobra 3, PLA, sem suporte ou normal | 7 h 43 | 285,4 g |
+  | Como no STL, Kobra 3, PLA alta velocidade, normal | 6 h 53 | 288,4 g |
+  | Como no STL, P1S, PLA, normal | 7 h 06 | 401,1 g |
+  | Auto-orientar, P1S, PLA | 6 h 18 | 308,1 g |
+  | Auto-orientar, Kobra 3, PLA alta velocidade | 7 h 44 | 296,1 g |
+
+  O caso mais perto dos 6 h 07 / 307,2 g é o da P1S com Auto-orientar: 6 h 18 / 308,1 g (+3 % de tempo); a posição daquele fatiamento não foi
+  confirmada. **Falta** o arquivo fatiado de 7 h 44 (Kobra 3) para comparar o motor na mesma configuração e posição, por tipo de linha e por camada.
+  (O primeiro diagnóstico deste dia usou um STL antigo e foi descartado.) A tabela `REFERENCIAS` do teste segue vazia.
