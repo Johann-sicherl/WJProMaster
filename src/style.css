@@ -447,6 +447,9 @@ body.disp-tablet .lista-regioes .regioes-botoes button, body.disp-celular .lista
 /* ---------- tablet em retrato ---------- */
 @media (max-width: 900px) {
   .marca { display: none; }
+  /* no tablet em pé fica só o ícone, como no celular: é o caminho de volta ao início */
+  body.disp-tablet .marca { display: flex; flex: none; justify-content: center; min-width: 44px; min-height: 44px; margin: -4px 0; font-size: 0; }
+  body.disp-tablet .marca .versao-app { display: none; }
   .rapidas button[data-acao] { display: none; }
   .rapidas .sep { display: none; }
   .area { --larg-padrao: 250px; }
