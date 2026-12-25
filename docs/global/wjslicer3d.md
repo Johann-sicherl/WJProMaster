@@ -445,21 +445,26 @@ entram com lucro 0 % (o WJERP não tem esse dado).
   na **Prévia**, as camadas abaixo da escolhida (a escolhida vem inteira); no **Preparar**, a pilha inteira enquanto o resultado vale
   (some quando fica desatualizado). **Tempo e massa não mudaram.** Testes: `teste-slicer.ts` (suporte pelo caminho da tela nas 2
   impressoras × normal/árvore, cubo sem suporte, teto da pilha) e roteiro `scripts/roteiro-slicer-fatiar.cjs` (tablet e computador).
-- **Tempo da CACAMBA −21 % (25/12/2026, fila 2: DIAGNÓSTICO, motor ainda não alterado; espera dados do Johann)**. Relato: nosso 6 h 07 / 307,2 g ×
-  referência 7 h 44 / 303,4 g. Medido em Node (peça na posição do STL, 125 × 105 × 167 mm, 868 camadas, Kobra 3, camada 0,20, 2 paredes, linhas cruzadas):
+- **Giroide lento demais em peça grande (25/12/2026, entregue; motor)**: a curva vinha da grade da peça (célula de até ~0,3 mm nas grandes); com
+  a célula grossa os cantos saíam mais vivos e o bico freava mais: a mesma curva andava a 51 mm/s numa placa de 180 × 100 mm e a 57 num bloco de
+  40 mm (Kobra 3, 25 %). `refinarGiroide` (`caminhos.ts`) põe os pontos na curva exata e a divide pela tolerância (0,0125 mm), não pela célula: agora
+  a velocidade é a mesma nas duas (P1S e Kobra 3). Sem fator; massa igual; só o giroide muda. Caçamba (STL de 03/12, 185 × 101 × 105 mm, 525 camadas,
+  Kobra 3, PLA, 25 %, sem suporte): **16 h 35 → 15 h 08**, 358,7 g. O cálculo do giroide ficou ~40 % mais demorado nessa peça (26 → 37 s no Node).
+  Teste em `teste-slicer.ts` (falha no código de antes).
+  - O resto da lentidão é física no nosso modelo: a 25 % a curva tem raio médio de ~1,4 mm e a velocidade fica presa no canto entre segmentos.
+    **Em aberto:** a Kobra 3 usa hoje o jerk por eixo; a regra de canto do firmware dela (desvio de junção) deixaria o giroide ~20 % mais rápido (bloco de
+    40 mm: 11,0 → 8,7 min), mas muda o tempo de **todas** as peças da Kobra 3: só com medida da referência e decisão do Johann.
+- **Tempo da CACAMBA −21 % (25/12/2026, fila 2: em aberto, nada calibrado)**. Relato: nosso 6 h 07 / 307,2 g × referência 7 h 44 / 303,4 g. Com o
+  STL certo (o do cofre, de 03/12), ajustes de fábrica e sem mudar o motor:
 
-  | Caso | Tempo | Massa |
+  | Posição e caso | Tempo | Massa |
   |---|---|---|
-  | PLA **alta velocidade** (18 mm³/s), 25 %, suporte árvore | 6 h 02 | 307,7 g |
-  | PLA **comum** (12 mm³/s), 25 %, suporte árvore | 7 h 30 | 304,5 g |
-  | PLA comum, 25 %, suporte normal | 7 h 31 | 305,9 g |
-  | PLA comum, 15 % (fábrica), suporte normal | 5 h 21 | 208,7 g |
-  | Parâmetros do projeto enviado que o motor tem (2 %, linhas cruzadas no lugar do padrão em raios), alta velocidade, suporte normal | 2 h 32 | 70,1 g |
+  | Como no STL, Kobra 3, PLA, sem suporte ou normal | 7 h 43 | 285,4 g |
+  | Como no STL, Kobra 3, PLA alta velocidade, normal | 6 h 53 | 288,4 g |
+  | Como no STL, P1S, PLA, normal | 7 h 06 | 401,1 g |
+  | Auto-orientar, P1S, PLA | 6 h 18 | 308,1 g |
+  | Auto-orientar, Kobra 3, PLA alta velocidade | 7 h 44 | 296,1 g |
 
-  - **Hipótese principal (não confirmada):** os dois tempos foram tirados com **filamentos diferentes**: o nosso com a vazão de 18 mm³/s e o da
-    referência com 12. O esparso é a maior parte do tempo e fica limitado pela vazão; com 12 mm³/s a diferença cai de −21 % para cerca de −3 %.
-  - **O projeto enviado não é o das medidas:** com 2 % de preenchimento a peça dá ~70 g, não 303 g; e a posição dele na mesa (166 × 105 mm de base)
-    também não é a do STL. Ele está com o filamento de alta velocidade (18 mm³/s).
-  - Falta para concluir: tempo por tipo de linha da referência, com o preenchimento e o filamento daquele fatiamento, e os ajustes do nosso 6 h 07.
-    A tabela `REFERENCIAS` do teste segue vazia: não há outras peças medidas para conferir.
-  - A verificar à parte: giroide a 25 % nesta peça deu 14 h 01 (285,6 g) contra ~6 h dos outros padrões; parece alto demais, causa não investigada.
+  Nenhum reproduz os 6 h 07 / 307,2 g: **falta saber impressora, filamento, preenchimento, suporte e posição dos dois fatiamentos**, e o tempo por tipo
+  de linha da referência. Posição e impressora mudam mais o tempo que os 21 % procurados; semelhança de um número só não prova nada. (O primeiro
+  diagnóstico deste dia usou um STL antigo e foi descartado.) A tabela `REFERENCIAS` do teste segue vazia.

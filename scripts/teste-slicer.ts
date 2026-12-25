@@ -158,6 +158,18 @@ const resultados: Record<string, { t: number; g: number }> = {};
   void linhas;
 }
 
+// ---------- giroide: a velocidade depende da curva, não da grade (que é mais grossa na peça grande) ----------
+for (const maq of [p1s, k3]) {
+  const mat = maq === p1s ? plaP : plaK;
+  const medir = (x: number, y: number, z: number) => {
+    const e = estimar(caixas([[0, 0, 0, x, y, z]]), maq, mat, { ...ajustesPadrao(maq.processo), topo: 0, fundo: 0, padrao: "giroide", preenchimento: 0.25 }).partes.esparso;
+    return { vazao: e.volume / e.tempo, porVolume: e.volume / (x * y * z) };
+  };
+  const p = medir(40, 40, 4), g = medir(180, 100, 3);
+  ok(perto(g.vazao, p.vazao, 0.05), `giroide ${maq.modelo}: ${g.vazao.toFixed(2)} mm³/s na peça grande ≈ ${p.vazao.toFixed(2)} na pequena`);
+  ok(g.porVolume > 0.18 && g.porVolume < 0.25, `giroide ${maq.modelo}: material por volume ${g.porVolume.toFixed(3)} (25 % menos a 1ª camada sólida, as paredes e o fluxo)`);
+}
+
 // ---------- cilindro Ø20 × 20 ----------
 {
   const cil = cilindro(10, 20);
