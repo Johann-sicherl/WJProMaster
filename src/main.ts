@@ -59,6 +59,8 @@ import { eixoXParaNormal, escalar, paraMundo, planosResolvidos, referencial } fr
 import { desenharCota, textoComprimentoSelecao, textoCota } from "./esboco/cotas";
 import { textoDistanciaSelecao } from "./distanciaFaces";
 import { CotasNoModelo, type RotuloModelo } from "./ui/cotasModelo";
+import { asaRetangular, type AsaCalculada } from "./aerofolios/asa";
+import { preencherValoresAsa } from "./ui/painelAsa";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
 import { ISO } from "./kernel/furos";
@@ -479,6 +481,8 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   renderizarArvore();
   if (!editor) desenharEsbocos();
   atualizarDestaques();
+  asasCalculadas = r.asas ?? {};
+  atualizarValoresAsa();
   if (comando && regioesMudaram) renderizarComando();
   else if (comando) {
     const msg = errosPorFeature.get(comando.f.id);
@@ -728,17 +732,26 @@ function executarComando(c: Comando, aba: IdAba, botao: HTMLElement) {
   if (aba === "sketch") return void comandoEsboco(c, botao);
   if (aba === "avaliar") return comandoAvaliar(c.id);
   if (aba === "chapa" && ["planificar", "dxf", "material"].includes(c.id)) return comandoChapa(c.id);
-  if (editor) sairEsboco();
-  if (planificado) alternarPlanificado(false);
-  if (comando) confirmarComando();
+  prepararComandoDeRecurso();
   criarRecurso(c.id);
 }
 
-/** Catálogo de perfis (janela carregada só quando pedida). A Asa vai usar o perfil devolvido. */
+/** Catálogo de perfis (janela carregada só quando pedida): Usar cria uma asa retangular com o perfil. */
 async function abrirPerfisAero() {
   const { abrirSeletorPerfis } = await import("./ui/seletorPerfis");
   const p = await abrirSeletorPerfis();
-  if (p) avisar(`Perfil ${p.nome} escolhido. A Asa chega nas próximas versões.`, 6000);
+  if (!p) return;
+  prepararComandoDeRecurso();
+  limparSelPeca();
+  criarRecurso("asa", (f) => {
+    if (f.tipo === "asa") asaRetangular(f, p);
+  });
+}
+
+function prepararComandoDeRecurso() {
+  if (editor) sairEsboco();
+  if (planificado) alternarPlanificado(false);
+  if (comando) confirmarComando();
 }
 
 // ---------- criação de recursos ----------
@@ -750,7 +763,7 @@ const TIPO_POR_COMANDO: Record<string, Exclude<Feature["tipo"], "esboco" | "impo
   furo: "furo", "padrao-linear": "padraoLinear", "padrao-circular": "padraoCircular", espelhar: "espelhar",
   plano: "planoRef", eixo: "eixoRef", "ponto-ref": "pontoRef", "sistema-coord": "sistemaCoord",
   "mover-corpo": "moverCorpo", escala: "escala", domo: "domo", combinar: "combinar", dividir: "dividir", "excluir-corpo": "excluirCorpo",
-  rosca: "rosca", engrenagem: "engrenagem", "linha-particao": "linhaParticao", "inserir-peca": "inserirPeca", varredura: "varredura", "corte-varredura": "varredura",
+  rosca: "rosca", engrenagem: "engrenagem", asa: "asa", "linha-particao": "linhaParticao", "inserir-peca": "inserirPeca", varredura: "varredura", "corte-varredura": "varredura",
   loft: "loft", "corte-loft": "loft",
   "flange-base": "flangeBase", "flange-aresta": "flangeAresta", bainha: "bainha", "aba-chapa": "abaChapa", "corte-chapa": "corteChapa", dobra: "dobraEsboco", junta: "junta", "meia-esquadria": "meiaEsquadria",
   "fechar-canto": "fecharCanto", "alivio-canto": "alivioCanto", "quebrar-canto": "quebrarCanto",
@@ -780,7 +793,7 @@ function nomeNovo(tipo: Feature["tipo"]) {
   return doc.features.filter((f) => f.tipo === tipo).length + 1;
 }
 
-function criarRecurso(id: string) {
+function criarRecurso(id: string, ajustar?: (f: Feature) => void) {
   // com a chapa já criada, a Flange base vira Aba (como nos CADs profissionais)
   if (id === "flange-base" && ativas().some((x) => ehBaseChapa(x) && !x.suprimida)) id = "aba-chapa";
   const tipo = TIPO_POR_COMANDO[id];
@@ -788,6 +801,7 @@ function criarRecurso(id: string) {
   if (tipo === "furo") return iniciarFuro();
   if (tipo === "inserirPeca") return void iniciarInserirPeca();
   const f = novaFeature(tipo, nomeNovo(tipo));
+  ajustar?.(f);
   // pré-seleção: itens da árvore (Ctrl/Shift soma) e geometria tocada no modelo
   const naArvore = selArvore();
   const featsSel = naArvore.flatMap((s) => (s.tipo === "feature" ? doc.features.filter((x) => x.id === s.id) : []));
@@ -1233,6 +1247,7 @@ function dadosEsquema(f: Feature): DadosEsquema {
         regenerar();
       });
     },
+    asaCalculada: asasCalculadas[f.id],
     sistemasAntes: antes.filter((x) => x.tipo === "sistemaCoord" && !x.suprimida).map((x) => [x.id, x.nome]),
     regioesDividir: f.tipo === "dividir" ? listaRegioesDividir : undefined,
     malhasAntes: antes.flatMap((x): [string, string, number][] => (x.tipo === "importado" && x.malha && !x.suprimida ? [[x.id, x.nome, triangulosDoStlBase64(x.dados)]] : [])),
@@ -1311,6 +1326,7 @@ function renderizarComando() {
       salvarAutosave();
       regenerarPrevia(final ? 0 : 300);
       if (final) renderizarComando();
+      else atualizarValoresAsa();
       renderizarArvore();
     },
     ok: confirmarComando,
@@ -1352,6 +1368,16 @@ function renderizarComando() {
   atualizarAlcas();
   atualizarCotasEngrenagem();
   if (apareceu) posicionarCaixaFlutuante();
+}
+
+/** Asas por curvas: estações geradas na última reconstrução. */
+let asasCalculadas: Record<string, AsaCalculada> = {};
+/** Valores calculados do painel da Asa, sem redesenhar os campos (a cada tecla e a cada reconstrução). */
+function atualizarValoresAsa() {
+  const f = comando?.f, box = $("painel-comando").querySelector<HTMLElement>(".asa-valores");
+  if (f?.tipo !== "asa" || !box) return;
+  const antes = dadosEsquema(f).esbocosAntes;
+  preencherValoresAsa(box, f, asasCalculadas[f.id], (r) => r?.tipo === "esboco" && antes.some(([id]) => id === r.id));
 }
 
 /** Cotas de diâmetro da engrenagem em edição (caixas "Cotas no modelo" do painel): só a vista, sem regenerar. */
@@ -2062,6 +2088,8 @@ function instalarToqueCurto() {
     definirSel({ tipo: "feature", id: f.id });
     renderizarTudo();
     // engrenagem: os valores ficam no painel do recurso (não há esboço com cotas)
+    // asa: idem, também quando os esboços que a guiam têm cotas
+    if (f.tipo === "asa") return abrirComando(f, false);
     if (!mostrarCotasNoModelo(f, false, f.tipo === "engrenagem") && f.tipo === "engrenagem") abrirComando(f, false);
   };
   viewport.aoToqueCurto = (e) => {
@@ -3162,7 +3190,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       limparSelPeca();
       definirSel({ tipo: "feature", id: f.id });
       renderizarTudo();
-      if (!mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
+      if (f.tipo === "asa" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
     };
     li.oncontextmenu = (ev) => {
       ev.preventDefault();

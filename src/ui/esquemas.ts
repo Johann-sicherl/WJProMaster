@@ -12,8 +12,9 @@ import { TABELA_CHAPA } from "../model";
 import { LIMITE_SOLIDO_EXATO } from "../kernel/stl";
 import { FIXADORES, ISO, medidasFuro, notaFuro, TAMANHOS } from "../kernel/furos";
 import type { Caixa, Campo, ContextoFormulario, Esquema } from "./formulario";
-import type { FeatureAsa, FeatureEngrenagem } from "../model";
-import { resumoAsa } from "../aerofolios/asa";
+import type { FeatureEngrenagem } from "../model";
+import type { AsaCalculada } from "../aerofolios/asa";
+import { esquemaAsa } from "./painelAsa";
 import { caixasEngrenagem } from "../biblioteca/painelEngrenagens";
 
 export interface DadosEsquema {
@@ -28,6 +29,8 @@ export interface DadosEsquema {
   editarPosicoesFuro(f: FeatureFuro): void;
   /** Dividir: lista das regiões resultantes (marcar quais viram corpos, tocar para destacar) */
   regioesDividir?(f: Feature, ctx: ContextoFormulario): HTMLElement;
+  /** Asa por curvas: estações geradas na última reconstrução */
+  asaCalculada?: AsaCalculada;
   /** corpos de malha (STL) antes do recurso: id do recurso importado, nome e nº de triângulos (0 = não sei) */
   malhasAntes?: [string, string, number][];
   /** converte o corpo de malha (STL) do recurso importado em sólido: forma exata ou simplificada */
@@ -231,8 +234,8 @@ function esquemaBase(f: Feature, d: DadosEsquema): Esquema<Feature> {
       ] };
     case "engrenagem":
       return { titulo: "Engrenagem", caixas: caixasEngrenagem<FeatureEngrenagem>() as unknown as Caixa<Feature>[] };
-    case "asa": // só leitura até o painel da Asa (docs/funcional/aerofolios.md §11, F4)
-      return { titulo: "Asa", caixas: [{ titulo: "Estações", campos: [{ t: "info", texto: (x) => resumoAsa(x as FeatureAsa) }] }] };
+    case "asa":
+      return esquemaAsa(f, d.esbocosAntes, d.asaCalculada) as unknown as Esquema<Feature>;
     case "linhaParticao":
       return { titulo: "Linha de partição", caixas: [{ titulo: "Seleções", campos: [
         { t: "sel", rot: "Esboço", cam: "esboco", opcoes: () => [["", "(escolha)"], ...d.esbocosAntes] },

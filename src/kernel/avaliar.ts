@@ -180,14 +180,22 @@ function massaDaMalha(malhas: MalhaMassa[]): PropriedadesMassa {
  */
 export function volumeFino(s: Shape3D, tol = 1e-3): number {
   const g = propriedadesFinas(s, tol);
-  const v = g.Mass() as number;
+  const v = g.Mass();
   g.delete();
   return v;
 }
 
-function propriedadesFinas(s: Shape3D, tol = 1e-3) {
-  const g = new (oc().GProp_GProps)();
-  oc().BRepGProp.VolumeProperties(s.wrapped, g, tol, true, false);
+interface PropsKernel {
+  Mass(): number;
+  CentreOfMass(): { X(): number; Y(): number; Z(): number };
+  MomentOfInertia(a: unknown): number;
+  delete(): void;
+}
+
+function propriedadesFinas(s: Shape3D, tol = 1e-3): PropsKernel {
+  const O = getOC() as unknown as { GProp_GProps: new () => PropsKernel; BRepGProp: { VolumeProperties(...a: unknown[]): number } };
+  const g = new O.GProp_GProps();
+  O.BRepGProp.VolumeProperties(s.wrapped, g, tol, true, false);
   return g;
 }
 

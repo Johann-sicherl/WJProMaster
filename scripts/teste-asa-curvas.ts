@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { areaComSinal } from "../src/aerofolios/curva";
 import { contornoNaca, interpretarNaca } from "../src/aerofolios/naca";
 import { perfilNaca } from "../src/aerofolios/perfil";
-import { asaRetangular, montarAsa, pontaRedonda, usarPerfil, valoresDaPlanta } from "../src/aerofolios/asa";
+import { asaRetangular, converterModo, montarAsa, planta, pontaRedonda, usarPerfil, valoresDaPlanta } from "../src/aerofolios/asa";
 import { asaPorCurvas, PASSO_ELIPSE, pontosDosTrechos } from "../src/aerofolios/asaCurvas";
 import { esbocosAbsorvidos, novaFeature, novoEsboco, validarDocumento, type AssinaturaAresta, type Feature, type FeatureAsa, type FeatureEsboco, type FeatureFilete, type Vec3 } from "../src/model";
 import * as op from "../src/esboco/operacoes";
@@ -215,6 +215,20 @@ const ataque = curva("XZ", "spline", elipse(24, (c) => 100 - c / 2)), fuga = cur
   delete antigo.envergaduraMax;
   const novo = validarDocumento({ formato: "wjcad", versao: 3, nome: "x", material: "abs", features: [antigo as Feature] } as never).features[0] as FeatureAsa;
   verdade("asa salva antes das curvas abre pela tabela", novo.guiada === false && novo.envergaduraMax === 0);
+}
+
+// ---------- mm ↔ graus sem mudar a forma ----------
+{
+  const f = novaFeature("asa", 1) as FeatureAsa;
+  f.estacoes[1].altura = 45;
+  const antes = planta(f);
+  const igual = () => planta(f).every((q, i) => Math.abs(q.x - antes[i].x) < 1e-2 && Math.abs(q.y - antes[i].y) < 1e-2);
+  converterModo(f, "modoEnflechamento", "angulo");
+  converterModo(f, "modoDiedro", "angulo");
+  verdade("trocar mm por graus mantém a planta", f.modoDiedro === "angulo" && f.estacoes[1].diedro > 5 && igual());
+  converterModo(f, "modoEnflechamento", "recuo");
+  converterModo(f, "modoDiedro", "altura");
+  verdade("e de volta", f.modoEnflechamento === "recuo" && igual());
 }
 
 // ---------- recusas ----------

@@ -754,5 +754,16 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **B-spline com polos próprios** (`Geom_BSplineCurve`), não `makeBSplineApproximation`: os pontos vêm em cosseno do comprimento, então os nós são iguais em todo perfil e o `ThruSections` não precisa compatibilizar nada (`CheckCompatibility(false)`).
 - **Face pelo construtor:** `GeneratedFace(aresta)` do `ThruSections` devolve a face de cada aresta; usar as arestas do fio (`fio.edges`), não as avulsas.
 - **Nome de face curva** (`src/kernel/nomes.ts`): `registrarFace` guarda a face gerada, e a face da peça é dela se um ponto real está sobre ela (`pontoNaFace`). `ligarFace`, chamado em `topologia()`, liga a assinatura à face. Vale para qualquer recurso novo com face curva.
-- **`measureVolume` erra ~0,08 % em face B-spline** (integração padrão do kernel; `VolumeProperties` com `Eps` dá 0,00005 %). Não comparar volumes para detectar mudança pequena, como um filete: contar faces.
+- **`measureVolume` erra até 1,1 % em face B-spline** (0009; ~0,08 % no 2412). `volumeFino` (`src/kernel/avaliar.ts`) refina; `massaFina()` liga na peça com Asa. Em testes de diferença pequena, tolerância 1e-5.
 - **`src/model.ts` importa `src/aerofolios/asa.ts`** (asa de fábrica); o motor importa de `model.ts` só tipos.
+
+## Aerofólios — Asa por curvas e painel (F3b, 25/12/2026)
+
+- **Curva = função da envergadura** (`CurvaZ`), em pontos a 0,0001 mm; `trechosDoEsboco` lê elipse em passo grosso por padrão: passar `PASSO_ELIPSE`.
+- **`marchar` + bissecção da tolerância:** mesmo número de estações com o desvio igual em todos os painéis.
+- **Estação gerada chama-se `c<k>`** (conta da raiz); a da tabela mantém o id, então a ponta guarda o nome quando o número de estações muda.
+- **Ponta arredondada:** B-spline racional nos nós da seção × cúbica de pesos 1, 1/3, 1/3, 1 (meia elipse exata), costurada (`BRepBuilderAPI_Sewing`) no lugar da face reta.
+- **`registrarFace` não mede centro nem área de face curva** (~4 ms cada; a asa por curvas tem ~200).
+- **Valores com curvas vêm do kernel** (`ResultadoRegeneracao.asas`): a tela não lê os esboços.
+- **Campos por estação** usam caminho com índice (`estacoes.1.corda`); mexer na ordem passa por `mexerNaTabela`, que leva as equações junto.
+- `scripts/roteiro-asa.cjs` (dev em `:5199`): tablet; capturas em `docs/global/capturas/asa/`.

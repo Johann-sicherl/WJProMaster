@@ -116,6 +116,22 @@ export function planta(p: Pick<ParamAsa, "estacoes" | "modoEnflechamento" | "mod
   return out;
 }
 
+/** Troca mm ↔ graus sem mexer na forma da asa. */
+export function converterModo(p: ParamAsa, campo: "modoEnflechamento" | "modoDiedro", modo: string) {
+  const pl = planta(p), r = (v: number) => Math.round(v * 1e4) / 1e4;
+  p.estacoes.forEach((e, i) => {
+    if (!i) return;
+    const a = pl[i - 1], b = pl[i], dz = b.z - a.z;
+    if (campo === "modoDiedro") {
+      if (modo === "altura") e.altura = r(b.y);
+      else if (dz > 0) e.diedro = r(graus(Math.atan2(b.y - a.y, dz)));
+    } else if (modo === "recuo") e.recuo = r(b.x);
+    else if (dz > 0) e.enflechamento = r(graus(Math.atan2(b.x + b.corda / 4 - a.x - a.corda / 4, dz)));
+  });
+  if (campo === "modoDiedro") p.modoDiedro = modo as ParamAsa["modoDiedro"];
+  else p.modoEnflechamento = modo as ParamAsa["modoEnflechamento"];
+}
+
 // ---------- seção ----------
 
 /** Ordenada do lado na abscissa `x` (spline pelos pontos, x crescente fora do nariz). */
