@@ -1,7 +1,7 @@
 # Perfis aerodinâmicos, Asa e Veículos no WJCAD (aerofólios)
 
 > Pedido do Johann (25/12/2026), levantado no `main` 6ceb5d8 (PR #193). Decisões no §3; fatias no §11.
-> Estado: **F1 em andamento**. Inspiração só de **função**; nomes de terceiros nunca na interface.
+> Estado: **F1 ✅ (25/12/2026)**; próxima: F2. Inspiração só de **função**; nomes de terceiros nunca na interface.
 
 ## 1. Objetivo
 
@@ -117,6 +117,18 @@ NACA de 4 dígitos e de 5 dígitos (linha média simples e reflexa), com bordo d
 - Índice leve em memória (nome + grandezas); coordenadas só sob demanda.
 - O catálogo importado funciona offline. Se for para o cofre, seguir o padrão do cofre atual.
 - **Toda peça guarda dentro dela as coordenadas do perfil usado.** O arquivo abre igual em outro aparelho, sem o catálogo (mesmo princípio do Texto de esboço).
+
+### 4.6 Como ficou (F1, 25/12/2026)
+
+- **Uso:** `perfilNaca("2412", "aberto" | "fechado")` e `perfilDeTexto(texto, arquivo)` devolvem o mesmo `PerfilAero`: lados do ataque à fuga com 61 pontos, grandezas, pontos originais, transformação e avisos. É JSON puro: guardar na peça e reabrir dá os mesmos números, sem o catálogo (critério 14, parte do motor).
+- **Bordo de ataque:** vale a corda publicada no arquivo; o ponto mais distante da fuga é só a reserva, para arquivos girados.
+- **Espessura e arqueamento** medidos na perpendicular à corda (não à linha média).
+- **Também lê, com aviso:** contorno que começa no ataque, ataque à direita, base da fuga desenhada, contagem do Lednicer errada ou ausente, trecho reto dado só pelas pontas.
+- **Também recusa:** mais de um elemento (flape), sem espessura, mais de 2.000 pontos, texto misturado às coordenadas.
+- **Limites do `.zip`:** 50 MB, 10.000 arquivos, 1 MB por arquivo, 100 MB no total descompactado; senha, ZIP64 e `.zip` dentro de `.zip` são recusados com o motivo.
+- **Repetidos:** mesmo nome e mesma forma ficam de fora ("Repetido"); mesmo nome e outra forma entram como "nome (2)".
+- **Medido:** pontos a no máximo 0,00008 % da corda da curva teórica (NACA gerado) e 0,0064 % (arquivo com 35 pontos por lado e 6 casas); importação ≈ 2 ms por perfil no computador.
+- **Fica para a F2:** interface, onde guardar o catálogo (aparelho/cofre), Worker da importação e exportar `.dat`.
 
 ---
 
@@ -317,7 +329,7 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 
 | Fatia | Conteúdo | Modelo | Depende de |
 |---|---|---|---|
-| **F1** | Motor `src/aerofolios/` (§4): leitura, NACA 4/5, grandezas, simétrico, importação `.zip`, testes | Opus | — |
+| **F1** ✅ | Motor `src/aerofolios/` (§4): leitura, NACA 4/5, grandezas, simétrico, importação `.zip`, testes | Opus | — |
 | **F2** | Seletor (§5), sem polares; importar catálogo; exportar `.dat` | Sonnet | F1 |
 | **F3** | Recurso `asa` no kernel (§7.1), nomes de faces, valores calculados, testes | Opus | F1 |
 | **F4** | Painel da Asa, atalhos de planta, prévia, roteiro no tablet | Sonnet | F2, F3 |
