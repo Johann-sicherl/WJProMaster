@@ -11,7 +11,7 @@
 // Puro: testado em scripts/teste-slicer.ts.
 
 import {
-  amostrar, campoDistancia, campoDoMapa, celula, compactar, comprimento, contornos, expandir, rasterizar, recortar, rotular, type Grade,
+  amostrar, campoDistancia, campoDoMapa, celula, compactar, comprimento, contornos, expandir, rasterizar, recortar, rotular, simplificar, type Grade,
 } from "./campo";
 import { desviar, escolherCostura, girar, pontaFinal, pontaInicial, recuar, sorteio, transformarLaco, areaLaco } from "./costura";
 import { GeradorM1, type ParedeGerada } from "./paredes";
@@ -470,6 +470,37 @@ function medirGiroide(): number {
   return linhaPorAreaGiroide;
 }
 
+/**
+ * Leva a curva da marcha dos quadrados para o giroide exato (Newton na função) e a divide pela tolerância da curva, não
+ * pela célula: na grade grossa das peças grandes os cantos saíam mais vivos e o bico freava mais do que na peça pequena.
+ */
+function refinarGiroide(pts: Float64Array, fechado: boolean, kk: number, sz: number, cz: number, c: number): Float64Array {
+  const n = pts.length / 2, m = fechado ? n : n - 1;
+  const s: number[] = [];
+  const por = (x0: number, y0: number) => {
+    // a curva da grade erra ~0,01 mm: um passo de Newton já deixa o erro desprezível
+    let x = x0 * kk, y = y0 * kk;
+    const sx = Math.sin(x), cx = Math.cos(x), sy = Math.sin(y), cy = Math.cos(y);
+    const gx = cx * cy - sz * sx, gy = cy * cz - sx * sy, g2 = gx * gx + gy * gy;
+    if (g2 > 1e-3) { // perto de um ponto de sela a curva da grade já serve
+      const e = (sx * cy + sy * cz + sz * cx) / g2;
+      x -= e * gx;
+      y -= e * gy;
+    }
+    x /= kk;
+    y /= kk;
+    if (Math.hypot(x - x0, y - y0) > c / 2) s.push(x0, y0);
+    else s.push(x, y);
+  };
+  const partes = Math.max(1, Math.ceil(c / 0.16));
+  for (let k = 0; k < m; k++) {
+    const a = k * 2, b = ((k + 1) % n) * 2;
+    for (let q = 0; q < partes; q++) por(pts[a] + ((pts[b] - pts[a]) * q) / partes, pts[a + 1] + ((pts[b + 1] - pts[a + 1]) * q) / partes);
+  }
+  if (!fechado) por(pts[n * 2 - 2], pts[n * 2 - 1]);
+  return simplificar(s, 0.0125, fechado);
+}
+
 /** Curvas do padrão esparso da camada (antes do recorte), em coordenadas da peça. */
 function curvasEsparso(padrao: Padrao, rho: number, s: number, i: number, z: number, h: number, g: Grade, cx: [number, number, number, number], saida: number[][]) {
   const [x0, y0, x1, y1] = cx;
@@ -525,8 +556,8 @@ function curvasEsparso(padrao: Padrao, rho: number, s: number, i: number, z: num
         const y = (g.y0 + (jj + 0.5) * g.c) * kk, sy = Math.sin(y), cy = Math.cos(y);
         for (let ii = 0; ii < g.cols; ii++) f[jj * g.cols + ii] = sx[ii] * cy + sy * cz + sz * cxx[ii];
       }
-      for (const p of contornos(f, g, 0, 0.0125, true)) {
-        const arr = Array.from(p.pts);
+      for (const p of contornos(f, g, 0, 1e-4, true)) {
+        const arr = Array.from(refinarGiroide(p.pts, p.fechado, kk, sz, cz, g.c));
         if (p.fechado) arr.push(arr[0], arr[1]);
         saida.push(arr);
       }

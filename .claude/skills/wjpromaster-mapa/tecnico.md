@@ -725,6 +725,13 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - Armadilha: revolução — a face cilíndrica não tem nome persistente; furo e rosca devem ser **corte próprio** (esboço + extrusão de corte), senão a referência se perde ao mudar uma cota. Passo a passo: `docs/global/modelagem-wjcad.md`.
 - Armadilha: `send_message` (claude-code-remote) aceita no máximo **64 KB**; o `.wjcad` (9–16 KB) cabe, o STL (100 KB–1 MB) não — usar subagente local (Agent) quando a entrega incluir STL.
 
+## WJSlicer3D — giroide e medição em Node (25/12/2026)
+
+- **Giroide**: curva da marcha dos quadrados → `refinarGiroide` (`caminhos.ts`): pontos na curva exata, divididos pela tolerância. Curva tirada direto da
+  grade tem cantos mais vivos na peça grande (célula maior) e o tempo sai alto: qualquer padrão curvo novo precisa do mesmo cuidado.
+- **Armadilha ao medir um STL em Node**: `fatiarPlaca`/`estimar` esperam a malha **já apoiada em Z = 0**; sem `centralizar(m)` a parte abaixo de 0 é
+  ignorada em silêncio. Conferir sempre camadas × altura de camada = altura da peça.
+
 ## Aerofólios — motor (F1, 25/12/2026)
 
 - **Corda publicada primeiro:** o bordo de ataque é o ponto da origem (ou o do nariz na altura da fuga média) quando o arquivo o traz; o ponto mais distante da fuga é só a reserva (arquivo girado). Usar sempre o mais distante gira a corda dos arqueados: o NACA 2412 passaria a ~1,9 % de arqueamento.
