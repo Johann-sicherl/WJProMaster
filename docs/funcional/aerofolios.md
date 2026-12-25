@@ -263,6 +263,23 @@ Deve funcionar com o Loft atual e esboços que usem a entidade `aerofolio`, sem 
 
 ---
 
+### 7.4 Asa guiada por curvas
+
+Pedido do Johann (25/12/2026): variar o perfil da raiz e o da ponta, o enflechamento e a envergadura máxima, e usar como referência uma spline ou uma sequência de linhas do esboço para fazer asas com forma diferente de linha reta na vista de cima e na vista de frente: bordo de ataque e bordo de fuga curvos (enflechamento curvo) e diedro/anedro curvo.
+
+Como fazer (decisão da central, regra 1):
+
+- O recurso Asa aceita, como alternativa à tabela de estações, até 3 curvas de referência de esboços da peça (spline, linhas ou arcos, abertas e contínuas): **Bordo de ataque** e **Bordo de fuga** (vista de cima, plano envergadura × corda) e **Linha de diedro** (vista de frente, envergadura × altura). Cada uma é opcional: sem a curva do bordo de fuga, a corda vem da tabela; sem a linha de diedro, vale o diedro da tabela.
+- **Não** usar o Loft com guia (ele reamostra o perfil em 48 pontos e deforma os bordos). A Asa amostra as curvas e gera estações sozinha: em cada estação, corda = bordo de fuga − bordo de ataque, recuo = posição do bordo de ataque, altura = linha de diedro; mais estações onde a curva dobra mais (desvio entre painéis regrados e curva ≤ 0,05 mm; mínimo 8 estações, máximo 60).
+- **Envergadura máxima** = onde as curvas acabam ou o valor digitado (o menor dos dois); as curvas são cortadas nela.
+- **Perfil da raiz e perfil da ponta** (podem ser diferentes): as estações do meio recebem a interpolação das coordenadas (mesma estrutura de 61 pontos por lado), linear na envergadura; perfil por estação continua possível na tabela.
+- Torção e espessura % continuam na tabela e são interpoladas.
+- **Associativo:** mudar a curva no esboço atualiza a asa na reconstrução; curva removida = aviso no recurso dizendo qual.
+- **Critérios de aceite novos:** asa elíptica feita por spline com volume a < 0,2 % do teórico; bordos sobre as curvas a < 0,05 mm; diedro curvo e anedro com sólido válido; 4415 na raiz → 0009 na ponta com curvas; tempo de reconstrução medido.
+- **Fatias:** o motor entra na F3 e a escolha das curvas no painel, na F4.
+
+---
+
 ## 8. Polares
 
 Se a decisão 2 for aprovada:
@@ -343,9 +360,9 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 |---|---|---|---|
 | **F1** ✅ | Motor `src/aerofolios/` (§4): leitura, NACA 4/5, grandezas, simétrico, importação `.zip`, testes | Opus | — |
 | **F2** | Seletor (§5), sem polares; importar catálogo; exportar `.dat` | Sonnet | F1 |
-| **F3** | Recurso `asa` no kernel (§7.1), nomes de faces, valores calculados, testes | Opus | F1 |
-| **F4** | Painel da Asa, atalhos de planta, prévia, roteiro no tablet | Sonnet | F2, F3 |
-| ⏸ | **Pausa**: o Johann testa no tablet; nesse intervalo entra a **lacuna 1 (Definir totalmente, Opus)** | — | F4 |
+| **F3** | Recurso `asa` no kernel (§7.1) e asa guiada por curvas (motor, §7.4), nomes de faces, valores calculados, testes | Opus | F1 |
+| **F4** | Painel da Asa, atalhos de planta, escolha das curvas (§7.4), prévia, roteiro no tablet | Sonnet | F2, F3 |
+| — | **Lacuna 1 (Definir totalmente, Opus)**, sem pausa para teste | Opus | F4 |
 | **F5** | Entidade `aerofolio` no esboço (§6), Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
 | **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
