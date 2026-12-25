@@ -822,10 +822,17 @@ const ABAS_M: { id: string; rotulo: string; comandos: Cmd[] }[] = [
     id: "toolbox", rotulo: "Toolbox", comandos: [
       { id: "biblioteca", rotulo: "Biblioteca de componentes", icone: "biblioteca", dica: "Parafusos, porcas, arruelas, rebites e pinos ISO/DIN: escolha e arraste até um furo (encaixa sozinho)", grupo: 0 },
       { id: "engrenagem", rotulo: "Engrenagem", icone: "engrenagem", dica: "Engrenagens de perfil evolvente (retas, helicoidais, cremalheira, cônicas, sem-fim e coroa, internas): cria a peça no cofre e insere na montagem", grupo: 0 },
+      { id: "perfis-aero", rotulo: "Perfis aerodinâmicos", icone: "aerofolio", dica: "Catálogo de perfis: NACA e importados, filtros, comparação e exportação .dat", grupo: 1 },
     ],
   },
 ];
 let abaAtiva = "montagem";
+
+async function abrirPerfisAero() {
+  const { abrirSeletorPerfis } = await import("../ui/seletorPerfis");
+  const p = await abrirSeletorPerfis();
+  if (p) avisar(`Perfil ${p.nome} escolhido. A Asa chega nas próximas versões.`, 6000);
+}
 
 function renderizarAbas() {
   const abas = $("abas");
@@ -873,6 +880,8 @@ function renderizarAbas() {
 
 function executar(c: Cmd) {
   if (c.emBreve) return avisar(`${c.rotulo}: em breve (roteiro da montagem, docs/funcional/montagem.md).`);
+  // o catálogo de perfis não depende de documento aberto
+  if (c.id === "perfis-aero") return void abrirPerfisAero();
   if (!doc) return;
   esconderBarra();
   switch (c.id) {

@@ -734,3 +734,11 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **5 dígitos:** constantes publicadas, que são a definição do perfil; no 210 e no 221 o Cl de projeto dá 0,308 e 0,305 (arredondamento da tabela original), não é erro.
 - **Família:** "NACA 63012" fica em "outros" (pode ser 63-012, série 6); "S" com 3 dígitos também.
 - `importarArquivos` leva ~2 ms por perfil no computador: chamar num Worker (F2).
+
+## Aerofólios — seletor (F2, 25/12/2026)
+
+- **Catálogo importado no IndexedDB `wjaerofolios`** (lojas `indice` e `perfis`), fora do cofre (o motivo está em `aerofolios.md` §5.1). `Armazem.porVarios` grava numa transação só.
+- **Avisos do app ficam atrás da janela** (`.fundo-dialogo.perfis-fundo`, z 960): o que precisa ser lido enquanto ela está aberta vai dentro dela.
+- **Medir a importação no Playwright pelo caminho do arquivo:** `setInputFiles` com `buffer` monta o arquivo na tela e acusa ~1 s de tarefa longa que não é do app.
+- `scripts/roteiro-perfis.cjs` (dev em `:5199`): tablet, computador, celular e Montagem; capturas em `docs/global/capturas/perfis/`.
+

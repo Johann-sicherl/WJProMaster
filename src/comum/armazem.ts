@@ -76,6 +76,17 @@ export class Armazem {
   async por(l: Loja, valor: { id: string }) {
     await req((await this.loja(l, "readwrite")).put(valor));
   }
+  /** Vários registros numa transação só (importações grandes). */
+  async porVarios(l: Loja, valores: { id: string }[]) {
+    const loja = await this.loja(l, "readwrite");
+    const t = loja.transaction;
+    const fim = new Promise<void>((ok, erro) => {
+      t.oncomplete = () => ok();
+      t.onerror = t.onabort = () => erro(t.error);
+    });
+    for (const v of valores) loja.put(v);
+    await fim;
+  }
   async apagar(l: Loja, id: string) {
     await req((await this.loja(l, "readwrite")).delete(id));
   }

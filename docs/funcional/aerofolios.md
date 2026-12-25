@@ -1,7 +1,7 @@
 # Perfis aerodinâmicos, Asa e Veículos no WJCAD (aerofólios)
 
 > Pedido do Johann (25/12/2026), levantado no `main` 6ceb5d8 (PR #193). Decisões no §3; fatias no §11.
-> Estado: **F1 ✅ (25/12/2026)**; próxima: F2. Inspiração só de **função**; nomes de terceiros nunca na interface.
+> Estado: **F1 ✅ e F2 ✅ (25/12/2026)**; próxima: F3. Inspiração só de **função**; nomes de terceiros nunca na interface.
 
 ## 1. Objetivo
 
@@ -128,7 +128,7 @@ NACA de 4 dígitos e de 5 dígitos (linha média simples e reflexa), com bordo d
 - **Limites do `.zip`:** 50 MB, 10.000 arquivos, 1 MB por arquivo, 100 MB no total descompactado; senha, ZIP64 e `.zip` dentro de `.zip` são recusados com o motivo.
 - **Repetidos:** mesmo nome e mesma forma ficam de fora ("Repetido"); mesmo nome e outra forma entram como "nome (2)".
 - **Medido:** pontos a no máximo 0,00008 % da corda da curva teórica (NACA gerado) e 0,0064 % (arquivo com 35 pontos por lado e 6 casas); importação ≈ 2 ms por perfil no computador.
-- **Fica para a F2:** interface, onde guardar o catálogo (aparelho/cofre), Worker da importação e exportar `.dat`.
+- **Ficou para a F2** (entregue, §5.1): interface, onde guardar o catálogo, Worker da importação e exportar `.dat`.
 
 ---
 
@@ -167,6 +167,18 @@ São pontos de partida para aeromodelo; dizer isso na dica.
 **Detalhe:** desenho em escala com linha média e corda, tabela de grandezas, gráficos e botões **Usar**, **Comparar** (até 4 sobrepostos), **Favoritar** e **Exportar .dat**.
 
 **Desempenho:** lista virtualizada; filtrar 1.700 perfis sem travar o tablet; cálculo pesado no Worker.
+
+### 5.1 Como ficou (F2, 25/12/2026), sem polares
+
+- **Onde:** Toolbox → **Perfis aerodinâmicos** (Peça e Montagem). `abrirSeletorPerfis()` devolve o `PerfilAero` escolhido ou `null`; aceita `somenteSimetricos` (Corpo aerodinâmico) e `selecionado`. Por ora **Usar** só avisa que a Asa vem depois.
+- **Catálogo:** NACA de fábrica + importados. NACA fora da lista ("6412", "NACA 2312") aparece ao digitar o nome.
+- **Guardado no aparelho** (IndexedDB `wjaerofolios`), **não no cofre**: o cofre versiona arquivos, e um catálogo de ~1.700 perfis regravado a cada importação pesaria em todas as cópias. Cada aparelho importa o seu `.zip`; as peças levam as coordenadas dentro (§4.5). Favoritos, recentes (12) e condição de voo ficam no `localStorage`.
+- **Filtros:** comparam o valor como a tela mostra (1 casa). Arqueamento em módulo. **Bordo de fuga mínimo em mm**, na corda da condição de voo.
+- **Ordem:** nome, espessura, arqueamento; os critérios de polar aparecem desligados.
+- **Atalhos:** começam do zero e aplicam só a parte geométrica; Planador e Asa voadora não têm nenhuma e só avisam.
+- **Worker:** índice dos NACA e importação. A filtragem fica na tela porque é leve: 1.700 perfis sintéticos em ≤ 3 ms no Node e ≤ 4 ms no navegador com a CPU 4× mais lenta.
+- **Telas:** três colunas no tablet e no computador; no celular, uma por vez (Filtros, Lista, Detalhe).
+- **Pendente:** apagar ou exportar o catálogo importado.
 
 ---
 
