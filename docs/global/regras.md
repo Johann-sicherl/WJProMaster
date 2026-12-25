@@ -171,6 +171,8 @@
     (25/12/2026, relato do Johann), com alvo ≥ 44 px, levando à página inicial (na página de imagens → modelo 3D,
     ao WJCAD). Na barra da Montagem e do Desenho, Novo/Abrir/Salvar ficam só no menu, como na Peça.
   - Tablet: caneta + dedo, **alvos ≥ 44 px**, lupa de precisão.
+    Em pé (tela de até 900 px), a Peça, a Montagem e o Desenho mostram o **logo do grupo só com o ícone** (25/12/2026),
+    alvo ≥ 44 px, levando à página inicial; deitado, ícone e nome.
   - Computador: botões compactos, mouse e atalhos.
 - **Caneta desenha, dedo navega** (1 dedo orbita, 2 dedos zoom/pan). Sem caneta, o dedo também esboça.
 - Mouse como nos CADs profissionais: esquerdo seleciona/desenha, **meio gira** (Ctrl+meio arrasta), roda

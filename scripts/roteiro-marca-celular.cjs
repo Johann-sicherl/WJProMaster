@@ -1,5 +1,6 @@
-// Roteiro do logo no celular (25/12/2026): em todas as páginas o logo do grupo fica à vista (alvo ≥ 44 px), o toque
-// volta ao início e a barra superior não estoura; no tablet (1280×800) a marca continua com ícone e nome.
+// Roteiro do logo no celular e no tablet (25/12/2026): no celular (todas as páginas) e no tablet em pé (800×1280, na
+// Peça, Montagem e Desenho) o logo do grupo fica à vista só com o ícone (alvo ≥ 44 px), o toque volta ao início e a
+// barra superior não estoura; no tablet deitado (1280×800) a marca continua com ícone e nome.
 //   pnpm dev --port 5199 e depois: node scripts/roteiro-marca-celular.cjs [pasta-das-capturas]
 const { chromium } = require("playwright");
 const BASE = process.env.URL_BASE ?? "http://localhost:5199/";
@@ -31,13 +32,14 @@ async function medir(p) {
 
 (async () => {
   const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
-  for (const [disp, width, height] of [["celular", 412, 915], ["celular", 360, 800], ["tablet", 1280, 800]]) {
+  for (const [disp, width, height] of [["celular", 412, 915], ["celular", 360, 800], ["tablet", 800, 1280], ["tablet", 1280, 800]]) {
+    const emPe = disp === "tablet" && height > width;
     const ctx = await b.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: PASTA ? 2 : 1 });
     await ctx.addInitScript((dispositivo) => {
       localStorage.setItem("jlscad:interface", JSON.stringify({ dispositivo, caixaFlutuante: false }));
       localStorage.setItem("wjpdm:semAvisoConexoes", "1");
     }, disp);
-    for (const u of [...CAD, ...FACES]) {
+    for (const u of emPe ? CAD : [...CAD, ...FACES]) {
       const p = await ctx.newPage();
       p.on("pageerror", (e) => ok(`erro na página ${u}: ${e.message}`, false));
       p.on("dialog", (d) => d.accept());
@@ -49,7 +51,7 @@ async function medir(p) {
       const nome = `${disp} ${width} ${u}`;
       const inicio = u === "cad/imagem3d/" ? "/cad/" : "/";
       if (PASTA && u === "cad/montagem/#novo") await p.screenshot({ path: `${PASTA}/marca-${disp}-${width}.png` });
-      if (disp === "celular") {
+      if (disp === "celular" || emPe) {
         ok(`${nome}: logo à vista, ≥ 44 px`, m.w >= 44 && m.h >= 44 && m.livre, `${Math.round(m.w)}×${Math.round(m.h)}`);
         ok(`${nome}: só o ícone`, m.texto === "" || m.fonte === 0 || u.endsWith("aparelho/"), m.texto);
         // a 360 px algumas faces têm comandos demais na barra (já antes do logo maior): lá só se informa
