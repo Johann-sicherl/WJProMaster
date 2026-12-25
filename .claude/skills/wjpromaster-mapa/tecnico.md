@@ -707,7 +707,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   relações, cotas e `cota1`/`cota2` dos padrões ligam; origem e eixos não). Abaixo do limite o caminho é o de sempre.
   Relação nova com outro campo de referência → incluir em `citadosPor`. Se uma parte falha, nenhuma posição é gravada.
 - `definirTotal.ts`: gerador `definirEmPassos` (o editor roda numa cópia, em etapas) e `definirTotalmente` (síncrono).
-- Armadilha: `distanciaH`/`distanciaV` com `valor` negativo troca de lado a cada resolução; gravar sempre positivo.
+- distanciaH/distanciaV: o sinal vem da posição atual; valor negativo troca o lado a cada resolução, gravar sempre positivo.
 
 ## Atalhos de teclado do perfil Computador (03/12/2026)
 
