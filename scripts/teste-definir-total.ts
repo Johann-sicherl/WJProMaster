@@ -282,7 +282,7 @@ for (const n of [15, 30, 60]) {
   const { e, ret, cir } = monta(62);
   const c = (id: string) => (e.geos.find((g) => g.id === id) as { c: string }).c;
   op.restringir(e, { tipo: "igual", a: cir[9], b: cir[61] });
-  op.restringir(e, { tipo: "distanciaH", a: c(cir[1]), b: c(cir[60]), valor: -43 });
+  op.restringir(e, { tipo: "distanciaH", a: c(cir[1]), b: c(cir[60]), valor: 43 });
   op.restringir(e, { tipo: "igual", a: ret[2][0], b: ret[59][0] });
   op.restringir(e, { tipo: "simetrico", a: c(cir[3]), b: c(cir[53]), g: ret[23][0] });
   op.restringir(e, { tipo: "vertical", a: c(cir[4]), b: c(cir[54]) });

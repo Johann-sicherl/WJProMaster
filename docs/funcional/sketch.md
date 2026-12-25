@@ -357,9 +357,18 @@ Bloco (criar, inserir, editar, explodir) · Imagem de esboço · Linha de desloc
 Fazer trajetória · Reparar esboço · **Verificar esboço para recurso** (F3: tipo de contorno
 esperado × encontrado — hoje o erro aparece na feature ✅)
 
-### Totalmente definir esboço — F3
-- **Relações a aplicar** (todas / selecionadas) · **Cotas**: referência horizontal e vertical
-  (origem por padrão), esquema: base / cadeia / coordenada; posição acima/abaixo, esquerda/direita
+### Totalmente definir esboço — ✅ (25/12/2026)
+- Aba Sketch → **Definir totalmente** (ou o botão no painel do esboço subdefinido). ✓/Enter aplica, ✕/Esc cancela;
+  um só Ctrl+Z desfaz tudo. Motor `src/esboco/definirTotal.ts`.
+- **O que definir**: esboço inteiro ou só as entidades selecionadas (toque ou caixa).
+- **Relações que podem ser criadas**: todas ou as marcadas. Por padrão só entram as **já cumpridas** (até 0,0001 mm) e a
+  **geometria não se move**; o resultado conta as quase cumpridas. **"Ajustar o que está quase alinhado (±1°)"**
+  (desligado) aceita mover. Simétrica não é criada.
+- **Cotas**: ligar/desligar, **referência** (origem por padrão, ou um ponto/centro tocado), esquema **"Da referência (H e
+  V)"** (padrão) ou **"Comprimentos e ângulos"**. Cota que daria zero vira Horizontal/Vertical com a referência.
+- **Splines**: os pontos de passagem ficam livres e o resultado diz isso; **"Cotar pontos das splines"** fecha.
+- **Limite**: cadeia ligada de ~300 linhas unidas não cabe na memória do solver → recusa com aviso. Falta: esquemas
+  cadeia/coordenada e escolher o lado das cotas.
 
 ### Alternar construção — ✅
 

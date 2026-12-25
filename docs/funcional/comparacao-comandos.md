@@ -413,7 +413,7 @@ Legenda: ✅ tem · 🟡 parcial · ❌ falta · ⛔ fora do escopo por decisão
 | Cota angular corrida | ❌ | |
 | Comprimento de caminho | ❌ | |
 | Alinhar ordenadas | ❌ | |
-| Definir totalmente o esboço (Fully Define) | ❌ | `sketch.md` §3 (F3) |
+| Definir totalmente o esboço (Fully Define) | ✅ | `sketch.md` §3 (25/12/2026) |
 | Adicionar relação | ✅ | caixinha no ponteiro e painel |
 | Exibir / excluir relações | ✅ | |
 
@@ -599,7 +599,7 @@ P = até 1 dia · M = alguns dias · G = uma fase inteira. Modelo: **Sonnet** = 
 
 | # | Lacuna | Esforço | Modelo | Por que vale |
 |---|---|---|---|---|
-| 1 | **Definir totalmente o esboço** (Fully Define): aplicar cotas e relações que faltam | M | Opus (solver) | hoje o grau de liberdade só é visto, não fechado com um toque |
+| 1 | **Definir totalmente o esboço** (Fully Define): aplicar cotas e relações que faltam | M | Opus (solver) | ✅ entregue em 25/12/2026 (`sketch.md` §3) |
 | 2 ✅ | **Importar DXF** como esboço (DWG depois) — entregue 18/12/2026 | M | Sonnet (interface) | o dia a dia traz perfis de clientes e de corte a laser em DXF |
 | 3 | **Cotas de linha de base, em cadeia e ordenada** no esboço | M | Sonnet | cotagem por coordenada é padrão em peça usinada |
 | 4 | **Editar plano do esboço** (trocar o plano/face de suporte) | M | Opus | evita refazer o esboço quando a face muda |
