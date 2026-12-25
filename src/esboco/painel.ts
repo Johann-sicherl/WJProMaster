@@ -421,6 +421,7 @@ export function renderizarPainelEsboco(
     );
     painel.append(botao(ed.selecao.size ? "Aplicar offset" : "Toque uma entidade", () => ed.aplicarOffset(), "destaque largo"));
   }
+  painel.classList.toggle("painel-definir", ed.ferramenta === "definirTotal" || !!ed.resultadoDefinir);
   if (ed.ferramenta === "definirTotal") painelDefinir(painel, ed);
   if (ed.ferramenta === "spline") {
     painel.append(botao("Concluir curva", () => ed.concluirSpline(), "largo"));
