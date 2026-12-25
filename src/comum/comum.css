@@ -214,6 +214,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--acento-suav
 
 /* ---------- perfis de dispositivo ---------- */
 body.disp-celular .wj-cmd svg + span, body.disp-celular .wj-marca span { display: none; }
+body.disp-celular .wj-marca { flex: none; justify-content: center; min-width: 44px; min-height: 44px; margin: -4px 0; } /* só o ícone, alvo de toque */
+body.disp-celular .wj-nome { flex-basis: 0; min-width: 0; margin: 0; } /* o nome cede o espaço ao logo */
 body.disp-celular .wj-cmd { min-width: 44px; }
 body.disp-tablet .wj-ic { width: 44px; height: 44px; }
 body.disp-tablet .wj-cmd-peq { min-height: 44px; min-width: 44px; }
