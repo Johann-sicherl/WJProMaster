@@ -5,7 +5,7 @@
 
 import { cast, downcast, getOC, HASH_CODE_MAX, measureArea, type Edge, type Face, type Shape3D } from "replicad";
 import type { AssinaturaAresta, AssinaturaFace, Referencia, Vec3 } from "../model";
-import { registroAtual, type RegistroNomes } from "./nomes";
+import { ligarFace, registroAtual, type RegistroNomes } from "./nomes";
 
 const tupla = (v: { x: number; y: number; z: number }): Vec3 => [v.x, v.y, v.z];
 const dist3 = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -176,6 +176,7 @@ export function topologia(peca: Shape3D) {
     return r;
   });
   t = { faces, arestas, topo: { faces: faces.map(assinaturaFace), arestas: assA, vertices: vs, arestasDaFace } };
+  t.topo.faces.forEach((a, i) => ligarFace(a, faces[i]));
   cache.set(peca, t);
   return t;
 }

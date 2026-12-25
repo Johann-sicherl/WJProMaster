@@ -4,12 +4,15 @@
 // plano de partida, fim da direção 1, fim da direção 2 ou do outro lado do plano médio). Aresta = par
 // de faces nomeadas. A cada reconstrução o registro guarda a superfície que cada nome gerou NAQUELA
 // reconstrução (com as cotas novas); a face da peça que está sobre essa superfície é a face do nome.
+// Face curva (extradorso e intradorso da Asa): o registro guarda a própria face gerada, e a face da peça é dela
+// se um ponto real da face da peça está sobre ela.
 // A assinatura geométrica (centro, área, comprimento…) fica só como reserva e para desempatar.
 
-import type { Face, Shape3D } from "replicad";
+import { DistanceQuery, type Face, type Shape3D } from "replicad";
 import type { AssinaturaAresta, AssinaturaFace, FeatureEsboco, Vec3 } from "../model";
 import type { Referencial } from "../esboco/referencial";
 import { angulosArco, mapaPontos } from "../esboco/geometria";
+import { distancia, pontoNaFace } from "./facesRecurso";
 import { assinaturaFace, listarTopo, type Topologia } from "./topologia";
 
 type Caixa = { min: Vec3; max: Vec3 };
@@ -19,6 +22,30 @@ interface Entrada {
   /** superfície gerada (assinatura da face da ferramenta nesta reconstrução) */
   ass: AssinaturaFace;
   caixa: Caixa | null;
+  /** face curva gerada: reconhecida pela distância, não pela equação da superfície */
+  face?: Face;
+  consulta?: DistanceQuery;
+  /** texto para o usuário ("o extradorso do painel 2"); sem ele, `rotuloEntidade` */
+  rotulo?: string;
+}
+
+/** Face da peça de cada assinatura da topologia, com um ponto que está de fato nela (calculado se precisar). */
+const faceDe = new WeakMap<AssinaturaFace, { face: Face; ponto?: Vec3 | null }>();
+/** Chamado ao montar a topologia: liga cada assinatura à face dela. */
+export function ligarFace(ass: AssinaturaFace, face: Face) {
+  faceDe.set(ass, { face });
+}
+
+/** A face `f` da peça é a face curva gerada `e` ou um pedaço dela? */
+function sobreFaceGerada(e: Entrada, f: AssinaturaFace): boolean {
+  const alvo = faceDe.get(f);
+  if (!alvo || !e.face || f.geom !== e.ass.geom) return false;
+  if (alvo.face.hashCode === e.face.hashCode && alvo.face.isSame(e.face)) return true;
+  if (alvo.ponto === undefined) alvo.ponto = pontoNaFace(alvo.face);
+  const p = alvo.ponto, c = e.caixa;
+  if (!p || (c && [0, 1, 2].some((k) => p[k] < c.min[k] - 1e-3 || p[k] > c.max[k] + 1e-3))) return false;
+  e.consulta ??= new DistanceQuery(e.face);
+  return distancia(e.consulta, p) < TOL;
 }
 
 const TOL = 1e-4;
@@ -38,6 +65,7 @@ function distReta(p: Vec3, o: Vec3, d: Vec3): number {
 
 /** A face `f` está sobre a superfície `e` (mesmo plano / mesmo cilindro), dentro da caixa dela? */
 export function sobreSuperficie(e: Entrada, f: AssinaturaFace): boolean {
+  if (e.face) return sobreFaceGerada(e, f);
   if (e.ass.geom !== f.geom) return false;
   const s = e.ass;
   if (s.geom === "plano") {
@@ -68,6 +96,8 @@ function rotuloEntidade(ent: string): string {
   if (ent === "inicio") return "a face inicial (no plano do esboço)";
   if (ent === "fim") return "a face final";
   if (ent === "fim2") return "a face final da direção 2";
+  const asa = /^(extradorso|intradorso|fuga|ponta|raiz)/.exec(ent)?.[1];
+  if (asa) return ({ extradorso: "o extradorso de um painel", intradorso: "o intradorso de um painel", fuga: "o bordo de fuga de um painel", ponta: "a face da ponta", raiz: "a face da raiz" } as Record<string, string>)[asa];
   return "uma face lateral";
 }
 
@@ -94,9 +124,22 @@ export class RegistroNomes {
     return this.formas.has(peca);
   }
 
-  registrar(nome: string, ass: AssinaturaFace, caixa: Caixa | null) {
-    this.entradas.push({ nome, ass, caixa });
+  registrar(nome: string, ass: AssinaturaFace, caixa: Caixa | null, rotulo?: string) {
+    this.entradas.push({ nome, ass, caixa, rotulo });
     this.nomes.add(nome);
+  }
+  /** Face com nome dado por quem a construiu (a plana é reconhecida pelo plano; a curva, por ela mesma). */
+  registrarFace(nome: string, face: Face, rotulo: string) {
+    const ass = assinaturaFace(face);
+    this.registrar(nome, ass, caixaDe(face), rotulo);
+    if (ass.geom !== "plano" && ass.geom !== "cilindro") this.entradas[this.entradas.length - 1].face = face.clone();
+  }
+  /** Solta as consultas do kernel (o registro vale só até a reconstrução seguinte). */
+  liberar() {
+    for (const e of this.entradas) {
+      e.consulta?.delete();
+      e.consulta = undefined;
+    }
   }
   temNome(nome: string): boolean {
     return this.nomes.has(nome);
@@ -148,7 +191,8 @@ export class RegistroNomes {
   /** "a face final da Extrusão1". */
   descreverFace(nome: string): string {
     const [id, ent] = nome.split(":");
-    return `${rotuloEntidade(ent ?? "")} da ${this.recursos.get(id) ?? "recurso excluído"}`;
+    const rotulo = this.entradas.find((e) => e.nome === nome)?.rotulo ?? rotuloEntidade(ent ?? "");
+    return `${rotulo} da ${this.recursos.get(id) ?? "recurso excluído"}`;
   }
 
   /** Descrição de uma referência para o aviso: qual face/aresta não foi achada. */
@@ -171,6 +215,7 @@ let atual: RegistroNomes | null = null;
 export const registroAtual = () => atual;
 
 export function novoRegistro(recursos: { id: string; nome: string }[]): RegistroNomes {
+  atual?.liberar();
   atual = new RegistroNomes();
   for (const r of recursos) atual.recursos.set(r.id, r.nome);
   return atual;
