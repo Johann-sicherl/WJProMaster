@@ -2698,7 +2698,7 @@ function montarMenu() {
   rap.innerHTML = "";
   for (const [k, t] of [["novo", "Novo"], ["abrirCofre", "Abrir do cofre"], ["salvar", "Salvar (Ctrl+S)"]] as const) {
     const b = document.createElement("button");
-    b.className = "btn-ic";
+    b.className = "btn-ic rap-arquivo"; // no celular ficam só no menu, como na Peça
     b.title = t;
     b.innerHTML = ICONES[ACOES[k].icone];
     if (ACOES[k].doc) b.dataset.requerDoc = "";

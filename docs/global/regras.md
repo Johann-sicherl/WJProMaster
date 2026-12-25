@@ -167,7 +167,9 @@
 
 - Roda em **celular, tablet (Android, Chrome/PWA) e computador**. Perfil escolhido na janela inicial
   (no WJCAD, trocar na ⚙ Configurações → Dispositivo; ⚙ Configurações na página inicial). Classe `disp-*` no `body`.
-  - Celular: ícones sem texto, árvore/painéis em gaveta, dedo desenha.
+  - Celular: ícones sem texto, árvore/painéis em gaveta, dedo desenha. **Logo do grupo sempre à vista, só o ícone**
+    (25/12/2026, relato do Johann), com alvo ≥ 44 px, levando à página inicial (na página de imagens → modelo 3D,
+    ao WJCAD). Na barra da Montagem e do Desenho, Novo/Abrir/Salvar ficam só no menu, como na Peça.
   - Tablet: caneta + dedo, **alvos ≥ 44 px**, lupa de precisão.
   - Computador: botões compactos, mouse e atalhos.
 - **Caneta desenha, dedo navega** (1 dedo orbita, 2 dedos zoom/pan). Sem caneta, o dedo também esboça.
