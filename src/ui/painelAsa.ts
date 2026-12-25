@@ -19,9 +19,9 @@ interface Linha {
   e: EstacaoAsa;
   x: Expressoes;
 }
-const COM_EQUACAO = ["corda", "posicao", "recuo", "enflechamento", "altura", "diedro", "torcao", "espessura"] as const;
+const COM_EQUACAO = ["corda", "posicao", "recuo", "enflechamento", "altura", "diedro", "torcao", "eixoTorcao", "espessura"] as const;
 /** o que anda com a estação ao reordenar; a posição, o recuo e a altura são do lugar */
-const DA_ESTACAO = ["id", "perfil", "corda", "torcao", "espessura"] as const;
+const DA_ESTACAO = ["id", "perfil", "corda", "torcao", "eixoTorcao", "espessura"] as const;
 
 function mexerNaTabela(f: FeatureAsa, ctx: ContextoFormulario, mexer: (l: Linha[]) => void) {
   const l = f.estacoes.map((e, i): Linha => ({ e, x: Object.fromEntries(COM_EQUACAO.flatMap((c) => {
@@ -55,7 +55,7 @@ function novaEstacao(f: FeatureAsa, i: number): EstacaoAsa {
   return {
     ...a, id, posicao: em(pa.z, pb.z), recuo: em(pa.x, pb.x), altura: em(pa.y, pb.y),
     enflechamento: es[ultima ? i : i + 1].enflechamento, diedro: es[ultima ? i : i + 1].diedro,
-    ...(ultima ? {} : { corda: em(a.corda, b.corda), torcao: em(a.torcao, b.torcao), espessura: em(a.espessura, b.espessura) }),
+    ...(ultima ? {} : { corda: em(a.corda, b.corda), torcao: em(a.torcao, b.torcao), eixoTorcao: em(a.eixoTorcao, b.eixoTorcao), espessura: em(a.espessura, b.espessura) }),
   };
 }
 
@@ -96,8 +96,8 @@ function botoesDaEstacao(f: FeatureAsa, i: number, ctx: ContextoFormulario): HTM
   box.className = "asa-botoes";
   const tabela = (m: (l: Linha[]) => void) => () => mexerNaTabela(f, ctx, m);
   box.append(
-    botao("↑", "Trocar com a estação de antes (perfil, corda, torção e espessura; a posição fica)", tabela((l) => trocarLinhas(l, i, i - 1)), !i),
-    botao("↓", "Trocar com a estação de depois (perfil, corda, torção e espessura; a posição fica)", tabela((l) => trocarLinhas(l, i, i + 1)), i === n - 1),
+    botao("↑", "Trocar com a estação de antes (perfil, corda, torção com o eixo e espessura; a posição fica)", tabela((l) => trocarLinhas(l, i, i - 1)), !i),
+    botao("↓", "Trocar com a estação de depois (perfil, corda, torção com o eixo e espessura; a posição fica)", tabela((l) => trocarLinhas(l, i, i + 1)), i === n - 1),
     botao("+ Estação", i === n - 1 ? "Nova estação além da ponta" : "Nova estação no meio do painel seguinte", tabela((l) => l.splice(i + 1, 0, { e: novaEstacao(f, i), x: {} }))),
     botao("Remover", i ? `Remover a estação ${i + 1}` : "A raiz não pode ser removida: troque com a de depois antes", tabela((l) => l.splice(i, 1)), !i || n < 3),
   );
@@ -168,6 +168,7 @@ export function esquemaAsa(f: FeatureAsa, esbocosAntes: [string, string][], calc
         ? { t: "num", rot: "Altura (diedro)", cam: c("altura"), un: "mm", passo: 5 }
         : { t: "num", rot: "Diedro do painel", cam: c("diedro"), un: "°", min: -85, max: 85 }),
       { t: "num", rot: "Torção (positivo = nariz para cima)", cam: c("torcao"), un: "°", min: -90, max: 90, passo: 0.5 },
+      { t: "num", rot: "Eixo da torção (% da corda)", cam: c("eixoTorcao"), un: "%", min: 0, max: 100, passo: 5 },
       { t: "num", rot: "Espessura do perfil", cam: c("espessura"), un: "%", min: 1, passo: 5 },
       { t: "elemento", criar: (x, ctx) => botoesDaEstacao(x, i, ctx) },
     ];

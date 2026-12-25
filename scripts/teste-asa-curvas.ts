@@ -128,12 +128,17 @@ const ataque = curva("XZ", "spline", elipse(24, (c) => 100 - c / 2)), fuga = cur
     usarPerfil(w, 0, perfilNaca("4415"));
     usarPerfil(w, 1, perfilNaca("0009"));
     w.estacoes[1].torcao = -3;
+    w.estacoes[0].eixoTorcao = 0;
+    w.estacoes[1].eixoTorcao = 100;
     const r = regenerar([a, f, d, w]);
     semErros(`${nome}, 4415 → 0009, torção −3°`, r);
     const s = pecaAtual()!;
     valida(nome, s);
     const g = r.asas![w.id];
     perto("  altura da ponta", g.estacoes.at(-1)!.y, h, 1e-3);
+    // o eixo da torção anda junto com a torção: metade da envergadura = 50 % da corda
+    const lida = asaPorCurvas(w, { ataque: pontos(a), fuga: pontos(f), diedro: pontos(d) });
+    verdade("  eixo da torção interpolado na envergadura", lida.estacoes.every((e) => Math.abs(e.eixoTorcao - e.z / 6) < 1e-6 && Math.abs(e.torcao + e.z / 200) < 1e-6));
     verdade("  canto da linha de fuga tem estação", g.estacoes.some((e) => Math.abs(e.z - 300) < 1e-6));
   }
   // sem torção: ataque no espaço = planta + diedro

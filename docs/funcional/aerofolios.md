@@ -1,7 +1,7 @@
 # Perfis aerodinâmicos, Asa e Veículos no WJCAD (aerofólios)
 
 > Pedido do Johann (25/12/2026), levantado no `main` 6ceb5d8 (PR #193). Decisões no §3; fatias no §11.
-> Estado: **F1 ✅ e F2 ✅ (25/12/2026)**; **F3a ✅ e F3b ✅ (25/12/2026)**, com o comando Toolbox → Asa; próxima: F4. Inspiração só de **função**; nomes de terceiros nunca na interface.
+> Estado: **F1 ✅ e F2 ✅ (25/12/2026)**; **F3a ✅, F3b ✅ e F3c ✅ (25/12/2026)**, com o comando Toolbox → Asa; próxima: F4. Inspiração só de **função**; nomes de terceiros nunca na interface.
 
 ## 1. Objetivo
 
@@ -212,7 +212,8 @@ Um **único recurso** na árvore, com tabela de estações. Não criar um plano 
 | Posição na envergadura (mm) | Crescente, da raiz para a ponta |
 | Enflechamento | Recuo do bordo de ataque em mm **ou** ângulo no 1/4 da corda |
 | Diedro | Altura em mm **ou** ângulo do painel |
-| Torção (°) | Em torno de 25 % da corda; positivo = nariz para cima |
+| Torção (°) | Positivo = nariz para cima (wash-in); negativo = nariz para baixo (washout) |
+| Eixo da torção (% da corda) | Onde a seção gira, por estação: 0 = bordo de ataque, 100 = bordo de fuga; padrão 25 |
 | Espessura (%) | Escala da espessura; 100 = original |
 
 **Campos gerais:**
@@ -225,6 +226,8 @@ Um **único recurso** na árvore, com tabela de estações. Não criar um plano 
 - Mesclar corpo
 
 **Atalhos de planta:** retangular, trapezoidal, reta + afilada, elíptica (≥ 8 estações), enflechada, delta. Só preenchem a tabela.
+
+**Distribuir torção** (F4, decisão do Johann de 25/12/2026): atalho que pede o ângulo da raiz e o da ponta e preenche a torção das estações do meio em linha reta, pela posição na envergadura. Só preenche a tabela: cada valor continua editável depois. Não mexe no eixo da torção.
 
 **Sistema de eixos** (o app usa Y para cima): X = corda, do ataque para a fuga; Y = para cima; Z = envergadura. Origem no bordo de ataque da raiz. Opção **Vertical** para deriva.
 
@@ -254,7 +257,7 @@ Com painéis de cordas c₁ e c₂ e largura Δ, na meia asa:
 - **Tabela:** mm ou graus vale para a asa toda (`modoEnflechamento`, `modoDiedro`), não por estação. A raiz fica em 0; recuo e altura são relativos a ela.
 - **Perfis dentro da peça** (`perfis`), sem repetir: `usarPerfil(asa, estação, perfil)` reaproveita o igual e tira o que ninguém usa. ~3 KB por perfil.
 - **Seção:** os dois lados nascem de uma spline só, partida no bordo de ataque, com os **mesmos nós em qualquer perfil**. O painel liga pontos correspondentes por retas.
-- **Torção** em torno de 25 % da corda; **incidência** gira a asa toda em torno do bordo de ataque da raiz (a origem não anda). **Espessura %** não muda o arqueamento.
+- **Torção** em torno de 25 % da corda (desde a F3c, do eixo de cada estação); **incidência** gira a asa toda em torno do bordo de ataque da raiz (a origem não anda). **Espessura %** não muda o arqueamento.
 - **Fuga mínima 0 com estações abertas e fechadas:** as fechadas abrem 0,1 mm, com aviso.
 - **Asa inteira regrada** sai de uma vez, sem união na raiz. **Suave:** metade espelhada e unida, com aviso do desvio dos bordos (mm) e do volume (%).
 - **Conferência:** sólido válido e volume a menos de 1 % do teórico. Se falhar, a mensagem diz o painel e o motivo. Torção que achata o meio do painel é recusada.
@@ -262,6 +265,15 @@ Com painéis de cordas c₁ e c₂ e largura Δ, na meia asa:
 - **Valores calculados** (`valoresAsa`): sempre os da asa inteira, mesmo com meia asa ou deriva; sem torção nem incidência.
 - **Medido no Node do computador:** contorno a no máximo 0,0006 % da corda da fórmula; volume a −0,08 % do teórico com a medida padrão do kernel (0,00005 % com integração fina: o sólido está certo, a diferença é da medida). Reconstrução inteira: ≈ 0,4–0,6 s com 3 estações e ≈ 1,0 s na elíptica de 10.
 - **Limites:** Filete na ponta: o raio precisa caber na fuga (com fuga de 1,5 mm, R0,5 passa e R1 não). Mover corpo solta os nomes, como nos outros recursos.
+
+#### Como ficou (F3c, 25/12/2026): eixo da torção por estação
+
+- **Campo "Eixo da torção (% da corda)"** (`eixoTorcao`), logo abaixo da Torção em cada estação. Aceita variável e equação, e anda com a estação ao reordenar.
+- **Peça antiga** (sem o campo) abre com 25 e dá o mesmo sólido, também dentro de montagem e desenho.
+- **Asa por curvas:** o eixo é interpolado na envergadura junto com a torção.
+- **Só a torção usa o eixo.** O enflechamento em graus e os valores calculados continuam no 1/4 da corda.
+- **Eixo no bordo de fuga (100 %):** o ponto parado é o fim da linha da corda, no meio da abertura da fuga.
+- **Vários perfis na mesma asa** (raiz, meio e ponta), com torções e eixos diferentes: conferido no tablet simulado.
 
 ### 7.2 Corpo de revolução
 
@@ -392,7 +404,8 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F2** ✅ | Seletor (§5), sem polares; importar catálogo; exportar `.dat` | Sonnet | F1 |
 | **F3a** ✅ | Recurso `asa` por tabela no kernel (§7.1), nomes de faces, valores calculados, testes (critérios 6, 7, 8, 11 e 14); sem interface | Opus | F1 |
 | **F3b** ✅ | Asa guiada por curvas (motor, §7.4), ponta arredondada, painel mínimo e tablet | Opus | F3a |
-| **F4** | Acabamento do painel da Asa (o painel simples e a escolha das curvas saíram na F3b), atalhos de planta, prévia rápida, roteiro no tablet | Sonnet | F2, F3b |
+| **F3c** ✅ | Eixo da torção por estação (§7.1) e roteiro do tablet com 3 perfis na mesma asa | Opus | F3b |
+| **F4** | **Distribuir torção** (§7.1): ângulo da raiz e da ponta, estações do meio pela posição na envergadura, editáveis depois; acabamento do painel da Asa (o painel simples e a escolha das curvas saíram na F3b), atalhos de planta, prévia rápida, roteiro no tablet | Sonnet | F2, F3c |
 | — | **Lacuna 1 (Definir totalmente, Opus)**, sem pausa para teste | Opus | F4 |
 | **F5** | Entidade `aerofolio` no esboço (§6), Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
 | **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |

@@ -766,4 +766,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **`registrarFace` não mede centro nem área de face curva** (~4 ms cada; a asa por curvas tem ~200).
 - **Valores com curvas vêm do kernel** (`ResultadoRegeneracao.asas`): a tela não lê os esboços.
 - **Campos por estação** usam caminho com índice (`estacoes.1.corda`); mexer na ordem passa por `mexerNaTabela`, que leva as equações junto.
+- **Campo novo em `EstacaoAsa`** (F3c, `eixoTorcao`): `validarDocumento` completa a peça, mas a peça dentro de `.wjasm` e de desenho não passa por ele. O motor lê por `eixoDaTorcao(e)`, que cai em 25. No painel, entrar em `COM_EQUACAO`, `DA_ESTACAO` e `novaEstacao`.
+- **Lista redesenhada no meio do toque:** sair de um campo dispara `change` entre o apertar e o soltar; se ele redesenha a lista, o toque se perde. No seletor de perfis, só redesenha se o filtro mudou.
+- **1/4 da corda × eixo da torção:** `planta`, `converterModo` e `valoresDaPlanta` usam sempre 1/4 (enflechamento); só `montarAsa` usa o eixo.
 - `scripts/roteiro-asa.cjs` (dev em `:5199`): tablet; capturas em `docs/global/capturas/asa/`.

@@ -37,18 +37,24 @@ export function usarPerfil(asa: Pick<ParamAsa, "perfis" | "estacoes">, i: number
 /** Id para uma estação nova (as que já existem mantêm o delas: os nomes das faces dependem disso). */
 export const idEstacao = (estacoes: EstacaoAsa[]) => Math.max(0, ...estacoes.map((e) => e.id)) + 1;
 
+/** Eixo da torção de fábrica (% da corda), e o das asas salvas antes de ele existir. */
+export const EIXO_TORCAO = 25;
+
+/** Eixo da estação. Peça dentro de montagem ou desenho não passa por `validarDocumento`: pode vir sem o campo. */
+export const eixoDaTorcao = (e: Pick<EstacaoAsa, "eixoTorcao">) => e.eixoTorcao ?? EIXO_TORCAO;
+
 /** Todas as estações com o mesmo perfil e a corda da raiz, sem enflechamento, diedro nem torção. */
 export function asaRetangular(asa: ParamAsa, perfil: Pick<PerfilAero, "nome" | "extradorso" | "intradorso">) {
   const corda = asa.estacoes[0].corda;
   asa.estacoes.forEach((e, i) => {
-    Object.assign(e, { corda, recuo: 0, enflechamento: 0, altura: 0, diedro: 0, torcao: 0, espessura: 100 });
+    Object.assign(e, { corda, recuo: 0, enflechamento: 0, altura: 0, diedro: 0, torcao: 0, eixoTorcao: EIXO_TORCAO, espessura: 100 });
     usarPerfil(asa, i, perfil);
   });
 }
 
 /** Asa de fábrica: trapezoidal, NACA 2412, 1 m de envergadura. */
 export function paramAsaPadrao(): ParamAsa {
-  const e = { perfil: 1, recuo: 0, enflechamento: 0, altura: 0, diedro: 0, torcao: 0, espessura: 100 };
+  const e = { perfil: 1, recuo: 0, enflechamento: 0, altura: 0, diedro: 0, torcao: 0, eixoTorcao: EIXO_TORCAO, espessura: 100 };
   const { nome, extradorso, intradorso } = perfilNaca("2412");
   return {
     perfis: [{ id: 1, nome, extradorso, intradorso }],
@@ -81,6 +87,7 @@ export function conferirTabela(p: ParamAsa): string | null {
     if (!(e.corda > 0)) return `${q}: a corda precisa ser maior que 0.`;
     if (!(e.espessura > 0)) return `${q}: a espessura precisa ser maior que 0 %.`;
     if (!(Math.abs(e.torcao) <= 90)) return `${q}: a torção vai de −90° a 90°.`;
+    if (!(eixoDaTorcao(e) >= 0 && eixoDaTorcao(e) <= 100)) return `${q}: o eixo da torção vai de 0 a 100 % da corda (0 = bordo de ataque, 100 = bordo de fuga).`;
     if (p.fugaMinima >= e.corda / 4) return `${q}: o bordo de fuga mínimo (${mm(p.fugaMinima)}) é grande demais para a corda de ${mm(e.corda)}.`;
     if (!i) continue;
     if (!(e.posicao > es[i - 1].posicao + 1e-3)) return `${q}: a posição na envergadura precisa ser maior que a da estação ${i} (${mm(es[i - 1].posicao)}).`;
@@ -268,6 +275,8 @@ export interface EstacaoPronta extends PlantaEstacao {
   intradorso: P2[];
   espessura: number;
   torcao: number;
+  /** % da corda */
+  eixoTorcao: number;
 }
 
 /** Asa tirada das curvas (src/aerofolios/asaCurvas.ts). */
@@ -317,7 +326,7 @@ function estacoesDaTabela(p: ParamAsa): EstacaoPronta[] {
   const pl = planta(p);
   return p.estacoes.map((e, i) => {
     const { extradorso, intradorso } = p.perfis.find((x) => x.id === e.perfil) as PerfilAsa;
-    return { ...pl[i], nome: String(e.id), extradorso, intradorso, espessura: e.espessura, torcao: e.torcao };
+    return { ...pl[i], nome: String(e.id), extradorso, intradorso, espessura: e.espessura, torcao: e.torcao, eixoTorcao: eixoDaTorcao(e) };
   });
 }
 
@@ -345,8 +354,8 @@ export function montarAsa(p: ParamAsa, guiada?: AsaGuiada): MontagemAsa {
   };
   const secoes = lados.map((l, i): SecaoAsa => {
     const { x: x0, y: y0, z, corda } = estacoes[i];
-    const t = rad(estacoes[i].torcao), c = Math.cos(t), s = Math.sin(t), pivo = corda / 4;
-    // nariz para cima com torção positiva, em torno de 25 % da corda
+    const t = rad(estacoes[i].torcao), c = Math.cos(t), s = Math.sin(t), pivo = corda * (estacoes[i].eixoTorcao / 100);
+    // nariz para cima com torção positiva, em torno do eixo da torção desta estação
     const noPlano = ([x, y]: P2): P2 => [x0 + pivo + (x - pivo) * c + y * s, y0 + y * c - (x - pivo) * s];
     if (!aberta) {
       // fuga fechada: os dois lados terminam no mesmo ponto

@@ -489,8 +489,10 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
         ordem = t.value as Ordem;
         return atualizarLista();
       }
+      // o "change" da saída do campo vem no meio do toque numa linha: redesenhar a lista sem mudança perdia o toque
+      const antes = JSON.stringify(filtros);
       lerCampos();
-      atualizarLista();
+      if (JSON.stringify(filtros) !== antes) atualizarLista();
     };
     fundo.addEventListener("input", mudou);
     fundo.addEventListener("change", mudou);
