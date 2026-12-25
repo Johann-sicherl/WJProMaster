@@ -138,6 +138,58 @@ const A2412 = areaNaca("2412");
   const p25 = planta(f)[2];
   verdade("diedro em mm: ponta a 70 mm de altura", p25.y === 70 && p25.x === 50);
 }
+// ---------- eixo da torção por estação ----------
+{
+  const linhas = (torcao: number, eixoTorcao: number): Linha[] => [
+    { corda: 200, posicao: 0, naca: "4415" },
+    { corda: 160, posicao: 300, naca: "2412", recuo: 15, altura: 20, torcao, eixoTorcao },
+    { corda: 90, posicao: 600, naca: "0009", recuo: 50, altura: 70 },
+  ];
+  // na estação 2 (recuo 15, altura 20, corda 160), sem fuga aberta: os pontos da linha da corda são conhecidos
+  const naCorda = (pct: number): Vec3 => [15 + 1.6 * pct, 20, 300];
+  for (const eixo of [0, 25, 100]) for (const torcao of [6, -6]) {
+    const f = asa(linhas(torcao, eixo), { fugaMinima: 0, inteira: false }), m = montarAsa(f), sem = montarAsa(asa(linhas(0, eixo), { fugaMinima: 0 }));
+    // cada ponto da seção gira de −torção em torno do ponto do eixo, que fica parado
+    const [ex, ey] = naCorda(eixo), t = (torcao * Math.PI) / 180, [c, s] = [Math.cos(t), Math.sin(t)];
+    const desvio = Math.max(...(["extradorso", "intradorso"] as const).flatMap((l) => m.secoes[1][l].map((q, i) => {
+      const [x, y] = sem.secoes[1][l][i];
+      return Math.hypot(q[0] - (ex + (x - ex) * c + (y - ey) * s), q[1] - (ey + (y - ey) * c - (x - ex) * s), q[2] - 300);
+    })));
+    verdade(`torção ${torcao}° com eixo em ${eixo} %: a seção gira em torno do ponto do eixo`, desvio < 1e-9, desvio.toExponential(1));
+    const ataque = m.secoes[1].extradorso[0], sobe = 1.6 * eixo * s;
+    verdade("  nariz para cima com torção positiva", Math.abs(ataque[1] - 20 - sobe) < 1e-9 && (eixo === 0 || Math.sign(ataque[1] - 20) === Math.sign(torcao)), `ataque a ${(ataque[1] - 20).toFixed(3)} mm`);
+    if (torcao > 0) continue;
+    // no sólido: com o eixo nos bordos, o próprio bordo passa pelo ponto da planta; a 25 %, o nariz sai dele
+    const r = regenerar([f]);
+    semErros(`  asa com eixo em ${eixo} %`, r);
+    valida(`  eixo em ${eixo} %`, pecaAtual()!);
+    const quinas = r.topologia!.arestas.flatMap((a) => [a.a, a.b]);
+    const ate = (p: Vec3) => Math.min(...quinas.map((q) => Math.hypot(...q.map((v, k) => v - p[k]))));
+    const [da, df] = [ate(naCorda(0)), ate(naCorda(100))];
+    verdade(`  bordos no sólido: ${eixo === 0 ? "ataque parado, fuga sai" : eixo === 100 ? "fuga parada, ataque sai" : "os dois saem"}`,
+      (da < 1e-3) === (eixo === 0) && (eixo === 100 ? df < 0.3 : df > 5), `ataque ${da.toFixed(3)}, fuga ${df.toFixed(3)} mm`);
+  }
+  // as vizinhas não mudam com o eixo da estação 2
+  const [a, b] = [0, 100].map((e) => montarAsa(asa(linhas(-6, e))));
+  verdade("o eixo de uma estação não mexe nas outras", JSON.stringify([a.secoes[0], a.secoes[2]]) === JSON.stringify([b.secoes[0], b.secoes[2]]));
+  // o eixo é só da torção: o enflechamento em graus continua medido no 1/4 da corda
+  const g = asa(linhas(-6, 80), { modoEnflechamento: "angulo" });
+  verdade("enflechamento não depende do eixo da torção", JSON.stringify(planta(g)) === JSON.stringify(planta({ ...g, estacoes: g.estacoes.map((e) => ({ ...e, eixoTorcao: 0 })) })));
+  // arquivo da F3b, sem o campo: abre com 25 e dá o mesmo sólido
+  const nova = asa(linhas(-4, 25)), velha = structuredClone(nova);
+  for (const e of velha.estacoes) delete (e as Partial<EstacaoAsa>).eixoTorcao;
+  const naMontagem = structuredClone(velha); // peça dentro de .wjasm: não passa por validarDocumento
+  const lida = validarDocumento({ formato: "wjcad", versao: 3, nome: "Antiga", features: [velha] }).features[0] as FeatureAsa;
+  verdade("asa sem o campo abre com o eixo em 25 %", lida.estacoes.every((e) => e.eixoTorcao === 25));
+  const medida = (f: FeatureAsa) => {
+    const r = regenerar([f]);
+    return JSON.stringify([r.erros, r.avisos, r.volume, r.topologia!.arestas.map((x) => [x.nome, x.a, x.b, x.meio, x.comprimento])]);
+  };
+  verdade("  e dá o mesmo sólido", medida(lida) === medida(nova));
+  verdade("  também dentro de uma montagem", medida(naMontagem) === medida(nova));
+  // 25 % é o quarto da corda, como era fixo antes: mesma conta, sem diferença de arredondamento
+  verdade("  25 % = 1/4 da corda exato", [200, 160, 90, 123.456].every((c) => c * (25 / 100) === c / 4));
+}
 {
   // espessura %: muda só a espessura, não o arqueamento
   const g = (e: number) => montarAsa(asa([{ corda: 100, posicao: 0, naca: "4415", espessura: e }, { corda: 100, posicao: 100 }], { fugaMinima: 0 })).secoes[0];
@@ -219,6 +271,8 @@ const A2412 = areaNaca("2412");
   recusa("raiz fora de 0", na(com(0, { posicao: 10 })), "raiz");
   recusa("perfil que não está na peça", na({ ...asa(b), perfis: [] }), "Estação 1", "perfil");
   recusa("torção que cruza o painel diz qual", na(asa([b[0], { ...b[1], torcao: 85, naca: "4415" }, { ...b[2], torcao: -90, naca: "0009" }], { fugaMinima: 0 })), "painel 2 (estação 2 → 3)", "torção");
+  recusa("torção que cruza o painel, com outro eixo", na(asa([b[0], { ...b[1], torcao: 85, eixoTorcao: 100, naca: "4415" }, { ...b[2], torcao: -90, eixoTorcao: 0, naca: "0009" }], { fugaMinima: 0 })), "painel 2 (estação 2 → 3)", "torção");
+  for (const eixoTorcao of [-1, 101, NaN]) recusa(`eixo da torção em ${eixoTorcao}`, na(com(1, { eixoTorcao })), "Estação 2", "0 a 100 %");
   recusa("fuga maior que a corda aguenta", na({ ...asa(b), fugaMinima: 30 }), "bordo de fuga");
   recusa("número que não é número", na(com(1, { corda: NaN })), "Estação 2");
   verdade("tabela de fábrica é boa", conferirTabela(paramAsaPadrao()) === null);

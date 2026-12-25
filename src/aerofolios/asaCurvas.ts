@@ -5,7 +5,7 @@
 
 import type { Trecho } from "../kernel/varredura";
 import type { EstacaoAsa, ParamAsa, PerfilAsa, Vec3 } from "../model";
-import { conferirTabela, mm, planta, type AsaGuiada, type EstacaoPronta } from "./asa";
+import { conferirTabela, eixoDaTorcao, mm, planta, type AsaGuiada, type EstacaoPronta } from "./asa";
 import { ErroAerofolio, type P2 } from "./curva";
 
 export type NomeCurva = "ataque" | "fuga" | "diedro";
@@ -306,7 +306,7 @@ export function asaPorCurvas(p: ParamAsa, pontos: CurvasDaAsa): AsaGuiada {
     return {
       nome: daTabela ? String(daTabela.id) : `c${k}`, x, y, z, corda,
       extradorso: misturar(pa.extradorso, pc.extradorso), intradorso: misturar(pa.intradorso, pc.intradorso),
-      espessura: linear(a.espessura, c.espessura, t), torcao: linear(a.torcao, c.torcao, t),
+      espessura: linear(a.espessura, c.espessura, t), torcao: linear(a.torcao, c.torcao, t), eixoTorcao: linear(eixoDaTorcao(a), eixoDaTorcao(c), t),
     };
   });
   return { estacoes, lado: lidas[0].lado, desvio, limite, avisos };

@@ -10,7 +10,7 @@ export const NOME_PLANO: Record<Plano, string> = { XY: "Frontal", XZ: "Superior"
 
 import { contarTriangulosStl, LIMITE_TRIANGULOS_SOLIDO } from "./kernel/stl";
 import type { Configuracao } from "./configuracoes";
-import { paramAsaPadrao } from "./aerofolios/asa";
+import { EIXO_TORCAO, paramAsaPadrao } from "./aerofolios/asa";
 
 export type Vec3 = [number, number, number];
 
@@ -744,8 +744,10 @@ export interface EstacaoAsa {
   altura: number;
   /** diedro do painel que termina aqui (°); vale com "angulo" */
   diedro: number;
-  /** ° em torno de 25 % da corda; positivo = nariz para cima */
+  /** ° em torno de `eixoTorcao`; positivo = nariz para cima (wash-in), negativo = washout */
   torcao: number;
+  /** onde a torção gira, em % da corda: 0 = bordo de ataque, 100 = bordo de fuga */
+  eixoTorcao: number;
   /** % da espessura original do perfil */
   espessura: number;
 }
@@ -1419,6 +1421,7 @@ export function validarDocumento(dados: unknown): Documento {
     if (f.tipo === "asa") {
       f.guiada ??= false; // F3a: só tabela
       f.envergaduraMax ??= 0;
+      for (const e of f.estacoes) e.eixoTorcao ??= EIXO_TORCAO; // até a F3b o eixo era fixo
     }
     if (f.tipo === "extrusao" || f.tipo === "revolucao" || f.tipo === "varredura" || f.tipo === "loft") f.mesclar ??= true;
     if (f.tipo === "extrusao") {

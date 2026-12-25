@@ -467,6 +467,7 @@
 - Polares calculadas no app pela rede NeuralFoil (MIT), em Worker; **pesos gerados no build** (versão fixa + SHA-256, cache no CI, sem pesos o app publica sem polares e com aviso, offline depois do 1º uso, comando local para `pnpm dev`/`pnpm teste`); nunca no git. Também importar polar de texto do XFOIL/XFLR5. XFOIL não é portado.
 - Primeiro veículo do assistente: aeromodelo convencional. Espessura mínima do bordo de fuga: 0,8 mm, editável (0 = original). Rótulo "Pré-dimensionamento"; nada de aeronave tripulada.
 - Fatias F1–F8 em sequência (`docs/funcional/aerofolios.md` §11); sem pausa para teste depois da F4 (25/12/2026): a ordem é F4 → lacuna 1 (Definir totalmente) → F5; a F5 só depois da lacuna 1 publicada. A F3 foi dividida em F3a (Asa por tabela) e F3b (curvas da §7.4, painel mínimo e tablet). Asa guiada por curvas (§7.4): motor na F3b, painel na F4.
+- **Torção da Asa** (25/12/2026): washout/wash-in por estação, com o **eixo escolhido em cada uma** (% da corda, padrão 25; positivo = nariz para cima), e **vários perfis na mesma asa**, um por estação (F3c); atalho **"Distribuir torção"** (raiz e ponta, meio pela posição na envergadura, editável depois) na F4.
 
 ### Cotas e campos ligados a variável global (decisão do Johann, 11/12/2026)
 - Tudo que depende de variável global (cota do esboço, cota do recurso no modelo, campo numérico de painel, caixa de valor) mostra um **globo SVG nosso** (traço fino, cor do texto) antes do número; dica "Variável global Vao = 14,5". Expressão com conta também ganha o globo (a dica mostra a expressão).

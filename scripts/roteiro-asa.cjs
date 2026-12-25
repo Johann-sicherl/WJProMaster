@@ -1,6 +1,6 @@
 // Roteiro da Asa (F3b dos aerofólios) no tablet simulado (1280×800, toque): Toolbox → Perfis aerodinâmicos → Usar
 // cria a asa; duplo toque reabre o painel; filete continua no lugar quando a corda e a envergadura mudam (critério
-// 17); estações (pôr, reordenar, remover); asa guiada por três curvas de esboço; curva apagada avisa pelo nome.
+// 17); estações (pôr, reordenar, remover); três perfis com torções e eixos diferentes (F3c); asa guiada por três curvas de esboço; curva apagada avisa pelo nome.
 //   pnpm dev --port 5199 e depois: node scripts/roteiro-asa.cjs [pasta-das-capturas]
 const { chromium } = require("playwright");
 const URL = process.env.URL_WJCAD ?? "http://localhost:5199/cad/";
@@ -35,7 +35,7 @@ const ok = (nome, cond, extra = "") => {
   const painel = p.locator("#painel-comando");
   const asa = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__cad.doc().features.find((f) => f.tipo === "asa") ?? null)));
   const comando = (rot) => p.locator("#faixa-comandos button", { hasText: rot }).first();
-  const campo = (estacao, rot) => painel.locator(".pc-caixa", { hasText: `Estação ${estacao}` }).locator("label.campo", { hasText: rot }).locator("input");
+  const campo = (estacao, rot) => painel.locator(".pc-caixa", { hasText: `Estação ${estacao}` }).locator("label.campo", { hasText: new RegExp(`^\\s*${rot}`) }).locator("input");
   const digitar = async (c, v) => {
     await c.scrollIntoViewIfNeeded();
     await c.tap();
@@ -139,6 +139,59 @@ const ok = (nome, cond, extra = "") => {
   await painel.locator("label.campo", { hasText: "Ponta" }).first().locator("select").selectOption("arredondada");
   await pronto();
   ok("ponta arredondada sem erro", !(await painel.locator(".prop-erro").count()), await painel.locator(".prop-erro, .prop-aviso").allInnerTexts().then((t) => t.join()));
+  await painel.locator(".pc-cancelar").tap();
+  await pronto();
+
+  // ---------- 3b. três perfis na mesma asa, com torção e eixo da torção por estação ----------
+  await p.evaluate(() => window.__cad.abrir({ formato: "wjcad", versao: 3, nome: "Asa com três perfis", features: [] }));
+  await pronto();
+  await p.getByRole("tab", { name: "Toolbox" }).tap();
+  await p.locator("#faixa-comandos button").filter({ hasText: /^Asa$/ }).tap();
+  await pronto();
+  await botaoEst(1, "+ Estação").tap();
+  await pronto();
+  a = await asa();
+  ok("asa nova: eixo da torção em 25 % em toda estação", a.estacoes.length === 3 && a.estacoes.every((e) => e.eixoTorcao === 25));
+  const escolher = async (n, nome) => {
+    const bt = painel.locator(".pc-caixa", { hasText: `Estação ${n}` }).locator(".asa-perfil button");
+    await bt.scrollIntoViewIfNeeded();
+    await bt.tap();
+    const janela = p.locator(".dialogo-perfis");
+    await janela.locator(".pf-linha").first().waitFor();
+    await janela.locator("#pf-nome").fill(nome.replace("NACA ", ""));
+    await janela.locator(".pf-nome").getByText(nome, { exact: true }).first().tap();
+    await p.waitForTimeout(300);
+    await janela.locator("button", { hasText: /^Usar/ }).first().tap();
+    await janela.waitFor({ state: "detached" });
+    await pronto();
+  };
+  const tres = [["NACA 4415", 2, 0], ["NACA 2412", -1, 50], ["NACA 0009", -4, 100]];
+  for (const [i, [nome, torcao, eixo]] of tres.entries()) {
+    await escolher(i + 1, nome);
+    await digitar(campo(i + 1, "Torção"), torcao);
+    await digitar(campo(i + 1, "Eixo da torção"), eixo);
+  }
+  a = await asa();
+  const lidos = a.estacoes.map((e) => [a.perfis.find((x) => x.id === e.perfil)?.nome, e.torcao, e.eixoTorcao]);
+  ok("três perfis, torções e eixos diferentes, um por estação", JSON.stringify(lidos) === JSON.stringify(tres) && a.perfis.length === 3, JSON.stringify(lidos));
+  ok("painel sem erro nem aviso", !(await painel.locator(".prop-erro, .prop-aviso").count()), (await painel.locator(".prop-erro, .prop-aviso").allInnerTexts()).join());
+  ok("o campo do eixo tem 44 px ou mais", (await campo(2, "Eixo da torção").boundingBox()).height >= 43.5);
+  await campo(3, "Eixo da torção").scrollIntoViewIfNeeded();
+  await foto("asa-5-tres-perfis-painel");
+  await okPainel();
+  ok("asa com três perfis na árvore, sem erro nem aviso", (await naArvore("Asa1").count()) === 1 && !(await comErro()).length, (await comErro()).join(" | "));
+  // sólido de verdade: o arquivo do app regenerado no kernel, fora da tela
+  if (process.env.SAIDA_ASA) require("node:fs").writeFileSync(process.env.SAIDA_ASA, JSON.stringify(await p.evaluate(() => window.__cad.doc())));
+  await p.keyboard.press("Control+7");
+  await p.keyboard.press("f");
+  await p.waitForTimeout(800);
+  await foto("asa-6-tres-perfis");
+  // o eixo anda com a estação ao reordenar e volta com ela
+  await duploToque(naArvore("Asa1"));
+  await botaoEst(2, "↓").tap();
+  await pronto();
+  a = await asa();
+  ok("↓ leva o eixo da torção junto", a.estacoes.map((e) => e.eixoTorcao).join() === "0,100,50", a.estacoes.map((e) => e.eixoTorcao).join());
   await painel.locator(".pc-cancelar").tap();
   await pronto();
 
