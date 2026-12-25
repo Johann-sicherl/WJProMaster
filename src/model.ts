@@ -10,6 +10,7 @@ export const NOME_PLANO: Record<Plano, string> = { XY: "Frontal", XZ: "Superior"
 
 import { contarTriangulosStl, LIMITE_TRIANGULOS_SOLIDO } from "./kernel/stl";
 import type { Configuracao } from "./configuracoes";
+import { paramAsaPadrao } from "./aerofolios/asa";
 
 export type Vec3 = [number, number, number];
 
@@ -37,7 +38,7 @@ export interface AssinaturaFace {
   eixo?: Vec3; // cilindro/cone: direção do eixo
   pontoEixo?: Vec3;
   raio?: number;
-  /** nome persistente: `<id do recurso>:<id da entidade do esboço | inicio | fim | fim2>` */
+  /** nome persistente: `<id do recurso>:<id da entidade do esboço | inicio | fim | fim2>`; na Asa, extradorso2, fuga2, ponta… */
   nome?: string;
 }
 
@@ -717,6 +718,62 @@ export interface FeatureEngrenagem extends FeatureBase, ParamEngrenagem {
   tipo: "engrenagem";
 }
 
+/** Perfil aerodinâmico guardado dentro da peça (a peça abre sem o catálogo): lados do ataque (0; 0) à fuga, corda 1. */
+export interface PerfilAsa {
+  id: number;
+  nome: string;
+  extradorso: [number, number][];
+  intradorso: [number, number][];
+}
+
+/** Estação da Asa (docs/funcional/aerofolios.md §7.1). */
+export interface EstacaoAsa {
+  /** fixo enquanto a estação existir: dá nome às faces do painel que termina nela */
+  id: number;
+  /** `id` em `perfis` */
+  perfil: number;
+  /** mm */
+  corda: number;
+  /** mm na envergadura; a raiz é 0 e as seguintes crescem */
+  posicao: number;
+  /** recuo do bordo de ataque em relação ao da raiz (mm); vale com `modoEnflechamento` = "recuo" */
+  recuo: number;
+  /** enflechamento no 1/4 da corda do painel que termina aqui (°); vale com "angulo" */
+  enflechamento: number;
+  /** altura em relação à raiz (mm); vale com `modoDiedro` = "altura" */
+  altura: number;
+  /** diedro do painel que termina aqui (°); vale com "angulo" */
+  diedro: number;
+  /** ° em torno de 25 % da corda; positivo = nariz para cima */
+  torcao: number;
+  /** % da espessura original do perfil */
+  espessura: number;
+}
+
+/** Parâmetros da Asa. X = corda (ataque → fuga), Y = para cima, Z = envergadura; origem no ataque da raiz. */
+export interface ParamAsa {
+  perfis: PerfilAsa[];
+  estacoes: EstacaoAsa[];
+  modoEnflechamento: "recuo" | "angulo";
+  modoDiedro: "altura" | "angulo";
+  /** true: asa inteira (espelhada na raiz); false: meia asa (lado +Z) */
+  inteira: boolean;
+  /** deriva: envergadura para cima (+Y) */
+  vertical: boolean;
+  /** ° da asa toda em torno do bordo de ataque da raiz; positivo = nariz para cima */
+  incidencia: number;
+  /** espessura mínima do bordo de fuga (mm); 0 = original do perfil */
+  fugaMinima: number;
+  ponta: "reta" | "arredondada";
+  transicao: "regrada" | "suave";
+  mesclar: boolean;
+}
+
+/** Asa por tabela de estações, num recurso só. */
+export interface FeatureAsa extends FeatureBase, ParamAsa {
+  tipo: "asa";
+}
+
 /** Linha de partição (features.md §16): projeta o esboço nas faces e as divide. */
 export interface FeatureLinhaParticao extends FeatureBase {
   tipo: "linhaParticao";
@@ -960,7 +1017,7 @@ export type Feature =
   | FeatureFecharCanto | FeatureAlivioCanto | FeatureQuebrarCanto | FeatureDesdobrar | FeatureDobrar | FeatureConverterChapa
   | FeatureImportado | FeatureMoverFace | FeatureExcluirFace | FeatureSubstituirFace
   | FeaturePontoRef | FeatureSistemaCoord | FeatureEscala | FeatureDomo | FeatureMoverCorpo
-  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem;
+  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa;
 
 /**
  * Corpo importado de um arquivo neutro (STEP ou STL, de qualquer CAD): o sólido entra na árvore
@@ -1158,6 +1215,8 @@ export function novaFeature(tipo: Exclude<Feature["tipo"], "esboco" | "importado
       return { ...base, tipo, nome: `LinhaDePartição${indice}`, faces: [] };
     case "engrenagem":
       return { ...base, tipo, nome: `Engrenagem${indice}`, ...PARAM_ENGRENAGEM_PADRAO };
+    case "asa":
+      return { ...base, tipo, nome: `Asa${indice}`, ...paramAsaPadrao() };
     case "inserirPeca":
       return { ...base, tipo, nome: `Peça${indice}`, arquivo: "", nomeArquivo: "", features: [], espelhar: false, planoEspelho: "YZ", dx: 0, dy: 0, dz: 0, mesclar: false };
     case "moverCorpo":
@@ -1307,6 +1366,7 @@ export const ROTULO_TIPO: Record<Feature["tipo"], string> = {
   dividir: "Dividir",
   rosca: "Rosca",
   engrenagem: "Engrenagem",
+  asa: "Asa",
   linhaParticao: "Linha de partição",
   inserirPeca: "Peça inserida",
 };

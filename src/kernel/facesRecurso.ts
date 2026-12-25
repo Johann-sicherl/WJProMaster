@@ -46,7 +46,7 @@ function caixaDe(f: Face): Caixa | null {
 const dentro = (p: Vec3, c: Caixa | null, folga: number) =>
   !c || [0, 1, 2].every((i) => p[i] >= c.min[i] - folga && p[i] <= c.max[i] + folga);
 
-function distancia(consulta: DistanceQuery, p: Vec3): number {
+export function distancia(consulta: DistanceQuery, p: Vec3): number {
   const v = makeVertex(p);
   try {
     return consulta.distanceTo(v);
@@ -110,7 +110,7 @@ class IndicePlanos<T extends { n: Vec3; d: number }> {
 const pontoDoPlano = (pl: { n: Vec3; d: number }): Vec3 => [pl.n[0] * pl.d, pl.n[1] * pl.d, pl.n[2] * pl.d];
 
 /** Um ponto que está de fato na face (o centro paramétrico pode cair num furo). */
-function pontoNaFace(f: Face): Vec3 | null {
+export function pontoNaFace(f: Face): Vec3 | null {
   const q = new DistanceQuery(f);
   try {
     for (const [u, v] of [[0.5, 0.5], [0.3, 0.3], [0.7, 0.7], [0.3, 0.7], [0.7, 0.3], [0.5, 0.15], [0.15, 0.5], [0.5, 0.85], [0.85, 0.5], [0.1, 0.1], [0.9, 0.9]]) {

@@ -1,7 +1,7 @@
 # Perfis aerodinâmicos, Asa e Veículos no WJCAD (aerofólios)
 
 > Pedido do Johann (25/12/2026), levantado no `main` 6ceb5d8 (PR #193). Decisões no §3; fatias no §11.
-> Estado: **F1 ✅ e F2 ✅ (25/12/2026)**; próxima: F3. Inspiração só de **função**; nomes de terceiros nunca na interface.
+> Estado: **F1 ✅ e F2 ✅ (25/12/2026)**; **F3a ✅ (25/12/2026)**, sem interface; próxima: F3b. Inspiração só de **função**; nomes de terceiros nunca na interface.
 
 ## 1. Objetivo
 
@@ -41,7 +41,7 @@ São quatro entregas:
 Observações:
 
 - `src/slicer/perfis.ts` são perfis de **impressão**. Para não confundir, usar a pasta `src/aerofolios/`.
-- O título do §5 de `docs/funcional/features.md` ainda diz "planejado" para o Loft, que já existe. Corrigir no mesmo PR da fatia F3.
+- O título do §5 de `docs/funcional/features.md` ainda diz "planejado" para o Loft, que já existe. Corrigido na F3a.
 
 ### Medições já feitas no kernel do projeto
 
@@ -248,6 +248,21 @@ Com painéis de cordas c₁ e c₂ e largura Δ, na meia asa:
 - Afilamento e enflechamento no 1/4 da corda
 - Reynolds na raiz, na corda média e na ponta
 
+#### Como ficou (F3a, 25/12/2026), sem interface
+
+- **Onde:** motor puro `src/aerofolios/asa.ts`, sólido `src/kernel/asa.ts`, recurso `asa` em `model.ts`. A árvore já mostra o recurso e um resumo da tabela; o comando e o painel ainda não existem.
+- **Tabela:** mm ou graus vale para a asa toda (`modoEnflechamento`, `modoDiedro`), não por estação. A raiz fica em 0; recuo e altura são relativos a ela.
+- **Perfis dentro da peça** (`perfis`), sem repetir: `usarPerfil(asa, estação, perfil)` reaproveita o igual e tira o que ninguém usa. ~3 KB por perfil.
+- **Seção:** os dois lados nascem de uma spline só, partida no bordo de ataque, com os **mesmos nós em qualquer perfil**. O painel liga pontos correspondentes por retas.
+- **Torção** em torno de 25 % da corda; **incidência** gira a asa toda em torno do bordo de ataque da raiz (a origem não anda). **Espessura %** não muda o arqueamento.
+- **Fuga mínima 0 com estações abertas e fechadas:** as fechadas abrem 0,1 mm, com aviso.
+- **Asa inteira regrada** sai de uma vez, sem união na raiz. **Suave:** metade espelhada e unida, com aviso do desvio dos bordos (mm) e do volume (%).
+- **Conferência:** sólido válido e volume a menos de 1 % do teórico. Se falhar, a mensagem diz o painel e o motivo. Torção que achata o meio do painel é recusada.
+- **Nomes das faces:** `extradorso2`, `intradorso2`, `fuga2` (2 = id da estação onde o painel termina), `ponta`, `raiz`; `E` antes do número no lado espelhado. O id não muda ao pôr ou tirar outra estação, então as referências continuam na face certa.
+- **Valores calculados** (`valoresAsa`): sempre os da asa inteira, mesmo com meia asa ou deriva; sem torção nem incidência.
+- **Medido no Node do computador:** contorno a no máximo 0,0006 % da corda da fórmula; volume a −0,08 % do teórico com a medida padrão do kernel (0,00005 % com integração fina: o sólido está certo, a diferença é da medida). Reconstrução inteira: ≈ 0,4–0,6 s com 3 estações e ≈ 1,0 s na elíptica de 10.
+- **Limites:** ponta arredondada ainda sai reta, com aviso (F3b). Filete na ponta: o raio precisa caber na fuga (com fuga de 1,5 mm, R0,5 passa e R1 não). Mover corpo solta os nomes, como nos outros recursos.
+
 ### 7.2 Corpo de revolução
 
 Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, bico ou lastro.
@@ -276,7 +291,7 @@ Como fazer (decisão da central, regra 1):
 - Torção e espessura % continuam na tabela e são interpoladas.
 - **Associativo:** mudar a curva no esboço atualiza a asa na reconstrução; curva removida = aviso no recurso dizendo qual.
 - **Critérios de aceite novos:** asa elíptica feita por spline com volume a < 0,2 % do teórico; bordos sobre as curvas a < 0,05 mm; diedro curvo e anedro com sólido válido; 4415 na raiz → 0009 na ponta com curvas; tempo de reconstrução medido.
-- **Fatias:** o motor entra na F3 e a escolha das curvas no painel, na F4.
+- **Fatias:** o motor entra na F3b e a escolha das curvas no painel, na F4.
 
 ---
 
@@ -337,8 +352,8 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 6. Pontos do contorno no kernel a menos de 0,01 % da corda da curva teórica do NACA.
 7. Asa trapezoidal e asa com quebra de planta: volume a menos de 0,2 % do teórico, sólido válido, bordos no lugar.
 8. Asa com perfis diferentes, torção, diedro e bordo de fuga mínimo: sólido válido e espessura do bordo de fuga medida no sólido.
-9. Revolução do 0012: volume a menos de 0,2 % da integral π∫y²dx; tangente a 90° ± 0,5° no nariz.
-10. Corpo de revolução recusa o 2412 com mensagem que explica o motivo.
+9. (F5) Revolução do 0012: volume a menos de 0,2 % da integral π∫y²dx; tangente a 90° ± 0,5° no nariz.
+10. (F5) Corpo de revolução recusa o 2412 com mensagem que explica o motivo.
 11. Área, corda média e alongamento conferidos com asa retangular e trapezoidal feitas à mão.
 12. Polares: diferença desprezível contra valores gerados pelo pacote Python original, em pelo menos 5 perfis × 3 Reynolds × 5 ângulos, gravados como referência.
 13. Ponto neutro e margem estática conferidos com um exemplo resolvido passo a passo no documento.
@@ -359,9 +374,10 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | Fatia | Conteúdo | Modelo | Depende de |
 |---|---|---|---|
 | **F1** ✅ | Motor `src/aerofolios/` (§4): leitura, NACA 4/5, grandezas, simétrico, importação `.zip`, testes | Opus | — |
-| **F2** | Seletor (§5), sem polares; importar catálogo; exportar `.dat` | Sonnet | F1 |
-| **F3** | Recurso `asa` no kernel (§7.1) e asa guiada por curvas (motor, §7.4), nomes de faces, valores calculados, testes | Opus | F1 |
-| **F4** | Painel da Asa, atalhos de planta, escolha das curvas (§7.4), prévia, roteiro no tablet | Sonnet | F2, F3 |
+| **F2** ✅ | Seletor (§5), sem polares; importar catálogo; exportar `.dat` | Sonnet | F1 |
+| **F3a** ✅ | Recurso `asa` por tabela no kernel (§7.1), nomes de faces, valores calculados, testes (critérios 6, 7, 8, 11 e 14); sem interface | Opus | F1 |
+| **F3b** | Asa guiada por curvas (motor, §7.4), ponta arredondada, painel mínimo e tablet | Opus | F3a |
+| **F4** | Painel da Asa, atalhos de planta, escolha das curvas (§7.4), prévia, roteiro no tablet | Sonnet | F2, F3b |
 | — | **Lacuna 1 (Definir totalmente, Opus)**, sem pausa para teste | Opus | F4 |
 | **F5** | Entidade `aerofolio` no esboço (§6), Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
 | **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |

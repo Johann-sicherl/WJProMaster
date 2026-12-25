@@ -12,7 +12,8 @@ import { TABELA_CHAPA } from "../model";
 import { LIMITE_SOLIDO_EXATO } from "../kernel/stl";
 import { FIXADORES, ISO, medidasFuro, notaFuro, TAMANHOS } from "../kernel/furos";
 import type { Caixa, Campo, ContextoFormulario, Esquema } from "./formulario";
-import type { FeatureEngrenagem } from "../model";
+import type { FeatureAsa, FeatureEngrenagem } from "../model";
+import { resumoAsa } from "../aerofolios/asa";
 import { caixasEngrenagem } from "../biblioteca/painelEngrenagens";
 
 export interface DadosEsquema {
@@ -230,6 +231,8 @@ function esquemaBase(f: Feature, d: DadosEsquema): Esquema<Feature> {
       ] };
     case "engrenagem":
       return { titulo: "Engrenagem", caixas: caixasEngrenagem<FeatureEngrenagem>() as unknown as Caixa<Feature>[] };
+    case "asa": // só leitura até o painel da Asa (docs/funcional/aerofolios.md §11, F4)
+      return { titulo: "Asa", caixas: [{ titulo: "Estações", campos: [{ t: "info", texto: (x) => resumoAsa(x as FeatureAsa) }] }] };
     case "linhaParticao":
       return { titulo: "Linha de partição", caixas: [{ titulo: "Seleções", campos: [
         { t: "sel", rot: "Esboço", cam: "esboco", opcoes: () => [["", "(escolha)"], ...d.esbocosAntes] },

@@ -2,6 +2,7 @@
 // (OpenCascade via replicad). Não depende do navegador: roda no Web Worker e nos testes.
 // Campos e comportamento de cada recurso: docs/funcional/features.md.
 
+import { solidoAsa } from "./asa";
 import { solidoEngrenagem } from "./engrenagem";
 import { casarFaces, type CorDeFace } from "../aparencia";
 import { coresDoStep } from "./coresImportadas";
@@ -292,6 +293,8 @@ function mesclaNaPeca(f: Feature): boolean {
       return f.operacao === "adicionar" && f.mesclar !== false;
     case "inserirPeca":
       return f.mesclar === true;
+    case "asa":
+      return f.mesclar;
     case "nervura": case "espelhar": case "padraoLinear": case "padraoCircular":
       return true;
     default:
@@ -3541,6 +3544,13 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       return linhaParticao(f, ctx);
     case "engrenagem":
       return aplicar(ctx, f.id, [{ tool: solidoEngrenagem(f), op: "adicionar" }]);
+    case "asa": {
+      const { solido, faces, avisos } = solidoAsa(f);
+      for (const m of avisos) (ctx.avisos ??= []).push({ id: f.id, mensagem: m });
+      const reg = registroAtual();
+      for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
+      return aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], f.mesclar);
+    }
     case "inserirPeca":
       return aplicar(ctx, f.id, [{ tool: pecaInserida(f), op: "adicionar" }], f.mesclar);
     case "combinar":
@@ -3600,6 +3610,7 @@ const DICA_FALHA: Partial<Record<Feature["tipo"], string>> = {
   nervura: "Não foi possível fazer a nervura: o esboço precisa ficar sobre a peça e a nervura precisa encostar nela.",
   furo: "Não foi possível fazer o furo: confira se os pontos estão sobre a face e a profundidade.",
   varredura: "Não foi possível varrer: o perfil não pode ser maior que a curvatura da trajetória nem se cruzar.",
+  asa: "Não foi possível gerar a asa: confira as cordas, as posições e a torção das estações.",
   loft: "Não foi possível fazer o loft: confira a ordem dos perfis e se eles não se cruzam.",
   padraoLinear: "Não foi possível repetir: as cópias precisam encostar na peça (ou mude o espaçamento).",
   padraoCircular: "Não foi possível repetir: as cópias precisam encostar na peça (ou mude o ângulo/quantidade).",
