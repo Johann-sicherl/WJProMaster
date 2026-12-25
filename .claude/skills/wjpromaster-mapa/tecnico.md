@@ -749,3 +749,10 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **Medir a importação no Playwright pelo caminho do arquivo:** `setInputFiles` com `buffer` monta o arquivo na tela e acusa ~1 s de tarefa longa que não é do app.
 - `scripts/roteiro-perfis.cjs` (dev em `:5199`): tablet, computador, celular e Montagem; capturas em `docs/global/capturas/perfis/`.
 
+## Aerofólios — Asa (F3a, 25/12/2026)
+
+- **B-spline com polos próprios** (`Geom_BSplineCurve`), não `makeBSplineApproximation`: os pontos vêm em cosseno do comprimento, então os nós são iguais em todo perfil e o `ThruSections` não precisa compatibilizar nada (`CheckCompatibility(false)`).
+- **Face pelo construtor:** `GeneratedFace(aresta)` do `ThruSections` devolve a face de cada aresta; usar as arestas do fio (`fio.edges`), não as avulsas.
+- **Nome de face curva** (`src/kernel/nomes.ts`): `registrarFace` guarda a face gerada, e a face da peça é dela se um ponto real está sobre ela (`pontoNaFace`). `ligarFace`, chamado em `topologia()`, liga a assinatura à face. Vale para qualquer recurso novo com face curva.
+- **`measureVolume` erra ~0,08 % em face B-spline** (integração padrão do kernel; `VolumeProperties` com `Eps` dá 0,00005 %). Não comparar volumes para detectar mudança pequena, como um filete: contar faces.
+- **`src/model.ts` importa `src/aerofolios/asa.ts`** (asa de fábrica); o motor importa de `model.ts` só tipos.

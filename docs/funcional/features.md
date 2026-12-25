@@ -182,7 +182,7 @@ corrigido), Manter normal / Vetor de direção (direção fixa), Seguir 1ª guia
 lei de escala; valor de torção = perfil girado em seções intermediárias; 2 guias e tangência
 com faces adjacentes = seções calculadas por nós (mais trabalho).
 
-## 5. Loft / Corte por loft (Lofted Boss/Base · Lofted Cut) — planejado
+## 5. Loft / Corte por loft (Lofted Boss/Base · Lofted Cut) — ✅ entregue
 
 Transição suave entre **dois ou mais perfis** em planos diferentes. Usos: dutos e funis de
 transição (quadrado → redondo), bicos, alças, cascos, peças de chapa grossa conformada.
