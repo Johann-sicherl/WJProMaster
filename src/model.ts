@@ -767,6 +767,14 @@ export interface ParamAsa {
   ponta: "reta" | "arredondada";
   transicao: "regrada" | "suave";
   mesclar: boolean;
+  /** true: planta e diedro saem das curvas abaixo (aerofolios.md §7.4); sem curva, vale a tabela */
+  guiada: boolean;
+  /** esboços abertos: bordos vistos de cima (envergadura × corda) e diedro visto de frente (envergadura × altura) */
+  curvaAtaque?: Referencia;
+  curvaFuga?: Referencia;
+  curvaDiedro?: Referencia;
+  /** mm da raiz à ponta; 0 = até onde as curvas vão */
+  envergaduraMax: number;
 }
 
 /** Asa por tabela de estações, num recurso só. */
@@ -1389,6 +1397,11 @@ export function esbocosAbsorvidos(f: Feature): string[] {
   if (f.tipo === "curva") {
     return [f.base, f.esboco, f.esboco2].flatMap((r) => (r?.tipo === "esboco" ? [r.id] : []));
   }
+  if (f.tipo === "asa") {
+    return [f.curvaAtaque, f.curvaFuga, f.curvaDiedro]
+      .flatMap((r) => (r?.tipo === "esboco" ? [r.id] : []))
+      .filter((id, i, a) => a.indexOf(id) === i);
+  }
   return "esboco" in f && f.esboco ? [f.esboco] : [];
 }
 
@@ -1403,6 +1416,10 @@ export function validarDocumento(dados: unknown): Documento {
   if ((d.versao ?? 1) < 3) migrarParaYParaCima(d);
   for (const f of d.features) {
     if (f.tipo === "flangeAresta") f.folga ??= 0.25;
+    if (f.tipo === "asa") {
+      f.guiada ??= false; // F3a: só tabela
+      f.envergaduraMax ??= 0;
+    }
     if (f.tipo === "extrusao" || f.tipo === "revolucao" || f.tipo === "varredura" || f.tipo === "loft") f.mesclar ??= true;
     if (f.tipo === "extrusao") {
       // versão 1: profundidade negativa = sentido oposto

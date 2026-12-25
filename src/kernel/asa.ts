@@ -2,11 +2,13 @@
 // intradorso, partidas no bordo de ataque) mais a reta do bordo de fuga, ligados por ThruSections. Regrado
 // (padrão): um painel de retas entre cada par de estações, e a asa inteira sai de uma vez só, da ponta espelhada à
 // outra, sem booleana. Suave: uma superfície só pela metade, espelhada e unida na raiz.
+// Ponta arredondada: uma superfície de meia elipse por cima da ponta, costurada no lugar da face reta.
 // O sólido é conferido (válido, volume do painel regrado); se falhar, cada painel é refeito sozinho para dizer qual.
 
-import { assembleWire, cast, getOC, isShape3D, makeLine, measureVolume, type Edge, type Face, type Shape3D, type Wire } from "replicad";
+import { assembleWire, cast, getOC, isShape3D, makeFace, makeLine, makeThreePointArc, Shell, type Edge, type Face, type Shape3D, type Wire } from "replicad";
 import type { ParamAsa, Vec3 } from "../model";
-import { montarAsa, motivoPainel, nomePainel, volumePainel, type MontagemAsa, type SecaoAsa } from "../aerofolios/asa";
+import { montarAsa, motivoPainel, nomePainel, nomeTrecho, pontaRedonda, volumePainel, type AsaGuiada, type MontagemAsa, type PontaRedonda, type SecaoAsa } from "../aerofolios/asa";
+import { volumeFino } from "./avaliar";
 import { listarSolidos } from "./topologia";
 
 export interface FaceDaAsa {
@@ -22,7 +24,7 @@ export interface SolidoAsa {
   avisos: string[];
 }
 
-/** Volume do kernel ÷ volume do prismatoide: o bom fica a ~0,1 %; fora disto a superfície saiu errada. */
+/** Volume do kernel ÷ volume do prismatoide: o bom fica a ~0,05 %; fora disto a superfície saiu errada. */
 const TOL_VOLUME = 0.01;
 
 type OC = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -80,6 +82,62 @@ function ligar(fios: Fio[], regrado: boolean): { solido: Shape3D; faces: Face[][
   }
 }
 
+/** Superfície da ponta arredondada: polos nos nós da seção × meia volta do extradorso ao intradorso. */
+function facesDaPonta(pr: PontaRedonda, m: MontagemAsa, espelho: (v: Vec3) => Vec3): Face[] {
+  const oc = getOC() as unknown as OC;
+  const nu = pr.fileiras[0].length, nv = pr.fileiras.length;
+  const P = new oc.NCollection_Array2_gp_Pnt(1, nu, 1, nv), W = new oc.NCollection_Array2_double(1, nu, 1, nv);
+  const U = new oc.NCollection_Array1_double(1, m.nos.length), MU = new oc.NCollection_Array1_int(1, m.nos.length);
+  const V = new oc.NCollection_Array1_double(1, 2), MV = new oc.NCollection_Array1_int(1, 2);
+  pr.fileiras.forEach((l, j) => l.forEach((q, i) => {
+    const g = new oc.gp_Pnt(...espelho(q));
+    P.SetValue(i + 1, j + 1, g);
+    g.delete();
+    W.SetValue(i + 1, j + 1, pr.pesos[j]);
+  }));
+  m.nos.forEach((u, i) => {
+    U.SetValue(i + 1, u);
+    MU.SetValue(i + 1, i && i < m.nos.length - 1 ? 1 : 4);
+  });
+  for (const i of [1, 2]) {
+    V.SetValue(i, i - 1);
+    MV.SetValue(i, 4);
+  }
+  const sup = new oc.Geom_BSplineSurface(P, W, U, V, MU, MV, 3, 3, false, false);
+  const mk = new oc.BRepBuilderAPI_MakeFace(sup, 1e-6);
+  const faces = [cast(mk.Face()) as Face];
+  for (const x of [mk, P, W, U, MU, V, MV]) x.delete();
+  if (m.aberta) {
+    // meia-lua que continua o bordo de fuga
+    const f = m.secoes[m.secoes.length - 1], n = f.extradorso.length - 1;
+    const [a, b] = [espelho(f.extradorso[n]), espelho(f.intradorso[n])];
+    faces.push(makeFace(assembleWire([makeLine(a, b), makeThreePointArc(b, espelho(pr.meioDaFuga), a)])));
+  }
+  return faces;
+}
+
+/** Troca a face reta de cada ponta pelas faces arredondadas. */
+function arredondar(solido: Shape3D, planas: Face[], novas: Face[]): Shape3D {
+  const oc = getOC() as unknown as OC;
+  const costura = new oc.BRepBuilderAPI_Sewing(1e-4, true, true, true, false);
+  const mk = new oc.BRepBuilderAPI_MakeSolid();
+  try {
+    for (const f of solido.faces) if (!planas.some((p) => p.isSame(f))) costura.Add(f.wrapped);
+    for (const f of novas) costura.Add(f.wrapped);
+    costura.Perform();
+    const casca = cast(costura.SewedShape());
+    if (costura.NbFreeEdges() || !(casca instanceof Shell)) throw new Error("aberta");
+    mk.Add(casca.wrapped);
+    const s = cast(mk.Solid()) as Shape3D;
+    if (volumeFino(s) > 0) return s;
+    s.wrapped.Reverse();
+    return s;
+  } finally {
+    costura.delete();
+    mk.delete();
+  }
+}
+
 function valido(s: Shape3D): boolean {
   const an = new (getOC() as unknown as OC).BRepCheck_Analyzer(s.wrapped, true, false, false);
   try {
@@ -89,11 +147,11 @@ function valido(s: Shape3D): boolean {
   }
 }
 
-const bom = (s: Shape3D, teorico: number) => Math.abs(measureVolume(s) - teorico) <= TOL_VOLUME * teorico && valido(s);
+const bom = (s: Shape3D, teorico: number) => Math.abs(volumeFino(s) - teorico) <= TOL_VOLUME * teorico && valido(s);
 const igual = (v: Vec3): Vec3 => v;
 
 /** O sólido regrado não saiu bom: refaz painel a painel e diz qual falhou e o motivo provável. */
-function diagnosticar(m: MontagemAsa): Error {
+function diagnosticar(m: MontagemAsa, guiada: boolean): Error {
   for (let i = 1; i < m.secoes.length; i++) {
     const [a, b] = [m.secoes[i - 1], m.secoes[i]];
     let ok = !motivoPainel(a, b);
@@ -102,22 +160,23 @@ function diagnosticar(m: MontagemAsa): Error {
     } catch {
       ok = false;
     }
-    if (!ok) return new Error(erroPainel(i, motivoPainel(a, b)));
+    if (!ok) return new Error(erroPainel(i, motivoPainel(a, b), guiada ? m : undefined));
   }
   return new Error("Não foi possível gerar a asa: os painéis saem bem separados, mas não fecham juntos. Confira a torção e o diedro de painéis vizinhos.");
 }
 
-const erroPainel = (i: number, motivo: string | null) =>
-  `Não foi possível gerar o ${nomePainel(i)}: ${motivo ?? "a superfície entre os dois perfis não fechou; confira corda, torção e perfil das duas estações"}.`;
+const erroPainel = (i: number, motivo: string | null, guiada?: MontagemAsa) =>
+  `Não foi possível gerar o ${guiada ? nomeTrecho(guiada.secoes[i - 1].z - guiada.secoes[0].z, guiada.secoes[i].z - guiada.secoes[0].z) : nomePainel(i)}: ${motivo ?? "a superfície entre os dois perfis não fechou; confira corda, torção e perfil das duas estações"}.`;
 
-export function solidoAsa(p: ParamAsa): SolidoAsa {
-  const m = montarAsa(p);
+const AVISO_PONTA = "Não foi possível arredondar a ponta com este perfil: ela saiu reta.";
+
+export function solidoAsa(p: ParamAsa, guiada?: AsaGuiada): SolidoAsa {
+  const m = montarAsa(p, guiada);
   const avisos = [...m.avisos];
-  if (p.ponta === "arredondada") avisos.push("A ponta arredondada ainda não está disponível: a ponta saiu reta.");
   const { secoes } = m;
   for (let i = 1; i < secoes.length; i++) {
     const motivo = motivoPainel(secoes[i - 1], secoes[i]);
-    if (motivo) throw new Error(erroPainel(i, motivo));
+    if (motivo) throw new Error(erroPainel(i, motivo, guiada && m));
   }
   const teorico = secoes.reduce((s, b, i) => (i ? s + volumePainel(secoes[i - 1], b) : 0), 0) * (p.inteira ? 2 : 1);
   const espelho = (v: Vec3): Vec3 => (p.vertical ? [v[0], -v[1], v[2]] : [v[0], v[1], -v[2]]);
@@ -129,10 +188,29 @@ export function solidoAsa(p: ParamAsa): SolidoAsa {
   /** faces do painel que termina na estação `i` */
   const nomear = (fs: Face[], i: number, esp: boolean) =>
     fs.forEach((face, k) => faces.push({
-      entidade: `${lados[k]}${sufixo(esp)}${p.estacoes[i].id}`, face,
+      entidade: `${lados[k]}${sufixo(esp)}${m.estacoes[i].nome}`, face,
       rotulo: `${ROTULO[lados[k]]}${p.transicao === "suave" ? "" : ` do painel ${i}`}${doLado(esp)}`,
     }));
   const ponta = (face: Face, esp: boolean) => faces.push({ entidade: `ponta${sufixo(esp)}`, face, rotulo: `a face da ponta${doLado(esp)}` });
+  /** troca as pontas retas pelas arredondadas; se não fechar, ficam retas com aviso */
+  const terminar = (solido: Shape3D, planas: [Face, boolean][]): Shape3D => {
+    const reta = () => planas.forEach(([f, esp]) => ponta(f, esp));
+    if (p.ponta !== "arredondada") return reta(), solido;
+    try {
+      const pr = pontaRedonda(m, p), antes = volumeFino(solido);
+      const novas = planas.map(([, esp]) => facesDaPonta(pr, m, esp ? espelho : igual));
+      const s = arredondar(solido, planas.map(([f]) => f), novas.flat());
+      if (!valido(s) || Math.abs(volumeFino(s) - antes - pr.volume * planas.length) > 0.05 * pr.volume + 1e-3 * antes) throw new Error("ponta");
+      planas.forEach(([, esp], i) => {
+        ponta(novas[i][0], esp);
+        if (novas[i][1]) faces.push({ entidade: `pontaFuga${sufixo(esp)}`, face: novas[i][1], rotulo: `o bordo de fuga da ponta${doLado(esp)}` });
+      });
+      return s;
+    } catch {
+      avisos.push(AVISO_PONTA);
+      return reta(), solido;
+    }
+  };
   const raiz = (face: Face) => faces.push({ entidade: "raiz", face, rotulo: "a face da raiz" });
 
   if (p.transicao === "regrada") {
@@ -144,39 +222,36 @@ export function solidoAsa(p: ParamAsa): SolidoAsa {
       l = ligar([...antes, ...fios], true);
       if (!bom(l.solido, teorico)) throw new Error("fora do volume");
     } catch {
-      throw diagnosticar(m);
+      throw diagnosticar(m, !!guiada);
     }
     l.faces.forEach((fs, k) => (k < antes.length ? nomear(fs, n - k, true) : nomear(fs, k - antes.length + 1, false)));
-    ponta(l.fim, false);
-    if (p.inteira) ponta(l.inicio, true);
-    else raiz(l.inicio);
-    return { solido: l.solido, faces, avisos };
+    if (!p.inteira) raiz(l.inicio);
+    const solido = terminar(l.solido, p.inteira ? [[l.fim, false], [l.inicio, true]] : [[l.fim, false]]);
+    return { solido, faces, avisos };
   }
 
   const metade = (e: (v: Vec3) => Vec3) => {
     const l = ligar(secoes.map((s) => fioDaSecao(s, m, e)), false);
-    if (!(measureVolume(l.solido) > 0) || !valido(l.solido)) throw new Error("Não foi possível gerar a asa com a transição suave: use a transição regrada ou aproxime as estações vizinhas.");
+    if (!(volumeFino(l.solido) > 0) || !valido(l.solido)) throw new Error("Não foi possível gerar a asa com a transição suave: use a transição regrada ou aproxime as estações vizinhas.");
     return l;
   };
   // painel da ponta: o último id, que continua o mesmo ao pôr estações no meio
   const ultima = secoes.length - 1;
   const l = metade(igual);
   nomear(l.faces[0], ultima, false);
-  ponta(l.fim, false);
   const desvio = desvioDaPlanta(l.faces[0], secoes);
-  const dv = measureVolume(l.solido) / (p.inteira ? teorico / 2 : teorico) - 1;
+  const dv = volumeFino(l.solido) / (p.inteira ? teorico / 2 : teorico) - 1;
   if (secoes.length > 2) {
     const n = (v: number, casas: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
     avisos.push(`Transição suave: a forma pode sair da planta da tabela. Aqui os bordos passam a até ${n(desvio, 2)} mm das retas entre as estações e o volume muda ${dv > 0 ? "+" : ""}${n(100 * dv, 1)} %.`);
   }
   if (!p.inteira) {
     raiz(l.inicio);
-    return { solido: l.solido, faces, avisos };
+    return { solido: terminar(l.solido, [[l.fim, false]]), faces, avisos };
   }
   const e = metade(espelho);
   nomear(e.faces[0], ultima, true);
-  ponta(e.fim, true);
-  const solido = l.solido.clone().fuse(e.solido.clone()) as Shape3D;
+  const solido = terminar(l.solido, [[l.fim, false]]).clone().fuse(terminar(e.solido, [[e.fim, true]]).clone()) as Shape3D;
   if (listarSolidos(solido).length !== 1) throw new Error("Não foi possível unir as duas metades da asa na raiz.");
   return { solido, faces, avisos };
 }

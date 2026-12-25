@@ -44,6 +44,9 @@ import { aninhamento, cadeiaAberta, cruzamentoDoLaco, encontrarLacos, limparLaco
 import { cruz, eixoXParaNormal, normalizar, paraMundo, referencial, type Referencial } from "../esboco/referencial";
 import { medidasFuro } from "./furos";
 import { RastreadorFaces } from "./facesRecurso";
+import { asaPorCurvas, PASSO_ELIPSE, pontosDosTrechos, ROTULO_CURVA, type CurvasDaAsa, type NomeCurva } from "../aerofolios/asaCurvas";
+import type { AsaCalculada } from "../aerofolios/asa";
+import type { FeatureAsa } from "../model";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
 import {
   areaContorno, circuloAlivio, comprimentoReto, desenhoDoPoligono, local3, ModeloChapa, normalExterna, recortarPoligono, recuo, retanguloDesenho,
@@ -52,6 +55,7 @@ import {
 import { dxfDoPlanificado, lacosDoDesenho, type ResumoPlanificado } from "./dxf";
 import { cruzarEsbocos, curvaPorPontos, lerPontosXYZ, pontosHelice, polilinhasDe, projetarEmFaces } from "./curvas";
 import { lofting } from "./loft";
+import { volumeFino } from "./avaliar";
 import {
   acharAresta, acharFace, arestasDosItens, assinaturaAresta, assinaturaFace, ErroReferencia,
   indiceDaAresta, indiceDaFace, indicesDasFaces, listarSolidos, listarTopo, propagarTangente, topologia, type Topologia,
@@ -145,6 +149,8 @@ export interface ResultadoRegeneracao {
   suportes?: Record<string, SuporteEsboco>;
   /** Dividir em edição (prévia): as regiões resultantes, na ordem da lista do painel */
   regioes?: RegiaoDividirInfo[];
+  /** asas guiadas por curvas: estações geradas (valores calculados do painel) */
+  asas?: Record<string, AsaCalculada>;
   /** referências do documento que a reconstrução atualizou (a interface grava no documento) */
   atualizacoes?: AtualizacaoRef[];
   /** as referências do modelo dos esboços já foram atualizadas e resolvidas no kernel */
@@ -197,6 +203,8 @@ interface Ctx {
   previa?: string;
   /** regiões do Dividir em edição, para a lista do painel */
   regioes?: RegiaoDividirInfo[];
+  /** asas guiadas por curvas: estações geradas (valores calculados do painel) */
+  asas?: Record<string, AsaCalculada>;
   /** avisos dos recursos que não impedem a peça (ex.: sólido de STL inválido) */
   avisos?: ErroFeature[];
   /** corpos de malha (só exibidos) */
@@ -434,6 +442,39 @@ function esbocoDe(id: string | undefined, ctx: Ctx): FeatureEsboco {
   const e = id ? ctx.esbocos.get(id) : undefined;
   if (!e) throw new Error("Escolha um esboço (ele precisa vir antes deste recurso e não estar suprimido).");
   return e;
+}
+
+/** Curvas da Asa em pontos; a que sumiu vira aviso com o nome dela, e a asa segue com a tabela no lugar. null = nenhuma. */
+function curvasDaAsa(f: FeatureAsa, ctx: Ctx): CurvasDaAsa | null {
+  const out: CurvasDaAsa = {};
+  const avisar = (mensagem: string) => (ctx.avisos ??= []).push({ id: f.id, mensagem });
+  const refs: [NomeCurva, Referencia | undefined, string][] = [
+    ["ataque", f.curvaAtaque, "o enflechamento"], ["fuga", f.curvaFuga, "a corda"], ["diedro", f.curvaDiedro, "o diedro"],
+  ];
+  for (const [nome, ref, daTabela] of refs) {
+    if (!ref) continue;
+    const esb = ref.tipo === "esboco" ? ctx.esbocos.get(ref.id) : undefined;
+    const rotulo = ROTULO_CURVA[nome];
+    if (!esb) {
+      avisar(`${rotulo}: a curva não foi encontrada (esboço excluído, suprimido ou depois da asa). Valeu ${daTabela} da tabela; escolha a curva de novo.`);
+      continue;
+    }
+    const trechos = trechosDoEsboco(esb, referencial(esb.suporte, ctx.planos), PASSO_ELIPSE);
+    if (!trechos.length) {
+      avisar(`${rotulo}: o esboço ${esb.nome} está vazio. Valeu ${daTabela} da tabela.`);
+      continue;
+    }
+    try {
+      const cadeia = encadear(trechos, null);
+      if (cadeia.fechada) throw new Error("a curva é fechada; use uma curva aberta, da raiz à ponta.");
+      out[nome] = pontosDosTrechos(cadeia.trechos);
+    } catch (e) {
+      throw new Error(`${rotulo} (${esb.nome}): ${(e as Error).message.replace("A trajetória", "a curva")}`);
+    }
+  }
+  if (Object.keys(out).length) return out;
+  if (!refs.some(([, r]) => r)) avisar("Nenhuma curva escolhida: a asa usa só a tabela.");
+  return null;
 }
 
 // ---------- perfis ----------
@@ -2349,11 +2390,12 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const peca = ctx.peca;
   ultimaPeca = peca;
   ultimasMalhas = ctx.malhas;
+  temAsa = features.some((f) => !f.suprimida && (f.tipo === "asa" || (f.tipo === "inserirPeca" && f.features.some((x) => x.tipo === "asa"))));
   if (!peca) {
     // só corpos de malha: exibidos sem faces/arestas selecionáveis
     const malha = ctx.malhas.length ? juntarMalhas(null, ctx.malhas) : null;
     const volume = ctx.malhas.length && ctx.malhas.every((m) => m.volume !== null) ? ctx.malhas.reduce((s, m) => s + m.volume!, 0) : null;
-    return { malha, erros, avisos, volume, topologia: null, referencias: ctx.refsSaida, tempos, facesPorRecurso: {}, suportes: ctx.suportes, corpos: corposDaMalha(ctx, 0), regioes: ctx.regioes, atualizacoes, externasNoKernel };
+    return { malha, erros, avisos, volume, topologia: null, referencias: ctx.refsSaida, tempos, facesPorRecurso: {}, suportes: ctx.suportes, corpos: corposDaMalha(ctx, 0), regioes: ctx.regioes, asas: ctx.asas, atualizacoes, externasNoKernel };
   }
 
   const tMalha = performance.now();
@@ -2361,7 +2403,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const a = peca.meshEdges({ tolerance: tolerancia, angularTolerance: 15 });
   let volume: number | null = null;
   try {
-    volume = measureVolume(peca);
+    volume = temAsa ? volumeFino(peca) : measureVolume(peca);
   } catch {
     volume = null;
   }
@@ -2395,6 +2437,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
     etapas,
     suportes: ctx.suportes,
     regioes: ctx.regioes,
+    asas: ctx.asas,
     atualizacoes,
     externasNoKernel,
   };
@@ -3545,7 +3588,10 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
     case "engrenagem":
       return aplicar(ctx, f.id, [{ tool: solidoEngrenagem(f), op: "adicionar" }]);
     case "asa": {
-      const { solido, faces, avisos } = solidoAsa(f);
+      const curvas = f.guiada ? curvasDaAsa(f, ctx) : null;
+      const guiada = curvas ? asaPorCurvas(f, curvas) : undefined;
+      if (guiada) (ctx.asas ??= {})[f.id] = { estacoes: guiada.estacoes.map(({ x, y, z, corda }) => ({ x, y, z, corda })), desvio: guiada.desvio, limite: guiada.limite };
+      const { solido, faces, avisos } = solidoAsa(f, guiada);
       for (const m of avisos) (ctx.avisos ??= []).push({ id: f.id, mensagem: m });
       const reg = registroAtual();
       for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
@@ -3583,6 +3629,10 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
 let ultimaPeca: Shape3D | null = null;
 /** corpos de malha da última regeneração (propriedades de massa de STL) */
 let ultimasMalhas: MalhaStl[] = [];
+
+/** a peça tem Asa: volume e massa pela medida refinada (`volumeFino`) */
+let temAsa = false;
+export const massaFina = () => temAsa;
 
 export function malhasAtuais(): MalhaStl[] {
   return ultimasMalhas;

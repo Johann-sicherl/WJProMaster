@@ -13,7 +13,7 @@ import type { AssinaturaAresta, AssinaturaFace, FeatureEsboco, Vec3 } from "../m
 import type { Referencial } from "../esboco/referencial";
 import { angulosArco, mapaPontos } from "../esboco/geometria";
 import { distancia, pontoNaFace } from "./facesRecurso";
-import { assinaturaFace, listarTopo, type Topologia } from "./topologia";
+import { assinaturaFace, geomDaFace, listarTopo, type Topologia } from "./topologia";
 
 type Caixa = { min: Vec3; max: Vec3 };
 
@@ -130,9 +130,10 @@ export class RegistroNomes {
   }
   /** Face com nome dado por quem a construiu (a plana é reconhecida pelo plano; a curva, por ela mesma). */
   registrarFace(nome: string, face: Face, rotulo: string) {
-    const ass = assinaturaFace(face);
-    this.registrar(nome, ass, caixaDe(face), rotulo);
-    if (ass.geom !== "plano" && ass.geom !== "cilindro") this.entradas[this.entradas.length - 1].face = face.clone();
+    // a curva não usa centro nem área: medi-los custaria ~4 ms por face (a asa por curvas tem centenas)
+    const geom = geomDaFace(face), plana = geom === "plano" || geom === "cilindro";
+    this.registrar(nome, plana ? assinaturaFace(face) : { geom, centro: [0, 0, 0], area: 0 }, caixaDe(face), rotulo);
+    if (!plana) this.entradas[this.entradas.length - 1].face = face.clone();
   }
   /** Solta as consultas do kernel (o registro vale só até a reconstrução seguinte). */
   liberar() {

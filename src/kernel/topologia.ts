@@ -19,10 +19,14 @@ type Adaptador = {
   Cone(): { Axis(): { Location(): never; Direction(): never }; RefRadius(): number };
 };
 
-export function assinaturaFace(f: Face): AssinaturaFace {
+export function geomDaFace(f: Face): AssinaturaFace["geom"] {
   const tipo = f.geomType;
+  return tipo === "PLANE" ? "plano" : tipo === "CYLINDRE" ? "cilindro" : tipo === "CONE" ? "cone" : tipo === "SPHERE" ? "esfera" : "outra";
+}
+
+export function assinaturaFace(f: Face): AssinaturaFace {
   const ass: AssinaturaFace = {
-    geom: tipo === "PLANE" ? "plano" : tipo === "CYLINDRE" ? "cilindro" : tipo === "CONE" ? "cone" : tipo === "SPHERE" ? "esfera" : "outra",
+    geom: geomDaFace(f),
     centro: tupla(f.center),
     area: measureArea(f),
   };

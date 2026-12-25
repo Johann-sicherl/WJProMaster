@@ -10,8 +10,8 @@ import { perfilDeTexto, perfilNaca } from "../src/aerofolios/perfil";
 import { conferirTabela, idEstacao, montarAsa, paramAsaPadrao, planta, usarPerfil, valoresAsa } from "../src/aerofolios/asa";
 import { novaFeature, novoEsboco, validarDocumento, type AssinaturaAresta, type AssinaturaFace, type EstacaoAsa, type Feature, type FeatureAsa, type FeatureExtrusao, type FeatureFilete, type ParamAsa, type Vec3 } from "../src/model";
 import * as op from "../src/esboco/operacoes";
-import { exportar, pecaAtual, regenerar } from "../src/kernel/regenerar";
-import { verificar } from "../src/kernel/avaliar";
+import { exportar, massaFina, pecaAtual, regenerar } from "../src/kernel/regenerar";
+import { massa, verificar } from "../src/kernel/avaliar";
 import { solidoAsa } from "../src/kernel/asa";
 
 const require = createRequire(import.meta.url);
@@ -222,8 +222,6 @@ const A2412 = areaNaca("2412");
   recusa("fuga maior que a corda aguenta", na({ ...asa(b), fugaMinima: 30 }), "bordo de fuga");
   recusa("número que não é número", na(com(1, { corda: NaN })), "Estação 2");
   verdade("tabela de fábrica é boa", conferirTabela(paramAsaPadrao()) === null);
-  const r = regenerar([{ ...asa(b), ponta: "arredondada" }]);
-  verdade("ponta arredondada: sai reta, com aviso", !r.erros.length && r.avisos.some((a) => a.mensagem.includes("arredondada")));
 }
 
 // ---------- vertical, meia asa, mesclar ----------
@@ -332,6 +330,15 @@ const A2412 = areaNaca("2412");
   const v = valoresAsa(asa(elip));
   perto("elíptica: S ≈ π·a·b (10 estações)", v.area / ((Math.PI * 600 * 200) / 2), 1, 0.01);
   valida("elíptica", pecaAtual()!);
+}
+
+// ---------- perfil simétrico fino: a medida padrão do kernel erra 1,1 % ----------
+{
+  const f = asa([{ corda: 200, posicao: 0, naca: "0009" }, { corda: 120, posicao: 300, recuo: 20, naca: "0009" }], { fugaMinima: 0 });
+  const r = regenerar([f]), teorico = 2 * tronco(areaNaca("0009"), [[200, 0], [120, 300]]);
+  semErros("empenagem em NACA 0009", r);
+  perto("volume mostrado (% do teórico)", pct(r.volume!, teorico), 0, 0.02);
+  perto("massa (% do teórico)", pct(massa(pecaAtual(), [], massaFina()).volume, teorico), 0, 0.02);
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : `\nTudo certo (${((performance.now() - t0) / 1000).toFixed(0)} s).`);
