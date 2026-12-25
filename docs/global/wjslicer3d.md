@@ -445,3 +445,21 @@ entram com lucro 0 % (o WJERP não tem esse dado).
   na **Prévia**, as camadas abaixo da escolhida (a escolhida vem inteira); no **Preparar**, a pilha inteira enquanto o resultado vale
   (some quando fica desatualizado). **Tempo e massa não mudaram.** Testes: `teste-slicer.ts` (suporte pelo caminho da tela nas 2
   impressoras × normal/árvore, cubo sem suporte, teto da pilha) e roteiro `scripts/roteiro-slicer-fatiar.cjs` (tablet e computador).
+- **Tempo da CACAMBA −21 % (25/12/2026, fila 2: DIAGNÓSTICO, motor ainda não alterado; espera dados do Johann)**. Relato: nosso 6 h 07 / 307,2 g ×
+  referência 7 h 44 / 303,4 g. Medido em Node (peça na posição do STL, 125 × 105 × 167 mm, 868 camadas, Kobra 3, camada 0,20, 2 paredes, linhas cruzadas):
+
+  | Caso | Tempo | Massa |
+  |---|---|---|
+  | PLA **alta velocidade** (18 mm³/s), 25 %, suporte árvore | 6 h 02 | 307,7 g |
+  | PLA **comum** (12 mm³/s), 25 %, suporte árvore | 7 h 30 | 304,5 g |
+  | PLA comum, 25 %, suporte normal | 7 h 31 | 305,9 g |
+  | PLA comum, 15 % (fábrica), suporte normal | 5 h 21 | 208,7 g |
+  | Parâmetros do projeto enviado que o motor tem (2 %, linhas cruzadas no lugar do padrão em raios), alta velocidade, suporte normal | 2 h 32 | 70,1 g |
+
+  - **Hipótese principal (não confirmada):** os dois tempos foram tirados com **filamentos diferentes**: o nosso com a vazão de 18 mm³/s e o da
+    referência com 12. O esparso é a maior parte do tempo e fica limitado pela vazão; com 12 mm³/s a diferença cai de −21 % para cerca de −3 %.
+  - **O projeto enviado não é o das medidas:** com 2 % de preenchimento a peça dá ~70 g, não 303 g; e a posição dele na mesa (166 × 105 mm de base)
+    também não é a do STL. Ele está com o filamento de alta velocidade (18 mm³/s).
+  - Falta para concluir: tempo por tipo de linha da referência, com o preenchimento e o filamento daquele fatiamento, e os ajustes do nosso 6 h 07.
+    A tabela `REFERENCIAS` do teste segue vazia: não há outras peças medidas para conferir.
+  - A verificar à parte: giroide a 25 % nesta peça deu 14 h 01 (285,6 g) contra ~6 h dos outros padrões; parece alto demais, causa não investigada.
