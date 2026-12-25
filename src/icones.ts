@@ -66,6 +66,7 @@ export const ICONES = {
   intersecao: svg(`<path d="M3 8l9-4 9 4-9 4z" stroke-opacity=".5"/><path d="M3 15l9 5 9-5" stroke-opacity=".5"/><path d="M3 12l9 4 9-4" stroke="${C}" stroke-width="2"/>`),
   padraoLinearEsboco: svg(`<circle cx="5" cy="12" r="2.4"/><circle cx="12" cy="12" r="2.4" stroke="${C}"/><circle cx="19" cy="12" r="2.4" stroke="${C}"/><path d="M3 18h18M18 16l3 2-3 2"/>`),
   padraoCircularEsboco: svg(`<circle cx="12" cy="12" r="7" stroke-dasharray="2 2"/><circle cx="12" cy="5" r="1.8"/><circle cx="18.1" cy="15.5" r="1.8" stroke="${C}"/><circle cx="5.9" cy="15.5" r="1.8" stroke="${C}"/><circle cx="12" cy="12" r="1"/>`),
+  definirTotal: svg(`<path d="M4 18V8h11v10z"/><path d="M4 4.5h11M4 3v3M15 3v3" stroke="${C}"/><path d="m16 18 2 2 4-5" stroke="${C}"/>`),
   exibirRelacoes: svg(`<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z" stroke-opacity=".6"/><path d="M8 12h8M8 15h8" stroke="${C}"/>`),
   // curvas 3D
   helice: svg(`<path d="M6 4c12 0 12 3 0 3s-12 3 0 3 12 3 0 3-12 3 0 3 12 3 0 3" stroke="${C}"/>`),

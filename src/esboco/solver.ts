@@ -78,7 +78,26 @@ export class SolverEsboco {
     return res;
   }
 
+  /** Esboço grande: resolve cada parte independente à parte (a memória do solver é fixa e pequena). */
   private resolverUmaVez(esb: FeatureEsboco, arrasto?: Arrasto): ResultadoSolver {
+    if (tamanhoSolver(esb) <= TAMANHO_MAX_SOLVER) return this.resolverParte(esb, arrasto);
+    const res: ResultadoSolver = { ok: true, gl: 0, conflitantes: [], redundantes: [], definicao: "definido" };
+    for (const parte of agruparPartes(partesIndependentes(esb))) {
+      const dentro = new Set([...parte.pontos, ...parte.geos].map((x) => x.id));
+      const r = this.resolverParte(parte, arrasto && {
+        pontos: arrasto.pontos?.filter((p) => dentro.has(p.id)),
+        raios: arrasto.raios?.filter((p) => dentro.has(p.id)),
+      });
+      res.ok &&= r.ok;
+      res.gl += r.gl;
+      res.conflitantes.push(...r.conflitantes);
+      res.redundantes.push(...r.redundantes);
+    }
+    res.definicao = res.conflitantes.length || !res.ok ? "superdefinido" : res.gl === 0 ? "definido" : "subdefinido";
+    return res;
+  }
+
+  private resolverParte(esb: FeatureEsboco, arrasto?: Arrasto): ResultadoSolver {
     const { prims, ids } = montar(esb, arrasto);
     const w = this.w;
     w.clear_data();
@@ -102,6 +121,10 @@ export class SolverEsboco {
    * se caírem, o parâmetro estava livre. Esboços de tablet são pequenos, então é rápido.
    */
   livres(esb: FeatureEsboco): Set<string> {
+    if (tamanhoSolver(esb) > TAMANHO_MAX_SOLVER) {
+      const partes = partesIndependentes(esb);
+      if (partes.length > 1) return new Set(partes.flatMap((p) => [...this.livres(p)]));
+    }
     const livres = new Set<string>();
     const base = montar(esb);
     const w = this.w;
@@ -158,6 +181,81 @@ export class SolverEsboco {
     silenciar(() => w.solve(Algorithm.DogLeg));
     return w.gcs.dof();
   }
+}
+
+// ---------- esboço grande ----------
+
+/** Tamanho do sistema (≈ parâmetros) que cabe com folga na memória fixa do solver (medido: ~800 só com linhas). */
+export const TAMANHO_MAX_SOLVER = 600;
+const PESO_GEO: Partial<Record<GeoEsboco["tipo"], number>> = { circulo: 1, arco: 4, elipse: 3, arcoElipse: 6, parabola: 3 };
+
+export function tamanhoSolver(esb: Pick<FeatureEsboco, "pontos" | "geos">): number {
+  let n = 2 * esb.pontos.length;
+  for (const g of esb.geos) n += PESO_GEO[g.tipo] ?? 0;
+  return n;
+}
+
+/** Une ids que dependem um do outro (floresta de conjuntos). */
+export class Uniao {
+  private pai = new Map<string, string>();
+  raiz(a: string): string {
+    let r = a;
+    for (let p = this.pai.get(r); p !== undefined; p = this.pai.get(r)) r = p;
+    while (a !== r) { const p = this.pai.get(a)!; this.pai.set(a, r); a = p; }
+    return r;
+  }
+  unir(ids: string[]) {
+    for (let i = 1; i < ids.length; i++) {
+      const a = this.raiz(ids[0]), b = this.raiz(ids[i]);
+      if (a !== b) this.pai.set(b, a);
+    }
+  }
+}
+
+const citadosPor = (r: RestricaoEsboco): string[] => {
+  const ids = (["a", "b", "p", "g", "cota1", "cota2"] as const)
+    .map((k) => (r as Record<string, unknown>)[k])
+    .filter((v): v is string => typeof v === "string" && v !== ORIGEM && v !== EIXO_H && v !== EIXO_V);
+  return [...ids, r.id];
+};
+
+/** Grupos ligados por geometria ou relação (origem e eixos são fixos e não ligam nada). */
+export function uniaoDoEsboco(esb: FeatureEsboco): Uniao {
+  const u = new Uniao();
+  for (const g of esb.geos) u.unir([g.id, ...pontosDaGeo(g)]);
+  for (const r of esb.restricoes) u.unir(citadosPor(r));
+  return u;
+}
+
+/** O esboço em partes sem ligação entre si; os pontos e as geometrias são os mesmos objetos (não cópias). */
+function partesIndependentes(esb: FeatureEsboco): FeatureEsboco[] {
+  const u = uniaoDoEsboco(esb);
+  const partes = new Map<string, FeatureEsboco>();
+  const de = (id: string) => {
+    const k = u.raiz(id);
+    let p = partes.get(k);
+    if (!p) partes.set(k, (p = { ...esb, pontos: [], geos: [], restricoes: [] }));
+    return p;
+  };
+  for (const p of esb.pontos) de(p.id).pontos.push(p);
+  for (const g of esb.geos) de(g.id).geos.push(g);
+  for (const r of esb.restricoes) de(r.id).restricoes.push(r);
+  return [...partes.values()];
+}
+
+/** Junta partes pequenas até meio limite, para não montar o solver uma vez por entidade solta. */
+function agruparPartes(partes: FeatureEsboco[]): FeatureEsboco[] {
+  const out: FeatureEsboco[] = [];
+  let atual: FeatureEsboco | null = null, n = 0;
+  for (const p of partes) {
+    const t = tamanhoSolver(p);
+    if (!atual || n + t > TAMANHO_MAX_SOLVER / 2) { out.push((atual = { ...p, pontos: [], geos: [], restricoes: [] })); n = 0; }
+    for (const x of p.pontos) atual.pontos.push(x);
+    for (const x of p.geos) atual.geos.push(x);
+    for (const x of p.restricoes) atual.restricoes.push(x);
+    n += t;
+  }
+  return out;
 }
 
 function geoPontos(g: GeoEsboco): string[] {
