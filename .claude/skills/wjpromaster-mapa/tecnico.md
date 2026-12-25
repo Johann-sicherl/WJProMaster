@@ -770,3 +770,8 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **Lista redesenhada no meio do toque:** sair de um campo dispara `change` entre o apertar e o soltar; se ele redesenha a lista, o toque se perde. No seletor de perfis, só redesenha se o filtro mudou.
 - **1/4 da corda × eixo da torção:** `planta`, `converterModo` e `valoresDaPlanta` usam sempre 1/4 (enflechamento); só `montarAsa` usa o eixo.
 - `scripts/roteiro-asa.cjs` (dev em `:5199`): tablet; capturas em `docs/global/capturas/asa/`.
+
+## Aerofólios — F4: desfazer por passo dentro do comando (25/12/2026)
+
+- **`comando.passos`** (`src/main.ts`, hoje só na Asa): fotografia do documento a cada `aoMudar(true)` e a cada referência tocada (`adicionarAoCampo`). `desfazer`/`refazerPasso` andam nessa pilha e, esgotada, caem no histórico global. Mudança do painel por outro caminho precisa chamar `guardarPassoDoComando()`, senão um Ctrl+Z volta dois passos.
+- **Recolher/abrir caixa** usa `ContextoFormulario.redesenhar` (`src/ui/formulario.ts`): antes o título chamava `aoMudar(false)`, que não redesenha, e nenhuma caixa de comando abria nem fechava no toque.

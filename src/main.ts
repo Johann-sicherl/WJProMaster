@@ -192,6 +192,8 @@ interface ComandoAtivo {
   modo?: "chapa";
   /** Caixas de seleção vazias no último desenho do painel (a que aparecer vazia depois fica ativa). */
   vazias?: string[];
+  /** Asa: fotografias do documento a cada mudança do painel, para o ↶ desfazer dentro dele. */
+  passos?: { feitos: string[]; desfeitos: string[] };
 }
 
 type FerramentaAvaliar =
@@ -590,12 +592,42 @@ function restaurar(json: string) {
   regenerar();
 }
 
+/** Passos do painel em comando (Asa): desfazer e refazer mexem só nele. */
+function guardarPassoDoComando() {
+  const p = comando?.passos;
+  if (!p) return;
+  const foto = fotografar(doc);
+  if (p.feitos[p.feitos.length - 1] === foto) return;
+  p.feitos.push(foto);
+  if (p.feitos.length > 50) p.feitos.splice(1, 1);
+  p.desfeitos.length = 0;
+}
+
+function irParaPassoDoComando(foto: string) {
+  doc = revelar(foto);
+  comando!.f = doc.features.find((f) => f.id === comando!.f.id)!;
+  salvarAutosave();
+  renderizarComando();
+  renderizarArvore();
+  regenerar();
+}
+
 function desfazer() {
+  const p = comando?.passos;
+  if (p && p.feitos.length > 1) {
+    p.desfeitos.push(p.feitos.pop()!);
+    return irParaPassoDoComando(p.feitos[p.feitos.length - 1]);
+  }
   if (historico.length < 2) return;
   refazer.push(historico.pop()!);
   restaurar(historico[historico.length - 1]);
 }
 function refazerPasso() {
+  const passo = comando?.passos?.desfeitos.pop();
+  if (passo) {
+    comando!.passos!.feitos.push(passo);
+    return irParaPassoDoComando(passo);
+  }
   const p = refazer.pop();
   if (!p) return;
   historico.push(p);
@@ -1297,8 +1329,10 @@ function abrirComando(f: Feature, novo: boolean, modo?: "chapa", comPadrao: stri
   // ele (cancelar não deixa recurso com erro na árvore; o esboço volta a ficar solto)
   const fotografia = novo ? JSON.stringify({ ...doc, features: doc.features.filter((x) => x !== f) }) : JSON.stringify(doc);
   comando = {
-    f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(),
+    f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? ["Atalhos de planta", "Distribuir torção"] : []),
     aba: f.tipo === "furo" ? "Tipo" : undefined, modo,
+    // Asa: cada mudança do painel é um passo, para o ↶ (Ctrl+Z) desfazer um atalho inteiro sem fechar o painel
+    passos: f.tipo === "asa" ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
   };
   // caixa de seleção ativa (rosa): a primeira vazia; sem vazia, a que ficou com o padrão de fábrica
   comando.campo = campoInicial(camposDeSelecao(esquemaComando(comando), f, comando.aba), f, novo ? comPadrao : []);
@@ -1323,6 +1357,7 @@ function renderizarComando() {
     erro: errosPorFeature.get(c.f.id),
     aviso: avisosPorFeature.get(c.f.id),
     aoMudar: (final) => {
+      if (final) guardarPassoDoComando();
       salvarAutosave();
       regenerarPrevia(final ? 0 : 300);
       if (final) renderizarComando();
@@ -1331,6 +1366,7 @@ function renderizarComando() {
     },
     ok: confirmarComando,
     cancelar: cancelarComando,
+    redesenhar: renderizarComando,
     campoAtivo: c.campo?.cam ?? null,
     ativarCampo: (cam, aceita, multiplo) => {
       c.campo = cam ? { cam, aceita, multiplo } : null;
@@ -2321,6 +2357,7 @@ function adicionarAoCampo(r: Referencia) {
     // seleção única: a vez passa para a próxima caixa vazia (nenhuma = nenhuma ativa)
     comando.campo = proximoCampo(camposDeSelecao(esquemaComando(comando), comando.f, comando.aba), comando.f, cam);
   }
+  guardarPassoDoComando();
   renderizarComando();
   // sem espera: o cliente do kernel já deixa só a mais nova na fila quando os toques vêm seguidos
   regenerarPrevia(0);

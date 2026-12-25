@@ -1,7 +1,7 @@
 # Perfis aerodinâmicos, Asa e Veículos no WJCAD (aerofólios)
 
 > Pedido do Johann (25/12/2026), levantado no `main` 6ceb5d8 (PR #193). Decisões no §3; fatias no §11.
-> Estado: **F1 ✅ e F2 ✅ (25/12/2026)**; **F3a ✅, F3b ✅ e F3c ✅ (25/12/2026)**, com o comando Toolbox → Asa; próxima: F4. Inspiração só de **função**; nomes de terceiros nunca na interface.
+> Estado: **F1 ✅ e F2 ✅ (25/12/2026)**; **F3a ✅, F3b ✅ e F3c ✅ (25/12/2026)**, com o comando Toolbox → Asa; **F4 ✅ (25/12/2026)**; próxima: a lacuna 1 (Definir totalmente). Inspiração só de **função**; nomes de terceiros nunca na interface.
 
 ## 1. Objetivo
 
@@ -266,6 +266,17 @@ Com painéis de cordas c₁ e c₂ e largura Δ, na meia asa:
 - **Medido no Node do computador:** contorno a no máximo 0,0006 % da corda da fórmula; volume a −0,08 % do teórico com a medida padrão do kernel (0,00005 % com integração fina: o sólido está certo, a diferença é da medida). Reconstrução inteira: ≈ 0,4–0,6 s com 3 estações e ≈ 1,0 s na elíptica de 10.
 - **Limites:** Filete na ponta: o raio precisa caber na fuga (com fuga de 1,5 mm, R0,5 passa e R1 não). Mover corpo solta os nomes, como nos outros recursos.
 
+#### Como ficou (F4, 25/12/2026): atalhos, planta ao vivo e desfazer no painel
+
+- **Onde:** conta pura em `src/aerofolios/atalhosAsa.ts` (`scripts/teste-asa-atalhos.ts`); painel em `src/ui/painelAsa.ts`.
+- **Atalhos de planta** (caixa recolhida): retangular, trapezoidal, reta + afilada, elíptica (8 a 40 estações), enflechada e delta. Escolher, ajustar as medidas e tocar em **Preencher a tabela**. Raiz e ponta continuam as mesmas estações (mesmo id, então filetes e faces nomeadas seguem), com perfil, torção, eixo e espessura; as do meio recebem o perfil da raiz e o resto em linha reta. A inclinação do diedro (raiz → ponta) fica. O atalho **desliga "Guiar por curvas"**, com aviso antes.
+- **Distribuir torção** (caixa recolhida): raiz e ponta; o meio sai pela posição na envergadura. Na asa por curvas, a ponta é onde as curvas acabam.
+- **Campo ligado a variável ou expressão** cujo valor vai mudar: o painel diz quais antes de aplicar.
+- **Planta ao vivo** (vista de cima; de frente quando há diedro) acima dos valores calculados, desenhada das estações, sem esperar o kernel. **Índice de estações:** tocar no número rola até a caixa dela.
+- **↶ / Ctrl+Z dentro do painel** desfaz passo a passo (um atalho inteiro é um passo) sem fechar o comando; depois do ✓, o comando todo é um passo só. ✕ continua descartando tudo.
+- **Critérios do §10 conferidos no navegador:** 15 (filtrar → comparar → Usar), 16, 17 e 18 (STEP e STL exportados; o STL, 176.928 triângulos, abre no WJSlicer3D e no WJFlow, que só leem STL; o STEP reabre no WJCAD como um corpo).
+- **19, medido no navegador do computador de teste:** asa de 3 estações 294–475 ms; elíptica de 10 estações 586–948 ms; filtrar 1.738 perfis com a CPU 4× mais lenta 0,1–3,4 ms. No tablet real não foi medido.
+
 #### Como ficou (F3c, 25/12/2026): eixo da torção por estação
 
 - **Campo "Eixo da torção (% da corda)"** (`eixoTorcao`), logo abaixo da Torção em cada estação. Aceita variável e equação, e anda com a estação ao reordenar.
@@ -405,7 +416,7 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F3a** ✅ | Recurso `asa` por tabela no kernel (§7.1), nomes de faces, valores calculados, testes (critérios 6, 7, 8, 11 e 14); sem interface | Opus | F1 |
 | **F3b** ✅ | Asa guiada por curvas (motor, §7.4), ponta arredondada, painel mínimo e tablet | Opus | F3a |
 | **F3c** ✅ | Eixo da torção por estação (§7.1) e roteiro do tablet com 3 perfis na mesma asa | Opus | F3b |
-| **F4** | **Distribuir torção** (§7.1): ângulo da raiz e da ponta, estações do meio pela posição na envergadura, editáveis depois; acabamento do painel da Asa (o painel simples e a escolha das curvas saíram na F3b), atalhos de planta, prévia rápida, roteiro no tablet | Sonnet | F2, F3c |
+| **F4** ✅ | **Distribuir torção** (§7.1): ângulo da raiz e da ponta, estações do meio pela posição na envergadura, editáveis depois; acabamento do painel da Asa (o painel simples e a escolha das curvas saíram na F3b), atalhos de planta, prévia rápida, roteiro no tablet | Sonnet | F2, F3c |
 | — | **Lacuna 1 (Definir totalmente, Opus)**, sem pausa para teste | Opus | F4 |
 | **F5** | Entidade `aerofolio` no esboço (§6), Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
 | **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |

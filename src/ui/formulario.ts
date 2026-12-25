@@ -43,6 +43,8 @@ export interface Esquema<F> {
 
 export interface ContextoFormulario {
   aoMudar(final: boolean): void;
+  /** redesenha o painel sem mudar o documento (abrir/recolher uma caixa) */
+  redesenhar?(): void;
   ok(): void;
   cancelar(): void;
   erro?: string;
@@ -144,7 +146,9 @@ export function renderizarFormulario<F>(painel: HTMLElement, f: F, esq: Esquema<
     titulo.onclick = () => {
       if (recolhida) ctx.recolhidas.delete(cx.titulo);
       else ctx.recolhidas.add(cx.titulo);
-      ctx.aoMudar(false);
+      // só o desenho muda: sem redesenhar, a caixa não abria nem fechava
+      if (ctx.redesenhar) ctx.redesenhar();
+      else ctx.aoMudar(false);
     };
     caixa.append(titulo);
     if (aberta) {
