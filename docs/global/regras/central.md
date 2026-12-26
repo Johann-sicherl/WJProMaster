@@ -58,6 +58,10 @@
     escreve nela "espere; a central vai te liberar".
   - **Toda central é Opus, sempre (Johann, 03/12/2026).**
   - **Dois Opus em paralelo (Johann, 25/12/2026):** conferir a janela de 5 h com frequência; a 70 %, push das duas e **pausar a trilha B primeiro**.
+  - **O máximo de conversas ao mesmo tempo, por padrão (Johann, 26/12/2026):** "usar o maior numero de conversas ao mesmo
+    tempo, se possível, para irmos mais rápido, se isso for causar erro, desconsidere minha sugestão, sempre a prioridade
+    é a qualidade". Aplicação (escolha da central): em paralelo só o que não mexe nos mesmos arquivos; ligações em
+    `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts` vão em sequência; continuam os 2 Opus no máximo e o teto de uso.
   - **Dados antes de começar:** tarefa que dependa de medida, arquivo ou número do Johann só abre depois de a
     central cobrar esses dados (ou com registro explícito de que segue sem eles).
   - **A central pode fazer o merge** de um PR de conversa parada por limite, com CI verde e `expectedHeadSha`,
