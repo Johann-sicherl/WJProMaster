@@ -208,7 +208,8 @@ export interface ItemVarredura {
   perfil: () => LadosPerfil | null | Promise<LadosPerfil | null>;
 }
 
-export type ResultadoVarredura = { id: string; resumo: ResumoPolar; curvas: CurvasPolar } | { id: string; erro: string };
+/** `desvioForma`: distância entre o contorno e a forma usada na conta (÷ corda). */
+export type ResultadoVarredura = { id: string; resumo: ResumoPolar; curvas: CurvasPolar; desvioForma: number } | { id: string; erro: string };
 
 export interface OpcoesVarredura extends CondicaoPolar {
   /** perfis por lote (padrão 25) */
@@ -231,8 +232,9 @@ export async function varrerPerfis(rede: Rede, itens: readonly ItemVarredura[], 
       try {
         const lados = await perfil();
         if (!lados) throw new Error("Perfil não encontrado.");
-        const curvas = curvasDe(rede, ajustarKulfan(contornoSelig(lados)), c);
-        resultados.push({ id, resumo: resumirPolar(curvas), curvas });
+        const ajuste = ajustarKulfan(contornoSelig(lados));
+        const curvas = curvasDe(rede, ajuste, c);
+        resultados.push({ id, resumo: resumirPolar(curvas), curvas, desvioForma: ajuste.erro });
       } catch (e) {
         resultados.push({ id, erro: (e as Error)?.message ?? String(e) });
       }
