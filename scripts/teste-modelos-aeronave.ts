@@ -6,6 +6,7 @@ import {
   type Parte, type ParteAsa, type ParteFuselagem, type TipoCauda,
 } from "../src/aeronave/modelos";
 import { conferirTabela, montarAsa, valoresAsa } from "../src/aerofolios/asa";
+import { erroSecoes, superficieFuselagem } from "../src/aeronave/fuselagem";
 
 let falhas = 0;
 function verdade(nome: string, v: boolean, extra = "") {
@@ -33,7 +34,10 @@ function valida(nome: string, partes: Parte[]) {
     if (a.papel !== "asa" && a.pose!.giro && !(a.inteira === false)) erro = `${a.nome}: giro com asa inteira`;
   }
   for (const f of fus(partes)) {
-    if (f.secoes.length < 2 || f.secoes.some((s, i) => !(s.altura > 0 && s.largura > 0) || (i > 0 && !(s.x > f.secoes[i - 1].x)))) erro = `${f.nome}: seções`;
+    // as recusas e a pele do motor da fuselagem (A3)
+    const motivo = erroSecoes(f.secoes);
+    if (motivo) erro = `${f.nome}: ${motivo}`;
+    else if (!superficieFuselagem({ ...f, id: "f", suprimida: false, aeronave: "a" })) erro = `${f.nome}: sem superfície`;
     if (!!f.pose.z !== f.espelhar) erro = `${f.nome}: sem o par`;
   }
   verdade(`${nome}: partes válidas e simétricas`, !erro, erro);
