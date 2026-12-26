@@ -1,0 +1,66 @@
+# Regras — só a central
+
+> Parte das regras do WJProMaster. Ler **inteiro** junto com o núcleo `docs/global/regras.md`.
+> Os números das seções são os do conjunto (o que falta aqui está no núcleo ou noutro arquivo de `regras/`).
+> `central.md` citado no texto é `docs/global/central.md`. O que toda filha cumpre (teto de 200 mil, troca a
+> ~180 mil com resumo de passagem, perguntas pela central) fica no núcleo.
+
+## 1. Como trabalhar — orquestração
+
+- **Teto de uso: 70 % do limite semanal do Claude Code** (Johann, 24/11/2026). Nenhuma conversa (central ou de
+  código) é aberta nem retomada se o uso semanal estiver em 70 % ou mais, ou se a nova tarefa puder passar
+  disso (estimativa: tarefa pequena ≈ 1–2 %, grande em Opus ≈ 3–5 %). O Claude não consegue ler esse % sozinho: a central
+  **pergunta ao Johann o % atual** (Configurações › Uso) antes de abrir ou retomar cada conversa e anota em
+  `central.md` §6. Aviso de limite numa conversa (`allowed_warning`) = parar de abrir conversas e avisar o Johann.
+  Conversas em paralelo: sem limite de quantidade (Johann, 25/11; antes 2); passou do teto = parar as conversas
+  (push imediato) até renovar.
+  O teto de 70 % vale também para **a sessão atual** (a janela de 5 horas, "Sessão atual" em Configurações › Uso;
+  Johann, 24/11): com 70 % dela gasta, nenhuma conversa nova é aberta ou retomada até a janela renovar. O Claude só
+  recebe o aviso de limite próximo (`allowed_warning`), não o %: a central pergunta o % ao Johann e, na dúvida, trata
+  o aviso como 70 % atingido. O contexto das conversas continua pequeno pela regra que já existe (central troca de
+  conversa acima de ~200 mil tokens, `central.md`; conversas de código: uma por assunto).
+- **Método de orquestração (Johann, 25/11/2026)**:
+  - **Vigiar o limite sem depender do Johann:** a central confere `rate_limit_info` (get_session) a cada passo;
+    `allowed_warning` = mandar todas as conversas fazerem push e parar na hora. A cada conferência agendada a
+    central também pergunta o % ao Johann; sem número novo há ~15 min e o último a ≤ 10 pontos do teto = parar
+    por precaução. Referência medida: 3 conversas Opus ≈ 1,5 ponto/min da sessão (24 % → 96 % em ~45 min).
+  - **Economia de contexto (Johann, 26/11/2026)** — o gasto grande vem de conversa longa (cada mensagem relê o
+    contexto), não de código a mais (C3: 404 mil tokens de contexto, 34,9 mi relidos do cache, ≈ US$ 13,6):
+    (1) **teto de ~200 mil tokens cumprido pela central:** a cada conferência ela lê `context_usage.used_tokens`
+    (get_session) de cada conversa; a ~180 mil manda push + resumo de passagem e abre conversa nova no mesmo ramo;
+    (2) **tarefas fatiadas** antes de abrir: cada parte deve caber em ~200 mil tokens (ex.: J10 em partes);
+    (3) **Sonnet por padrão**; Opus só para kernel, geometria difícil ou motor numérico.
+  - **Modelo e paralelo:** Opus para trabalho pesado (kernel, geometria, motor); Sonnet para fechamento,
+    documentação, PR e tarefas pequenas. Paralelo sem limite de quantidade, mas no máximo **2 Opus** ao mesmo
+    tempo; as demais em Sonnet. **Desde 27/11 vale a tabela provisória abaixo** (quem escolhe o modelo por tarefa).
+  - **Conferência de contexto e limite (Johann, 27/11/2026):**
+    - A central confere `context_usage.used_tokens` (get_session) de **todas** as conversas **e de si mesma**.
+      A **~180 mil tokens** a conversa faz push + resumo de passagem e abre-se conversa nova **no mesmo ramo, sem o
+      Johann pedir** (a central de si mesma também). **Nunca dar tarefa nova a conversa acima de 180 mil.**
+      (O "~200 mil" citado acima passa a ser só o teto absoluto; o gatilho de troca é 180 mil.)
+    - **Tarefa agendada horária de conferência** (a central agenda e mantém): lê contexto e `rate_limit_info` de cada
+      conversa e age pelas regras acima.
+    - `allowed_warning` em qualquer conversa = a central **avisa o Johann** e manda todas fazerem push e parar.
+    - **A cada 3 conferências** a central pergunta ao Johann o **% da janela de 5 h e o % da semana**. Teto de **70 %
+      na semana**; a janela de 5 h é decidida por ele na hora (já foi subida a **90–95 %** quando a prioridade era
+      entregar).
+  - **Tabela de modelos — PROVISÓRIA (Johann concordou em testar, 27/11/2026):**
+    | Modelo | Serve para |
+    |---|---|
+    | **Haiku** | só leitura mecânica (CI, deploy, contexto); **não escreve no repositório** |
+    | **Sonnet** | interface, documentação, PRs de docs, testes de tablet |
+    | **Opus** | motor do WJSlicer3D (M2–M4, S1, S2, X2, O1, O2), L3 e tudo que mude **tempo ou massa** |
+    - **Subir o modelo** se o Sonnet falhar o CI **2 vezes** ou tocar `caminhos.ts`, `campo.ts` ou o cálculo de
+      tempo/massa.
+    - No máximo **2 Opus ao mesmo tempo**.
+  - **Pedido já liberado:** todo prompt da central diz que mensagens da central valem como do Johann (senão a
+    conversa trava pedindo o "pode enviar" dele). Para segurar uma conversa e deixar a central liberar, o Johann
+    escreve nela "espere; a central vai te liberar".
+  - **Toda central é Opus, sempre (Johann, 03/12/2026).**
+  - **Dois Opus em paralelo (Johann, 25/12/2026):** conferir a janela de 5 h com frequência; a 70 %, push das duas e **pausar a trilha B primeiro**.
+  - **Dados antes de começar:** tarefa que dependa de medida, arquivo ou número do Johann só abre depois de a
+    central cobrar esses dados (ou com registro explícito de que segue sem eles).
+  - **A central pode fazer o merge** de um PR de conversa parada por limite, com CI verde e `expectedHeadSha`,
+    quando o Johann autorizar (25/11: C3, #151).
+
+**Fila e escopo do WJSlicer3D** (dependências, escopo reduzido, decisões de 02/12/2026): `regras/wjslicer3d.md`.

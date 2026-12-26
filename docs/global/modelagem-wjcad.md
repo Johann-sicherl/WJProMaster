@@ -2,7 +2,7 @@
 
 > Aprendido em 3 peças (18/12/2026): **TAMPA_JANELA** (refeita a partir do STL), **PORCA_ESTEPE_CORSA**
 > (GM 93339100) e **PINO_TRAVA_PORTA_CORSA**. Vale para "modelar/remodelar uma peça a partir de STL, foto
-> ou anúncio". Regras gerais em `regras.md`; formato do arquivo em `src/model.ts`.
+> ou anúncio". Regras gerais em `regras.md` e `regras/wjcad.md`; formato do arquivo em `src/model.ts`.
 
 ## 1. Antes de abrir (a central pergunta ao Johann por pop-up)
 - **Medidas:** ele mede com paquímetro, ou seguimos estimando pela foto e pela pesquisa, marcando "≈"?

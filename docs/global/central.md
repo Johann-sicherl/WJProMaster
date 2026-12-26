@@ -103,7 +103,7 @@ entrega, contexto até 773 mil tokens. Método novo até aqui (7 entregas, 10/11
 - **Lições de orquestração (15/11):** a central abre e acompanha conversas (create_session/get_session/send_later); a
   central criada por outra conversa também TEM essas ferramentas (corrigido em 26/11: conferir logo no início). Conferir com
   get_session (barato), nunca list_events. Sonnet custou ≈ 1/2 a 1/3 do Opus por tarefa (S2 4,3; S3 8,4 × Opus 9,5–17).
-- **Conferência de contexto e limite (27/11, regras.md §1 — regra completa e tabela de modelos lá):** a central
+- **Conferência de contexto e limite (27/11, regras/central.md §1 — regra completa e tabela de modelos lá):** a central
   confere `context_usage.used_tokens` de TODAS as conversas e de si mesma; a ~180 mil = push + resumo de passagem +
   conversa nova no mesmo ramo, sem o Johann pedir; nunca dar tarefa nova a conversa acima de 180 mil. Tarefa agendada
   horária faz a conferência; `allowed_warning` = avisar o Johann; a cada 3 conferências perguntar o % da janela de 5 h e
@@ -115,7 +115,7 @@ entrega, contexto até 773 mil tokens. Método novo até aqui (7 entregas, 10/11
   "Calibrado Letras" do Johann.
 - **Entregas de 27/11** (PRs e custo em `fila-central.md`): L1a #159, M1 #160, X1 #158, C5 #157, C6 #161, C7 #162; **M2 em
   andamento** (Opus, `src/slicer/*`). Custo em % do limite: **não medido** em nenhuma delas.
-- **Economia de contexto (26/11, regras.md §1):** em cada conferência ler `context_usage.used_tokens` de cada conversa
+- **Economia de contexto (26/11, regras/central.md §1):** em cada conferência ler `context_usage.used_tokens` de cada conversa
   (get_session); ~180 mil = push + resumo de passagem + conversa nova. Fatiar tarefa grande antes de abrir; Sonnet por
   padrão, Opus só kernel/geometria/motor. Skills de terceiros por propaganda (Ponytail etc.): não instalar (26/11).
 - **Pendências das entregas:** linhas de inferência pontilhadas e Tangente automática em arcos (F3,
@@ -133,7 +133,7 @@ entrega, contexto até 773 mil tokens. Método novo até aqui (7 entregas, 10/11
 
 - **Medição 25/11:** J9b + P1 + C3 (Opus) em paralelo: sessão 24 % → 96 % em ~45 min (≈ 1,5 ponto/min); semana 22 % → 28 %. Teto da sessão foi 85 % só neste dia (Johann). Custos de tabela: P1 ≈ US$ 15,9; J9b ≈ 28,7 + 2,6 (troca de conversa); C3 ≈ US$ 13,6 (mesclado em 26/11 pela central).
 
-- **Teto de 70 % do limite semanal (Johann, 24/11):** regra em `regras.md` §1. Antes de abrir ou retomar
+- **Teto de 70 % do limite semanal (Johann, 24/11):** regra em `regras/central.md` §1. Antes de abrir ou retomar
   qualquer conversa, perguntar ao Johann o % atual; ≥ 70 % (ou tarefa que possa passar disso) = não abrir.
   Vale também para a sessão atual (janela de 5 h; aviso de limite = parar). O contexto segue a regra de ~200 mil tokens.
 
