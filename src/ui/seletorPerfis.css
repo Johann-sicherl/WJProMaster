@@ -58,6 +58,43 @@
 .pf-tabela th { font-weight: 500; color: var(--texto-2); }
 .pf-comp i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 
+/* ---------- polares ---------- */
+.pf-polares { margin-top: 12px; }
+.pf-polares h3 { margin: 8px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--acento); }
+.pl-selo { margin-left: 6px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--linha-forte); color: var(--texto-2); letter-spacing: 0; text-transform: none; font-weight: 500; }
+.pf-polares > button, .pf-polares [data-p="denovo"], .pl-comandos button, .pl-tirar button { padding: 0 16px; }
+.pl-comandos, .pl-tirar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pl-ncrit { display: flex; align-items: center; gap: 6px; }
+.pl-ncrit input { width: 4.5em; font-size: 15px; padding: 0 8px; border: 1px solid var(--linha-forte); border-radius: 6px; }
+.pl-cond { margin: 8px 0 4px; font-size: 14px; }
+.pl-legenda { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 8px; padding: 0; font-size: 13px; color: var(--texto-2); overflow-wrap: anywhere; }
+.pl-legenda i, .pl-tabela i, .pl-balao i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.pf-polares i.pl-marca-imp { border-radius: 50%; width: 9px; height: 9px; }
+.pl-amostra { display: inline-block; width: 22px; border-top: 2px dashed var(--texto-2); margin-right: 6px; vertical-align: middle; }
+.pl-graficos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 8px; }
+.pl-grafico { margin: 0; border: 1px solid var(--linha); border-radius: 8px; padding: 6px 4px 2px; background: #fff; min-width: 0; }
+.pl-grafico figcaption { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.pl-area { position: relative; }
+.pl-svg { display: block; width: 100%; height: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.pl-grade { stroke: #e3e7ec; stroke-width: 1; }
+.pl-grade.pl-zero { stroke: #9aa5b1; }
+.pl-marca, .pl-eixo { font-size: 11px; fill: #5e6b78; }
+.pl-eixo { font-weight: 600; }
+.pl-curva { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.pl-curva.pl-baixa { stroke-dasharray: 5 4; }
+.pl-importada polyline { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 1 3; }
+.pl-importada circle { fill: #fff; stroke: currentColor; stroke-width: 1.3; }
+.pl-fio { stroke: #5e6b78; stroke-width: 1; }
+.pl-ponto { stroke: #fff; stroke-width: 2; }
+.pl-balao { position: absolute; top: 2px; right: 4px; max-width: 62%; padding: 4px 8px; font-size: 12px; background: #fff; border: 1px solid var(--linha-forte); border-radius: 6px; box-shadow: 0 2px 8px #0002; pointer-events: none; overflow-wrap: anywhere; }
+.pl-balao.pl-esquerda { right: auto; left: 42px; }
+.pl-balao small { color: var(--texto-2); }
+.pl-tabela { overflow-x: auto; margin: 10px 0; }
+.pl-tabela td { white-space: nowrap; }
+.pl-tirar { margin: 8px 0; }
+.pl-avisos { margin: 8px 0; padding: 8px 10px 8px 26px; font-size: 13px; background: var(--painel-2); border-left: 3px solid #d18b00; border-radius: 4px; }
+p.pl-avisos { padding-left: 10px; }
+
 @media (max-width: 1100px) {
   .pf-corpo { grid-template-columns: 270px 230px 1fr; }
 }

@@ -395,6 +395,19 @@ Se a decisão 2 for aprovada:
 - **Varredura medida** (1.650 perfis, 35 ângulos, no computador da sessão): **6 s** no Node; **14 s** no Chromium, incluindo gerar os NACA pela fórmula. No tablet não foi medida.
 - **Conferido fora do repositório** com 2.075 perfis reais: nenhum erro; 53 sem estol até 22° e 36 sem Cl = 0 a partir de −12°.
 
+### 8.2 Como ficou a tela (F6b, 26/12/2026)
+
+- **Onde:** no detalhe do seletor de perfis, abaixo das grandezas: **Polares** (etiqueta "estimado") → **Ver polares (Cl, Cd, Cm)**. Os pesos só são baixados nesse toque; aberto uma vez, continua aberto e acompanha o perfil marcado enquanto a página está aberta.
+- **Condição:** Re e Mach saem da "Condição de voo" do seletor; **Ncrit** (padrão 9, guardado no aparelho) fica junto dos gráficos. O cálculo é no Worker, com 0,2 s de espera a cada mudança.
+- **Gráficos** (SVG próprio, sem dependência): Cl × α, Cd × α, Cl × Cd, Cm × α e Cl/Cd × α. Toque (ou mouse) lê os valores; no Cl × Cd vale o ponto mais próximo. Confiança baixa em tracejado. Nos eixos de Cd o teto é o maior Cd com |α| ≤ 12° (o pós-estol sai pela borda).
+- **Até 4 perfis:** o marcado e os da comparação. A cor é do perfil (tirar um não repinta os outros); paleta conferida para daltonismo.
+- **Tabela de valores:** uma coluna por curva. "≥" no Cl máximo = o estol não apareceu na faixa; "—" = não saiu.
+- **Importar polar** (texto do XFOIL/XFLR5 ou CSV): vai para o perfil marcado, desenhada com pontos e marcada "(importada)", até 4 por perfil. **Vale só enquanto a página está aberta** (não é guardada).
+- **α da importada:** `α da corda = α do arquivo − transformacao.angulo` (ângulo anti-horário da corda no arquivo), conferido em teste com um perfil girado. Para o AG36 (ângulo negativo) isso soma cerca de 1,4°. A tela diz quanto ajustou.
+- **Avisos:** os da polar calculada (Re baixo, Mach > 0,3, estol, confiança, forma aproximada), os do arquivo importado e Re do arquivo diferente em mais de 10 %.
+- **Sem pesos ou sem internet no 1º uso:** a mensagem aparece no lugar dos gráficos, com "Tentar de novo". Fechar o seletor encerra o Worker.
+- **Fica para a F6c:** ordenar e filtrar pelos valores das polares.
+
 ---
 
 ## 9. Entrega D: Assistente de veículo
@@ -472,7 +485,7 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 | **F5b-1** ✅ | Corpo de revolução (§7.2) | Opus | F5a-2 |
 | **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
 | **F6a** ✅ | Motor das polares (§8.1): pesos no build, rede em Worker, valores derivados, varredura e leitor de texto; sem tela | Opus | F2 |
-| **F6b** | Tela das polares (§8): gráficos, valores, avisos, importar polar | Sonnet | F6a |
+| **F6b** ✅ | Tela das polares (§8.2): gráficos, valores, avisos, importar polar | Sonnet | F6a |
 | **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares: [perfil-por-missao.md](perfil-por-missao.md) | Opus | F6a |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
 | **F8** | Interface do assistente dentro da Aeronave, na Peça | Sonnet | F7 |
