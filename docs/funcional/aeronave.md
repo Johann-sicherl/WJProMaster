@@ -183,7 +183,7 @@ interface FeatureFuselagem extends FeatureBase {
 interface ParamAsa {
   aeronave?: string; papel?: "asa" | "estabilizador" | "deriva" | "v"; pose?: Pose; espelhar?: boolean; // com meia asa: repete do outro lado de Z = 0
   winglet?: { forma: FormaWinglet; altura: number; inclinacao: number; raio: number; enflechamento: number; cordaPonta: number; torcao: number; perfil: number; baixo?: { altura: number; inclinacao: number } };
-  superficies?: { id: number; tipo: TipoSuperficie; de: number; ate: number; corda: number; folga: number; deflexao: number; avanco?: number; descida?: number; ladoOposto: "igual" | "contrario" }[];
+  superficies?: { id: number; tipo: TipoSuperficie; de: number; ate: number; corda: number; posicao?: number; folga: number; deflexao: number; avanco?: number; descida?: number; ladoOposto: "igual" | "contrario" }[];
 }
 
 interface FeatureCarenagem extends FeatureBase { tipo: "carenagem"; aeronave: string; asa: string; fuselagem: string; raio: number; cauda: number; automatica: boolean }
@@ -246,7 +246,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A2** | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
 | **A3** | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
 | **A4** | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
-| **A5a** | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
+| **A5a** ✅ | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
 | **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
 | **A6** | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
 | **A7** | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
@@ -257,6 +257,15 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A12** | União, massa, exportação (com a de simulação, §3.6) e roteiro final | `src/kernel/partes.ts`, `src/kernel/regenerar.ts`, roteiro no tablet | Opus | A9, A11 |
 
 **Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: na Asa, `superficies` e `winglet` existem só no tipo e são ignorados sem aviso; STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
+
+**Como ficou a A5a (26/12/2026):** motor pronto, sem ligação na Asa (A10) nem tela. `cortarAsa(p, asa)` devolve a asa com as aberturas, as móveis fechadas, as recusas com o motivo e os avisos; `defletir` gira a móvel.
+- **Eixo real:** tudo nasce no sistema da articulação. Nariz e berço são cones do mesmo eixo e as paredes são perpendiculares a ele: a folga pedida vale em toda a faixa do tipo, não só fechada (a perda a 40° do §3.3 acabou).
+- **Faixa com folga garantida:** aileron ±30°, flap ±45°, profundor e leme ±35°, bipartido e freio 0–60°. Deflexão maior (até 60°; freio 90°) faz o nariz crescer. `livre` traz o curso até encostar, calculado nos cortes e a menos de 1° do contato no kernel.
+- **Trecho:** `de` e `ate` são a abertura; a móvel recua a folga em cada lado. Em 0 ou na ponta não há parede. Vizinhas encostadas dividem um plano comum, sem lasca de asa entre elas.
+- **Recusas:** trecho fora da envergadura, sobreposto (fica a primeira da lista), curto, perfil fino, articulação que sai do perfil numa quebra da asa. A outra superfície e a asa continuam.
+- **Escolhas desta fatia (não são do Johann):** chapa do bipartido e do freio com 1,2 mm; atrás dela sobram pelo menos 0,8 mm de asa, então a chapa pode terminar antes da fuga; freio articulado em `posicao` (campo novo, padrão 60 % da corda: só a corda não diz onde ele fica); freio e bipartido em "contrário" = o outro lado fechado. O `movelV` já funciona, igual ao profundor.
+- **Medido no Node (os dois lados):** corte com 1 superfície 0,6–0,7 s, com 2, 1,1 s, com 3 na asa enflechada 2,7 s; mudar só a deflexão ≈ 1 ms. Volume asa + móveis + folga = asa inteira a menos de 0,02 %. **No tablet não foi medido.**
+- **Limites:** uma superfície é reta; por cima de uma quebra forte de diedro ou enflechamento ela é recusada e pede duas. Asa por curvas e winglet junto não foram testados.
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
