@@ -2,7 +2,7 @@
 // (uma caixa por estação) e valores calculados ao vivo. O esquema é refeito a cada desenho, então o número de caixas
 // acompanha a tabela. Os campos usam o caminho com índice ("estacoes.1.corda"): equações e calculadora vêm de graça.
 
-import { converterModo, idEstacao, mm, planta, usarPerfil, valoresAsa, valoresDaPlanta, type AsaCalculada, type PlantaEstacao } from "../aerofolios/asa";
+import { estacaoNova, converterModo, mm, planta, usarPerfil, valoresAsa, valoresDaPlanta, type AsaCalculada, type PlantaEstacao } from "../aerofolios/asa";
 import { CAMPOS_PLANTA, conferirPlanta, distribuirTorcao, PLANTAS, plantaPadrao, tabelaDaPlanta, type ParamPlanta, type TipoPlanta } from "../aerofolios/atalhosAsa";
 import { CONDICAO_PADRAO, type CondicaoVoo } from "../aerofolios/voo";
 import type { EstacaoAsa, FeatureAsa, Referencia } from "../model";
@@ -47,19 +47,6 @@ function trocarLinhas(l: Linha[], i: number, j: number) {
   }
 }
 
-/** Estação nova depois da `i`: no meio do painel seguinte, ou meio painel além da ponta. */
-function novaEstacao(f: FeatureAsa, i: number): EstacaoAsa {
-  const es = f.estacoes, pl = planta(f), id = idEstacao(es), r2 = (v: number) => Math.round(v * 100) / 100;
-  const ultima = i === es.length - 1, a = es[i], b = ultima ? es[i - 1] : es[i + 1], [pa, pb] = ultima ? [pl[i], pl[i - 1]] : [pl[i], pl[i + 1]];
-  // além da ponta: continua a reta do último painel, com a mesma corda
-  const t = ultima ? -0.5 : 0.5, em = (u: number, v: number) => r2(u + (v - u) * t);
-  return {
-    ...a, id, posicao: em(pa.z, pb.z), recuo: em(pa.x, pb.x), altura: em(pa.y, pb.y),
-    enflechamento: es[ultima ? i : i + 1].enflechamento, diedro: es[ultima ? i : i + 1].diedro,
-    ...(ultima ? {} : { corda: em(a.corda, b.corda), torcao: em(a.torcao, b.torcao), eixoTorcao: em(a.eixoTorcao, b.eixoTorcao), espessura: em(a.espessura, b.espessura) }),
-  };
-}
-
 // ---------- partes ----------
 
 function botao(texto: string, titulo: string, fazer: () => void, desligado = false): HTMLButtonElement {
@@ -99,7 +86,7 @@ function botoesDaEstacao(f: FeatureAsa, i: number, ctx: ContextoFormulario): HTM
   box.append(
     botao("↑", "Trocar com a estação de antes (perfil, corda, torção com o eixo e espessura; a posição fica)", tabela((l) => trocarLinhas(l, i, i - 1)), !i),
     botao("↓", "Trocar com a estação de depois (perfil, corda, torção com o eixo e espessura; a posição fica)", tabela((l) => trocarLinhas(l, i, i + 1)), i === n - 1),
-    botao("+ Estação", i === n - 1 ? "Nova estação além da ponta" : "Nova estação no meio do painel seguinte", tabela((l) => l.splice(i + 1, 0, { e: novaEstacao(f, i), x: {} }))),
+    botao("+ Estação", i === n - 1 ? "Nova estação além da ponta" : "Nova estação no meio do painel seguinte", tabela((l) => l.splice(i + 1, 0, { e: estacaoNova(f, i), x: {} }))),
     botao("Remover", i ? `Remover a estação ${i + 1}` : "A raiz não pode ser removida: troque com a de depois antes", tabela((l) => l.splice(i, 1)), !i || n < 3),
   );
   return box;
@@ -305,7 +292,6 @@ function caixaDaPlanta(f: FeatureAsa, ctx: ContextoFormulario, guiada: boolean):
       est.feito = `Tabela preenchida (${linhas.length} estações). ↶ (Ctrl+Z) desfaz.`;
       aplicarLinhas(f, ctx, linhas, () => {
         f.modoEnflechamento = "recuo";
-        f.modoDiedro = "altura";
         f.guiada = false;
       });
     });
@@ -403,8 +389,8 @@ export function esquemaAsa(f: FeatureAsa, esbocosAntes: [string, string][], calc
         ? { t: "num", rot: "Recuo do bordo de ataque", cam: c("recuo"), un: "mm", passo: 5 }
         : { t: "num", rot: "Enflechamento no ¼ da corda", cam: c("enflechamento"), un: "°", min: -85, max: 85 }),
       i > 0 && !pela(f.curvaDiedro) && (f.modoDiedro === "altura"
-        ? { t: "num", rot: "Altura (diedro)", cam: c("altura"), un: "mm", passo: 5 }
-        : { t: "num", rot: "Diedro do painel", cam: c("diedro"), un: "°", min: -85, max: 85 }),
+        ? { t: "num", rot: "Altura desde a raiz (+ diedro, − anedro)", cam: c("altura"), un: "mm", passo: 5 }
+        : { t: "num", rot: f.modoDiedro === "anguloRaiz" ? "Ângulo desde a raiz (+ diedro, − anedro)" : "Ângulo do painel (+ diedro, − anedro)", cam: c("diedro"), un: "°", min: -85, max: 85 }),
       { t: "num", rot: "Torção (positivo = nariz para cima)", cam: c("torcao"), un: "°", min: -90, max: 90, passo: 0.5 },
       { t: "num", rot: "Eixo da torção (% da corda)", cam: c("eixoTorcao"), un: "%", min: 0, max: 100, passo: 5 },
       { t: "num", rot: "Espessura do perfil", cam: c("espessura"), un: "%", min: 1, passo: 5 },
@@ -413,6 +399,13 @@ export function esquemaAsa(f: FeatureAsa, esbocosAntes: [string, string][], calc
     return { titulo: `Estação ${i + 1}${i ? (ponta ? " (ponta)" : "") : " (raiz)"}`, campos: campos.filter((x): x is C => !!x) };
   };
   return { titulo: "Asa", caixas: [
+    { titulo: "Diedro e enflechamento", campos: [
+      ...(pela(f.curvaDiedro) ? [{ t: "info", texto: () => "O diedro vem da linha de diedro (Guiar por curvas)." } as C] : [
+        { t: "sel", rot: "Diedro em", cam: "modoDiedro", opcoes: [["altura", "Altura desde a raiz (origem) (mm)"], ["anguloRaiz", "Ângulo desde a raiz (origem) (°)"], ["angulo", "Ângulo do painel (°)"]], aoMudar: modo("modoDiedro") } as C,
+        { t: "info", texto: () => "Positivo = diedro (ponta para cima); negativo = anedro (ponta para baixo). Trocar a medida não muda a asa." } as C,
+      ]),
+      ...(pela(f.curvaAtaque) ? [] : [{ t: "sel", rot: "Enflechamento em", cam: "modoEnflechamento", opcoes: [["recuo", "Recuo do bordo de ataque (mm)"], ["angulo", "Ângulo no ¼ da corda (°)"]], aoMudar: modo("modoEnflechamento") } as C]),
+    ] },
     { titulo: "Geral", campos: [
       { t: "check", rot: "Asa inteira (espelhada na raiz)", cam: "inteira" },
       { t: "check", rot: "Vertical (deriva, para cima)", cam: "vertical" },
@@ -448,8 +441,6 @@ export function esquemaAsa(f: FeatureAsa, esbocosAntes: [string, string][], calc
         b.className = "largo asa-largo";
         return b;
       } },
-      ...(pela(f.curvaAtaque) ? [] : [{ t: "sel", rot: "Enflechamento em", cam: "modoEnflechamento", opcoes: [["recuo", "Recuo do bordo de ataque (mm)"], ["angulo", "Ângulo no ¼ da corda (°)"]], aoMudar: modo("modoEnflechamento") } as C]),
-      ...(pela(f.curvaDiedro) ? [] : [{ t: "sel", rot: "Diedro em", cam: "modoDiedro", opcoes: [["altura", "Altura (mm)"], ["angulo", "Ângulo do painel (°)"]], aoMudar: modo("modoDiedro") } as C]),
     ] },
   ] };
 }

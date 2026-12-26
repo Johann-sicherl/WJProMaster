@@ -2,7 +2,7 @@
 // Só preenchem a tabela de estações: tudo continua editável depois. O eixo da torção não muda.
 
 import type { EstacaoAsa, ParamAsa } from "../model";
-import { idEstacao, planta } from "./asa";
+import { idEstacao, converterModo, planta } from "./asa";
 
 const rad = (g: number) => (g * Math.PI) / 180;
 const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
@@ -148,5 +148,7 @@ export function tabelaDaPlanta(asa: ParamAsa, p: ParamPlanta): TabelaPlanta {
       ...(i && i < n ? { torcao: entre(raiz.torcao, ponta.torcao), eixoTorcao: entre(raiz.eixoTorcao, ponta.eixoTorcao), espessura: entre(raiz.espessura, ponta.espessura) } : {}),
     });
   });
+  // a tabela nasce em altura: sai na medida de diedro que a asa já usa, sem mudar a forma
+  if (asa.modoDiedro !== "altura") converterModo({ estacoes, modoEnflechamento: "recuo", modoDiedro: "altura" } as unknown as ParamAsa, "modoDiedro", asa.modoDiedro);
   return { estacoes, origem };
 }

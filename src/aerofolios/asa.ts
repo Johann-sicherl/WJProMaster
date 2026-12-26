@@ -92,7 +92,7 @@ export function conferirTabela(p: ParamAsa): string | null {
     if (!i) continue;
     if (!(e.posicao > es[i - 1].posicao + 1e-3)) return `${q}: a posição na envergadura precisa ser maior que a da estação ${i} (${mm(es[i - 1].posicao)}).`;
     if (p.modoEnflechamento === "angulo" ? !(Math.abs(e.enflechamento) <= 85) : !Number.isFinite(e.recuo)) return `${q}: o enflechamento vai de −85° a 85°.`;
-    if (p.modoDiedro === "angulo" ? !(Math.abs(e.diedro) <= 85) : !Number.isFinite(e.altura)) return `${q}: o diedro vai de −85° a 85°.`;
+    if (p.modoDiedro !== "altura" ? !(Math.abs(e.diedro) <= 85) : !Number.isFinite(e.altura)) return `${q}: o diedro vai de −85° a 85°.`;
   }
   return null;
 }
@@ -115,7 +115,8 @@ export function planta(p: Pick<ParamAsa, "estacoes" | "modoEnflechamento" | "mod
     const a = out[i - 1], dz = e.posicao - a.z;
     out.push({
       x: p.modoEnflechamento === "recuo" ? e.recuo : a.x + a.corda / 4 + dz * Math.tan(rad(e.enflechamento)) - e.corda / 4,
-      y: p.modoDiedro === "altura" ? e.altura : a.y + dz * Math.tan(rad(e.diedro)),
+      // altura desde a raiz (na origem): digitada, pelo ângulo desde a raiz, ou somando o ângulo de cada painel
+      y: p.modoDiedro === "altura" ? e.altura : p.modoDiedro === "anguloRaiz" ? e.posicao * Math.tan(rad(e.diedro)) : a.y + dz * Math.tan(rad(e.diedro)),
       z: e.posicao,
       corda: e.corda,
     });
@@ -131,12 +132,30 @@ export function converterModo(p: ParamAsa, campo: "modoEnflechamento" | "modoDie
     const a = pl[i - 1], b = pl[i], dz = b.z - a.z;
     if (campo === "modoDiedro") {
       if (modo === "altura") e.altura = r(b.y);
-      else if (dz > 0) e.diedro = r(graus(Math.atan2(b.y - a.y, dz)));
+      else if (modo === "anguloRaiz") {
+        if (b.z > 0) e.diedro = r(graus(Math.atan2(b.y, b.z)));
+      } else if (dz > 0) e.diedro = r(graus(Math.atan2(b.y - a.y, dz)));
     } else if (modo === "recuo") e.recuo = r(b.x);
     else if (dz > 0) e.enflechamento = r(graus(Math.atan2(b.x + b.corda / 4 - a.x - a.corda / 4, dz)));
   });
   if (campo === "modoDiedro") p.modoDiedro = modo as ParamAsa["modoDiedro"];
   else p.modoEnflechamento = modo as ParamAsa["modoEnflechamento"];
+}
+
+/** Estação nova depois da `i`: no meio do painel seguinte, ou meio painel além da ponta. */
+export function estacaoNova(f: Pick<ParamAsa, "estacoes" | "modoEnflechamento" | "modoDiedro">, i: number): EstacaoAsa {
+  const es = f.estacoes, pl = planta(f), id = idEstacao(es), r2 = (v: number) => Math.round(v * 100) / 100;
+  const ultima = i === es.length - 1, a = es[i], b = ultima ? es[i - 1] : es[i + 1], [pa, pb] = ultima ? [pl[i], pl[i - 1]] : [pl[i], pl[i + 1]];
+  // além da ponta: continua a reta do último painel, com a mesma corda
+  const t = ultima ? -0.5 : 0.5, em = (u: number, v: number) => r2(u + (v - u) * t);
+  const posicao = em(pa.z, pb.z), altura = em(pa.y, pb.y);
+  // ângulo desde a raiz: copiar o da vizinha dobraria a asa; sai da altura interpolada
+  const diedro = f.modoDiedro === "anguloRaiz" ? Math.round((Math.atan2(altura, posicao) * 1e4 * 180) / Math.PI) / 1e4 : es[ultima ? i : i + 1].diedro;
+  return {
+    ...a, id, posicao, recuo: em(pa.x, pb.x), altura, diedro,
+    enflechamento: es[ultima ? i : i + 1].enflechamento,
+    ...(ultima ? {} : { corda: em(a.corda, b.corda), torcao: em(a.torcao, b.torcao), eixoTorcao: em(a.eixoTorcao, b.eixoTorcao), espessura: em(a.espessura, b.espessura) }),
+  };
 }
 
 // ---------- seção ----------

@@ -757,7 +757,7 @@ export interface EstacaoAsa {
   enflechamento: number;
   /** altura em relação à raiz (mm); vale com `modoDiedro` = "altura" */
   altura: number;
-  /** diedro do painel que termina aqui (°); vale com "angulo" */
+  /** ângulo de diedro (°): do painel que termina aqui ("angulo") ou da raiz até esta estação ("anguloRaiz") */
   diedro: number;
   /** ° em torno de `eixoTorcao`; positivo = nariz para cima (wash-in), negativo = washout */
   torcao: number;
@@ -772,7 +772,8 @@ export interface ParamAsa {
   perfis: PerfilAsa[];
   estacoes: EstacaoAsa[];
   modoEnflechamento: "recuo" | "angulo";
-  modoDiedro: "altura" | "angulo";
+  /** medida do diedro: altura desde a raiz (mm), ângulo desde a raiz (°) ou ângulo do painel (°) */
+  modoDiedro: "altura" | "anguloRaiz" | "angulo";
   /** true: asa inteira (espelhada na raiz); false: meia asa (lado +Z) */
   inteira: boolean;
   /** deriva: envergadura para cima (+Y) */
