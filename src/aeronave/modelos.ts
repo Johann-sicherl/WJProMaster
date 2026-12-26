@@ -60,6 +60,8 @@ export const CAUDA = {
   enflechamentoV: 30,
   /** meia distância entre os booms, em envergaduras da asa */
   booms: 0.2,
+  /** só no ponto de partida em V: ponta da fuselagem além da fuga da raiz, em cordas de raiz do V (carenagem a 75 %) */
+  folgaFugaV: 0.25,
 } as const;
 
 const POSE_ZERO: Pose = { x: 0, y: 0, z: 0, giro: 0 };
@@ -268,11 +270,13 @@ export function partesDoModelo(tipo: PontoDePartida, medidas: MedidasModelo = {}
     const m = montarCauda("sobreBooms", ref, ref.y, null);
     return [fuselagemDe(cr, r2(1.6 * cr), 0), asa, m.booms!, ...m.cauda];
   }
-  // a fuselagem sai sempre da cauda convencional: trocar o tipo depois não a muda
+  // a fuselagem sai da cauda convencional (trocar o tipo depois não a muda); só no ponto de partida em V ela é
+  // alongada, porque a fuga da raiz do V passa daquela ponta e a carenagem seria recusada
   const conv = montarCauda("convencional", ref, 0, null);
   const fim = r2(Math.max(...conv.cauda.map((p) => p.pose!.x + p.estacoes[0].corda)));
   const m = tipo === "convencional" ? conv : montarCauda(tipo === "caudaT" ? "t" : "v", ref, 0, null);
-  return [fuselagemDe(cr, fim, 0), asa, ...m.cauda];
+  const ate = tipo === "caudaV" ? r2(Math.max(fim, m.cauda[0].pose!.x + (1 + CAUDA.folgaFugaV) * m.cauda[0].estacoes[0].corda)) : fim;
+  return [fuselagemDe(cr, ate, 0), asa, ...m.cauda];
 }
 
 /** Superfície da cauda que se apoia na linha central da fuselagem. */
@@ -320,7 +324,9 @@ export function trocarCauda<P extends Parte>(partes: P[], tipo: TipoCauda): { pa
   if (apoio && !fus) avisos.push("Não há fuselagem: a cauda fica solta.");
   else if (apoio && fus) {
     const fim = fus.pose.x + Math.max(...fus.secoes.map((s) => s.x));
-    if (fim < apoio.pose!.x + apoio.estacoes[0].corda / 2) avisos.push("A fuselagem termina antes da cauda: alongue a fuselagem ou use a cauda sobre booms.");
+    const corda = apoio.estacoes[0].corda, sobra = apoio.pose!.x + corda - fim;
+    if (sobra > corda / 2) avisos.push("A fuselagem termina antes da cauda: alongue a fuselagem ou use a cauda sobre booms.");
+    else if (sobra > 0.05) avisos.push(`A fuga da raiz da cauda passa ${sobra.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mm da ponta da fuselagem e a carenagem não cabe: alongue a fuselagem.`);
   }
   return { partes: saida, avisos };
 }

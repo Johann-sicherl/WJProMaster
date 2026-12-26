@@ -70,7 +70,9 @@ for (const [tipo] of TIPOS_CAUDA) {
   valida(tipo, partes);
   conferirCauda(tipo, partes);
   verdade(`${tipo}: asa e fuselagem iguais (os mesmos objetos)`, papel(partes, "asa") === papel(base, "asa") && fus(partes).find((f) => !f.espelhar) === fus(base)[0]);
-  verdade(`${tipo}: sem aviso`, !avisos.length, avisos.join(" | "));
+  // a fuselagem convencional não é alongada: no V e no V invertido a fuga da raiz passa da ponta dela
+  if (tipo === "v" || tipo === "vInvertido") verdade(`${tipo}: avisa que a fuga da raiz passa da ponta`, avisos.length === 1 && /fuga da raiz da cauda passa 14,1 mm/.test(avisos[0]), avisos.join(" | "));
+  else verdade(`${tipo}: sem aviso`, !avisos.length, avisos.join(" | "));
   if (tipo === "t") {
     const h = papel(partes, "estabilizador"), d = papel(partes, "deriva");
     verdade("T: estabilizador na ponta da deriva", perto(h.pose!.y, d.pose!.y + d.estacoes[1].posicao) && perto(quarto(h, 0), quarto(d, 1)) && d.pose!.giro === 90);
@@ -95,6 +97,15 @@ for (const [tipo] of TIPOS_CAUDA) {
     const volta = trocarCauda(partes, "convencional");
     verdade("sair dos booms tira só os booms", fus(volta.partes).length === 1 && !volta.avisos.length);
   }
+}
+
+// ponto de partida em V: só ele alonga a fuselagem, até além da fuga da raiz do V
+for (const envergadura of [250, 1000, 2000]) {
+  const p = partesDoModelo("caudaV", { envergadura }), f = fus(p)[0], c = papel(p, "v");
+  const fim = f.secoes.at(-1)!.x, corda = c.estacoes[0].corda, conv = fus(partesDoModelo("convencional", { envergadura }))[0];
+  verdade(`cauda em V de fábrica, ${envergadura} mm: fuselagem vai 0,25 corda além da fuga da raiz, com o mesmo nariz`, perto(fim, c.pose!.x + 1.25 * corda, 0.02) && fim > conv.secoes.at(-1)!.x && f.secoes[0].x === conv.secoes[0].x, `(${fim} mm; convencional ${conv.secoes.at(-1)!.x})`);
+  const t = trocarCauda(p, "vInvertido"), volta = trocarCauda(p, "convencional");
+  verdade(`cauda em V de fábrica, ${envergadura} mm: trocar a cauda não muda a fuselagem nem avisa`, fus(t.partes)[0] === f && !t.avisos.length && fus(volta.partes)[0] === f && !volta.avisos.length);
 }
 
 // dois booms: fuselagem curta; trocar para convencional avisa e não a alonga

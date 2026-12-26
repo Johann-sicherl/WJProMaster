@@ -150,6 +150,20 @@ for (const giro of [0, 20, 60]) {
   }
 }
 
+// ---------- cauda em V de fábrica: a carenagem automática é aceita ----------
+for (const envergadura of [250, 1000, 2000]) {
+  const p = partesDoModelo("caudaV", { envergadura });
+  const f = { ...(p.find((x) => x.tipo === "fuselagem") as ParteFuselagem), id: "f", suprimida: false, aeronave: "a" };
+  const v = p.find((x): x is ParteAsa => x.tipo === "asa" && x.papel === "v")!;
+  let extra = "", ok = false;
+  try {
+    const c = solidoCarenagem({ raio: 1, cauda: 1, automatica: true }, v, f);
+    ok = c.solidos.length === 2 && c.solidos.every(valido) && c.raio >= 0.7 * 0.08 * v.estacoes[0].corda;
+    extra = `raio ${c.raio.toFixed(2)}, cauda ${c.cauda.toFixed(2)} mm`;
+  } catch (e) { extra = (e as Error).message; }
+  verdade(`cauda em V de fábrica, ${envergadura} mm: carenagem aceita nos dois lados, a 75 % ou mais`, ok, extra);
+}
+
 // ---------- modelos prontos: todas as partes no kernel ----------
 const vistas = new Set<string>();
 function conferirAsa(nome: string, p: ParteAsa): number {
