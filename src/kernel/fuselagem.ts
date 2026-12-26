@@ -48,15 +48,15 @@ function vetorNos(oc: OC, nos: number[], grau: number, dentro: number) {
 }
 
 function faceDoLado(f: FeatureFuselagem, lado: LadoFuselagem): Face {
-  const oc = nucleo(), p = peleDoLado(f.secoes, lado), nv = p.polos[0].length;
-  const P = new oc.NCollection_Array2_gp_Pnt(1, 4, 1, nv), W = new oc.NCollection_Array2_double(1, 4, 1, nv);
+  const oc = nucleo(), p = peleDoLado(f.secoes, lado), nu = p.polos.length, nv = p.polos[0].length;
+  const P = new oc.NCollection_Array2_gp_Pnt(1, nu, 1, nv), W = new oc.NCollection_Array2_double(1, nu, 1, nv);
   p.polos.forEach((l, i) => l.forEach((q, j) => {
     const g = new oc.gp_Pnt(...q);
     P.SetValue(i + 1, j + 1, g);
     g.delete();
     W.SetValue(i + 1, j + 1, p.pesos[i][j]);
   }));
-  const [U, MU] = vetorNos(oc, [0, 1], 3, 1), [V, MV] = vetorNos(oc, p.nos, p.grau, p.grau - 1);
+  const [U, MU] = vetorNos(oc, p.nosSecao, 3, 1), [V, MV] = vetorNos(oc, p.nos, p.grau, p.grau - 1);
   const sup = new oc.Geom_BSplineSurface(P, W, U, V, MU, MV, 3, p.grau, false, false);
   const mk = new oc.BRepBuilderAPI_MakeFace(sup, 1e-6);
   try {

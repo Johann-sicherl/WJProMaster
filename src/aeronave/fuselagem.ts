@@ -179,7 +179,7 @@ export function volumeDasSecoes(secoes: SecaoFuselagem[]): number {
 }
 
 /** Superfície de um lado para o kernel: polos[i][j], i de cima para baixo (grau 3), j ao longo de X (parâmetro = X). */
-export interface PeleBSpline { polos: Vec3[][]; pesos: number[][]; nos: number[]; grau: number }
+export interface PeleBSpline { polos: Vec3[][]; pesos: number[][]; nosSecao: number[]; nos: number[]; grau: number }
 
 const binomio = (n: number, k: number): number => (k ? (binomio(n, k - 1) * (n - k + 1)) / k : 1);
 /** Produto de dois polinômios em Bézier. */
@@ -195,25 +195,44 @@ export function peleDoLado(secoes: SecaoFuselagem[], lado: LadoFuselagem): PeleB
   if (erro) throw new Error(erro);
   const { xs, H, W, C, E, M, cantoUnico } = curvas(secoes);
   const grau = cantoUnico ? 3 : 6, sinal = lado === "esquerda" ? 1 : -1, um = [1, 1, 1, 1];
-  const fileiras: { polos: Vec3[]; pesos: number[] }[] = [0, 1, 2, 3].map(() => ({ polos: [], pesos: [] }));
+  /** colunas em X, cada uma com os 4 polos homogêneos (x, y, z, peso) da seção */
+  const colunas: number[][][] = [];
   for (let i = 0; i < xs.length - 1; i++) {
     const e = cantoUnico ? [E[i][0]] : E[i], m = cantoUnico ? [M[i][0]] : M[i];
     const x = vezes([xs[i], xs[i + 1]], [1, 1, 1]);
     const topo = C[i].map((c, k) => c + H[i][k]), base = C[i].map((c, k) => c - H[i][k]);
     const largo = vezes(W[i], e.map((v, k) => (sinal * (v + 3 * m[k])) / 3));
     const nada = largo.map(() => 0);
-    // coordenadas homogêneas dos quatro polos
-    ([[e, topo, nada], [m, topo, largo], [m, base, largo], [e, base, nada]] as const).forEach(([w, y, z], r) => {
-      const p = vezes(um, w), hx = vezes(x, w), hy = vezes(y, w);
-      for (let j = 0; j <= grau; j++) {
-        // o polo da emenda entre dois vãos sai: a tangente contínua já o determina (nó de multiplicidade grau − 1)
-        if ((j === 0 && i > 0) || (j === grau && i < xs.length - 2)) continue;
-        fileiras[r].polos.push([hx[j] / p[j], hy[j] / p[j], z[j] / p[j]]);
-        fileiras[r].pesos.push(p[j]);
-      }
-    });
+    const linhas = ([[e, topo, nada], [m, topo, largo], [m, base, largo], [e, base, nada]] as const).map(([w, y, z]) => [vezes(x, w), vezes(y, w), z, vezes(um, w)]);
+    for (let j = 0; j <= grau; j++) {
+      // o polo da emenda entre dois vãos sai: a tangente contínua já o determina (nó de multiplicidade grau − 1)
+      if ((j === 0 && i > 0) || (j === grau && i < xs.length - 2)) continue;
+      colunas.push(linhas.map((l) => l.map((c) => c[j])));
+    }
   }
-  return { polos: fileiras.map((l) => l.polos), pesos: fileiras.map((l) => l.pesos), nos: xs, grau };
+  const nosSecao = nosDaSecao(Math.max(...M.map((v, i) => Math.max(v[0] / E[i][0], v[3] / E[i][3]))));
+  const u = [0, 0, ...nosSecao, 1, 1];
+  // polo de uma cúbica nos nós novos = o polinômio polarizado em três nós seguidos: a forma não muda
+  const polo = (c: number[][], k: number) => {
+    let q = c;
+    for (const t of [u[k], u[k + 1], u[k + 2]]) q = q.slice(1).map((b, i) => b.map((v, d) => (1 - t) * q[i][d] + t * v));
+    return q[0];
+  };
+  const homog = u.slice(2).map((_, k) => colunas.map((c) => polo(c, k)));
+  return {
+    polos: homog.map((l) => l.map(([x, y, z, w]): Vec3 => [x / w, y / w, z / w])), pesos: homog.map((l) => l.map((q) => q[3])),
+    nosSecao, nos: xs, grau,
+  };
+}
+
+/**
+ * Com canto, a curva faz a volta num trecho curtinho do parâmetro. O kernel integra entre nós: sem nós ali, volume e
+ * massa saem até 44 % errados com a forma certa. A elipse (Ω = 1/3) não precisa de nenhum.
+ */
+function nosDaSecao(omega: number): number[] {
+  const l: number[] = [];
+  if (omega > 0.34) for (let t = 0.5; t > 0.5 / (3 * omega); t /= 3) l.unshift(t);
+  return [0, ...l, ...l.slice(0, -1).reverse().map((t) => 1 - t), 1];
 }
 
 /** Revolução: meio perfil do nariz (origem) à cauda (+X), com o diâmetro pedido. `fuga` = raio da cauda (0 = em ponto). */
