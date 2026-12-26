@@ -28,6 +28,7 @@ function valida(nome: string, partes: Parte[]) {
     else try { montarAsa(a); } catch (x) { erro = `${a.nome}: ${(x as Error).message}`; }
     // com pose, "vertical" desligado; meia asa repetida só com inteira = false; a asa fica no plano de simetria
     if (a.vertical || (a.espelhar && a.inteira) || !a.pose) erro = `${a.nome}: vertical/espelhar/pose`;
+    if (a.mesclar) erro = `${a.nome}: mesclada, não ficaria em corpo separado`;
     if (a.inteira && a.pose!.z) erro = `${a.nome}: asa inteira fora do centro`;
     // peça fora do plano de simetria tem de ser repetida
     if (a.pose!.z && !a.espelhar) erro = `${a.nome}: sem o par`;

@@ -3,6 +3,7 @@
 
 import { cast, getOC, type Face, type Shape3D } from "replicad";
 import type { Pose } from "../aeronave/tipos";
+import { listarTopo } from "./topologia";
 
 /** Sem pose, devolve as mesmas formas. As faces precisam ser do sólido (ou o nome não acha a face na peça). */
 export function posicionar<F extends { face: Face }>(
@@ -29,5 +30,29 @@ export function posicionar<F extends { face: Face }>(
   } finally {
     loc.delete();
     t.delete();
+  }
+}
+
+/** Cópia do outro lado do plano Z = 0 da aeronave, com cada face ligada à de origem. Nomes iguais: quem chama os troca. */
+export function espelharEmZ<F extends { face: Face }>(solido: Shape3D, faces: F[]): { solido: Shape3D; faces: F[] } {
+  const oc = getOC() as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const o = new oc.gp_Pnt(0, 0, 0), d = new oc.gp_Dir(0, 0, 1), eixos = new oc.gp_Ax2(o, d), t = new oc.gp_Trsf();
+  t.SetMirror(eixos);
+  const mk = new oc.BRepBuilderAPI_Transform(solido.wrapped, t, true, false);
+  // costura e fusão refazem faces: a que tem nome mas não está no sólido é espelhada sozinha
+  const doSolido = listarTopo(solido, "face");
+  const copiar = (f: Face): Face => {
+    if (doSolido.some((x) => x.isSame(f))) return cast(mk.ModifiedShape(f.wrapped)) as Face;
+    const so = new oc.BRepBuilderAPI_Transform(f.wrapped, t, true, false);
+    try {
+      return cast(so.Shape()) as Face;
+    } finally {
+      so.delete();
+    }
+  };
+  try {
+    return { solido: cast(mk.Shape()) as Shape3D, faces: faces.map((f) => ({ ...f, face: copiar(f.face) })) };
+  } finally {
+    for (const x of [...doSolido, mk, t, eixos, d, o]) x.delete();
   }
 }

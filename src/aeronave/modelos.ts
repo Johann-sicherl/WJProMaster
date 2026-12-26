@@ -137,7 +137,8 @@ function asaDe(s: Superficie, perfil: string, resto: Partial<ParamAsa> & { nome:
   usarPerfil(p, 0, perfilNaca(perfil));
   usarPerfil(p, 1, perfilNaca(perfil));
   p.estacoes = tabelaDaPlanta(p, { ...s, quebra: 50, estacoes: 10 }).estacoes;
-  return { tipo: "asa", ...p, ...resto };
+  // partes em corpos separados na edição (§8, decisão 1)
+  return { tipo: "asa", ...p, mesclar: false, ...resto };
 }
 
 /** X local (sem a pose) do 1/4 da corda na fração `f` da envergadura da superfície. */

@@ -5,21 +5,22 @@
 // Ponta arredondada: uma superfície de meia elipse por cima da ponta, costurada no lugar da face reta.
 // O sólido é conferido (válido, volume do painel regrado); se falhar, cada painel é refeito sozinho para dizer qual.
 
-import { assembleWire, cast, getOC, isShape3D, makeFace, makeLine, makeThreePointArc, Shell, type Edge, type Face, type Shape3D, type Wire } from "replicad";
+import { assembleWire, cast, getOC, isShape3D, makeCompound, makeFace, makeLine, makeThreePointArc, Shell, type Edge, type Face, type Shape3D, type Wire } from "replicad";
 import type { ParamAsa, Vec3 } from "../model";
 import { montarAsa, motivoPainel, nomePainel, nomeTrecho, pontaRedonda, volumePainel, type AsaGuiada, type MontagemAsa, type PontaRedonda, type SecaoAsa } from "../aerofolios/asa";
 import { volumeFino } from "./avaliar";
-import { posicionar } from "./pose";
+import { espelharEmZ, posicionar } from "./pose";
 import { listarSolidos } from "./topologia";
 
 export interface FaceDaAsa {
-  /** nome persistente: extradorso2 = painel que termina na estação de id 2; E = lado espelhado */
+  /** nome persistente: extradorso2 = painel que termina na estação de id 2; E = lado espelhado; M no fim = cópia de `espelhar` */
   entidade: string;
   rotulo: string;
   face: Face;
 }
 
 export interface SolidoAsa {
+  /** um corpo; com `espelhar`, um conjunto de dois (`corposDaAsa` separa) */
   solido: Shape3D;
   faces: FaceDaAsa[];
   avisos: string[];
@@ -171,10 +172,37 @@ const erroPainel = (i: number, motivo: string | null, guiada?: MontagemAsa) =>
 
 const AVISO_PONTA = "Não foi possível arredondar a ponta com este perfil: ela saiu reta.";
 
-/** Asa pronta, já na posição dela na aeronave (`pose`); as curvas da asa guiada valem antes da pose. */
+const SUFIXO_COPIA = "M";
+
+/** Asa pronta, já na posição dela na aeronave (`pose` e `espelhar`); as curvas da asa guiada valem antes da pose. */
 export function solidoAsa(p: ParamAsa, guiada?: AsaGuiada): SolidoAsa {
-  const a = asaNaOrigem(p, guiada);
-  return { ...posicionar(a.solido, a.faces, p.pose), avisos: a.avisos };
+  if (p.espelhar && p.inteira) throw new Error("Espelhar: a asa inteira já tem os dois lados. Desligue Asa inteira ou desligue Espelhar.");
+  return naAeronave(p, asaNaOrigem(p, guiada));
+}
+
+/**
+ * Leva a asa sem pose para o lugar dela e, com `espelhar`, soma a cópia do outro lado de Z = 0. É o último passo:
+ * winglet e superfícies entram antes. Os dois corpos ficam separados, mesmo que se cruzem na linha de centro.
+ */
+export function naAeronave(p: Pick<ParamAsa, "pose" | "espelhar">, a: SolidoAsa): SolidoAsa {
+  const posta = { ...posicionar(a.solido, a.faces, p.pose), avisos: a.avisos };
+  if (!p.espelhar) return posta;
+  const [[, , z0], [, , z1]] = posta.solido.boundingBox.bounds;
+  // caixa igual dos dois lados de Z = 0
+  if (Math.abs(z0 + z1) < 1e-3) throw new Error("Espelhar: a asa está no plano de simetria e a cópia cairia em cima dela. Afaste em Z, mude o giro ou desligue Espelhar.");
+  const copia = espelharEmZ(posta.solido, posta.faces);
+  return {
+    ...posta,
+    solido: makeCompound([posta.solido, copia.solido]) as unknown as Shape3D, // apaga os dois recebidos; as faces ficam
+    faces: [...posta.faces, ...copia.faces.map((f) => ({ ...f, entidade: f.entidade + SUFIXO_COPIA, rotulo: `${f.rotulo} (cópia espelhada)` }))],
+  };
+}
+
+/** Corpos da asa com as faces de cada um: a original e, com `espelhar`, a cópia. */
+export function corposDaAsa(a: Pick<SolidoAsa, "solido" | "faces">): { solido: Shape3D; faces: FaceDaAsa[]; copia: boolean }[] {
+  const corpos = listarSolidos(a.solido), daCopia = (f: FaceDaAsa) => f.entidade.endsWith(SUFIXO_COPIA);
+  if (corpos.length < 2) return [{ solido: a.solido, faces: a.faces, copia: false }];
+  return corpos.map((solido, i) => ({ solido, copia: i > 0, faces: a.faces.filter((f) => daCopia(f) === i > 0) }));
 }
 
 function asaNaOrigem(p: ParamAsa, guiada?: AsaGuiada): SolidoAsa {

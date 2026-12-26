@@ -81,7 +81,7 @@ export interface AsaNaAeronave {
   pose?: Pose;
   /**
    * Repete a asa já posicionada do outro lado do plano Z = 0 da aeronave (com `inteira` = false): cauda em V,
-   * derivas gêmeas. A geometria entra com as caudas; até lá o campo só é lido e gravado.
+   * derivas gêmeas. Sai um conjunto de dois corpos separados (`corposDaAsa`, src/kernel/asa.ts).
    */
   espelhar?: boolean;
   winglet?: Winglet;

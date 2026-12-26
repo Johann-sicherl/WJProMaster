@@ -165,7 +165,7 @@ Aeronave precisa entregar a cada um:
 
 Fonte: `src/aeronave/tipos.ts`; o bloco abaixo é o resumo. **Ajustes feitos na A1 sobre o código real:**
 - **Pose é corpo rígido** (gira em X, depois desloca), aplicada à parte pronta em `src/kernel/pose.ts`, antes de nomear. Winglet e superfícies são calculados no sistema local da asa, sem pose. Giro 90 = a opção "vertical" da Asa; com pose, deixar `vertical` desligado.
-- **`espelhar` na Asa (campo novo):** girar 35° uma asa inteira só a inclina de lado. A cauda em V é meia asa com giro 35 repetida do outro lado; serve também para derivas gêmeas. Só o tipo existe: a geometria é da A9 (mexe em `src/kernel/asa.ts`).
+- **`espelhar` na Asa (campo novo):** girar 35° uma asa inteira só a inclina de lado. A cauda em V é meia asa com giro 35 repetida do outro lado; serve também para derivas gêmeas. Geometria pronta na A9a (`src/kernel/asa.ts`).
 - **Supressão pelo grupo é derivada** (`estaSuprimida`): o `suprimida` de cada parte não muda, e reativar o grupo devolve cada uma como estava.
 - **Fuselagem e carenagem** ficam fora da união `Feature` até a A7.
 
@@ -310,7 +310,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Armadilha nova:** com a asa alta, as duas carenagens se cruzavam no topo, e o kernel devolvia 10,7 % a menos de volume como válido. Por isso cada uma para antes do meio da fuselagem.
 - **Volume do kernel depois da união** erra até 0,02 % do total na face recortada da fuselagem (deriva para baixo: +905 mm³), com a forma certa pela malha. Para a massa não pesa; para medir a carenagem por diferença, usar a malha.
 - **Recusa com motivo:** perfil fora da altura ou da ponta da fuselagem, raiz que não encosta, asa curta para o raio, raio maior que a curva do perfil.
-- **Pendências:** fuselagem por extrusão (não tem pele calculada: o encontro teria de sair do sólido) e asa de transição suave com três ou mais estações; as duas são recusadas. Junção asa com asa (estabilizador no alto da deriva em T) não tem carenagem. Com `espelhar` na asa, a carenagem já sai dos dois lados; tirar o trecho da cópia só dá para testar quando a A9 fizer a geometria dela.
+- **Pendências:** fuselagem por extrusão (não tem pele calculada: o encontro teria de sair do sólido) e asa de transição suave com três ou mais estações; as duas são recusadas. Junção asa com asa (estabilizador no alto da deriva em T) não tem carenagem. Com `espelhar` na asa, a carenagem já sai dos dois lados; tirar o trecho da cópia foi provado na A9a, um corpo por vez.
 - **A7 chama** (`src/kernel/carenagem.ts`):
   - `solidoCarenagem(c, asa, f, guiada?)`: `c` = `FeatureCarenagem` (usa `raio`, `cauda` e `automatica`), `asa` = parâmetros da Asa com a pose, `f` = `FeatureFuselagem`, `guiada` = a mesma `AsaGuiada` passada a `solidoAsa`. Devolve `solidos` (um por lado em que a asa sai da fuselagem), `faces` com nome e rótulo já na posição, `trechos`, `raio` e `cauda` usados e `avisos`; recusa é `Error`.
   - `tirarTrecho(solido, faces, trechos)`: a asa pronta sem o que a carenagem substitui, com os nomes das faces que sobram. **Usar antes de unir**: unir por cima da asa inteira dá sólido errado. Enquanto as partes ficam separadas, a carenagem cobre a asa e não é preciso tirar nada. Asa com mais de uma carenagem: juntar os `trechos` de todas.
@@ -323,7 +323,18 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Cauda em V:** área Sh + Sv, mesmo braço, giro atan(√(Sv/Sh)) (teoria simplificada de Purser e Campbell, [NACA TR 823](https://ntrs.nasa.gov/citations/19930091901); a fórmula não foi conferida no texto do relatório).
 - **Escolhas nossas, sem fonte:** braço de 3 cordas médias; alongamento 4 e afilamento 0,7 no estabilizador, 1,5 e 0,6 na deriva (enflechada 30°); perfil 0009 na cauda, 2412 na asa e 23112 (reflexo, 25°, −3° na ponta) na asa voadora; booms a 20 % da envergadura de cada lado; fuselagem de 7 seções na proporção do modelo do §3, nariz uma corda à frente da asa. A estabilidade não é calculada.
 - **Troca de cauda:** asa e fuselagens não mudam; a cauda nova é dimensionada pela asa como está. Peça de mesmo papel mantém `id`, nome dado, perfil, ponta, transição e superfícies; a forma (cordas, envergadura, posição) é recalculada. Booms são a fuselagem repetida chamada "Booms": renomeada, a troca não a remove. Fuselagem curta demais para a cauda nova: aviso, sem alongar.
-- **H e dois booms não foram medidos no kernel** (§3); nenhuma das partes daqui foi gerada como sólido.
+- **No kernel:** todas as partes, com H e dois booms, foram geradas na A9a (abaixo).
+
+**Como ficou a A9a (26/12/2026):** geometria de `espelhar` e primeira prova dos modelos prontos no kernel (`scripts/teste-asa-espelhada.ts`); só motor, sem tela.
+- **A ligação não muda:** `solidoAsa(p, guiada?)` tem a mesma chamada. Com `espelhar`, `solido` é um conjunto de dois corpos separados; `corposDaAsa(r)` devolve cada um com as faces dele e `copia`. Sem `espelhar`, sai o mesmo BREP de antes. Pela árvore de hoje, a cauda em V já dá dois corpos, com as partes guardadas.
+- **Nomes:** os da asa com `M` no fim (`extradorso2M`, `raizM`), como na carenagem; o `E` da asa inteira vem antes do número.
+- **Winglet e superfícies (A10, A11):** entram na asa sem pose; depois chamar `naAeronave(p, asa)`, que posiciona e espelha tudo.
+- **Recusas:** `espelhar` com asa inteira (já tem os dois lados; a tela deve desligar um ao ligar o outro) e meia asa no plano de simetria (deriva central: a cópia cairia em cima dela).
+- **Raiz em Z = 0:** sem giro, as raízes se encostam; com giro, os corpos se cruzam na linha de centro (0,48 % da soma dos volumes no V de fábrica, 33,21°). A massa por soma conta esse pedaço duas vezes.
+- **Armadilha para a A12:** a união direta das duas metades sai errada sem erro do kernel: dois corpos a 20°, 40° e 50°, sólido inválido a 60°, volume 0,03 % menor no V invertido de fábrica. **Aparar cada corpo no lado dele de Z = 0 e só então unir** deu um corpo só, com o volume certo, em todos os ângulos medidos (5° a 75°, −20° e −33,21°).
+- **`tirarTrecho` na cópia:** certo a 35°, −35° e 60° com um corpo por vez, passando os `trechos` com `espelhado` igual a `copia`. Com os dois corpos e todos os trechos juntos, passa a errar com giro acima de 45° (a 60° sobram 40 150 de 67 177 mm³), porque a faixa do corte alcança o outro lado.
+- **Modelos prontos:** todas as partes dos pontos de partida e das caudas saem válidas, volume a menos de 0,2 % da conta, caixa a menos de 0,1 mm do esperado e simétricas em Z. Tempos na máquina de teste: 10 a 20 ms por asa, 0,1 a 0,3 s por fuselagem. **Corrigido em `modelos.ts`:** as asas saíam com `mesclar` ligado e se fundiriam à fuselagem (§8, decisão 1).
+- **Pendência:** nas caudas em V e V invertido de fábrica a fuga da raiz passa da ponta da fuselagem, e a carenagem automática é recusada. A fuselagem é dimensionada pela cauda convencional.
 
 **Como ficou a A4a (26/12/2026):** lâmina única (vertical, inclinado, para baixo e curvo), de −90° a 120°, nos dois lados da asa. Só o motor: nada na tela até a A11.
 - **Uso:** `comWinglet(asa, p, w, guiada?)` em `src/kernel/winglet.ts` recebe o `SolidoAsa` antes da pose e devolve outro com as faces trocadas. Falhou: devolve a asa que entrou, com o aviso "A asa ficou sem o winglet: motivo". Falha fatal do kernel continua subindo.
