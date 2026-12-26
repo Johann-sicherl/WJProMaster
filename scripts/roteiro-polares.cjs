@@ -1,4 +1,4 @@
-// Roteiro no navegador (tablet 1280×800) do Worker das polares, ainda sem tela: polar, varredura com progresso e
+// Roteiro no navegador (tablet 1280×800) do Worker das polares, sem a tela (a da tela é roteiro-polares-tela.cjs): polar, varredura com progresso e
 // cancelamento, polar avulsa durante a varredura, segundo uso sem internet e app sem os pesos.
 // Uso: pnpm pesos; pnpm dev (noutro terminal); node scripts/roteiro-polares.cjs [http://localhost:5173/]
 // eslint-disable-next-line @typescript-eslint/no-require-imports

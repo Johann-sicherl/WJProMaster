@@ -11,9 +11,11 @@ import {
 } from "../aerofolios/filtros";
 import { FAMILIAS } from "../aerofolios/grandezas";
 import { interpretarNaca } from "../aerofolios/naca";
+import { NCRIT_PADRAO } from "../aerofolios/polar";
 import { perfilNaca, type PerfilAero } from "../aerofolios/perfil";
 import { CONDICAO_PADRAO, numerosDeVoo, type CondicaoVoo } from "../aerofolios/voo";
 import type { PedidoPerfis, RespostaPerfis } from "../aerofolios/worker";
+import { criarPainelPolares, type SeriePerfil } from "./polaresPerfis";
 
 export interface OpcoesSeletor {
   /** o Corpo aerodinâmico abre travado em simétricos */
@@ -24,17 +26,19 @@ export interface OpcoesSeletor {
 
 const CHAVE = "wj:aerofolios";
 const ALTURA_LINHA = 52;
-const CORES = ["#2f7fd0", "#d9641e", "#2e9e5b", "#9b4fc0"];
+/** conferidas para daltonismo (dataviz); a cor é do perfil, não da posição na lista */
+const CORES = ["#2a78d6", "#eb6834", "#1baf7a", "#4a3aa7"];
 
 interface Guardado {
   favoritos: string[];
   recentes: string[];
   voo: CondicaoVoo;
   unidadeVel: "ms" | "kmh";
+  ncrit: number;
 }
 
 function lerGuardado(): Guardado {
-  const padrao: Guardado = { favoritos: [], recentes: [], voo: { ...CONDICAO_PADRAO }, unidadeVel: "ms" };
+  const padrao: Guardado = { favoritos: [], recentes: [], voo: { ...CONDICAO_PADRAO }, unidadeVel: "ms", ncrit: NCRIT_PADRAO };
   try {
     const v = JSON.parse(localStorage.getItem(CHAVE) ?? "null") as Partial<Guardado> | null;
     return v ? { ...padrao, ...v, voo: { ...padrao.voo, ...v.voo } } : padrao;
@@ -139,7 +143,20 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
   let visiveis: ItemIndice[] = [];
   let atual: string | null = op.selecionado ?? null;
   let perfilAtual: PerfilAero | null = null;
-  const comparados = new Map<string, PerfilAero>();
+  const comparados = new Map<string, { p: PerfilAero; cor: string }>();
+  const polares = criarPainelPolares(guardado.ncrit, (n) => {
+    guardado.ncrit = n;
+    gravarGuardado(guardado);
+  });
+  const corLivre = () => CORES.find((c) => ![...comparados.values()].some((x) => x.cor === c)) ?? CORES[0];
+  const corDe = (id: string) => comparados.get(id)?.cor ?? corLivre();
+  /** o perfil atual primeiro, depois os comparados, até 4 */
+  const atualizarPolares = () => {
+    const series: SeriePerfil[] = [];
+    if (perfilAtual && atual) series.push({ id: atual, perfil: perfilAtual, cor: corDe(atual) });
+    for (const [id, x] of comparados) if (id !== atual && series.length < 4) series.push({ id, perfil: x.p, cor: x.cor });
+    polares.atualizar(series, numerosDeVoo(guardado.voo));
+  };
   let ultimoToque = { id: "", t: 0 };
 
   const fundo = document.createElement("div");
@@ -191,8 +208,8 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
           <div class="pf-ordem">
             <select id="pf-ordem" aria-label="Ordenar por">
               <option value="nome">Nome</option><option value="espessura">Espessura</option><option value="arqueamento">Arqueamento</option>
-              <option disabled>Cl máximo — chega com as polares</option><option disabled>Menor Cd — chega com as polares</option>
-              <option disabled>Melhor Cl/Cd — chega com as polares</option><option disabled>Menor |Cm| — chega com as polares</option>
+              <option disabled>Cl máximo — em breve</option><option disabled>Menor Cd — em breve</option>
+              <option disabled>Melhor Cl/Cd — em breve</option><option disabled>Menor |Cm| — em breve</option>
             </select>
             <button type="button" data-b="sentido" aria-label="Inverter a ordem" title="Crescente">↑</button>
           </div>
@@ -274,7 +291,7 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
 
   const blocoComparar = () => {
     if (!comparados.size) return "";
-    const lista = [...comparados.entries()].map(([id, p], i) => ({ id, p, cor: CORES[i] }));
+    const lista = [...comparados.entries()].map(([id, x]) => ({ id, ...x }));
     return `<div class="pf-comparar"><h3>Comparação (${lista.length} de 4)</h3>
       ${svgPerfis(lista.map(({ p, cor }) => ({ p, cor })), false)}
       <table class="pf-tabela pf-comp"><tr><th>Perfil</th><th>Esp.</th><th>Arq.</th><th>BF</th><th></th></tr>
@@ -291,7 +308,7 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
     }
     detalhe.innerHTML = `
       <h2>${esc(p.nome)}</h2>
-      <div class="pf-desenho">${svgPerfis([{ p, cor: CORES[0] }], true)}</div>
+      <div class="pf-desenho">${svgPerfis([{ p, cor: corDe(id) }], true)}</div>
       <p class="pf-legenda"><span class="corda">- - corda</span> <span class="media">— linha média</span></p>
       <div class="pf-acoes">
         <button type="button" class="destaque" data-b="usar">Usar</button>
@@ -300,8 +317,10 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
         <button type="button" data-b="dat">Exportar .dat</button>
       </div>
       ${tabela(p)}
-      <p class="pf-nota">Polares (Cl, Cd, Cm) chegam numa próxima versão.</p>
-      ${blocoComparar()}`;
+      ${blocoComparar()}
+      <div data-polares></div>`;
+    detalhe.querySelector("[data-polares]")!.replaceWith(polares.el);
+    atualizarPolares();
   };
 
   const selecionar = async (id: string) => {
@@ -316,6 +335,7 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
   // ---------- ações ----------
   return new Promise((resolver) => {
     const fechar = (p: PerfilAero | null) => {
+      polares.encerrar();
       fundo.remove();
       resolver(p);
     };
@@ -442,7 +462,7 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
         case "dat": return void (perfilAtual && baixarDat(perfilAtual));
         case "comparar":
           if (!atual || !perfilAtual) return;
-          if (!comparados.delete(atual) && comparados.size < 4) comparados.set(atual, perfilAtual);
+          if (!comparados.delete(atual) && comparados.size < 4) comparados.set(atual, { p: perfilAtual, cor: corLivre() });
           return desenharDetalhe();
         case "favorito":
           if (!atual) return;
