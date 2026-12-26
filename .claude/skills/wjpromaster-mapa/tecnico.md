@@ -780,6 +780,12 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **1/4 da corda × eixo da torção:** `planta`, `converterModo` e `valoresDaPlanta` usam sempre 1/4 (enflechamento); só `montarAsa` usa o eixo.
 - `scripts/roteiro-asa.cjs` (dev em `:5199`): tablet; capturas em `docs/global/capturas/asa/`.
 
+## Aerofólios — perfil no esboço (F5a-1, 26/12/2026)
+
+- **B-spline por polos no `draw()` do replicad:** a pena não tem esse comando; `bsplineNaPena` (`src/kernel/regenerar.ts`) põe uma `Geom2d_BSplineCurve` direto em `pendingCurves` e move o `pointer`.
+- **Um perfil = contorno de 2 ou 3 trechos** (`Trecho` `bspline` em `src/esboco/geometria.ts`): quem percorre `trechosDe` precisa passar por todos. O CG do WJCalcEng (`src/calceng/cg2d.ts`) trata como cadeia que fecha em si, um vão de nós por parte; antes integrava só o 1º trecho.
+- **Medida de volume, limitação em aberto** (números em `aerofolios.md` §6.1): `measureVolume` erra até −2,7 % em loft de perfil fino; `volumeFino` acerta o loft e erra −5 a −8 % na extrusão (provável: não divide nos nós das faces de extrusão e revolução; não confirmado). Não usar o volume como prova fina de teste nesses casos.
+
 ## Aerofólios — F4: desfazer por passo dentro do comando (25/12/2026)
 
 - **`comando.passos`** (`src/main.ts`, hoje só na Asa): fotografia do documento a cada `aoMudar(true)` e a cada referência tocada (`adicionarAoCampo`). `desfazer`/`refazerPasso` andam nessa pilha e, esgotada, caem no histórico global. Mudança do painel por outro caminho precisa chamar `guardarPassoDoComando()`, senão um Ctrl+Z volta dois passos.

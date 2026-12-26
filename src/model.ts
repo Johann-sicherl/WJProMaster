@@ -132,8 +132,23 @@ export type GeoEsboco =
    * `transf` é a matriz 2×2 de cópias giradas/espelhadas.
    */
   | (GeoBase & { tipo: "texto"; p: string; opc: OpcoesTexto; curva?: string; contornos: ComandoTexto[][]; transf?: [number, number, number, number] })
+  /**
+   * Perfil aerodinâmico do bordo de ataque `ba` ao de fuga `bf` (a corda; o solver só conhece os dois pontos).
+   * O perfil fica guardado aqui (corda 1, do ataque à fuga): reabrir não depende do catálogo.
+   */
+  | (GeoBase & {
+      tipo: "aerofolio"; ba: string; bf: string; perfil: PerfilEsboco;
+      /** extradorso para o outro lado da corda */
+      inverter?: boolean;
+      /** só um lado + a reta da corda (perfil simétrico): contorno da revolução */
+      metade?: boolean;
+      /** espessura mínima do bordo de fuga (mm); 0 = original */
+      fugaMinima: number;
+    })
   /** Ponto solto (posição de furo, referência). */
   | (GeoBase & { tipo: "ponto"; p: string });
+
+export type PerfilEsboco = Pick<PerfilAsa, "nome" | "extradorso" | "intradorso">;
 
 export interface OpcoesTexto {
   texto: string;

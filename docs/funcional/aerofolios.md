@@ -195,6 +195,21 @@ Entidade nova de `GeoEsboco`: `aerofolio`, controlada por **dois pontos**, bordo
 - Copiar, mover, girar, espelhar e padrões funcionam. Aparar e deslocar podem ficar de fora na primeira versão, com aviso claro.
 - Conferir todos os `switch` por tipo de `GeoEsboco` (desenho, seleção, distância, interseção, caixa de seleção, DXF, espelho).
 
+### 6.1 Como ficou (F5a-1, 26/12/2026): motor, sem tela
+
+- **Entidade** (`src/model.ts`): `ba`, `bf`, `perfil` (nome, extradorso e intradorso com corda 1, guardados na peça), `inverter`, `metade`, `fugaMinima` (mm; 0 = original). **Trocar o perfil** é trocar esse campo (ainda sem comando).
+- **Criar** (`criarAerofolio`, `src/esboco/aerofolio.ts`): dois pontos, a linha de construção da corda e o perfil. Fuga mínima de fábrica 0,8 mm. **Ainda não há tela:** nenhum botão cria o perfil (F5a-2).
+- **Contorno** (`contornoAerofolio`): B-splines cúbicas exatas (as mesmas da Asa) no extradorso e no intradorso, mais a reta da fuga quando aberta. A **metade** é o extradorso + a fuga + a corda, e perfil arqueado é recusado com o motivo. Corda menor que 0,001 mm é recusada.
+- **Solver:** só os dois pontos. Cota, variável global, relações e Definir totalmente valem como em qualquer par de pontos.
+- **Operações:** mover, girar, copiar, espelhar (inverte o extradorso) e padrões funcionam. **Aparar e deslocar são recusados** com o motivo.
+- **Excluir** o perfil deixa a linha de construção e os pontos; excluir a linha não afeta o perfil.
+- **Kernel:** extrusão, corte, revolução, varredura e loft testados; faces com nome persistente por trecho (`extradorso`, `intradorso`, `fuga`, `corda`).
+- **Fora da peça:** o CG do WJCalcEng integra o contorno inteiro (antes só o 1º dos 3 trechos); na joia o perfil não vira fio e sai com aviso.
+- **Não testado:** o desenho e o toque no editor, em navegador (entram com a tela).
+- **Limitação da medida de volume** (medida, não corrigida; erro contra a fórmula, corda 100):
+  - medida comum (`measureVolume`, peças sem Asa): extrusão do 0009 +0,11 %, do 2412 −0,005 %; loft do 2412 −0,07 %, do 0009 −1,2 %, do 0006 −2,7 %;
+  - medida fina (`volumeFino`, só com Asa): loft 0,000 %, extrusão −5 a −8 %. Causa provável, **não confirmada**: ela não divide nos nós das faces de extrusão e revolução. Uma peça com Asa + extrusão de contorno curvo pode já sair errada hoje; não testado.
+
 ---
 
 ## 7. Entrega C: Asa e Corpo de revolução
@@ -418,7 +433,10 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F3c** ✅ | Eixo da torção por estação (§7.1) e roteiro do tablet com 3 perfis na mesma asa | Opus | F3b |
 | **F4** ✅ | **Distribuir torção** (§7.1): ângulo da raiz e da ponta, estações do meio pela posição na envergadura, editáveis depois; acabamento do painel da Asa (o painel simples e a escolha das curvas saíram na F3b), atalhos de planta, prévia rápida, roteiro no tablet | Sonnet | F2, F3c |
 | — | **Lacuna 1 (Definir totalmente, Opus)**, sem pausa para teste | Opus | F4 |
-| **F5** | Entidade `aerofolio` no esboço (§6), Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
+| **F5a-1** ✅ | Entidade `aerofolio` no esboço (§6): motor, sem tela (§6.1) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
+| — | **Medida de volume** de faces curvas (limitação em §6.1): fatia própria, a próxima | Opus | F5a-1 |
+| **F5a-2** | Tela do perfil no esboço: criar, opções e teste no tablet | Opus | medida de volume |
+| **F5b** | Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F5a-2 |
 | **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
 | **F8** | Interface do assistente na Montagem | Sonnet | F7 |

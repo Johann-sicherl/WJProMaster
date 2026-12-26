@@ -4,6 +4,7 @@
 // escaladas para tocar as guias, ligadas por loft (como os CADs fazem por dentro).
 // Campos e comportamento: docs/funcional/features.md §4.
 
+import { avaliarBSpline, contornoAerofolio } from "../esboco/aerofolio";
 import {
   assembleWire, drawCircle, genericSweep, loft, makeBezierCurve, makeBSplineApproximation, makeCircle, makeLine,
   makeThreePointArc, type Drawing, type Edge, type Face, type Shape3D, type Wire,
@@ -79,6 +80,10 @@ export function trechosDoEsboco(esb: FeatureEsboco, r: Referencial, passoElipse 
       const am = amostrar(g, pts, passoElipse).map(M);
       if (g.tipo === "elipse") am[am.length - 1] = am[0];
       out.push({ tipo: "pontos", pts: am });
+    } else if (g.tipo === "aerofolio") {
+      for (const { trecho: t } of contornoAerofolio(g, P(g.ba), P(g.bf))) {
+        out.push(t.tipo === "linha" ? { tipo: "linha", a: M(t.a), b: M(t.b) } : { tipo: "pontos", pts: avaliarBSpline(t, 1).map(M) });
+      }
     }
   }
   return out;

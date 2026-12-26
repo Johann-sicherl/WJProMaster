@@ -13,6 +13,7 @@ import {
   angulo, areaAssinada, centroTresPontos, contornosDoTexto, dist, elipseDe, extremidades, intersecoes, mapaPontos, norm, pontoElipse, pontoNoPoligono,
   rot90, trechosDe, type Elipse2, type P2, type Trecho,
 } from "../esboco/geometria";
+import { noVao } from "../esboco/aerofolio";
 import * as op from "../esboco/operacoes";
 import type { Valores } from "./calculadoras";
 
@@ -186,6 +187,12 @@ function curvaDoTrecho(t: Trecho): Curva {
     }
     case "elipse":
       return curvaElipse(t.e, t.t0, t.t1);
+    case "bspline": {
+      // cada vão entre nós é um polinômio: uma parte da integração por vão
+      const n = t.nos.length - 1;
+      const vao = (s: number) => { const i = Math.min(n - 1, Math.floor(s * n)); return noVao(t, i, s * n - i); };
+      return { p: (s) => vao(s).p, d: (s) => { const { d } = vao(s); return { x: d.x * n, y: d.y * n }; }, partes: n };
+    }
     case "quad": {
       const { a, c1, b } = t;
       return {
@@ -356,6 +363,10 @@ export function regioesDoEsboco(esb: Pick<FeatureEsboco, "pontos" | "geos">): { 
   for (const g of geos) {
     if (g.tipo === "circulo") cadeias.push({ geo: g.id, curvas: [curvaArco(pts.get(g.c)!, g.r, 0, 2 * Math.PI)], fechada: true });
     else if (g.tipo === "elipse") cadeias.push({ geo: g.id, curvas: [curvaElipse(elipseDe(g, pts), 0, 2 * Math.PI)], fechada: true });
+    else if (g.tipo === "aerofolio") {
+      // contorno de vários trechos (extradorso, fuga, intradorso/corda): cadeia comum que termina onde começa
+      cadeias.push({ geo: g.id, curvas: trechosDe(g, pts, false).map(curvaDoTrecho), fechada: false });
+    }
     else if (g.tipo === "texto") {
       contornosDoTexto(g, pts).forEach((ts, i) => {
         const cs = ts.map(curvaDoTrecho);
@@ -451,11 +462,11 @@ export function regioesDoEsboco(esb: Pick<FeatureEsboco, "pontos" | "geos">): { 
     // positiva = região limitada; negativa = lado de fora de um conjunto de curvas
     if (I.A > 1e-9 * escala * escala) faces.push({ chave: [...new Set(ciclo.map((k) => meias[k].geo))].sort().join("+"), I, pol: amostrarCurvas(cs) });
   }
-  if (geos.some((g) => g.tipo === "spline" || g.tipo === "elipse" || g.tipo === "arcoElipse" || g.tipo === "parabola") && geos.length > 1) {
+  if (geos.some((g) => g.tipo === "spline" || g.tipo === "elipse" || g.tipo === "arcoElipse" || g.tipo === "parabola" || g.tipo === "aerofolio") && geos.length > 1) {
     // cruzamentos de splines e cônicas não são cortados sozinhos
     const pols = faces.map((f) => f.pol);
     const cruzam = pols.some((a, i) => pols.some((b, j) => j > i && a.some((p) => pontoNoPoligono(p, b)) && b.some((p) => !pontoNoPoligono(p, a)) && a.some((p) => !pontoNoPoligono(p, b))));
-    if (cruzam) avisos.push("Há contornos com spline, elipse ou parábola que se cruzam: use Aparar no cruzamento para separar as regiões.");
+    if (cruzam) avisos.push("Há contornos com spline, elipse, parábola ou perfil aerodinâmico que se cruzam: use Aparar no cruzamento para separar as regiões.");
   }
 
   // aninhamento: quem está dentro de quem

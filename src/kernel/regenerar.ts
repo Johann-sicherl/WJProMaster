@@ -7,6 +7,7 @@ import { solidoEngrenagem } from "./engrenagem";
 import { casarFaces, type CorDeFace } from "../aparencia";
 import { coresDoStep } from "./coresImportadas";
 import {
+  Curve2D,
   draw,
   drawFaceOutline,
   drawCircle,
@@ -40,7 +41,7 @@ import { assinaturaDados, deBase64, PREFIXO_ENVIADO } from "../model";
 import { distanciaAtePlano, excluirFace, moverCilindro, moverFacePlana } from "./edicaoDireta";
 import { malhaDoStl, type MalhaStl } from "./stl";
 import { centroDeMassa, dividirFaces, domo, eixosDoSistema, escalar, ferramentaRosca, projetarNoPlano, retaComPlano, retaComReta } from "./recursosExtras";
-import { aninhamento, cadeiaAberta, cruzamentoDoLaco, encontrarLacos, limparLacos, mapaPontos, pontoNoPoligono, type Laco, type P2 } from "../esboco/geometria";
+import { aninhamento, cadeiaAberta, cruzamentoDoLaco, encontrarLacos, limparLacos, mapaPontos, pontoNoPoligono, type Laco, type P2, type Trecho as TrechoPlano } from "../esboco/geometria";
 import { cruz, eixoXParaNormal, normalizar, paraMundo, referencial, type Referencial } from "../esboco/referencial";
 import { medidasFuro } from "./furos";
 import { RastreadorFaces } from "./facesRecurso";
@@ -490,6 +491,26 @@ function desenharPerfil(p: Perfil): Drawing {
   }
 }
 
+/** A pena do replicad não tem B-spline por polos: a curva exata do OpenCascade entra direto na lista dela. */
+function bsplineNaPena(pen: ReturnType<typeof draw>, t: Extract<TrechoPlano, { tipo: "bspline" }>, fim: [number, number]) {
+  const oc = getOC() as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const P = new oc.NCollection_Array1_gp_Pnt2d(1, t.polos.length);
+  const K = new oc.NCollection_Array1_double(1, t.nos.length), M = new oc.NCollection_Array1_int(1, t.nos.length);
+  t.polos.forEach((q, i) => {
+    const g = new oc.gp_Pnt2d(q.x, q.y);
+    P.SetValue(i + 1, g);
+    g.delete();
+  });
+  t.nos.forEach((u, i) => {
+    K.SetValue(i + 1, u);
+    M.SetValue(i + 1, i && i < t.nos.length - 1 ? 1 : 4);
+  });
+  const pena = pen as unknown as { pendingCurves: Curve2D[]; pointer: [number, number] };
+  pena.pendingCurves.push(new Curve2D(new oc.Geom2d_BSplineCurve(P, K, M, 3, false)));
+  pena.pointer = fim;
+  for (const x of [P, K, M]) x.delete();
+}
+
 function desenhoDoLaco(l: Laco): Drawing {
   if (l.tipo === "circulo") return drawCircle(l.r).translate(l.c.x, l.c.y);
   if (l.tipo === "elipse") {
@@ -511,6 +532,7 @@ function desenhoDoLaco(l: Laco): Drawing {
       // como no arco elíptico do SVG: grande = mais de meia volta; sentido = anti-horário
       pen.ellipseTo([b.x, b.y], a, rb, (Math.atan2(u.y, u.x) * 180) / Math.PI, Math.abs(varr) > Math.PI, varr > 0);
     }
+    else if (t.tipo === "bspline") bsplineNaPena(pen, t, [b.x, b.y]);
     else pen.cubicBezierCurveTo([b.x, b.y], [t.c1.x, t.c1.y], [t.c2.x, t.c2.y]);
   });
   return pen.close();
