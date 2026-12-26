@@ -270,10 +270,10 @@ export const massaDaAeronave = (a: Pick<AeronaveUnida, "volume">, densidade: num
 
 // ---------- exportação ----------
 
-/** STEP com a união e as móveis, um sólido cada. */
-export function stepDaAeronave(a: AeronaveUnida): Blob {
+/** STEP com a união e as móveis, um sólido cada, e os `outros` corpos da peça. */
+export function stepDaAeronave(a: AeronaveUnida, outros: Shape3D[] = []): Blob {
   // `juntar` copia as referências: `makeCompound` apaga as formas que recebe
-  const forma = juntar([a.solido, ...a.moveis.map((m) => m.solido)]);
+  const forma = juntar([a.solido, ...a.moveis.map((m) => m.solido), ...outros]);
   try {
     return forma.blobSTEP();
   } finally {
@@ -295,9 +295,10 @@ function grupos(a: AeronaveUnida, nomes: Map<string, string>, tolerancia: number
   ];
 }
 
-/** STL binário da união com as móveis. Sem `tolerancia`, a de `toleranciaStl`. */
-export function stlDaAeronave(a: AeronaveUnida, tolerancia = toleranciaStl(a.maior)): Blob {
-  return new Blob([stlBinario(grupos(a, new Map(), tolerancia))], { type: "application/sla" });
+/** STL binário da união com as móveis. Sem `tolerancia`, a de `toleranciaStl`; os `outros` corpos da peça têm a deles. */
+export function stlDaAeronave(a: AeronaveUnida, tolerancia = toleranciaStl(a.maior), outros: Shape3D[] = [], tolOutros = 0.01): Blob {
+  const demais = outros.map((s): GrupoStl => ({ nome: "", ...malhar(s, tolOutros) }));
+  return new Blob([stlBinario([...grupos(a, new Map(), tolerancia), ...demais])], { type: "application/sla" });
 }
 
 /** STL em texto com uma região por parte, para programas de escoamento. `nomes`: `id` da parte → nome da região. */

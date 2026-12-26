@@ -49,9 +49,10 @@ import { montarAsa, type AsaCalculada } from "../aerofolios/asa";
 import { tituloSuperficie } from "../aeronave/superficies";
 import type { FeatureAsa } from "../model";
 import type { FeatureCarenagem, FeatureFuselagem } from "../aeronave/tipos";
-import { avisoSemAeronave, estaSuprimida, idDaAeronave } from "../aeronave/grupo";
+import { aeronaveDe, avisoSemAeronave, estaSuprimida, idDaAeronave } from "../aeronave/grupo";
 import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDaReconstrucao, type ContagemPartes, type ParteCalculada } from "./partes";
 import { solidoFuselagem } from "./fuselagem";
+import { arquivoDaAeronave, corposParaSair, juntarCorpos as juntarSaida, toleranciaDosOutros, unirNaPeca, type AeronavesDaPeca, type CorposDaPeca, type GrupoDaUniao, type PecaDaUniao } from "./ligacao-uniao";
 import { solidoCarenagem, type SolidoCarenagem } from "./carenagem";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
 import {
@@ -61,7 +62,7 @@ import {
 import { dxfDoPlanificado, lacosDoDesenho, type ResumoPlanificado } from "./dxf";
 import { cruzarEsbocos, curvaPorPontos, lerPontosXYZ, pontosHelice, polilinhasDe, projetarEmFaces } from "./curvas";
 import { lofting } from "./loft";
-import { volumeCentro, volumeFino } from "./avaliar";
+import { massa, volumeCentro, volumeFino, type PropriedadesMassa } from "./avaliar";
 import {
   acharAresta, acharFace, arestasDosItens, assinaturaAresta, assinaturaFace, ErroReferencia,
   indiceDaAresta, indiceDaFace, indicesDasFaces, listarSolidos, listarTopo, propagarTangente, topologia, type Topologia,
@@ -92,6 +93,8 @@ export function definirSolverEsboco(s: Pick<SolverEsboco, "resolver"> | null) {
 export interface ErroFeature {
   id: string;
   mensagem: string;
+  /** união da Aeronave: `id` das partes que a impediram, para a árvore marcar */
+  partes?: string[];
 }
 
 export interface MalhaPeca {
@@ -254,6 +257,17 @@ interface Ctx {
   prontas: Map<string, AsaPronta | FuselagemPronta>;
   /** partes guardadas da Aeronave; numa peça inserida não há (a peça dela já é guardada inteira) */
   partes?: PartesDaReconstrucao;
+  /** por grupo Aeronave, o que a união recebe */
+  aeronaves: Map<string, GrupoDaUniao>;
+}
+
+/** Parte da Aeronave pronta: entra na união do grupo dela. Sem grupo no documento, é um corpo comum. */
+function paraUnir(ctx: Ctx, f: Feature, parte?: Omit<PecaDaUniao, "id" | "nome">, movel?: string) {
+  const id = ctx.partes && aeronaveDe(f, ctx.features)?.id;
+  if (!id) return;
+  const g = ctx.aeronaves.get(id) ?? ctx.aeronaves.set(id, { id, partes: [], moveis: [], naArvore: false }).get(id)!;
+  if (parte) g.partes.push({ id: f.id, nome: f.nome, ...parte });
+  if (movel) g.moveis.push(movel);
 }
 
 function novoCtx(features: Feature[]): Ctx {
@@ -264,7 +278,7 @@ function novoCtx(features: Feature[]): Ctx {
     ["Y", { origem: [0, 0, 0], dir: [0, 1, 0] }],
     ["Z", { origem: [0, 0, 0], dir: [0, 0, 1] }],
   ]);
-  return { features, prontas: new Map(), peca: null, esbocos: new Map(), ferramentas: new Map(), planos, eixos, curvas: new Map(), chapa: null, corpoAntesChapa: null, opsAposChapa: [], suportes: {}, refsSaida: [], malhas: [], pontos: new Map(), sistemas: new Map(), coresArquivo: [] };
+  return { features, prontas: new Map(), aeronaves: new Map(), peca: null, esbocos: new Map(), ferramentas: new Map(), planos, eixos, curvas: new Map(), chapa: null, corpoAntesChapa: null, opsAposChapa: [], suportes: {}, refsSaida: [], malhas: [], pontos: new Map(), sistemas: new Map(), coresArquivo: [] };
 }
 
 function exigirPeca(ctx: Ctx, oque = "Este recurso"): Shape3D {
@@ -508,6 +522,7 @@ function carenagem(f: FeatureCarenagem, ctx: Ctx) {
   const reg = registroAtual();
   for (const x of reg ? r.faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
   aplicar(ctx, f.id, [{ tool: r.solido, op: "adicionar" }], false);
+  paraUnir(ctx, f, { tipo: "carenagem", asa: f.asa, trechos });
 }
 
 /** Curvas da Asa em pontos; a que sumiu vira aviso com o nome dela, e a asa segue com a tabela no lugar. null = nenhuma. */
@@ -2365,7 +2380,14 @@ export async function regenerarComRecuperacao(
       if (!(e instanceof KernelQuebrado)) throw e;
       await reiniciar();
       ultimaPeca = null;
+      ultimasAeronaves = null;
       ultimaChapa = null;
+      // a união derrubou o kernel: a aeronave volta com as partes separadas
+      if (feats.some((f) => f.id === e.culpado && f.tipo === "aeronave")) {
+        extras.push({ id: e.culpado!, mensagem: "O kernel não aguentou unir esta aeronave e foi reiniciado. As partes continuam em corpos separados. Mude um pouco as medidas ou una só ao exportar." });
+        feats = feats.map((f) => (f.id === e.culpado && f.tipo === "aeronave" ? { ...f, unir: "aoExportar" } : f));
+        continue;
+      }
       const culpado = e.culpado ?? candidatos.find((id) => !extras.some((x) => x.id === id));
       if (!culpado) throw e;
       extras.push({ id: culpado, mensagem: msg });
@@ -2399,6 +2421,19 @@ function juntarMalhas(solido: MalhaPeca | null, malhas: MalhaStl[]): MalhaPeca {
   };
 }
 
+function unirSempre(id: string, ctx: Ctx, tempos: { id: string; ms: number }[]) {
+  const g = ctx.aeronaves.get(id), t0 = performance.now();
+  if (!g?.partes.length || !ctx.peca) return;
+  try {
+    const r = unirNaPeca(ctx.partes!, g, ctx.peca);
+    ctx.peca = r.peca;
+    (ctx.avisos ??= []).push(...r.avisos);
+  } catch (e) {
+    throw ehFatal(e) ? new KernelQuebrado(id, (e as Error).message) : e;
+  }
+  tempos.push({ id, ms: performance.now() - t0 });
+}
+
 function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesRegenerar): ResultadoRegeneracao {
   previaAdiada = null;
   const erros: ErroFeature[] = [];
@@ -2413,6 +2448,14 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   let previaRemovido: MalhaSimples | null | undefined;
   const etapas = { recursos: 0, previa: 0, malha: 0, topologia: 0 };
   const tIni = performance.now();
+
+  // `unir: "sempre"`: a união entra depois da última parte do grupo, e os recursos seguintes valem no corpo unido
+  const ultimaDoGrupo = new Map<string, string>(), porGrupo = new Map<string, string>();
+  for (const f of features) {
+    const g = estaSuprimida(f, features) ? undefined : aeronaveDe(f, features);
+    if (g?.unir === "sempre") porGrupo.set(g.id, f.id);
+  }
+  for (const [g, f] of porGrupo) ultimaDoGrupo.set(f, g);
 
   for (const f of features) {
     if (estaSuprimida(f, features)) continue;
@@ -2449,9 +2492,11 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
       erros.push({ id: f.id, mensagem: traduzirErro(e, f.tipo) });
     }
     tempos.push({ id: f.id, ms: performance.now() - t0 });
+    const grupo = ultimaDoGrupo.get(f.id);
+    if (grupo) unirSempre(grupo, ctx, tempos);
   }
 
-  partes.terminar(new Set(features.map((f) => f.id)), ativos);
+  partes.terminar(new Set(features.map((f) => f.id)), ativos, new Set(ctx.aeronaves.keys()));
   etapas.recursos = performance.now() - tIni - etapas.previa;
   if (ctx.avisos) avisos.push(...ctx.avisos);
   reg.marcar(ctx.peca);
@@ -2484,6 +2529,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
 
   const peca = ctx.peca;
   ultimaPeca = peca;
+  ultimasAeronaves = planificada || !ctx.aeronaves.size ? null : { partes, grupos: [...ctx.aeronaves.values()].filter((g) => g.partes.length) };
   ultimasMalhas = ctx.malhas;
   if (!peca) {
     // só corpos de malha: exibidos sem faces/arestas selecionáveis
@@ -3711,6 +3757,7 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       nomear(faces);
       aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], f.mesclar);
       ctx.prontas.set(f.id, { asa: f, curvas, moveis });
+      paraUnir(ctx, f, { tipo: "asa", espelhada: f.espelhar });
       if (!moveis.length) return;
       // corpos separados, cada um uma parte: a deflexão entra só na chave dela
       const daAsa = ctx.ferramentas.get(f.id)!, soltas: Ferramenta[] = [];
@@ -3721,6 +3768,7 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
           r.avisos.forEach(avisar);
           nomear(r.faces);
           soltas.push({ tool: r.solido, op: "adicionar" });
+          paraUnir(ctx, f, undefined, chaveDaParte(f.id, m.item));
         } catch (e) {
           if (ehFatal(e)) throw e;
           avisar(`${tituloSuperficie(m.geometria.sup)}: não foi possível pôr a parte móvel no lugar; a abertura ficou vazia.`);
@@ -3748,6 +3796,7 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
       aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], false);
       ctx.prontas.set(f.id, { fuselagem: f });
+      paraUnir(ctx, f, { tipo: "fuselagem", fuselagem: f });
       return;
     }
     case "carenagem":
@@ -3793,11 +3842,37 @@ export function pecaAtual(): Shape3D | null {
   return ultimaPeca;
 }
 
-export function exportar(formato: "step" | "stl"): Blob {
+/** Aeronaves da última peça, para unir ao exportar e ao medir a massa */
+let ultimasAeronaves: AeronavesDaPeca | null = null;
+const corposDaSaida = (): CorposDaPeca | null => (ultimaPeca && ultimasAeronaves?.grupos.length ? corposParaSair(ultimasAeronaves, ultimaPeca) : null);
+
+export interface ArquivoExportado {
+  arquivo: Blob;
+  /** o que saiu diferente do pedido (aeronave que não uniu): mostrar sempre; `id` = grupo, `partes` = as que impediram */
+  avisos: ErroFeature[];
+}
+
+/** Arquivo da peça; com Aeronave, a versão unida. */
+export function exportarComAvisos(formato: "step" | "stl"): ArquivoExportado {
   if (!ultimaPeca) throw new Error("Não há peça para exportar.");
-  return formato === "step"
+  const c = corposDaSaida();
+  const arquivo = (c && arquivoDaAeronave(c, formato)) ?? (formato === "step"
     ? ultimaPeca.blobSTEP()
-    : ultimaPeca.blobSTL({ tolerance: 0.01, angularTolerance: 5, binary: true } as never);
+    : ultimaPeca.blobSTL({ tolerance: c ? toleranciaDosOutros(c) : 0.01, angularTolerance: 5, binary: true } as never));
+  return { arquivo, avisos: c?.avisos ?? [] };
+}
+export const exportar = (formato: "step" | "stl"): Blob => exportarComAvisos(formato).arquivo;
+
+export interface MassaDaPeca extends PropriedadesMassa {
+  /** a conta usou a aeronave unida (sem material em dobro) */
+  aeronaveUnida: boolean;
+  avisos: ErroFeature[];
+}
+
+/** Volume, área, centro e inércia da peça; com Aeronave, da versão unida com as superfícies móveis e os outros corpos. */
+export function massaDaPeca(): MassaDaPeca {
+  const c = corposDaSaida();
+  return { ...massa(c ? juntarSaida(c) : ultimaPeca, ultimasMalhas), aeronaveUnida: !!c && (!!c.aeronave || c.maior > 0), avisos: c?.avisos ?? [] };
 }
 
 /** Quando o kernel falha sem texto: o que costuma causar a falha em cada recurso. */

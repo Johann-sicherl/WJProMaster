@@ -7,11 +7,11 @@ import type { LeituraMontagem } from "./importar";
 import { marcar } from "../comum/medicao";
 import { assinaturaDados, LIMITE_DADOS_UMA_VEZ, PREFIXO_ENVIADO, type Feature, type Referencia } from "../model";
 import type { PedidoKernel, RespostaKernel } from "./worker";
-import type { InfoReferencia, ResultadoRegeneracao } from "./regenerar";
+import type { ArquivoExportado, InfoReferencia, MassaDaPeca, ResultadoRegeneracao } from "./regenerar";
 import type { Corte, Projecao } from "./projecao";
 import type { Camera, Orientacao } from "../desenho/modelo";
 import type { ResumoPlanificado } from "./dxf";
-import type { PropriedadesMassa, PropriedadesSecao, ResultadoMedida, ResultadoVerificacao } from "./avaliar";
+import type { PropriedadesSecao, ResultadoMedida, ResultadoVerificacao } from "./avaliar";
 
 type SemSeq<T> = T extends unknown ? Omit<T, "seq"> : never;
 
@@ -172,14 +172,19 @@ export class ClienteKernel {
     });
   }
 
-  exportar(formato: "step" | "stl") {
-    return this.pedir<Blob>({ tipo: "exportar", formato });
+  /** Arquivo e avisos da peça. Com Aeronave leva 4 a 8 s na primeira vez depois de cada mudança; os avisos precisam aparecer. */
+  exportarComAvisos(formato: "step" | "stl") {
+    return this.pedir<ArquivoExportado>({ tipo: "exportar", formato });
+  }
+  /** Só o arquivo, para quem ainda não mostra os avisos. */
+  async exportar(formato: "step" | "stl") {
+    return (await this.exportarComAvisos(formato)).arquivo;
   }
   medir(refs: Referencia[]) {
     return this.pedir<ResultadoMedida>({ tipo: "medir", refs });
   }
   massa() {
-    return this.pedir<PropriedadesMassa>({ tipo: "massa" });
+    return this.pedir<MassaDaPeca>({ tipo: "massa" });
   }
   propSecao(ref: Referencia) {
     return this.pedir<PropriedadesSecao>({ tipo: "propSecao", ref });

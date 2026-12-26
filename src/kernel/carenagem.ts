@@ -163,8 +163,15 @@ export function tirarTrecho<F extends { face: Face }>(solido: Shape3D, faces: F[
   for (const t of trechos) {
     const caixa: Peca = { solido: makeBox([-M, -M, t.de], [M, M, t.ate]) as Shape3D, faces: [] };
     const posta = posicionar(caixa.solido, [] as FaceDaCarenagem[], t.pose), alvo = t.espelhado ? espelhar(posta) : posta;
-    const mk = new oc.BRepAlgoAPI_Cut(s.wrapped, alvo.solido.wrapped, new oc.Message_ProgressRange());
+    // sem SetNonDestructive o corte mexe nas tolerâncias da asa recebida
+    const mk = new oc.BRepAlgoAPI_Cut(), A = new oc.NCollection_List_TopoDS_Shape(), B = new oc.NCollection_List_TopoDS_Shape(), passo = new oc.Message_ProgressRange();
     try {
+      A.Append(s.wrapped);
+      B.Append(alvo.solido.wrapped);
+      mk.SetArguments(A);
+      mk.SetTools(B);
+      mk.SetNonDestructive(true);
+      mk.Build(passo);
       if (!mk.IsDone()) throw new Error("Não foi possível tirar da asa o trecho da carenagem.");
       l = l.flatMap((f) => {
         if (mk.IsDeleted(f.face.wrapped)) return [];
@@ -177,7 +184,9 @@ export function tirarTrecho<F extends { face: Face }>(solido: Shape3D, faces: F[
       });
       s = cast(mk.Shape()) as Shape3D;
     } finally {
-      mk.delete();
+      // sem o Clear, cada corte prende memória do kernel mesmo apagado
+      mk.Clear();
+      for (const x of [mk, A, B, passo]) x.delete();
     }
   }
   return { solido: s, faces: l };
