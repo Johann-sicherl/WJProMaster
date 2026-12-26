@@ -473,7 +473,7 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
 | **F6a** ✅ | Motor das polares (§8.1): pesos no build, rede em Worker, valores derivados, varredura e leitor de texto; sem tela | Opus | F2 |
 | **F6b** | Tela das polares (§8): gráficos, valores, avisos, importar polar | Sonnet | F6a |
-| **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares | Opus | F6a |
+| **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares: [perfil-por-missao.md](perfil-por-missao.md) | Opus | F6a |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
 | **F8** | Interface do assistente na Montagem | Sonnet | F7 |
 
