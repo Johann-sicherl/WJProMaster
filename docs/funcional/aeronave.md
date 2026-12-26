@@ -376,6 +376,12 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Escolhas da sessão** (mudam se o Johann pedir): a segunda fuselagem nasce afastada em Z (20 % da envergadura) e a segunda asa uma corda acima; arrastar a parte na vista não entrou.
 - **Provado** no tablet simulado, no celular e no computador com um app de mentira; falta o aparelho de verdade e a ligação.
 
+**Como ficou o painel da Carenagem (26/12/2026):** pronto e isolado (`src/ui/painelCarenagem.ts`), ainda sem ligação ao app (A8b).
+- **Ligação:** `renderizarFormulario(painel, c, esquemaCarenagem(c, {partes, avisos, usado}), ctx)`, redesenhando depois de cada reconstrução: `partes` = `partesDe(c.aeronave, features)`, `avisos` = textos dos avisos da carenagem, `usado` = `carenagens[c.id]`.
+- **Campos:** asa (ou cauda), fuselagem, tamanho automático, raio e cauda. Com o automático ligado, raio e cauda não aparecem: o painel mostra os usados.
+- **Antes do OK** (sem kernel): asa ou fuselagem faltando ou suprimida, fuselagem por extrusão, asa suave de três ou mais estações (guiada por curvas fica com o kernel) e raio zero. Com um desses, os avisos do motor ficam ocultos, para não repetir o motivo.
+- **Provado** no tablet simulado, no celular e no computador com um app de mentira; falta o aparelho de verdade.
+
 **Como ficou a A4a (26/12/2026):** lâmina única (vertical, inclinado, para baixo e curvo), de −90° a 120°, nos dois lados da asa. Só o motor: nada na tela até a A11.
 - **Uso:** `comWinglet(asa, p, w, guiada?)` em `src/kernel/winglet.ts` recebe o `SolidoAsa` antes da pose e devolve outro com as faces trocadas. Falhou: devolve a asa que entrou, com o aviso "A asa ficou sem o winglet: motivo". Falha fatal do kernel continua subindo.
 - **Medido** (Node, asa de 2 × 500 mm, 200 → 120): espessura perpendicular a ≤ 0,08 % da nominal; volume a ≤ 0,05 % do teórico pelo kernel e ≤ 0,12 % pela malha (tolerância 0,03 mm), sem aresta solta; 0,05 a 0,25 s com os dois lados. O volume de referência usa o contorno em retas entre os pontos do perfil, o que explica os 0,05 % (a Asa tem a mesma diferença).
