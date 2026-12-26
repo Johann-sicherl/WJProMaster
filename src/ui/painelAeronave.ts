@@ -294,7 +294,17 @@ export function esquemaAeronave(f: FormAeronave, o: OpcoesAeronave): Esquema<For
     { titulo: "Carenagem", campos: [
       { t: "check", rot: "Carenagem automática", cam: "grupo.carenagemAutomatica" },
       { t: "info", texto: () => "Ligada: a junção da asa e da cauda com a fuselagem sai arredondada sozinha." },
-      { t: "info", texto: () => "As partes ficam em corpos separados. Unir num corpo só ainda não está disponível." },
+    ] },
+    { titulo: "União", campos: [
+      { t: "sel", rot: "Unir as partes", cam: "grupo.unir", opcoes: [["aoExportar", "Ao exportar e medir"], ["sempre", "Sempre"]] },
+      { t: "info", texto: (x) => (x.grupo.unir === "sempre"
+        ? "Une a cada reconstrução: o corpo aparece inteiro na tela, mas cada mudança fica mais lenta (segundos)."
+        : "Na tela as partes ficam separadas; a união é feita só ao exportar e ao medir a massa.") },
+      { t: "elemento", criar: (x) => {
+        const texto = o.aviso?.(x.grupo.id) ?? "", p = paragrafo("prop-aviso aer-aviso-uniao", texto);
+        p.hidden = !texto;
+        return p;
+      } },
     ] },
     ...(partes.length ? [{ titulo: "Trocar o ponto de partida", opcional: "modelo.trocar", campos: medidas }] : []),
   ] };

@@ -516,6 +516,7 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   if (!editor) desenharEsbocos();
   atualizarDestaques();
   asasCalculadas = r.asas ?? {};
+  superficiesCalculadas = r.superficies ?? {};
   carenagensCalculadas = r.carenagens ?? {};
   atualizarValoresAsa();
   if (comando && regioesMudaram) renderizarComando();
@@ -1772,12 +1773,14 @@ function voltarAoGrupo(pai: ComandoAtivo) {
 
 /** Asas por curvas: estações geradas na última reconstrução. */
 let asasCalculadas: Record<string, AsaCalculada> = {};
+/** Curso livre das superfícies móveis cortadas na última reconstrução. */
+let superficiesCalculadas: NonNullable<ResultadoRegeneracao["superficies"]> = {};
 /** Valores calculados do painel da Asa, sem redesenhar os campos (a cada tecla e a cada reconstrução). */
 function atualizarValoresAsa() {
   const f = comando?.f;
   if (f?.tipo !== "asa") return;
   const antes = dadosEsquema(f).esbocosAntes;
-  atualizarPainelAsa($("painel-comando"), f, asasCalculadas[f.id], (r) => r?.tipo === "esboco" && antes.some(([id]) => id === r.id));
+  atualizarPainelAsa($("painel-comando"), f, asasCalculadas[f.id], (r) => r?.tipo === "esboco" && antes.some(([id]) => id === r.id), superficiesCalculadas[f.id]);
 }
 
 /** Cotas de diâmetro da engrenagem em edição (caixas "Cotas no modelo" do painel): só a vista, sem regenerar. */

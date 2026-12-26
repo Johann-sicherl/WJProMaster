@@ -2,6 +2,7 @@
 // recusa do motor ao lado do campo. As contas (valores que cabem, conferência sem kernel) são de
 // src/aeronave/telaSuperficies.ts; o desenho em planta é o de painelAsa.ts.
 
+import type { CursoSuperficie } from "../kernel/regenerar";
 import type { AsaCalculada } from "../aerofolios/asa";
 import { conferirNaTela, ehChapa, limitesDoTipo, cordaDoTipo, mudarTipo, nomeDoTipo, novaSuperficie, semiEnvergadura, textoDaFaixa, tiposOferecidos, FOLGA_MIN, type Conferencia } from "../aeronave/telaSuperficies";
 import { FOLGA_MAX } from "../aeronave/superficies";
@@ -14,6 +15,8 @@ type C = Campo<FeatureAsa>;
 export interface TelaDaAsa {
   calculada?: AsaCalculada;
   guiada: boolean;
+  /** curso livre das móveis cortadas na última reconstrução (`resultado.superficies`), para a asa guiada */
+  cursos?: CursoSuperficie[];
 }
 
 export function botao(texto: string, titulo: string, fazer: () => void, desligado = false): HTMLButtonElement {
@@ -71,6 +74,8 @@ export function campoDaMensagem(t: string): "ate" | "corda" | "folga" | "deflexa
   return "ate";
 }
 
+const textoDoCurso = (l: [number, number]) => `Gira sem encostar de ${fmt(Math.ceil(l[0]))}° a ${fmt(Math.floor(l[1]))}°.`;
+
 /** Recusas, avisos e curso nos lugares deles; chamada a cada tecla. */
 export function preencherMensagens(painel: HTMLElement, f: FeatureAsa, t: TelaDaAsa) {
   const lugares = [...painel.querySelectorAll<HTMLElement>("[data-sup]")];
@@ -80,14 +85,16 @@ export function preencherMensagens(painel: HTMLElement, f: FeatureAsa, t: TelaDa
     const id = Number(e.dataset.sup), campo = e.dataset.campo!;
     e.replaceChildren();
     if (!c) {
-      if (campo === "curso") e.append(paragrafo("Asa guiada por curvas: a conferência sai na reconstrução.", "dica"));
+      if (campo !== "curso") continue;
+      const curso = t.cursos?.find((x) => x.id === id)?.livre;
+      e.append(paragrafo(curso ? textoDoCurso(curso) : "Asa guiada por curvas: a conferência sai na reconstrução.", "dica"));
       continue;
     }
     const falha = c.falhas.get(id);
     if (falha && campoDaMensagem(falha) === campo) e.append(paragrafo(falha, "prop-erro"));
     for (const a of c.avisos.get(id) ?? []) if (campoDaMensagem(a) === campo) e.append(paragrafo(a, "prop-aviso"));
     const livre = c.livres.get(id);
-    if (campo === "curso" && livre) e.append(paragrafo(`Gira sem encostar de ${fmt(Math.ceil(livre[0]))}° a ${fmt(Math.floor(livre[1]))}°.`, "dica"));
+    if (campo === "curso" && livre) e.append(paragrafo(textoDoCurso(livre), "dica"));
   }
   marcarLista(painel, c);
 }
