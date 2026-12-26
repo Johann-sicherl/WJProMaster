@@ -3420,7 +3420,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
 
   doc.features.forEach((f, i) => {
     if (i === limite) lista.appendChild(barraRetrocesso());
-    if (f.tipo === "esboco" && filhos.has(f.id)) return; // aparece dentro do recurso
+    if (filhos.has(f.id) && (f.tipo === "esboco" || aeronaveDe(f, doc.features))) return; // aparece dentro do recurso ou do grupo
     if (f === base && !mini) {
       lista.appendChild(itemFixo("chapa", "Chapa metálica", `t ${fmt(f.espessura)} · R ${fmt(f.raio)} · K ${fmt(f.fatorK)}`, () => [
         { rotulo: "Editar parâmetros", icone: "chapa", acao: editarChapa },

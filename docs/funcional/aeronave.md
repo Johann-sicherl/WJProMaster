@@ -1,6 +1,6 @@
 # Aeronave no WJCAD (função-mãe do Toolbox)
 
-> Especificação da fatia **A0** (26/12/2026). Em andamento: A1 (contrato, grupo e pose). Base: `main` 6f9e27f e medições no kernel do projeto (§3).
+> Especificação da fatia **A0** (26/12/2026). Entregue: A1 (contrato, grupo e pose). Base: `main` 6f9e27f e medições no kernel do projeto (§3).
 > Só a forma, para aeromodelo, drone e estudo. Nada de aeronave tripulada, estrutura ou desempenho nesta etapa.
 > Asa, perfis e Corpo aerodinâmico: [aerofolios.md](aerofolios.md).
 
@@ -242,7 +242,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 
 | Fatia | Conteúdo | Arquivos | Modelo | Depende de |
 |---|---|---|---|---|
-| **A1** 🟡 (falta conferir a árvore no tablet) | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
+| **A1** ✅ | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
 | **A2** | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
 | **A3** | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
 | **A4** | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
@@ -255,6 +255,8 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A10** | Ligação das superfícies na Asa | `src/ui/painelAsa.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | A5a, A8 (A5b entra depois) |
 | **A11** | Ligação dos winglets na Asa | os mesmos da A10 | Opus | A4, A10 |
 | **A12** | União, massa, exportação (com a de simulação, §3.6) e roteiro final | `src/kernel/partes.ts`, `src/kernel/regenerar.ts`, roteiro no tablet | Opus | A9, A11 |
+
+**Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: na Asa, `superficies` e `winglet` existem só no tipo e são ignorados sem aviso; STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
