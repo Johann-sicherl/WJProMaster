@@ -58,14 +58,16 @@ export interface Superficie {
   ate: number;
   /** % da corda */
   corda: number;
+  /** freio: % da corda em que fica a articulação; ausente = 60. As outras articulam em 100 − `corda` */
+  posicao?: number;
   /** mm */
   folga: number;
-  /** °; positivo = bordo de fuga para baixo */
+  /** °; positivo = bordo de fuga para baixo; no freio, positivo = aberto para cima */
   deflexao: number;
   /** mm: Fowler e slat; ausente = calculado */
   avanco?: number;
   descida?: number;
-  /** asa inteira: o outro lado deflete igual (flap) ou ao contrário (aileron) */
+  /** asa inteira: o outro lado deflete igual (flap) ou ao contrário (aileron); freio e bipartido ao contrário = o outro lado fechado */
   ladoOposto: "igual" | "contrario";
 }
 
