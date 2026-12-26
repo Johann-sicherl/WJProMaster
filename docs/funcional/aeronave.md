@@ -254,7 +254,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A1** ✅ | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
 | **A2** ✅ | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
 | **A3** ✅ | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
-| **A4** (A4a ✅, falta A4b) | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
+| **A4** ✅ (A4a e A4b) | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
 | **A5a** ✅ | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
 | **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
 | **A6** ✅ | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
@@ -336,11 +336,18 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Nomes:** `wingletCurvaExtradorso`, `wingletCurvaFuga`, `wingletCurvaIntradorso`, `wingletExtradorso`, `wingletFuga`, `wingletIntradorso`, `wingletPonta`, mais `E` no lado espelhado. Os da asa continuam; `ponta` e `pontaE` somem.
 - **Escolhas da central** (não são frase do Johann; mudam se ele pedir): altura a partir do canto vivo; `espessura?` no contrato, só para a placa; penas sempre três, em leque; lâmina de baixo reta com canto vivo; ponta curvada fora, com recusa.
 
-**Projeto da A4b (falta; hoje cada forma devolve "ainda não está disponível"):**
-- **Ponta enflechada:** a mesma lâmina, com φ = 0 valendo; basta liberar em `conferirWinglet` e testar.
-- **Duplo:** a lâmina de cima mais uma reta que nasce dentro da ponta (corda 0,8, de 8 a 88 %), recusada se a raiz dela não couber na asa. **Placa:** chapa plana encostada na ponta, contorno de 10 lados com margem, com `espessura`. **Penas:** três, corda 0,28 em 4, 36 e 68 %, em leque de `inclinacao` até `baixo.inclinacao` (ausente = 0). **Anel:** arco de 330°, R = altura/2, fecha em reta até dentro da asa, sem enflechamento.
-- **Kernel:** cada lâmina que tem raiz enterrada vira sólido próprio (faltam a tampa da raiz e somar em `laminas`); depois `BRepAlgoAPI_Fuse` com listas, numa operação, nomes por `Modified`.
-- **Conferência da união:** volume = asa + Σ(lâmina − parte enterrada), com a parte enterrada calculada no motor puro; mais sólido válido e corpo único.
+**Como ficou a A4b (26/12/2026):** ponta enflechada, duplo, placa, penas e anel, só no motor. Ponta curvada continua recusada.
+- **Medido** (Node, asa de 2 × 500 mm, 200 → 120, dois lados): volume a ≤ 0,11 % do teórico. Ponta enflechada 0,04 a 0,08 s · placa 0,05 s · duplo 1,2 a 2,1 s · penas 2,5 a 3,6 s · anel 2,8 a 3,9 s.
+- **Kernel:** a lâmina de cima do duplo e a placa são costuradas na ponta. Lâmina de raiz enterrada vira sólido próprio, e todas entram num `BRepAlgoAPI_Fuse` só. Face partida em pedaços repete o nome.
+- **Conferência:** volume = asa + Σ(lâmina − parte enterrada), com a parte enterrada somada por fatias no motor puro (`volumeEnterrado`), sólido válido, um corpo e nenhuma tampa de raiz à mostra.
+- **Malha:** nenhuma aresta solta em nenhuma forma. Descontado o erro que a asa sozinha já tem (tolerância 0,03 mm), as formas ficam a ≤ 0,15 % do volume do winglet; as penas, a −0,45 e −0,79 %.
+  - **Por que as penas passam:** o malhador do kernel divide menos a face da asa recortada pela união. A 0,01 mm, o extradorso inteiro ganha 57 mil triângulos e o recortado, 25 mil: falta 3,9 µm em média, contra 1,3 µm. Refinar encolhe o erro de todas as faces das penas, mas o do extradorso estaciona perto de −340 mm³ por lado; por isso o desvio relativo às penas subia de −0,68 para −1,57 %.
+  - **A geometria está certa:** todo vértice dessa malha está a ≤ 0,08 µm da superfície teórica, o desvio se espalha por toda a envergadura, o corte da asa a 100, 400 e 470 mm tem a mesma área com e sem penas, e o corte das três penas perto da ponta bate com o perfil a 0,001 %.
+  - **Limite no teste:** 1 % do volume do winglet, no lugar de 0,2 % da peça toda (que deixaria passar uns 15 % das penas).
+- **Também conferido:** pose aplicada depois do winglet, STEP de ida e volta do duplo, e ponta enflechada, duplo, placa, penas e anel na deriva e na asa suave de três estações. Nada falhou.
+- **Teste:** `scripts/teste-winglet-formas.ts` leva 22 s. As repetições lentas (outros ângulos, dois lados da arqueada, malha dos dois lados, penas e anel na deriva e na asa suave) ficam **fora do `pnpm teste`**: `pnpm exec tsx scripts/teste-winglet-formas.ts completo`, 69 s.
+- **Nomes:** `wingletBaixo…`, `wingletPena1…3…`, `wingletAnel…` (com `Curva`), `wingletPlacaDentro`, `wingletPlacaFora`, `wingletPlacaLado1…10`, mais `E` no lado espelhado. Nas penas a face `ponta` da asa continua.
+- **Escolhas da sessão** (não são frase do Johann): a corda da ponta encolhe junto com a raiz (80 % na lâmina de baixo, 28 % em cada pena); `baixo.altura` não vale nas penas; a raiz enterrada segue a linha média da ponta; placa de 2 mm quando `espessura` vem vazia, com margem de 5 % da corda (mínimo 3 mm).
 
 **Para a A11:**
 - `usarPerfil` (`src/aerofolios/asa.ts`) apaga de `perfis` o que nenhuma estação usa e apagaria o perfil do winglet.
