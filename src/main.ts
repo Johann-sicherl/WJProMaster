@@ -72,6 +72,8 @@ import { motivoMetade } from "./esboco/aerofolio";
 import { atualizarPainelAsa, caixasRecolhidasDaAsa } from "./ui/painelAsa";
 import { preencherVistasFuselagem, type AvisoFuselagem } from "./ui/painelFuselagem";
 import { esquemaAeronave, formAeronave, preencherVistasAeronave, type OpcoesAeronave } from "./ui/painelAeronave";
+import { facesDaParte } from "./aeronave/arraste";
+import { ligarArrasteAeronave, type ArrasteAeronave, type ParteArrastavel } from "./ui/arrasteAeronave";
 import { esquemaCarenagem } from "./ui/painelCarenagem";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -232,6 +234,7 @@ let ultimaReconstrucao: number | null = null;
 let ultimasEtapas: ResultadoRegeneracao["etapas"];
 /** Malha triangulada da peça na última reconstrução (vai para o WJFlow). */
 let ultimaMalha: ResultadoRegeneracao["malha"] = null;
+let ultimaTopologia: ResultadoRegeneracao["topologia"] | null = null;
 let selecao: Selecao = null;
 /** Outros itens da seleção múltipla da árvore (Ctrl/Shift); `selecao` é o último tocado. */
 let selExtras: NonNullable<Selecao>[] = [];
@@ -465,8 +468,12 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   } else passesDeAcompanhar = 0;
   estadoKernel = "pronto";
   // resultado reaproveitado (✓ logo depois da prévia): a mesma malha já está na tela
-  if (r.malha !== ultimaMalha || !r.malha) viewport.mostrarMalha(r.malha, r.topologia);
+  if (r.malha !== ultimaMalha || !r.malha) {
+    arraste?.cancelar(); // a geometria vai ser trocada no meio de um arraste
+    viewport.mostrarMalha(r.malha, r.topologia);
+  }
   ultimaMalha = r.malha;
+  ultimaTopologia = r.topologia;
   corpos = r.corpos ?? [];
   coresDoArquivo = r.coresFaces;
   if (corpoSel !== null && corpoSel >= corpos.length) corpoSel = null;
@@ -542,6 +549,7 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     else fecharCotasNoModelo();
   }
   atualizarAlcas();
+  atualizarArraste(); // setas e faces da malha nova
 }
 
 function atualizarStatus() {
@@ -1625,6 +1633,7 @@ function renderizarComando() {
   atualizarDestaques();
   atualizarAlcas();
   atualizarCotasEngrenagem();
+  atualizarArraste();
   if (apareceu) posicionarCaixaFlutuante();
 }
 
@@ -1640,6 +1649,58 @@ function mensagensDoComando(f: Feature): string {
   if (f.tipo === "aeronave") return partesDe(f.id, doc.features).map((p) => mensagensDe(p.id)).join() + mensagensDe(f.id);
   if (f.tipo === "carenagem") return mensagensDe(f.id) + JSON.stringify(carenagensCalculadas[f.id]);
   return mensagensDe(f.id);
+}
+
+/** Arraste das partes na vista 3D: ligado só com o painel da Aeronave aberto. */
+let arraste: ArrasteAeronave | null = null;
+
+/** A parte escolhida no painel, com as faces que andam com ela. */
+function parteDoArraste(): ParteArrastavel | null {
+  const c = comando;
+  if (c?.f.tipo !== "aeronave" || !ultimaTopologia) return null;
+  const p = formAeronave(c.f, opcoesAeronave(c.f.id)).parte;
+  if (!p || p.tipo === "carenagem" || estaSuprimida(p, doc.features)) return null;
+  const todas = partesDe(c.f.id, doc.features);
+  const faces = facesDaParte({
+    parte: p,
+    carenagens: todas.filter((x) => x.tipo === "carenagem" && (x.asa === p.id || x.fuselagem === p.id)).map((x) => x.id),
+    outras: doc.features.filter((x) => (x.tipo === "asa" || x.tipo === "fuselagem") && x.id !== p.id).map((x) => x.id),
+    facesPorRecurso, corpos, nomes: ultimaTopologia.faces.map((x) => x.nome),
+  });
+  if (!faces.mover.length && !faces.espelho.length) return null;
+  const presos: ParteArrastavel["presos"] = {};
+  for (const e of ["x", "y", "z"] as const) {
+    const expr = doc.equacoes?.[`${p.id}.pose.${e}`];
+    if (expr) presos[e] = `${e.toUpperCase()} de ${p.nome} segue a expressão "${expr}": mude no campo.`;
+  }
+  return { id: p.id, pose: p.pose ?? { x: 0, y: 0, z: 0 }, faces, presos };
+}
+
+/** Liga ou desliga o arraste conforme o painel aberto e redesenha as setas. */
+function atualizarArraste() {
+  if (comando?.f.tipo !== "aeronave") {
+    arraste?.desligar();
+    arraste = null;
+    return;
+  }
+  arraste ??= ligarArrasteAeronave(viewport, {
+    parte: parteDoArraste,
+    avisar: (t) => avisar(t, 5000),
+    // os campos de posição acompanham (os presos ficam com a expressão deles)
+    aoArrastar: (id, pos) => {
+      for (const e of ["x", "y", "z"] as const) {
+        const campo = $("painel-comando").querySelector<HTMLInputElement>(`input[data-cam="parte.pose.${e}"]`);
+        if (campo && !doc.equacoes?.[`${id}.pose.${e}`]) campo.value = pos[e].toLocaleString("pt-BR", { maximumFractionDigits: 3, useGrouping: false });
+      }
+    },
+    aoSoltar: (id, pos) => {
+      const p = doc.features.find((x) => x.id === id);
+      if (p?.tipo !== "asa" && p?.tipo !== "fuselagem") return;
+      Object.assign((p.pose ??= { x: 0, y: 0, z: 0, giro: 0 }), pos);
+      aoMudarComando(true); // um passo só do ↶
+    },
+  });
+  arraste.atualizar();
 }
 
 function opcoesAeronave(grupo: string): OpcoesAeronave {
@@ -1880,6 +1941,7 @@ function fecharComando() {
   esconderCaixaFlutuante();
   cotasDoComando.limpar();
   cotasEngrenagem.limpar();
+  atualizarArraste();
   viewport.mostrarPrevia(null);
   atualizarRegioesDividir(null);
   viewport.mostrarAlcas([]);
