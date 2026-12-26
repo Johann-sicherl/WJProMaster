@@ -169,16 +169,15 @@ Para 1 a 9 aprovados, mostra os que houver, com os mesmos contadores.
 
 ## 7. Desempenho, guarda e offline
 
-- Tudo de polar roda no **Worker** dos perfis (`src/aerofolios/worker.ts`), com `varrerPerfis` **[F6a]**: lotes de 25,
+- Tudo de polar roda no **Worker** das polares (`src/aerofolios/polaresWorker.ts`), com `varrerPerfis` **[F6a]**: lotes de 25,
   barra "Perfil N de M", **Cancelar** entre lotes e `ceder()` para a tela e o cancelar responderem. As coordenadas são
   lidas sob demanda.
 - **Medido** no Node desta nuvem com o motor do ramo F6a: 1.650 perfis × 27 ângulos em **4,5 s** (2,7 ms por perfil).
-  No tablet **não foi medido**; a estimativa é de 3 a 5 vezes mais (15 a 25 s no estol, mais o cruzeiro dos que passam).
-  A F6c-2 mede e registra.
-- **Guarda:** por perfil, o resumo e as curvas de cada Reynolds, no aparelho (IndexedDB `wjaerofolios`), com a chave
+  A F6c-2 mediu a escolha inteira no navegador (§16). No tablet **não foi medido**.
+- **Guarda:** por perfil, o resumo e as curvas de cada Reynolds, no aparelho (IndexedDB `wjpolares`, separado do catálogo), com a chave
   versão dos pesos + Ncrit + Reynolds + forma do perfil. O Reynolds de cálculo é **arredondado em degraus de 5 %**, para
   pequenas mudanças de massa ou velocidade aproveitarem a conta; a tela mostra o valor exato. Ficam as 4 condições mais
-  recentes (≈ 1 MB cada). Importar catálogo não apaga o que vale: a chave segue a forma do perfil.
+  recentes (≈ 0,6 KB por perfil, perto de 1 MB cada). Importar catálogo não apaga o que vale: a chave segue a forma do perfil.
 - **Resultados em parte:** durante o cálculo a lista já mostra os melhores até ali, marcada "parcial". Cancelar mantém o
   parcial com essa marca.
 - **Offline:** os pesos (≈ 280 KB) precisam de internet só no primeiro uso **[F6a]**; depois tudo é local.
@@ -320,7 +319,7 @@ Só o que precisa nascer compartilhado; nada além disso na F6c.
 | Fatia | Conteúdo | Arquivos | Modelo | Depende de |
 |---|---|---|---|---|
 | **F6c-1** ✅ | Motor puro: entradas e validação, §4, cortes, nota, frase, "nenhum passa", área; testes dos §9 | `src/aerofolios/missao.ts`, `scripts/teste-missao.ts`, `package.json` | Opus | F6a no `main` (tipos `CurvasPolar`/`ResumoPolar`) |
-| **F6c-2** | Varredura da missão no Worker em dois estágios, guarda no aparelho, progresso, cancelar, sem pesos; medida de tempo | `src/aerofolios/worker.ts`, `src/aerofolios/armazenamento.ts`, `scripts/teste-missao.ts` | Opus | F6c-1 |
+| **F6c-2** ✅ | Varredura da missão no Worker em dois estágios, guarda no aparelho, progresso, cancelar, sem pesos; medida de tempo | `src/aerofolios/varreduraMissao.ts`, `guardaPolares.ts`, `polaresWorker.ts`, `polaresCliente.ts`, `armazenamento.ts`, `scripts/teste-varredura-missao.ts` | Opus | F6c-1 |
 | **F6c-3** | Tela, "Usar este perfil" e roteiro nos três aparelhos | `src/ui/painelMissao.ts` + `.css` (novos), `src/ui/seletorPerfis.ts`, `src/main.ts`, `scripts/roteiro-missao.cjs` | Sonnet | F6c-2 e a tela das polares (F6b) publicada |
 
 Em paralelo: **F6c-1 pode andar junto com a F6b** (arquivos diferentes). F6c-2 e F6c-3 **não**: mexem no Worker e no
@@ -361,6 +360,41 @@ Teste: `scripts/teste-missao.ts` (critérios 1 a 6 do §10; com os pesos, també
 - **"Sem polar"** inclui erro no estol ou no cruzeiro, curva que não sobe e polar sem Cm ou sem confiança.
 - **Espessura mínima** compara o valor com 1 casa, como os filtros do seletor (11,96 % vale 12,0 %).
 - **Forma aproximada:** o motor recebe `desvioForma` por candidato, mas `varrerPerfis` ainda não devolve o desvio do ajuste
-  (`AjusteKulfan.erro`): a F6c-2 precisa acrescentá-lo ao `ResultadoVarredura`.
+  (`AjusteKulfan.erro`): a F6c-2 acrescentou `desvioForma` ao `ResultadoVarredura`.
 - **Sugestões** (§5.4): uma por corte que tirou alguém, do maior ao menor; os valores de cada uma são alternativas (aplicar
   um só). Vs e área supõem o Cl máximo do Reynolds atual: depois de aplicar, o estol é recalculado no Reynolds novo.
+
+## 16. Como ficou a F6c-2 (26/12/2026)
+
+`src/aerofolios/varreduraMissao.ts` (sem DOM) junta o motor, a rede e a guarda; roda em `polaresWorker.ts`. A tela chama
+`MotorPolares.missao` (`polaresCliente.ts`):
+
+```ts
+const r = await motor.missao({ missao, limites, pesos, perfis }, { sinal, aoAndar: ({ selecao, feitos, total }) => … });
+```
+
+- **Entrada:** `missao`, `limites` e `pesos` já passados por `validarMissao`; `perfis` = `{ id, nome, espessura, bordoFuga }`
+  de cada `ItemIndice` (as duas últimas de `grandezas`). A tela pode mandar só os que passam nos filtros dela.
+- **`r.estado`:** `completa`; `cancelada` (a seleção vale para os `feitos` de `total`: mostrar "parcial"); `semPesos` (só os
+  cortes geométricos, sem aprovados nem sugestões, com a mensagem em `r.aviso`; "Tentar de novo" = chamar outra vez). Só
+  rejeita em defeito de verdade.
+- **Dois estágios por lote, não no catálogo inteiro:** em cada 25 perfis, o estol e em seguida o cruzeiro de quem passou.
+  O número de contas é o mesmo, a barra é uma só ("Perfil N de M") e a lista parcial tem notas desde o primeiro lote. As
+  notas parciais podem mudar: o menor arrasto é o dos perfis já vistos.
+- **M conta só os perfis que precisam de conta.** Com tudo na guarda, `total` é 0 e `aoAndar` nem é chamado. Por isso
+  mudar pesos ou limites é só chamar `missao` de novo.
+- **Cancelar** (`AbortController`) para no lote seguinte e não espera o download dos pesos; o que já foi calculado fica na
+  guarda. Pedir outra missão cancela a que estiver andando, que volta como `cancelada`.
+- **Guarda** (`guardaPolares.ts`): um registro por condição, com Cl, Cd, Cm, confiança e desvio de cada forma em 32 bits;
+  a conta nova passa pela mesma precisão, então a segunda vez dá a mesma lista. A chave da forma é a designação nos NACA e
+  um resumo das coordenadas nos importados, gravado junto do índice ao importar (os importados antigos são completados na
+  primeira escolha). Perfil editado muda de forma e é recalculado. Saem as condições além das 4 mais recentes e as de
+  outra versão da rede. Mudou o ajuste de Kulfan, a fórmula dos NACA ou os ângulos: subir `VERSAO_GUARDA`.
+- **Aparelho cheio, bloqueado, lento (4 s) ou com registro estragado:** nada falha; a memória do Worker serve enquanto ele
+  viver. Erro de leitura de coordenadas não vai para a guarda.
+- **O Reynolds em degraus** muda o de cálculo em até 2,5 %; os números mostrados (`selecao.numeros`) são os exatos.
+- **Tempo** (`scripts/roteiro-missao-worker.cjs`, Chromium desta nuvem, tela de tablet simulada, **não é o tablet**): 1.650
+  NACA, 1.578 depois da geometria, quase todos passando ao cruzeiro (o pior caso): **30 s**, primeira lista em 0,4 s,
+  pausa máxima da tela de 11 ms. Mudar os pesos: 0,1 s. Reabrir com a guarda: 0,2 s. Se o tablet for de 3 a 5 vezes mais
+  lento, o catálogo inteiro leva de 1,5 a 2,5 min na primeira vez, acima da estimativa inicial. Saídas, se incomodar:
+  triagem com ângulos de 2 em 2° (§13) ou filtrar a família antes.

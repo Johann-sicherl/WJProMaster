@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { NACA_DE_FABRICA } from "../src/aerofolios/catalogo";
 import { CONDICOES_GUARDADAS, chaveCondicao, degrauRe, formaDoPerfil, GuardaPolares, type LojaGuarda } from "../src/aerofolios/guardaPolares";
 import { calcularMissao, CONJUNTOS_PESOS, type LimitesMissao, type Missao, type Pesos } from "../src/aerofolios/missao";
+import { ajustarKulfan, contornoSelig } from "../src/aerofolios/kulfan";
 import { lerPesos } from "../src/aerofolios/neuralfoil";
 import { perfilNaca, type PerfilAero } from "../src/aerofolios/perfil";
 import { ORIGEM_PESOS, PesosAusentes } from "../src/aerofolios/pesosPolares";
@@ -26,7 +27,7 @@ const pesosDe = (id: string): Pesos => ({ ...CONJUNTOS_PESOS.find((c) => c.id ==
 // ---------- montagem: importados de mentira, com a altura do 1º ponto dizendo o Cl máximo ----------
 type Falso = { espessura: number; clMax: number; versao?: number };
 const lados = (f: Falso): LadosPerfil => ({ extradorso: [[0, 0], [0.5, f.clMax], [1, f.versao ?? 0]], intradorso: [[0, 0], [1, 0]] });
-const CATALOGO = new Map<string, Falso>(Array.from({ length: 120 }, (_, i) => [`imp:p${i}`, { espessura: 5 + (i % 12), clMax: 1 + (i % 7) * 0.08 }]));
+const CATALOGO = new Map<string, Falso>(Array.from({ length: 120 }, (_, i) => [`imp:p${i}`, { espessura: 5 + (i % 12), clMax: 1 + (i % 7) * 0.08, versao: i }]));
 const perfisDe = (c: Map<string, Falso>): PerfilDaMissao[] => [...c].map(([id, f]) => ({ id, nome: id, espessura: f.espessura, bordoFuga: 0.3 }));
 
 function falsa(p: LadosPerfil, re: number): CurvasPolar {
@@ -78,7 +79,7 @@ function montar(guarda: GuardaPolares, catalogo = CATALOGO, extra: Partial<Fonte
   return { fontes, contas, motores: () => motores };
 }
 const entrada = (e: Partial<EntradaMissao> = {}): EntradaMissao => ({ missao: TREINADOR, limites: LIMITES, pesos: pesosDe("treinador"), perfis: perfisDe(CATALOGO), ...e });
-const rodar = (e: EntradaMissao, f: FontesMissao, op: { sinal?: AbortSignal; aoAndar?: (a: AndamentoMissao) => void } = {}) =>
+const rodar = (e: EntradaMissao, f: FontesMissao, op: { sinal?: AbortSignal; aoAndar?: (a: AndamentoMissao) => void; intervalo?: number } = {}) =>
   varrerMissao(e, f, { sinal: new AbortController().signal, intervalo: 0, ceder: () => new Promise((ok) => setTimeout(ok)), ...op });
 const RE_E = degrauRe(calcularMissao(TREINADOR).reEstol), RE_C = degrauRe(calcularMissao(TREINADOR).reCruzeiro);
 
@@ -240,19 +241,22 @@ if (!existsSync(caminho)) {
     const s = await rodar(entrada({ missao, pesos, perfis: fabrica }), fontes(g));
     verdade(`rede, ${nome}: segunda vez sem conta (critério 8)`, usadas > 0 && contas === 0 && JSON.stringify(s.selecao) === JSON.stringify(r.selecao));
   }
-  // tempo com catálogo grande: 1.650 NACA de 4 dígitos
+  let desvio = -1;
+  await varrerPerfis(rede, [{ id: "x", perfil: () => prontos.get("naca:2412")! }], { re: 2e5, aoLote: ([x]) => void (desvio = "erro" in x ? -1 : x.desvioForma) });
+  verdade("varrerPerfis devolve o desvio do ajuste", desvio > 0 && desvio === ajustarKulfan(contornoSelig(prontos.get("naca:2412")!)).erro, desvio.toExponential(1));
+  // tempo com muitos NACA de 4 dígitos (1.650 no Worker do navegador: roteiro-missao-worker.cjs)
   const grande: PerfilDaMissao[] = [];
-  for (let m = 1; m <= 9; m++) for (let p = 1; p <= 9; p++) for (let t = 6; t <= 28 && grande.length < 1650; t++) grande.push(item(`${m}${p}${String(t).padStart(2, "0")}`));
+  for (let m = 1; m <= 9; m++) for (let p = 1; p <= 9; p++) for (let t = 6; t <= 28 && grande.length < 500; t += 2) grande.push(item(`${m}${p}${String(t).padStart(2, "0")}`));
   const guardaGrande = new GuardaPolares(null);
   contas = 0;
   let t0 = performance.now(), listas = 0;
-  const r = await rodar(entrada({ perfis: grande }), fontes(guardaGrande), { aoAndar: () => void listas++ });
+  const r = await rodar(entrada({ perfis: grande }), fontes(guardaGrande), { aoAndar: () => void listas++, intervalo: 300 });
   const cheio = performance.now() - t0, usadas = contas;
   t0 = performance.now();
   await rodar(entrada({ perfis: grande, pesos: pesosDe("planador") }), fontes(guardaGrande));
   const segunda = performance.now() - t0;
-  verdade("rede: catálogo grande completo", r.estado === "completa" && r.total > 1300, `${grande.length} perfis`);
-  console.log(`     tempo (Node desta máquina, não é o tablet): ${(cheio / 1000).toFixed(1)} s para ${usadas} polares e ${listas} listas parciais; só mudando os pesos, ${segunda.toFixed(0)} ms`);
+  verdade("rede: catálogo grande completo", r.estado === "completa" && r.total > 400, `${grande.length} perfis`);
+  console.log(`     tempo (Node desta máquina, não é o tablet): ${(cheio / 1000).toFixed(1)} s para ${usadas} polares (${(cheio / usadas).toFixed(1)} ms cada) e ${listas} listas parciais; só mudando os pesos, ${segunda.toFixed(0)} ms`);
 }
 
 console.log(falhas ? `\n${falhas} falha(s)` : "\nVarredura da missão: tudo certo");

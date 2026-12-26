@@ -49,7 +49,7 @@ export interface OpcoesMissao {
   aoAndar?: (a: AndamentoMissao) => void;
   ceder?: () => Promise<void>;
   lote?: number;
-  /** tempo mínimo entre duas listas parciais, ms */
+  /** tempo mínimo entre duas listas parciais, ms; 0 = em todo lote */
   intervalo?: number;
 }
 
@@ -108,7 +108,7 @@ export async function varrerMissao(e: EntradaMissao, fontes: FontesMissao, op: O
     });
   };
 
-  let feitos = 0, ultima = performance.now();
+  let feitos = 0, proxima = performance.now() + intervalo;
   for (let i = 0; i < total && !sinal.aborted; i += lote) {
     const grupo = pendentes.slice(i, i + lote);
     const lidas = new Map<string, LadosPerfil>();
@@ -133,9 +133,11 @@ export async function varrerMissao(e: EntradaMissao, fontes: FontesMissao, op: O
     await calcular(cruzeiro, escolher(grupo).faltam.cruzeiro, coordenadas);
     if (sinal.aborted) break;
     feitos += grupo.length;
-    if (feitos < total && performance.now() - ultima >= intervalo) {
+    if (feitos < total && performance.now() >= proxima) {
+      const t = performance.now();
       op.aoAndar?.({ selecao: escolher(e.perfis), feitos, total });
-      ultima = performance.now();
+      // catálogo grande em aparelho lento: a lista parcial fica com no máximo ~10 % do tempo
+      proxima = performance.now() + (intervalo && Math.max(intervalo, 9 * (performance.now() - t)));
     }
   }
   selecao = escolher(e.perfis);
