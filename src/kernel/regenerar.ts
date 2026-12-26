@@ -47,7 +47,8 @@ import { RastreadorFaces } from "./facesRecurso";
 import { asaPorCurvas, PASSO_ELIPSE, pontosDosTrechos, ROTULO_CURVA, type CurvasDaAsa, type NomeCurva } from "../aerofolios/asaCurvas";
 import type { AsaCalculada } from "../aerofolios/asa";
 import type { FeatureAsa } from "../model";
-import { avisoSemAeronave, estaSuprimida } from "../aeronave/grupo";
+import { avisoSemAeronave, estaSuprimida, idDaAeronave } from "../aeronave/grupo";
+import { chaveDaParte, dadosDoRecurso, malhaDe, PartesDaReconstrucao, type ContagemPartes } from "./partes";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
 import {
   areaContorno, circuloAlivio, comprimentoReto, desenhoDoPoligono, local3, ModeloChapa, normalExterna, recortarPoligono, recuo, retanguloDesenho,
@@ -156,6 +157,8 @@ export interface ResultadoRegeneracao {
   atualizacoes?: AtualizacaoRef[];
   /** as referências do modelo dos esboços já foram atualizadas e resolvidas no kernel */
   externasNoKernel?: boolean;
+  /** partes da Aeronave refeitas e aproveitadas (só quando há partes) */
+  partes?: ContagemPartes;
 }
 
 /** Região do Dividir para o painel: assinatura, se vira corpo separado e a malha para o destaque. */
@@ -230,6 +233,8 @@ interface Ctx {
   suportes: Record<string, SuporteEsboco>;
   /** cores das faces vindas dos arquivos importados (STEP AP214) */
   coresArquivo: CorDeFace[];
+  /** partes guardadas da Aeronave; numa peça inserida não há (a peça dela já é guardada inteira) */
+  partes?: PartesDaReconstrucao;
 }
 
 function novoCtx(): Ctx {
@@ -2342,6 +2347,8 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const ctx = novoCtx();
   ctx.previa = opcoes.previa;
   const reg = novoRegistro(features);
+  const partes = (ctx.partes = new PartesDaReconstrucao(tolerancia, reg));
+  const ativos = new Set<string>();
   const rastreador = new RastreadorFaces();
   let previaRemovido: MalhaSimples | null | undefined;
   const etapas = { recursos: 0, previa: 0, malha: 0, topologia: 0 };
@@ -2349,6 +2356,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
 
   for (const f of features) {
     if (estaSuprimida(f, features)) continue;
+    ativos.add(f.id);
     const semGrupo = avisoSemAeronave(f, features);
     if (semGrupo) avisos.push({ id: f.id, mensagem: semGrupo });
     const t0 = performance.now();
@@ -2365,7 +2373,9 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
       if (nAntes && ctx.peca && ctx.peca !== antes && listarSolidos(ctx.peca).length > nAntes) {
         avisos.push({ id: f.id, mensagem: avisoCorpoSeparado(ctx.peca, nAntes) });
       }
-      if (opcoes.previa === f.id && opcoes.previaDepois) previaAdiada = { antes, depois: ctx.peca, tolerancia };
+      // parte da Aeronave só soma material: não há o que mostrar em vermelho (a booleana levaria segundos)
+      if (opcoes.previa === f.id && partes.entregou(chaveDaParte(f.id))) previaRemovido = null;
+      else if (opcoes.previa === f.id && opcoes.previaDepois) previaAdiada = { antes, depois: ctx.peca, tolerancia };
       else if (opcoes.previa === f.id) {
         const tp = performance.now();
         previaRemovido = materialRemovido(antes, ctx.peca, tolerancia);
@@ -2381,6 +2391,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
     tempos.push({ id: f.id, ms: performance.now() - t0 });
   }
 
+  partes.terminar(new Set(features.map((f) => f.id)), ativos);
   etapas.recursos = performance.now() - tIni - etapas.previa;
   if (ctx.avisos) avisos.push(...ctx.avisos);
   reg.marcar(ctx.peca);
@@ -2422,29 +2433,21 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   }
 
   const tMalha = performance.now();
-  const m = peca.mesh({ tolerance: tolerancia, angularTolerance: 15 });
-  const a = peca.meshEdges({ tolerance: tolerancia, angularTolerance: 15 });
+  const montada = planificada ? null : partes.montar(peca);
+  const malhaSolido = montada?.malha ?? malhaDe(peca, tolerancia);
   let medida: ReturnType<typeof volumeCentro> | null = null;
   try {
-    medida = volumeCentro(peca);
+    medida = montada?.total ?? volumeCentro(peca);
   } catch {
     medida = null;
   }
   const volume = medida?.volume ?? null;
-  const malhaSolido: MalhaPeca = {
-    vertices: Float32Array.from(m.vertices),
-    normais: Float32Array.from(m.normals),
-    triangulos: Uint32Array.from(m.triangles),
-    arestas: Float32Array.from(a.lines),
-    faces: Uint32Array.from(m.faceGroups.flatMap((g) => [g.start, g.count, g.faceId >>> 0])),
-    gruposArestas: Uint32Array.from(a.edgeGroups.flatMap((g) => [g.start, g.count])),
-  };
   const tTopo = performance.now();
   etapas.malha = tTopo - tMalha;
   const facesPorRecurso = planificada ? {} : rastreador.atribuir(peca);
   const topo = topologia(peca).topo;
   if (!planificada) reg.nomearTopologia(topo);
-  const corposInfo = [...corposSolidos(peca, facesPorRecurso, features, medida), ...corposDaMalha(ctx, malhaSolido.triangulos.length)];
+  const corposInfo = [...corposSolidos(peca, facesPorRecurso, features, medida, montada?.medidas), ...corposDaMalha(ctx, malhaSolido.triangulos.length)];
   etapas.topologia = performance.now() - tTopo;
   return {
     malha: ctx.malhas.length ? juntarMalhas(malhaSolido, ctx.malhas) : malhaSolido,
@@ -2464,6 +2467,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
     asas: ctx.asas,
     atualizacoes,
     externasNoKernel,
+    partes: partes.usadas ? partes.contagem : undefined,
   };
 }
 
@@ -2491,7 +2495,7 @@ function atualizacoesDoDocumento(features: Feature[], reg: RegistroNomes): Atual
 }
 
 /** Corpos sólidos da peça final, com as faces e o recurso mais recente que mexeu em cada um. */
-function corposSolidos(peca: Shape3D, facesPorRecurso: Record<string, number[]>, features: Feature[], medida: ReturnType<typeof volumeCentro> | null): InfoCorpo[] {
+function corposSolidos(peca: Shape3D, facesPorRecurso: Record<string, number[]>, features: Feature[], medida: ReturnType<typeof volumeCentro> | null, medidas?: ReturnType<typeof volumeCentro>[]): InfoCorpo[] {
   const solidos = listarSolidos(peca);
   if (!solidos.length) return [];
   const todas = topologia(peca).faces as Face[];
@@ -2501,7 +2505,7 @@ function corposSolidos(peca: Shape3D, facesPorRecurso: Record<string, number[]>,
     const atual = dono.get(i);
     if (!atual || (ordem.get(id) ?? -1) > (ordem.get(atual) ?? -1)) dono.set(i, id);
   }
-  return solidos.map((s) => {
+  return solidos.map((s, i) => {
     const faces = solidos.length === 1 ? todas.map((_, i) => i) : indicesDasFaces(todas, listarTopo(s, "face"));
     let recurso: string | undefined;
     for (const i of faces) {
@@ -2509,7 +2513,7 @@ function corposSolidos(peca: Shape3D, facesPorRecurso: Record<string, number[]>,
       if (d && (!recurso || (ordem.get(d) ?? -1) > (ordem.get(recurso) ?? -1))) recurso = d;
     }
     // um corpo só = a peça: não mede de novo
-    return { recurso, faces, ...(solidos.length === 1 && medida ? medida : volumeCentro(s)) };
+    return { recurso, faces, ...(medidas?.[i] ?? (solidos.length === 1 && medida ? medida : volumeCentro(s))) };
   });
 }
 
@@ -3614,9 +3618,14 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       return;
     case "asa": {
       const curvas = f.guiada ? curvasDaAsa(f, ctx) : null;
-      const guiada = curvas ? asaPorCurvas(f, curvas) : undefined;
-      if (guiada) (ctx.asas ??= {})[f.id] = { estacoes: guiada.estacoes.map(({ x, y, z, corda }) => ({ x, y, z, corda })), desvio: guiada.desvio, limite: guiada.limite };
-      const { solido, faces, avisos } = solidoAsa(f, guiada);
+      const calcular = () => {
+        const guiada = curvas ? asaPorCurvas(f, curvas) : undefined;
+        const extra: AsaCalculada | undefined = guiada && { estacoes: guiada.estacoes.map(({ x, y, z, corda }) => ({ x, y, z, corda })), desvio: guiada.desvio, limite: guiada.limite };
+        return { ...solidoAsa(f, guiada), extra };
+      };
+      const daAeronave = ctx.partes && idDaAeronave(f) ? ctx.partes.obter({ recurso: f.id, dados: [dadosDoRecurso(f), curvas], calcular }) : null;
+      const { solido, faces, avisos, extra } = daAeronave ? { ...daAeronave, faces: [] } : calcular();
+      if (extra) (ctx.asas ??= {})[f.id] = extra;
       for (const m of avisos) (ctx.avisos ??= []).push({ id: f.id, mensagem: m });
       const reg = registroAtual();
       for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);

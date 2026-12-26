@@ -15,7 +15,15 @@ export function posicionar<F extends { face: Face }>(
   // +Z sobe para +Y
   t.SetValues(1, 0, 0, pose.x, 0, c, s, pose.y, 0, -s, c, pose.z);
   const loc = new oc.TopLoc_Location(t);
-  const mover = (x: { wrapped: any }) => cast(x.wrapped.Moved(loc, false)); // eslint-disable-line @typescript-eslint/no-explicit-any
+  // `cast` faz a própria referência: a do `Moved` fica solta e prenderia a forma no kernel
+  const mover = (x: { wrapped: any }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    const m = x.wrapped.Moved(loc, false);
+    try {
+      return cast(m);
+    } finally {
+      m.delete();
+    }
+  };
   try {
     return { solido: mover(solido) as Shape3D, faces: faces.map((f) => ({ ...f, face: mover(f.face) })) as F[] };
   } finally {
