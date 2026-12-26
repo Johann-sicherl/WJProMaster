@@ -206,9 +206,10 @@ Entidade nova de `GeoEsboco`: `aerofolio`, controlada por **dois pontos**, bordo
 - **Kernel:** extrusão, corte, revolução, varredura e loft testados; faces com nome persistente por trecho (`extradorso`, `intradorso`, `fuga`, `corda`).
 - **Fora da peça:** o CG do WJCalcEng integra o contorno inteiro (antes só o 1º dos 3 trechos); na joia o perfil não vira fio e sai com aviso.
 - **Não testado:** o desenho e o toque no editor, em navegador (entram com a tela).
-- **Limitação da medida de volume** (medida, não corrigida; erro contra a fórmula, corda 100):
-  - medida comum (`measureVolume`, peças sem Asa): extrusão do 0009 +0,11 %, do 2412 −0,005 %; loft do 2412 −0,07 %, do 0009 −1,2 %, do 0006 −2,7 %;
-  - medida fina (`volumeFino`, só com Asa): loft 0,000 %, extrusão −5 a −8 %. Causa provável, **não confirmada**: ela não divide nos nós das faces de extrusão e revolução. Uma peça com Asa + extrusão de contorno curvo pode já sair errada hoje; não testado.
+- **Medida de volume corrigida** (26/12/2026; era limitação em aberto): uma medida só para volume, massa, centro e inércia, na reconstrução, em cada corpo, no painel e nas massas da Montagem. Erro contra a fórmula ≤ 0,003 % em extrusão, loft, revolução e Asa com 0006, 0009 e 2412, e nas misturas com Asa. Antes:
+  - **sem Asa:** extrusão do 0009 +0,11 %, revolução do 0006 +0,15 %; loft do 2412 −0,07 %, do 0009 −1,2 %, do 0006 −2,7 %;
+  - **com Asa + extrusão de perfil:** a parte extrudada saía −5 a −8 %. Colada à Asa e do mesmo comprimento: −3,8 % (0006), −3,2 % (0009) e −2,4 % (2412) no total. Uma revolução de perfil na mesma peça saía +0,9 a +1,7 %. Spline comum de poucos pontos não errava;
+  - **causa:** a integração refinada do kernel não divide a face de extrusão nos nós da curva; na revolução e na ponta arredondada (+0,01 a +0,1 % na asa) parava cedo demais.
 
 ---
 
@@ -343,7 +344,7 @@ Como fazer (decisão da central, regra 1):
 - **Torção e incidência** giram as seções: com elas, os bordos saem das curvas de propósito.
 - **Curva que sumiu** (esboço excluído, suprimido ou depois da asa): aviso com o nome da curva; a tabela entra no lugar.
 - **Ponta arredondada:** meia elipse do extradorso ao intradorso; soma meia espessura além da última estação. Se não fechar, fica reta com aviso.
-- **Volume e massa:** a medida padrão do kernel errava até 1,1 % em perfil simétrico fino e fazia a F3a recusar uma asa toda em NACA 0009. Peças com Asa usam a medida refinada (erro ≤ 0,05 %). Na lista de massas da Montagem continua a padrão.
+- **Volume e massa:** a medida padrão do kernel errava até 1,1 % em perfil simétrico fino e fazia a F3a recusar uma asa toda em NACA 0009. Desde 26/12/2026 toda peça usa a medida única (§6.1), também na lista de massas da Montagem.
 - **Medido no Node do computador:** elíptica por spline a −0,07 % do volume teórico, bordos a 0,043 mm das curvas, 36 estações, ≈ 1,7 s por reconstrução da asa inteira. Tempo no tablet real não medido.
 
 ---
@@ -434,7 +435,7 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F4** ✅ | **Distribuir torção** (§7.1): ângulo da raiz e da ponta, estações do meio pela posição na envergadura, editáveis depois; acabamento do painel da Asa (o painel simples e a escolha das curvas saíram na F3b), atalhos de planta, prévia rápida, roteiro no tablet | Sonnet | F2, F3c |
 | — | **Lacuna 1 (Definir totalmente, Opus)**, sem pausa para teste | Opus | F4 |
 | **F5a-1** ✅ | Entidade `aerofolio` no esboço (§6): motor, sem tela (§6.1) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
-| — | **Medida de volume** de faces curvas (limitação em §6.1): fatia própria, a próxima | Opus | F5a-1 |
+| **Medida** ✅ | Medida única de volume, massa, centro e inércia com faces curvas (§6.1) | Opus | F5a-1 |
 | **F5a-2** | Tela do perfil no esboço: criar, opções e teste no tablet | Opus | medida de volume |
 | **F5b** | Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F5a-2 |
 | **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |

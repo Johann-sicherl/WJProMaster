@@ -282,12 +282,12 @@ const ataque = curva("XZ", "spline", elipse(24, (c) => 100 - c / 2)), fuga = cur
     if (nome.includes("torção")) f.estacoes[1].torcao = -5;
     [0, 1].forEach((i) => usarPerfil(f, i, perfilNaca(naca)));
     regenerar([f]);
-    const reta = volumeFino(pecaAtual()!, 1e-5), [l0, h0] = pecaAtual()!.boundingBox.bounds;
+    const reta = volumeFino(pecaAtual()!), [l0, h0] = pecaAtual()!.boundingBox.bounds;
     const g = { ...f, ponta: "arredondada" as const }, r = regenerar([g]), s = pecaAtual()!;
     semErros(`ponta arredondada (${nome})`, r);
     valida("  arredondada", s);
     const pr = volumeDaPonta(f), n = f.inteira ? 2 : 1, k = f.vertical ? 1 : 2, [l1, h1] = s.boundingBox.bounds;
-    perto("  volume das pontas (÷ meia elipse)", (volumeFino(s, 1e-5) - reta) / (n * pr.volume), 1, 0.005);
+    perto("  volume das pontas (÷ meia elipse)", (volumeFino(s) - reta) / (n * pr.volume), 1, 0.005);
     perto("  avanço = meia espessura da ponta", h1[k] - h0[k], pr.avanco, 0.05);
     if (n === 2) perto("  igual no outro lado", l0[k] - l1[k], pr.avanco, 0.05);
     const nomes = r.topologia!.faces.map((x) => x.nome);

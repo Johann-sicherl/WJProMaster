@@ -7,7 +7,7 @@ import { makeCompound, measureArea, measureShapeVolumeProperties, setOC, type Sh
 import type { Feature, Referencia, Vec3 } from "../model";
 import { posicionar, projetar, type Corte } from "./projecao";
 import type { Camera, Orientacao } from "../desenho/modelo";
-import { calcularPreviaAdiada, definirSolverEsboco, descartarPreviaAdiada, ehFatal, esquecerSolidosImportados, exportar, exportarDxf, malhasAtuais, massaFina, pecaAtual, regenerar, regenerarComRecuperacao, temDadosDe, temPreviaAdiada, type MalhaSimples } from "./regenerar";
+import { calcularPreviaAdiada, definirSolverEsboco, descartarPreviaAdiada, ehFatal, esquecerSolidosImportados, exportar, exportarDxf, malhasAtuais, pecaAtual, regenerar, regenerarComRecuperacao, temDadosDe, temPreviaAdiada, type MalhaSimples } from "./regenerar";
 import wasmPlaneGcs from "@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url";
 import { SolverEsboco } from "../esboco/solver";
 
@@ -160,7 +160,7 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
         enviar({ tipo: "resposta", seq: p.seq, dados: propriedadesSecao(pecaAtual(), p.ref) });
         break;
       case "massa":
-        enviar({ tipo: "resposta", seq: p.seq, dados: massa(pecaAtual(), malhasAtuais(), massaFina()) });
+        enviar({ tipo: "resposta", seq: p.seq, dados: massa(pecaAtual(), malhasAtuais()) });
         break;
       case "verificar":
         enviar({ tipo: "resposta", seq: p.seq, dados: verificar(pecaAtual()) });
