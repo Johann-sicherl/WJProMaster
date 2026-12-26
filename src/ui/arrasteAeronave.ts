@@ -102,6 +102,7 @@ export function ligarArrasteAeronave(viewport: Viewport, o: OpcoesArraste): Arra
     return b;
   });
   camada.append(tracos, ...botoes, leitura);
+  if (getComputedStyle(area).position === "static") area.style.position = "relative";
   area.append(camada);
 
   let gesto: Gesto | null = null;
@@ -123,6 +124,7 @@ export function ligarArrasteAeronave(viewport: Viewport, o: OpcoesArraste): Arra
     const parte = o.parte();
     // no meio de um arraste por seta, as setas ficam onde começaram: o botão segura o ponteiro
     if (gesto?.arrastando) return;
+    viewport.atualizarCamera();
     const centro = parte && !eixosDaVista(viewport.eixosCamera().dir) ? viewport.centroFaces(parte.faces.mover) : null;
     tracos.replaceChildren();
     const postas: Px[] = [];

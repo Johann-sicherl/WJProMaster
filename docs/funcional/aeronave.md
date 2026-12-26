@@ -376,6 +376,13 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Escolhas da sessão** (mudam se o Johann pedir): a segunda fuselagem nasce afastada em Z (20 % da envergadura) e a segunda asa uma corda acima; arrastar a parte na vista não entrou.
 - **Provado** no tablet simulado, no celular e no computador com um app de mentira; falta o aparelho de verdade e a ligação.
 
+**Como ficou a A8c (26/12/2026):** arraste na vista 3D pronto e isolado (`src/ui/arrasteAeronave.ts`), ainda sem ligação ao app (vem depois da A8b; o exemplo está no topo do arquivo).
+- Caneta e mouse (esquerdo) arrastam a parte escolhida; o dedo só navega; toque longo e botão direito seguem como antes. De frente, de lado e de cima, nos dois eixos da tela; na vista inclinada, setas X, Y e Z de 46 px.
+- Durante o arraste só a malha muda (o corpo da parte, a cópia no espelho) e as carenagens ligadas somem; X, Y e Z aparecem junto do ponteiro. Ao soltar, um aviso; Esc ou um segundo toque cancela.
+- O arraste grava a mesma `pose.x|y|z` do campo digitado, nos eixos da peça (o giro da parte não muda a direção).
+- **Escolhas nossas** (mudam se o Johann pedir): encaixe no zero do eixo a até 10 px; passo de 1, 2 ou 5 (mínimo 0,1 mm) equivalente a pelo menos 3 px; Shift solta os dois no computador; menos de meio passo não arredonda o que foi digitado; caneta parada pelo tempo do toque longo abre o menu e não arrasta mais; a vista vale como de frente, lado ou cima a até 2°; eixo preso por equação mostra o motivo e os outros continuam.
+- **Provado** no tablet simulado (caneta e dedo) e no computador, com Viewport e kernel próprios do roteiro. **Não medido no tablet real** (critério 13).
+
 **Como ficou o painel da Carenagem (26/12/2026):** pronto e isolado (`src/ui/painelCarenagem.ts`), ainda sem ligação ao app (A8b).
 - **Ligação:** `renderizarFormulario(painel, c, esquemaCarenagem(c, {partes, avisos, usado}), ctx)`, redesenhando depois de cada reconstrução: `partes` = `partesDe(c.aeronave, features)`, `avisos` = textos dos avisos da carenagem, `usado` = `carenagens[c.id]`.
 - **Campos:** asa (ou cauda), fuselagem, tamanho automático, raio e cauda. Com o automático ligado, raio e cauda não aparecem: o painel mostra os usados.

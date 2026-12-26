@@ -1248,6 +1248,11 @@ export class Viewport {
 
   // ---------- arraste de partes (src/ui/arrasteAeronave.ts) ----------
 
+  /** Para projetar logo depois de a câmera mudar, antes do próximo quadro. */
+  atualizarCamera() {
+    this.camera.updateMatrixWorld();
+  }
+
   consumirToque(ponteiro: number) {
     this.toqueGasto = ponteiro;
   }
