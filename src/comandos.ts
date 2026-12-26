@@ -195,6 +195,7 @@ export const ABAS: Aba[] = [
           { id: "conica", rotulo: "Cônica", icone: "conica", dica: "Cônica geral", grupo: 1, emBreve: true },
         ],
       },
+      { id: "aerofolio", rotulo: "Perfil aerodinâmico", icone: "perfilAero", dica: "Perfil NACA ou importado, do bordo de ataque ao de fuga", grupo: 1 },
       {
         id: "grupo-filete-esboco", rotulo: "Filete", icone: "fileteEsboco", dica: "Filete e chanfro de esboço", grupo: 2,
         itens: [

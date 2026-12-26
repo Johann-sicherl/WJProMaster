@@ -3,7 +3,7 @@
 // e lupa de precisão); no computador o botão esquerdo desenha, o do meio arrasta, o direito gira.
 
 import type * as THREE from "three";
-import type { CotaEsboco, Documento, FeatureEsboco, GeoEsboco, OpcoesTexto, Referencia, RestricaoEsboco } from "../model";
+import type { CotaEsboco, Documento, FeatureEsboco, GeoEsboco, OpcoesTexto, PerfilEsboco, Referencia, RestricaoEsboco } from "../model";
 import { ehCota, novoId } from "../model";
 import { GLOBO_SVG, avisoMudaTambem, dicaGlobal, infoGlobal, planoDeEdicao, type InfoGlobal } from "../globais";
 import type { TipoEntidade, Viewport } from "../viewport";
@@ -12,7 +12,7 @@ import {
   amostrar, angulo, angulosArco, centroTresPontos, tracosDaGeo, paramElipse, parabolaDe, paramParabola, pontoElipse, pontoParabola, dist, distanciaGeo, distPontoSegmento, EIXO_H, EIXO_V, extremidades,
   cruzamentoDoLaco, encontrarLacos, idsNaSelecao, mapaPontos, mult, ORIGEM, pontosDaGeo, polar, projetarNaGeo, soma, splineBeziers, pontoBezier, sub, type FormaSelecao, type P2,
 } from "./geometria";
-import { AVISO_APARAR } from "./aerofolio";
+import { AVISO_APARAR, CORDA_MINIMA, criarAerofolio, FUGA_PADRAO, motivoMetade, polilinhaAerofolio, type GeoAerofolio } from "./aerofolio";
 import * as op from "./operacoes";
 import { carregarFonte, fonteLida } from "./fontesTexto";
 import { gerarContornos, OPCOES_TEXTO_PADRAO, type GuiaTexto } from "./texto";
@@ -33,14 +33,14 @@ import { importarDxfNoEsboco, type DxfLido, type OpcoesImportarDxf, type Relator
 
 export type Ferramenta =
   | "selecionar" | "ponto" | "linha" | "retangulo" | "circulo" | "arco" | "rasgo" | "poligono" | "spline"
-  | "elipse" | "elipseParcial" | "parabola" | "texto"
+  | "elipse" | "elipseParcial" | "parabola" | "texto" | "aerofolio"
   | "aparar" | "estender" | "dividir" | "fileteEsboco" | "chanfroEsboco" | "offset" | "espelhar" | "cota" | "converter"
   | "padraoLinearEsboco" | "padraoCircularEsboco" | "exibirRelacoes" | "definirTotal";
 
 export const ROTULO_FERRAMENTA: Record<Ferramenta, string> = {
   selecionar: "Selecionar", ponto: "Ponto", linha: "Linha", retangulo: "Retângulo", circulo: "Círculo", arco: "Arco",
   rasgo: "Rasgo", poligono: "Polígono", spline: "Spline",
-  elipse: "Elipse", elipseParcial: "Elipse parcial", parabola: "Parábola", texto: "Texto de esboço", aparar: "Aparar", estender: "Estender", dividir: "Dividir entidades",
+  elipse: "Elipse", elipseParcial: "Elipse parcial", parabola: "Parábola", texto: "Texto de esboço", aerofolio: "Perfil aerodinâmico", aparar: "Aparar", estender: "Estender", dividir: "Dividir entidades",
   fileteEsboco: "Filete de esboço", chanfroEsboco: "Chanfro de esboço", offset: "Offset",
   espelhar: "Espelhar", cota: "Cota", converter: "Converter entidades",
   padraoLinearEsboco: "Padrão linear de esboço", padraoCircularEsboco: "Padrão circular de esboço",
@@ -59,7 +59,7 @@ export type TipoRasgo = "reto" | "centro" | "arco3" | "arcoCentro";
  */
 export const COMANDOS_SELECAO: Ferramenta[] = ["espelhar", "fileteEsboco", "offset", "padraoLinearEsboco", "padraoCircularEsboco", "definirTotal"];
 /** Ferramentas que desenham geometria nova (as que o espelhamento dinâmico acompanha). */
-const FERRAMENTAS_DESENHO: string[] = ["ponto", "linha", "retangulo", "circulo", "arco", "rasgo", "poligono", "spline", "elipse", "elipseParcial", "parabola"];
+const FERRAMENTAS_DESENHO: string[] = ["ponto", "linha", "retangulo", "circulo", "arco", "rasgo", "poligono", "spline", "elipse", "elipseParcial", "parabola", "aerofolio"];
 
 export type ModoAparar = "potente" | "canto" | "dentro" | "fora" | "proximo";
 
@@ -111,6 +111,9 @@ function instrucao(f: Ferramenta, n: number, ed?: EditorEsboco): string {
       ? "Toque a linha, o arco ou o círculo que o texto deve seguir."
       : ed?.ultimoTexto ? "Edite o texto no painel; toque no desenho para começar outro texto ali." : "Toque onde o texto começa.";
     case "parabola": return ["Toque o foco.", "Toque o vértice.", "Toque o início do arco.", "Toque o fim do arco."][n] ?? "";
+    case "aerofolio": return ed?.editandoAerofolio ? "Ajuste no painel e confirme com ✓ (✕ volta ao que era)."
+      : !ed?.aeroPronto ? "Escolha o perfil na janela."
+      : n ? "Toque o bordo de fuga." : ed.geoAerofolio() ? "Ajuste no painel; toque o bordo de ataque para criar outro perfil." : "Toque o bordo de ataque.";
     case "spline": return n ? "Mais pontos. Toque no último de novo (ou Esc) para terminar; no primeiro, fecha a curva." : "Toque o primeiro ponto da curva.";
     case "aparar": return "Toque o trecho a apagar (entre interseções).";
     case "offset": return "Toque uma entidade (a cadeia ligada a ela vai junto) ou arraste no vazio para a caixa; as entidades são copiadas à distância indicada.";
@@ -368,6 +371,8 @@ export class EditorEsboco {
   }
 
   definirFerramenta(f: Ferramenta) {
+    if (f !== "aerofolio") this.gravarPendente();
+    else this.aeroGravou = false;
     if (f === "espelhar") {
       this.espelho = { campo: this.geosSelecionadas().length ? "eixo" : "entidades", eixo: null, copiar: this.espelho.copiar };
     }
@@ -395,12 +400,19 @@ export class EditorEsboco {
       this.campoTexto = "posicao";
     }
     this.editandoTexto = false;
+    const abrirAero = f === "aerofolio" && !this.editandoAerofolio;
+    if (abrirAero) {
+      this.aeroPronto = false;
+      this.ultimoAerofolio = null;
+    }
+    if (f !== "aerofolio") this.editandoAerofolio = false;
     if (!["selecionar", "espelhar", "offset", "padraoLinearEsboco", "padraoCircularEsboco", "exibirRelacoes", "definirTotal"].includes(f)) {
       this.selecao.clear();
       if (podarExternas(this.esb, this.selecao)) this.resolver(false);
     }
     this.redesenhar();
     this.h.atualizarInterface();
+    if (abrirAero) void this.escolherPerfil();
   }
 
   /** Variante atual de uma ferramenta (subfunção do menu ▾). */
@@ -425,6 +437,10 @@ export class EditorEsboco {
 
   /** Resolve, atualiza estado/definição e redesenha. `final` grava passo de desfazer. */
   resolver(final: boolean, notificar = true) {
+    if (final) {
+      this.aeroPendente = false;
+      if (this.ferramenta === "aerofolio") this.aeroGravou = true;
+    }
     this.resultadoDefinir = null;
     podarExternas(this.esb, this.selecao);
     // referência ao modelo que só serve a relação/cota não vira linha no esboço
@@ -842,7 +858,7 @@ export class EditorEsboco {
       return;
     }
     // arrastar de um ponto a outro = dois cliques (início no ponto pressionado)
-    const precisaDois = ["linha", "retangulo", "circulo", "arco", "rasgo", "poligono", "elipse", "elipseParcial", "parabola"].includes(this.ferramenta);
+    const precisaDois = ["linha", "retangulo", "circulo", "arco", "rasgo", "poligono", "elipse", "elipseParcial", "parabola", "aerofolio"].includes(this.ferramenta);
     if (pt.moveu && precisaDois && this.cliques.length === 0) this.registrar(pt.enc, tol, pt.tipo);
     const anterior = this.cliques.length ? this.cliques[this.cliques.length - 1].p : undefined;
     const enc = this.ferramentaUsaEncaixe() ? this.encaixar(p, tol, this.ferramenta === "linha" ? anterior : undefined) : { p };
@@ -896,6 +912,11 @@ export class EditorEsboco {
     // duplo toque/duplo clique numa cópia de padrão: reabre o painel do padrão para editar
     const agora = performance.now();
     if (u && mesmoLugar && !u.peca && u.t !== undefined && agora - u.t < 450) {
+      const aero = this.aerofolioDe(alvo.id);
+      if (aero) {
+        this.ultimoToque = null;
+        return this.editarAerofolio(aero.id);
+      }
       const gid = op.grupoDaCopia(this.esb, alvo.id);
       if (gid) {
         this.ultimoToque = null;
@@ -1123,6 +1144,8 @@ export class EditorEsboco {
     const f = this.ferramenta;
     const esb = this.esb;
     const c = this.cliques;
+    // reeditando um perfil, o toque não cria outro; sem perfil escolhido, não há o que criar
+    if (f === "aerofolio" && (this.editandoAerofolio || !this.aeroPronto)) return;
 
     if (f === "fileteEsboco") {
       // os cantos tocados vão para a caixa "Entidades a filetar" (tocar de novo tira); Aplicar faz todos
@@ -1286,6 +1309,27 @@ export class EditorEsboco {
       case "ponto":
         op.pontoSolto(esb, this.pontoDo(c[0]), cons);
         pronto = true;
+        break;
+      case "aerofolio":
+        if (c.length === 2) {
+          if (dist(c[0].p, c[1].p) < CORDA_MINIMA) this.h.avisar("Perfil: o bordo de ataque e o de fuga não podem coincidir.");
+          else {
+            // a corda é uma linha de construção como as outras: ganha as mesmas relações automáticas
+            const a = this.pontoDo(c[0]), b = this.pontoDo(c[1]);
+            const l = op.linha(esb, a, b, true);
+            if (this.autoAtivo) {
+              this.autoModeloLinhas([l.id], tol);
+              aplicarAutoLinha(esb, this.h.solver, l.id, tol);
+            }
+            const o = this.aero;
+            const g = criarAerofolio(c[0].p, c[1].p, o.perfil!, novoId, o).geos[1] as GeoAerofolio;
+            g.ba = a;
+            g.bf = b;
+            esb.geos.push(g);
+            this.ultimoAerofolio = g.id;
+          }
+          pronto = true;
+        }
         break;
       case "linha":
         if (this.tipoLinha === "pontoMedio") {
@@ -1556,6 +1600,7 @@ export class EditorEsboco {
     else if ((f === "padraoLinearEsboco" || f === "padraoCircularEsboco") && n) this.aplicarPadrao();
     else if (f === "offset" && n && this.distOffset) this.aplicarOffset();
     else if (f === "texto") this.confirmarTexto();
+    else if (f === "aerofolio") this.gravarPendente();
     this.inicioFerramenta = null;
     if (this.ferramenta !== "selecionar") this.definirFerramenta("selecionar");
     else {
@@ -1573,6 +1618,9 @@ export class EditorEsboco {
     if (this.ferramenta === "selecionar") return;
     const ini = this.inicioFerramenta;
     this.inicioFerramenta = null;
+    // mudança no painel do perfil que ainda não virou passo de desfazer: o ✕ só volta, sem passo novo
+    const semPasso = this.ferramenta === "aerofolio" && !this.aeroGravou;
+    this.aeroPendente = false;
     this.edicaoCota?.fechar();
     this.cliques = [];
     this.cotaEntidades = [];
@@ -1592,7 +1640,7 @@ export class EditorEsboco {
     }
     this.definirFerramenta("selecionar");
     if (mudou) {
-      this.resolver(true);
+      this.resolver(!semPasso);
       this.h.avisar("Ferramenta cancelada: o que foi feito nela foi desfeito (Ctrl+Z traz de volta).");
     }
   }
@@ -1621,6 +1669,98 @@ export class EditorEsboco {
     }
     if (this.ferramenta !== "selecionar") this.definirFerramenta("selecionar");
     else if (this.selecao.size || this.caixaRel) this.limparSelecao();
+  }
+
+  // ---------- perfil aerodinâmico ----------
+
+  /** Opções do próximo perfil (e as do perfil em edição, no painel). */
+  private aero: { perfil: PerfilEsboco | null; inverter: boolean; metade: boolean; fugaMinima: number } = { perfil: null, inverter: false, metade: false, fugaMinima: FUGA_PADRAO };
+  /** o perfil já foi escolhido nesta vez da ferramenta */
+  aeroPronto = false;
+  editandoAerofolio = false;
+  private ultimoAerofolio: string | null = null;
+  private aeroPendente = false;
+  private aeroGravou = false;
+
+  geoAerofolio(): GeoAerofolio | null {
+    const g = this.esb.geos.find((x) => x.id === this.ultimoAerofolio);
+    return g?.tipo === "aerofolio" ? g : null;
+  }
+
+  /** Valores do painel: os do perfil atual, ou os do próximo. */
+  get opcoesAerofolio() {
+    const g = this.geoAerofolio();
+    if (!g) return { ...this.aero, nome: this.aero.perfil?.nome ?? "", corda: null as number | null };
+    const pts = mapaPontos(this.esb);
+    return { perfil: g.perfil, nome: g.perfil.nome, inverter: !!g.inverter, metade: !!g.metade, fugaMinima: g.fugaMinima, corda: dist(pts.get(g.ba)!, pts.get(g.bf)!) };
+  }
+
+  /** O perfil do contorno tocado, ou o da corda (na metade as duas linhas coincidem). */
+  private aerofolioDe(id: string): GeoAerofolio | null {
+    const t = this.esb.geos.find((x) => x.id === id);
+    if (t?.tipo === "aerofolio") return t;
+    if (t?.tipo !== "linha" || !t.construcao) return null;
+    return this.esb.geos.find((g): g is GeoAerofolio => g.tipo === "aerofolio" && ((g.ba === t.p1 && g.bf === t.p2) || (g.ba === t.p2 && g.bf === t.p1))) ?? null;
+  }
+
+  /** Duplo toque no perfil: o painel volta com os valores dele. */
+  editarAerofolio(id: string) {
+    const g = this.esb.geos.find((x) => x.id === id);
+    if (g?.tipo !== "aerofolio") return;
+    this.aero = { perfil: g.perfil, inverter: !!g.inverter, metade: !!g.metade, fugaMinima: g.fugaMinima };
+    this.editandoAerofolio = true;
+    this.definirFerramenta("aerofolio");
+    this.ultimoAerofolio = id;
+    this.aeroPronto = true;
+    this.redesenhar();
+    this.h.atualizarInterface();
+  }
+
+  /** Abre o seletor de perfis; cancelar antes da primeira escolha sai da ferramenta. */
+  async escolherPerfil() {
+    const { abrirSeletorPerfis } = await import("../ui/seletorPerfis");
+    const o = this.opcoesAerofolio;
+    const naca = /^NACA (\d{4,5})$/.exec(o.nome)?.[1];
+    const p = await abrirSeletorPerfis({ somenteSimetricos: o.metade, ...(naca && { selecionado: `naca:${naca}` }) });
+    if (this.ferramenta !== "aerofolio") return;
+    if (!p) {
+      if (!this.aeroPronto) this.definirFerramenta("selecionar");
+      return;
+    }
+    this.aeroPronto = true;
+    this.mudarAerofolio({ perfil: { nome: p.nome, extradorso: p.extradorso, intradorso: p.intradorso } });
+  }
+
+  /** Muda o perfil atual (e o próximo). Metade de perfil arqueado é recusada sem mexer no desenho. */
+  mudarAerofolio(m: Partial<EditorEsboco["aero"]>) {
+    const g = this.geoAerofolio();
+    const novo = { ...this.aero, ...(g && { perfil: g.perfil, inverter: !!g.inverter, metade: !!g.metade, fugaMinima: g.fugaMinima }), ...m };
+    const motivo = novo.metade && novo.perfil ? motivoMetade(novo.perfil) : null;
+    if (motivo) this.h.avisar(motivo);
+    else {
+      this.aero = novo;
+      if (g) {
+        const antes = JSON.stringify(g);
+        g.perfil = novo.perfil!;
+        g.fugaMinima = novo.fugaMinima;
+        if (novo.inverter) g.inverter = true; else delete g.inverter;
+        if (novo.metade) g.metade = true; else delete g.metade;
+        // vários ajustes no painel viram um só passo de desfazer, gravado ao sair da ferramenta
+        if (JSON.stringify(g) !== antes) {
+          this.resolver(false);
+          this.aeroPendente = true;
+        }
+      }
+    }
+    this.redesenhar();
+    this.h.atualizarInterface();
+  }
+
+  /** Grava o passo de desfazer dos ajustes do painel do perfil, se houver. */
+  gravarPendente() {
+    if (!this.aeroPendente) return;
+    this.aeroPendente = false;
+    this.h.alterou(true);
   }
 
   // ---------- definir totalmente ----------
@@ -2902,6 +3042,13 @@ export class EditorEsboco {
     };
     if (!cur) return { segmentos: segs, pontos };
     switch (this.ferramenta) {
+      case "aerofolio":
+        if (c.length && this.aeroPronto && !this.editandoAerofolio) {
+          const o = this.aero;
+          poli(polilinhaAerofolio({ id: "", tipo: "aerofolio", ba: "", bf: "", perfil: o.perfil!, inverter: o.inverter, metade: o.metade, fugaMinima: o.fugaMinima }, c[0], cur));
+          segs.push(c[0], cur);
+        }
+        break;
       case "linha":
         if (c.length && this.tipoLinha === "pontoMedio") segs.push({ x: 2 * c[0].x - cur.x, y: 2 * c[0].y - cur.y }, cur);
         else if (c.length) segs.push(c[0], cur);
@@ -3325,10 +3472,11 @@ export class EditorEsboco {
     if (!this.autoAtivo) return null;
     if (this.autoArraste?.p) return { c: this.autoArraste, p: this.autoArraste.p };
     const cur = this.cursor;
-    if (this.ferramenta !== "linha" || !cur) return null;
+    const corda = this.ferramenta === "aerofolio" && this.aeroPronto && !this.editandoAerofolio;
+    if ((this.ferramenta !== "linha" && !corda) || !cur) return null;
     const ini = this.cliques[0] ?? (this.ponteiro?.moveu ? this.ponteiro.enc : null);
     if (!ini || dist(ini.p, cur.p) < 1e-6) return null;
-    const a = this.tipoLinha === "pontoMedio" ? { x: 2 * ini.p.x - cur.p.x, y: 2 * ini.p.y - cur.p.y } : ini.p;
+    const a = !corda && this.tipoLinha === "pontoMedio" ? { x: 2 * ini.p.x - cur.p.x, y: 2 * ini.p.y - cur.p.y } : ini.p;
     const tol = this.tolMm(this.tela?.tipo ?? "mouse");
     // linha sobre a aresta da peça: Colinear com ela (o mesmo que será gravado ao soltar)
     const naPeca = ini.sobreModelo && cur.sobreModelo ? -1 : previaLinhaSobreModelo(a, cur.p, this.arestasDoModelo().map((x) => x.proj), tol);

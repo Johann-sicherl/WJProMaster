@@ -344,6 +344,23 @@ export function renderizarPainelEsboco(
     painel.append(lf);
     if (ed.ultimoTexto) painel.append(botao("Novo texto", () => ed.definirFerramenta("texto"), "largo"));
   }
+  if (ed.ferramenta === "aerofolio" && ed.aeroPronto) {
+    const o = ed.opcoesAerofolio;
+    const lp = el("div", "campo");
+    lp.append(el("span", "campo-rotulo", "Perfil"), el("strong", "aero-nome", o.nome));
+    painel.append(lp, botao("Trocar perfil…", () => void ed.escolherPerfil(), "largo"));
+    painel.append(interruptor("Inverter (extradorso para o outro lado)", o.inverter, (v) => ed.mudarAerofolio({ inverter: v })));
+    const lc = el("label", "campo");
+    lc.append(el("span", "campo-rotulo", "Contorno"));
+    const sc = el("select");
+    sc.add(new Option("Completo", "completo"));
+    sc.add(new Option("Metade (um lado + a corda)", "metade"));
+    sc.value = o.metade ? "metade" : "completo";
+    sc.onchange = () => ed.mudarAerofolio({ metade: sc.value === "metade" });
+    lc.append(sc);
+    painel.append(lc, campoNumero("Fuga mínima (0 = original)", o.fugaMinima, "mm", (v) => ed.mudarAerofolio({ fugaMinima: Math.max(0, v) })));
+    if (o.corda !== null) painel.append(el("p", "dica aero-corda", `Corda: ${o.corda.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} mm`));
+  }
   if (ed.ferramenta === "exibirRelacoes") {
     const f = el("label", "campo");
     f.append(el("span", "campo-rotulo", "Filtro"));
@@ -426,7 +443,7 @@ export function renderizarPainelEsboco(
   if (ed.ferramenta === "spline") {
     painel.append(botao("Concluir curva", () => ed.concluirSpline(), "largo"));
   }
-  if (!["selecionar", "aparar", "offset", "espelhar", "cota", "padraoLinearEsboco", "padraoCircularEsboco", "exibirRelacoes", "definirTotal"].includes(ed.ferramenta)) {
+  if (!["selecionar", "aparar", "offset", "espelhar", "cota", "padraoLinearEsboco", "padraoCircularEsboco", "exibirRelacoes", "definirTotal", "aerofolio"].includes(ed.ferramenta)) {
     painel.append(interruptor("Geometria de construção", ed.construcao, (v) => (ed.construcao = v)));
   }
 

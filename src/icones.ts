@@ -56,6 +56,7 @@ export const ICONES = {
   splineEstilo: svg(`<path d="M3 18c4-12 10 6 18-10" stroke="${C}"/><path d="M3 18 7 6l8 12 6-10" stroke-dasharray="2 2" stroke-opacity=".6"/><rect x="5.8" y="4.8" width="2.4" height="2.4"/><rect x="13.8" y="16.8" width="2.4" height="2.4"/>`),
   curvaEquacao: svg(`<path d="M3 15c3-8 5-8 7 0s4 8 7 0" stroke="${C}"/><text x="18.5" y="9" font-size="7" text-anchor="middle" fill="currentColor" stroke="none" font-family="serif" font-style="italic">f</text>`),
   elipse: svg(`<ellipse cx="12" cy="12" rx="9" ry="5.5" stroke="${C}"/><circle cx="12" cy="12" r="1.2"/>`),
+  perfilAero: svg(`<path d="M3 13c0-5 7-6 18 1-8 2-18 3-18-1Z" stroke="${C}"/><path d="M3 13l18 1" stroke-dasharray="2 2" stroke-opacity=".5"/><circle cx="3" cy="13" r="1.2"/><circle cx="21" cy="14" r="1.2"/>`),
   elipseParcial: svg(`<path d="M3 12a9 5.5 0 0 1 18 0" stroke="${C}"/><path d="M21 12a9 5.5 0 0 1-18 0" stroke-dasharray="2 2" stroke-opacity=".5"/><circle cx="12" cy="12" r="1.2"/>`),
   parabola: svg(`<path d="M4 4c2 16 14 16 16 0" stroke="${C}"/><circle cx="12" cy="10" r="1.2"/>`),
   conica: svg(`<path d="M4 19C6 8 9 5 12 5s6 3 8 14" stroke="${C}"/><path d="M4 19 12 2l8 17" stroke-dasharray="2 2" stroke-opacity=".5"/>`),
