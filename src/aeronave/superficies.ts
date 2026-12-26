@@ -60,6 +60,8 @@ export const TIPOS: Partial<Record<TipoSuperficie, TipoMovel>> = {
 const NOMES_A5B: Partial<Record<TipoSuperficie, string>> = { flapFenda: "flap com fenda", flapFowler: "flap Fowler", slot: "slot", slat: "slat" };
 
 export const nomeSuperficie = (s: Pick<Superficie, "tipo" | "id">) => `${TIPOS[s.tipo]?.nome ?? NOMES_A5B[s.tipo] ?? "superfície"} ${s.id}`;
+/** No começo de frase: "Flap 1". */
+export const tituloSuperficie = (s: Pick<Superficie, "tipo" | "id">) => nomeSuperficie(s).replace(/^./, (c) => c.toUpperCase());
 /** Começo do nome das faces: "flap1", "aileron2E" (E = lado espelhado). */
 export const prefixoSuperficie = (s: Pick<Superficie, "tipo" | "id">, espelhada = false) => `${s.tipo}${s.id}${espelhada ? "E" : ""}`;
 
@@ -67,6 +69,23 @@ export const prefixoSuperficie = (s: Pick<Superficie, "tipo" | "id">, espelhada 
 export function deflexaoOposta(s: Superficie): number {
   if (s.ladoOposto === "igual") return s.deflexao;
   return TIPOS[s.tipo]?.forma === "chapa" ? 0 : -s.deflexao || 0;
+}
+
+/**
+ * A superfície como o corte a vê: deflexão no fim da faixa em que a folga vale. Dentro da faixa, mudar a deflexão ou o
+ * lado oposto não muda a abertura nem a móvel fechada. Deflexão recusada fica como está, para a recusa dizer o valor.
+ */
+export function paraCorte(s: Superficie): Superficie {
+  const t = TIPOS[s.tipo];
+  if (!t || !(s.deflexao >= t.limite[0] && s.deflexao <= t.limite[1])) return s;
+  return { ...s, deflexao: Math.max(t.faixa[1], Math.abs(s.deflexao)), ladoOposto: "igual" };
+}
+
+const grau = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }).replace("-", "−")}°`;
+/** Aviso da móvel que, na deflexão dada, passa do curso livre; null = livre. */
+export function avisoDeCurso(s: Pick<Superficie, "tipo" | "id">, livre: [number, number], d: number): string | null {
+  if (d >= livre[0] && d <= livre[1]) return null;
+  return `${tituloSuperficie(s)}: a ${grau(d)} encosta na asa; o curso livre vai de ${grau(Math.ceil(livre[0]))} a ${grau(Math.floor(livre[1]))}. Aumente a folga.`;
 }
 
 export interface Falha {
@@ -221,6 +240,10 @@ export interface SuperficiePronta {
   /** ° que a móvel gira sem encostar na asa, medido nos cortes; a folga pedida vale em `faixa` */
   livre: [number, number];
   faixa: [number, number];
+  /** mm desde a raiz que a abertura ocupa, com os cantos da articulação inclinada */
+  vao: [number, number];
+  /** abre a face da ponta da asa */
+  naPonta: boolean;
   avisos: string[];
 }
 
@@ -572,7 +595,7 @@ function foraDaAsa(r: Rascunho, ext: [Extremo, Extremo], q: P2[], semi: number):
 /** Superfícies prontas para o kernel e as recusadas com o motivo. Em conflito, fica a que vem antes na lista. */
 export function prepararSuperficies(env: Envoltoria, lista: Superficie[], inteira: boolean): { prontas: SuperficiePronta[]; falhas: Falha[] } {
   const falhas: Falha[] = [], semi = env.s[env.s.length - 1];
-  const recusar = (s: Superficie, motivo: string) => void falhas.push({ id: s.id, nome: nomeSuperficie(s), motivo: `${nomeSuperficie(s)[0].toUpperCase()}${nomeSuperficie(s).slice(1)}: ${motivo}` });
+  const recusar = (s: Superficie, motivo: string) => void falhas.push({ id: s.id, nome: nomeSuperficie(s), motivo: `${tituloSuperficie(s)}: ${motivo}` });
   let rs: Rascunho[] = [];
   for (const s of lista) {
     if (rs.some((r) => r.sup.id === s.id)) {
@@ -606,7 +629,7 @@ export function prepararSuperficies(env: Envoltoria, lista: Superficie[], inteir
     if (!sai) break;
     rs = rs.filter((r) => r !== sai);
   }
-  const prontas = arranjo.map(({ r, abertura, movel }): SuperficiePronta => {
+  const prontas = arranjo.map(({ r, ext, abertura, movel }): SuperficiePronta => {
     const { eixo, sup, tipo } = r, g = folgaNoCorte(r);
     let livre: [number, number] = [-180, 180];
     for (let i = 0; i <= 24; i++) {
@@ -616,10 +639,11 @@ export function prepararSuperficies(env: Envoltoria, lista: Superficie[], inteir
       if (tipo.lado === 1) livre[1] = Math.min(livre[1], cursoLivre(c.ext, R));
     }
     if (tipo.forma === "chapa") livre = [0, livre[1]];
-    const avisos = [...r.avisos], d = sup.deflexao;
-    if (d < livre[0] || d > livre[1]) avisos.push(`${nomeSuperficie(sup)}: a ${d}° encosta na asa; o curso livre vai de ${Math.ceil(livre[0])}° a ${Math.floor(livre[1])}°. Aumente a folga.`);
+    const aviso = avisoDeCurso(sup, livre, sup.deflexao), avisos = [...r.avisos, ...(aviso ? [aviso] : [])];
+    const s = pegada(r, abertura).map((p) => Math.max(0, Math.min(semi, p[1])));
     return {
       sup, nome: nomeSuperficie(sup), tipo, eixo, abertura, movel, livre, faixa: r.faixa, avisos,
+      vao: [Math.min(...s), Math.max(...s)], naPonta: ext[1].tipo === "aberta",
       volumeAbertura: volumeDentro(env, eixo, abertura, (t) => secaoFerramenta(r, t, g)), volumeMovel: volumeDentro(env, eixo, movel, (t) => secaoFerramenta(r, t, 0)),
     };
   });

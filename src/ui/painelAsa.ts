@@ -2,10 +2,10 @@
 // (uma caixa por estação) e valores calculados ao vivo. O esquema é refeito a cada desenho, então o número de caixas
 // acompanha a tabela. Os campos usam o caminho com índice ("estacoes.1.corda"): equações e calculadora vêm de graça.
 
-import { estacaoNova, converterModo, mm, planta, usarPerfil, valoresAsa, valoresDaPlanta, type AsaCalculada, type PlantaEstacao } from "../aerofolios/asa";
+import { estacaoNova, converterModo, mm, planta, tirarPerfisSemUso, usarPerfil, valoresAsa, valoresDaPlanta, type AsaCalculada, type PlantaEstacao } from "../aerofolios/asa";
 import { CAMPOS_PLANTA, conferirPlanta, distribuirTorcao, PLANTAS, plantaPadrao, tabelaDaPlanta, type ParamPlanta, type TipoPlanta } from "../aerofolios/atalhosAsa";
 import { CONDICAO_PADRAO, type CondicaoVoo } from "../aerofolios/voo";
-import { conferirNaTela, contornosDasSuperficies, desenhoDoWinglet, recusaDoWinglet, tirarPerfisSemUso, type Contorno, type PontaNoDesenho } from "../aeronave/telaSuperficies";
+import { conferirNaTela, contornosDasSuperficies, desenhoDoWinglet, recusaDoWinglet, type Contorno, type PontaNoDesenho } from "../aeronave/telaSuperficies";
 import type { EstacaoAsa, FeatureAsa, Referencia } from "../model";
 import type { Caixa, Campo, ContextoFormulario, Esquema } from "./formulario";
 import { caixasDasSuperficies, preencherMensagens, type TelaDaAsa } from "./painelSuperficies";

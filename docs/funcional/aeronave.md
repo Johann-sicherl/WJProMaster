@@ -261,11 +261,11 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A7** (A7a: fuselagem no modelo, no kernel e no painel ✅; carenagem: motor ✅, falta a tela) | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
 | **A8** | Painel da Aeronave, arraste e coordenadas | `src/ui/painelAeronave.ts`, `src/viewport.ts`, `src/main.ts` | Opus | A7 |
 | **A9** | Caudas e pontos de partida | `src/aeronave/modelos.ts`, `src/ui/painelAeronave.ts`, `src/main.ts` | Sonnet | A8 |
-| **A10** | Ligação das superfícies na Asa | `src/ui/painelAsa.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | A5a, A8 (A5b entra depois) |
-| **A11** | Ligação dos winglets na Asa | os mesmos da A10 | Opus | A4, A10 |
+| **A10** ✅ | Ligação das superfícies na Asa | `src/ui/painelAsa.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | A5a, A8 (A5b entra depois) |
+| **A11** ✅ | Ligação dos winglets na Asa | os mesmos da A10 | Opus | A4, A10 |
 | **A12** | União, massa, exportação (com a de simulação, §3.6) e roteiro final | `src/kernel/partes.ts`, `src/kernel/regenerar.ts`, roteiro no tablet | Opus | A9, A11 |
 
-**Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: na Asa, `superficies` e `winglet` existem só no tipo e são ignorados sem aviso; STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
+**Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
 
 **Como ficou a A2 (26/12/2026):** `src/kernel/partes.ts`, ligada só às asas de uma Aeronave; Asa solta e peça antiga seguem o caminho de antes.
 - **Chave:** o JSON de todos os campos do recurso, menos nome, supressão, mesclar e grupo, mais os pontos das curvas da asa guiada e a chave das partes de que ela depende. Campo novo entra sozinho. A tolerância refaz só a malha.
@@ -412,6 +412,23 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - `usarPerfil` (`src/aerofolios/asa.ts`) apaga de `perfis` o que nenhuma estação usa e apagaria o perfil do winglet.
 - O winglet exige a asa com `ponta: "reta"` e entra antes de `posicionar` (hoje `solidoAsa` já posiciona: chamar com a asa sem pose e posicionar depois).
 - `CAMPOS_WINGLET` (`src/aeronave/winglet.ts`) diz os campos que cada forma usa, para esconder os outros.
+
+**Como ficou o motor da A10 e da A11 (26/12/2026):** `superficies` e `winglet` da Asa passam a valer (`src/kernel/asaCompleta.ts`, `scripts/teste-asa-completa.ts`); a tela está abaixo. Asa sem os campos sai igual, com a mesma chave.
+- **Ordem:** asa sem pose → aberturas → winglet → pose e cópia de `espelhar`. Cada móvel é um corpo separado, mesmo com `mesclar`, com faces `asa:flap1:nariz` (`flap1E` no lado espelhado; na cópia, `M` no fim).
+- **Partes:** a móvel fechada fica guardada com a asa, e cada móvel girada é uma parte (`flap1`, `flap1E`, `flap1M`). Mudar a deflexão refaz só ela. Passando da faixa garantida do tipo (aileron ±30°, flap ±45°), o nariz cresce e a asa é refeita.
+- **Asa com `espelhar`:** a cópia segue `ladoOposto`, como o outro lado da asa inteira.
+- **Avisos, nunca erro:** superfície recusada, deflexão além do curso livre, móvel que encosta no winglet, superfície que entra no trecho da carenagem (diz onde começar ou terminar). `resultado.superficies[asa]` traz o curso livre das que foram cortadas.
+- **Superfície até a ponta e winglet não cabem juntos:** a lâmina se apoia no contorno da ponta. Fica a superfície, e o winglet sai com aviso (escolha da sessão).
+- **Medido no teste:** volume da asa a menos de 0,03 % da conta sem booleanas; folga pedida a ±5 % com pose, giro, cópia, curvas nos dois lados e deflexão de ±60°; STEP e malha fechada em todos os corpos.
+- **Tempos** (Node na nuvem, execução única; tablet não medido): asa inteira com flap e aileron 3,0 a 3,5 s; com winglet também, 3,0 s; mudar uma deflexão 0,2 s; mover a asa 0,9 s, porque a asa cortada fica guardada em texto antes da pose (as 8 últimas); nada mudado 0,1 s.
+- **Filete e casca (experiência única):** filete de 0,4 mm na ponta do winglet saiu. Casca de 0,5 mm: com flap, recusada; com winglet, a peça volta igual **sem aviso**. A asa sozinha com fuga de 0,8 mm já fazia isso: é defeito da Casca, não desta fatia.
+- **Limites:** a interferência é medida na deflexão pedida, não nas intermediárias; trocar a cauda (`trocarCauda`) refaz `perfis` e não conhece o perfil de um winglet na cauda; não medido no tablet.
+
+**Como ficou a tela da A10 e da A11 (26/12/2026):** caixas **Superfícies móveis** e **Winglet** no painel da Asa (solta ou de uma Aeronave), recolhidas enquanto a asa não tem. `scripts/roteiro-asa-superficies.cjs` (tablet, celular, computador, sólidos, Aeronave) e `scripts/teste-tela-superficies.ts`.
+- **Superfícies:** lista com tipo, trecho, lados e aviso; um botão por tipo cria com medidas que o motor aceita; uma caixa por superfície só com os campos do tipo. **Winglet:** nove formas com desenho, só os campos da forma, botão para pôr a ponta reta. Desenho em planta (e de frente) com as superfícies e a ponta, a cada número.
+- **Antes do ✓:** a tela usa o próprio motor puro (30 a 300 ms por item, com memória; cada superfície só com as que dividem o trecho) e mostra a recusa ao lado do campo. Na asa guiada por curvas, só a reconstrução confere.
+- **Escolhas da sessão** (não são frase do Johann): o campo de deflexão aceita o limite do motor (±60°; freio 90°) e o texto diz a faixa da folga garantida; o "+" não oferece tipo da A5b; trocar de forma do winglet aproveita as medidas quando cabem.
+- **Junto:** trocar a cauda leva o winglet e o perfil dele; a carenagem tem o mesmo ícone na árvore e no painel; as recusas por campo da Asa (inclusive as dos atalhos) não são mais apagadas pela reconstrução. Não medido no tablet real.
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.

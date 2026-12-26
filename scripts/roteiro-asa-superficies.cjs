@@ -185,6 +185,77 @@ async function completo(b, perfil) {
   await s.ctx.close();
 }
 
+/** Com o motor: sólidos na tela, deflexão mudando a peça, winglet, os dois, espelhada, salvar e reabrir. */
+async function solidos(b) {
+  const s = await sessao(b, "tablet");
+  const { p, painel, asa, caixa, campo, digitar, botao, pronto, foto } = s;
+  const sup = "Superfícies móveis", win = "Winglet";
+  const corpos = async () => {
+    const t = await p.locator("#arvore", { hasText: "Corpos sólidos" }).innerText().catch(() => "");
+    return Number(/Corpos sólidos \((\d+)\)/.exec(t)?.[1] ?? 1);
+  };
+  const volume = async () => Number((/Volume:\s*([\d.,]+)/.exec(await p.locator("body").innerText())?.[1] ?? "0").replace(/\./g, "").replace(",", "."));
+  // medidas da malha da peça na tela
+  const caixaDaPeca = () => p.evaluate(() => {
+    const v = window.__cad.viewport.grupoPeca.children.find((o) => o.name === "solido").geometry.attributes.position.array;
+    const y = [Infinity, -Infinity], z = [Infinity, -Infinity];
+    for (let i = 0; i < v.length; i += 3) {
+      y[0] = Math.min(y[0], v[i + 1]);
+      y[1] = Math.max(y[1], v[i + 1]);
+      z[0] = Math.min(z[0], v[i + 2]);
+      z[1] = Math.max(z[1], v[i + 2]);
+    }
+    return { y, z };
+  });
+  const erros = () => painel.locator(":scope > .prop-erro, :scope > .prop-aviso").allInnerTexts();
+  const esperar = async () => {
+    await pronto();
+    await pronto();
+  };
+  await s.criarAsa();
+  const v0 = await volume();
+  await s.abrirCaixa(sup);
+  await botao(caixa(sup).locator(".asa-sup-mais").getByText("+ Flap", { exact: true }));
+  await botao(caixa(sup).locator(".asa-sup-mais").getByText("+ Aileron", { exact: true }));
+  await esperar();
+  const v1 = await volume();
+  ok("motor: flap e aileron dos dois lados, sem aviso", !(await erros()).length, (await erros()).join());
+  ok("motor: a folga tira volume", v1 < v0 && v1 > v0 * 0.97, `${v0} → ${v1}`);
+  const b0 = await caixaDaPeca();
+  await digitar(campo("Flap 1", "Deflexão"), 40);
+  await esperar();
+  const b1 = await caixaDaPeca();
+  ok("motor: a deflexão do flap muda a peça (desce)", b1.y[0] < b0.y[0] - 10, `${b0.y[0].toFixed(1)} → ${b1.y[0].toFixed(1)}`);
+  await foto("9-flap40");
+  await s.abrirCaixa(win);
+  await botao(caixa(win).locator('.asa-formas button[data-forma="vertical"]'));
+  await esperar();
+  const b2 = await caixaDaPeca(), v2 = await volume();
+  ok("motor: winglet aparece junto das superfícies", b2.y[1] > b1.y[1] + 30 && v2 > v1 && !(await erros()).length, `${b1.y[1].toFixed(1)} → ${b2.y[1].toFixed(1)}; ${v1} → ${v2}; ${(await erros()).join()}`);
+  await foto("10-flap-winglet");
+  await botao(painel.locator(".pc-ok"));
+  await esperar();
+  ok("motor: asa e quatro móveis são corpos separados", (await corpos()) === 5, `${await corpos()}`);
+  // salvar e reabrir
+  const texto = await p.evaluate(() => JSON.stringify(window.__cad.doc()));
+  await p.evaluate((t) => window.__cad.abrir(JSON.parse(t)), texto);
+  await esperar();
+  ok("motor: reaberto, mesmos corpos e volume", (await corpos()) === 5 && Math.abs((await volume()) - v2) < 0.05, `${await corpos()} ${await volume()}`);
+  // meia asa espelhada (cauda em V, derivas gêmeas)
+  await p.evaluate((t) => {
+    const d = JSON.parse(t), w = d.features.find((f) => f.tipo === "asa");
+    w.inteira = false;
+    w.espelhar = true;
+    w.pose = { x: 0, y: 0, z: 0, giro: 35 };
+    window.__cad.abrir(d);
+  }, texto);
+  await esperar();
+  const bm = await caixaDaPeca();
+  ok("motor: espelhada com pose: os dois lados com superfícies", (await corpos()) === 6 && bm.z[0] < -300 && bm.z[1] > 300, `${await corpos()} ${JSON.stringify(bm.z.map(Math.round))}`);
+  await foto("11-espelhada");
+  await s.ctx.close();
+}
+
 /** Asa de uma Aeronave: as mesmas caixas, e o ícone da carenagem na árvore é o do painel. */
 async function naAeronave(b) {
   const s = await sessao(b, "tablet");
@@ -211,6 +282,7 @@ async function naAeronave(b) {
   const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   const so = process.env.SO;
   for (const perfil of ["tablet", "celular", "computador"]) if (!so || so === perfil) await completo(b, perfil);
+  if (!so || so === "solidos") await solidos(b);
   if (!so || so === "aeronave") await naAeronave(b);
   await b.close();
   console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo.");

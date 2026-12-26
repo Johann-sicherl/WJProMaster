@@ -1,7 +1,8 @@
 // Caixa "Winglet" do painel da Asa (docs/funcional/aeronave.md, A11): escolha da forma por desenho, só os campos
 // dela e a recusa do motor ao lado do campo. As contas são de src/aeronave/telaSuperficies.ts.
 
-import { faixaDaInclinacao, FORMAS, novoWinglet, recusaDoWinglet, tirarPerfisSemUso, usaCampo, usarPerfilNoWinglet } from "../aeronave/telaSuperficies";
+import { tirarPerfisSemUso } from "../aerofolios/asa";
+import { faixaDaInclinacao, FORMAS, novoWinglet, recusaDoWinglet, usaCampo, usarPerfilNoWinglet } from "../aeronave/telaSuperficies";
 import type { FormaWinglet, Winglet } from "../aeronave/tipos";
 import type { FeatureAsa } from "../model";
 import type { Caixa, Campo, ContextoFormulario } from "./formulario";

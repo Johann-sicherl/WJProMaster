@@ -2,7 +2,7 @@
 // (OpenCascade via replicad). Não depende do navegador: roda no Web Worker e nos testes.
 // Campos e comportamento de cada recurso: docs/funcional/features.md.
 
-import { solidoAsa } from "./asa";
+import { asaCompleta, deflexaoDaMovel, movelNaAsa, semDeflexao, superficiesNaCarenagem, type AsaCompleta } from "./asaCompleta";
 import { solidoEngrenagem } from "./engrenagem";
 import { casarFaces, type CorDeFace } from "../aparencia";
 import { coresDoStep } from "./coresImportadas";
@@ -45,13 +45,14 @@ import { cruz, eixoXParaNormal, normalizar, paraMundo, referencial, type Referen
 import { medidasFuro } from "./furos";
 import { RastreadorFaces } from "./facesRecurso";
 import { asaPorCurvas, PASSO_ELIPSE, pontosDosTrechos, ROTULO_CURVA, type CurvasDaAsa, type NomeCurva } from "../aerofolios/asaCurvas";
-import type { AsaCalculada } from "../aerofolios/asa";
+import { montarAsa, type AsaCalculada } from "../aerofolios/asa";
+import { tituloSuperficie } from "../aeronave/superficies";
 import type { FeatureAsa } from "../model";
 import type { FeatureCarenagem, FeatureFuselagem } from "../aeronave/tipos";
 import { avisoSemAeronave, estaSuprimida, idDaAeronave } from "../aeronave/grupo";
 import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDaReconstrucao, type ContagemPartes, type ParteCalculada } from "./partes";
 import { solidoFuselagem } from "./fuselagem";
-import { solidoCarenagem } from "./carenagem";
+import { solidoCarenagem, type SolidoCarenagem } from "./carenagem";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
 import {
   areaContorno, circuloAlivio, comprimentoReto, desenhoDoPoligono, local3, ModeloChapa, normalExterna, recortarPoligono, recuo, retanguloDesenho,
@@ -158,6 +159,8 @@ export interface ResultadoRegeneracao {
   asas?: Record<string, AsaCalculada>;
   /** carenagens geradas: raio e cauda usados (com `automatica`, os calculados) */
   carenagens?: Record<string, TamanhoCarenagem>;
+  /** superfícies móveis cortadas em cada asa; a recusada não aparece (o motivo vai em `avisos`) */
+  superficies?: Record<string, CursoSuperficie[]>;
   /** referências do documento que a reconstrução atualizou (a interface grava no documento) */
   atualizacoes?: AtualizacaoRef[];
   /** as referências do modelo dos esboços já foram atualizadas e resolvidas no kernel */
@@ -167,7 +170,9 @@ export interface ResultadoRegeneracao {
 }
 
 export interface TamanhoCarenagem { raio: number; cauda: number }
-interface AsaPronta { asa: FeatureAsa; curvas: CurvasDaAsa | null }
+/** Curso da superfície móvel até encostar na asa (°), para a tela. */
+export interface CursoSuperficie { id: number; livre: [number, number] }
+interface AsaPronta { asa: FeatureAsa; curvas: CurvasDaAsa | null; moveis: AsaCompleta["moveis"] }
 interface FuselagemPronta { fuselagem: FeatureFuselagem }
 
 /** Região do Dividir para o painel: assinatura, se vira corpo separado e a malha para o destaque. */
@@ -243,6 +248,7 @@ interface Ctx {
   /** cores das faces vindas dos arquivos importados (STEP AP214) */
   coresArquivo: CorDeFace[];
   carenagens?: Record<string, TamanhoCarenagem>;
+  superficies?: Record<string, CursoSuperficie[]>;
   /** lista em reconstrução, e as asas e fuselagens dela que deram certo, para as carenagens */
   features: Feature[];
   prontas: Map<string, AsaPronta | FuselagemPronta>;
@@ -479,14 +485,15 @@ function carenagem(f: FeatureCarenagem, ctx: Ctx) {
   const avisar = (mensagem: string) => (ctx.avisos ??= []).push({ id: f.id, mensagem });
   const falta = faltaNaCarenagem(f, "asa", ctx) ?? faltaNaCarenagem(f, "fuselagem", ctx);
   if (falta) return void avisar(falta);
-  const { asa, curvas } = ctx.prontas.get(f.asa) as AsaPronta, { fuselagem } = ctx.prontas.get(f.fuselagem) as FuselagemPronta;
-  let r: ParteCalculada<TamanhoCarenagem>;
+  const { asa, curvas, moveis } = ctx.prontas.get(f.asa) as AsaPronta, { fuselagem } = ctx.prontas.get(f.fuselagem) as FuselagemPronta;
+  const guiada = () => (curvas ? asaPorCurvas(asa, curvas) : undefined);
+  let r: ParteCalculada<TamanhoCarenagem & Pick<SolidoCarenagem, "trechos">>;
   try {
     const calcular = () => {
-      const { solidos, faces, avisos, raio, cauda } = solidoCarenagem(f, asa, fuselagem, curvas ? asaPorCurvas(asa, curvas) : undefined);
+      const { solidos, faces, avisos, raio, cauda, trechos } = solidoCarenagem(f, asa, fuselagem, guiada());
       const solido = juntarCorpos(solidos);
       if (solidos.length > 1) for (const s of solidos) s.delete();
-      return { solido, faces, avisos, extra: { raio, cauda } };
+      return { solido, faces, avisos, extra: { raio, cauda, trechos } };
     };
     // a chave da asa já traz as curvas dela; numa peça inserida não há partes guardadas
     r = ctx.partes ? { ...ctx.partes.obter({ recurso: f.id, dados: dadosDoRecurso(f), depende: [f.asa, f.fuselagem], calcular }), faces: [] } : calcular();
@@ -494,8 +501,10 @@ function carenagem(f: FeatureCarenagem, ctx: Ctx) {
     if (ehFatal(e)) throw e;
     return void avisar(traduzirErro(e, f.tipo));
   }
-  (ctx.carenagens ??= {})[f.id] = r.extra!;
+  const { raio, cauda, trechos } = r.extra!;
+  (ctx.carenagens ??= {})[f.id] = { raio, cauda };
   r.avisos.forEach(avisar);
+  if (moveis.length) superficiesNaCarenagem(asa, moveis, montarAsa(asa, guiada()).secoes.at(-1)!.z, trechos).forEach(avisar);
   const reg = registroAtual();
   for (const x of reg ? r.faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
   aplicar(ctx, f.id, [{ tool: r.solido, op: "adicionar" }], false);
@@ -2480,7 +2489,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
     // só corpos de malha: exibidos sem faces/arestas selecionáveis
     const malha = ctx.malhas.length ? juntarMalhas(null, ctx.malhas) : null;
     const volume = ctx.malhas.length && ctx.malhas.every((m) => m.volume !== null) ? ctx.malhas.reduce((s, m) => s + m.volume!, 0) : null;
-    return { malha, erros, avisos, volume, topologia: null, referencias: ctx.refsSaida, tempos, facesPorRecurso: {}, suportes: ctx.suportes, corpos: corposDaMalha(ctx, 0), regioes: ctx.regioes, asas: ctx.asas, carenagens: ctx.carenagens, atualizacoes, externasNoKernel };
+    return { malha, erros, avisos, volume, topologia: null, referencias: ctx.refsSaida, tempos, facesPorRecurso: {}, suportes: ctx.suportes, corpos: corposDaMalha(ctx, 0), regioes: ctx.regioes, asas: ctx.asas, carenagens: ctx.carenagens, superficies: ctx.superficies, atualizacoes, externasNoKernel };
   }
 
   const tMalha = performance.now();
@@ -2517,6 +2526,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
     regioes: ctx.regioes,
     asas: ctx.asas,
     carenagens: ctx.carenagens,
+    superficies: ctx.superficies,
     atualizacoes,
     externasNoKernel,
     partes: partes.usadas ? partes.contagem : undefined,
@@ -3672,17 +3682,42 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       const curvas = f.guiada ? curvasDaAsa(f, ctx) : null;
       const calcular = () => {
         const guiada = curvas ? asaPorCurvas(f, curvas) : undefined;
-        const extra: AsaCalculada | undefined = guiada && { estacoes: guiada.estacoes.map(({ x, y, z, corda }) => ({ x, y, z, corda })), desvio: guiada.desvio, limite: guiada.limite };
-        return { ...solidoAsa(f, guiada), extra };
+        const calculada: AsaCalculada | undefined = guiada && { estacoes: guiada.estacoes.map(({ x, y, z, corda }) => ({ x, y, z, corda })), desvio: guiada.desvio, limite: guiada.limite };
+        const { moveis, winglets, ...asa } = asaCompleta(f, guiada);
+        return { ...asa, extra: { calculada, moveis, winglets } };
       };
-      const daAeronave = ctx.partes && idDaAeronave(f) ? ctx.partes.obter({ recurso: f.id, dados: [dadosDoRecurso(f), curvas], calcular }) : null;
-      const { solido, faces, avisos, extra } = daAeronave ? { ...daAeronave, faces: [] } : calcular();
-      if (extra) (ctx.asas ??= {})[f.id] = extra;
-      for (const m of avisos) (ctx.avisos ??= []).push({ id: f.id, mensagem: m });
-      const reg = registroAtual();
-      for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
+      const partes = idDaAeronave(f) ? ctx.partes : undefined, reg = registroAtual();
+      const avisar = (m: string) => {
+        if (!ctx.avisos?.some((a) => a.id === f.id && a.mensagem === m)) (ctx.avisos ??= []).push({ id: f.id, mensagem: m });
+      };
+      const nomear = (faces: ParteCalculada["faces"]) => {
+        for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
+      };
+      const { solido, faces, avisos, extra } = partes ? { ...partes.obter({ recurso: f.id, dados: [dadosDoRecurso(semDeflexao(f)), curvas], calcular }), faces: [] } : calcular();
+      const { calculada, moveis, winglets } = extra!;
+      if (calculada) (ctx.asas ??= {})[f.id] = calculada;
+      avisos.forEach(avisar);
+      nomear(faces);
       aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], f.mesclar);
-      ctx.prontas.set(f.id, { asa: f, curvas });
+      ctx.prontas.set(f.id, { asa: f, curvas, moveis });
+      if (!moveis.length) return;
+      // corpos separados, cada um uma parte: a deflexão entra só na chave dela
+      const daAsa = ctx.ferramentas.get(f.id)!, soltas: Ferramenta[] = [];
+      for (const m of moveis) {
+        const deflexao = deflexaoDaMovel(f, m), calcular = () => movelNaAsa(f, m, winglets, deflexao);
+        try {
+          const r = partes ? { ...partes.obter({ recurso: f.id, item: m.item, dados: [deflexao], depende: [f.id], calcular }), faces: [] } : calcular();
+          r.avisos.forEach(avisar);
+          nomear(r.faces);
+          soltas.push({ tool: r.solido, op: "adicionar" });
+        } catch (e) {
+          if (ehFatal(e)) throw e;
+          avisar(`${tituloSuperficie(m.geometria.sup)}: não foi possível pôr a parte móvel no lugar; a abertura ficou vazia.`);
+        }
+      }
+      aplicar(ctx, f.id, soltas, false);
+      ctx.ferramentas.set(f.id, [...daAsa, ...soltas]);
+      (ctx.superficies ??= {})[f.id] = moveis.filter((m) => !m.espelhada && !m.copia).map((m) => ({ id: m.geometria.sup.id, livre: m.geometria.livre }));
       return;
     }
     case "fuselagem": {

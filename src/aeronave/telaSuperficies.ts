@@ -1,7 +1,7 @@
 // Contas puras das caixas "Superfícies móveis" e "Winglet" do painel da Asa (docs/funcional/aeronave.md, A10/A11 tela):
 // valores que já cabem, conferência antes do ✓ (o mesmo motor, sem kernel) e os contornos do desenho em planta.
 
-import { mm, montarAsa, planta, type AsaCalculada, type PlantaEstacao } from "../aerofolios/asa";
+import { mm, montarAsa, planta, tirarPerfisSemUso, type AsaCalculada, type PlantaEstacao } from "../aerofolios/asa";
 import type { PerfilAero } from "../aerofolios/perfil";
 import type { FeatureAsa } from "../model";
 import type { FormaWinglet, Superficie, TipoSuperficie, Winglet } from "./tipos";
@@ -311,11 +311,6 @@ export function usarPerfilNoWinglet(f: Pick<FeatureAsa, "perfis" | "estacoes" | 
   }
   w.perfil = q.id;
   tirarPerfisSemUso(f);
-}
-
-/** Perfis que nenhuma estação nem o winglet usam saem. */
-export function tirarPerfisSemUso(f: Pick<FeatureAsa, "perfis" | "estacoes" | "winglet">) {
-  f.perfis = f.perfis.filter((x) => f.winglet?.perfil === x.id || f.estacoes.some((e) => e.perfil === x.id));
 }
 
 export interface PontaNoDesenho {

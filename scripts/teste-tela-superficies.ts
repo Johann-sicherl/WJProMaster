@@ -2,6 +2,7 @@
 // cria passa no motor, a recusa sai em frase com o que fazer, o winglet de cada forma cabe e os contornos do desenho.
 import { paramAsaPadrao, usarPerfil } from "../src/aerofolios/asa";
 import { perfilNaca } from "../src/aerofolios/perfil";
+import { partesDoModelo, trocarCauda, type ParteAsa } from "../src/aeronave/modelos";
 import {
   comSaida, conferirNaTela, contornosDasSuperficies, desenhoDoWinglet, FORMAS, mudarTipo, novaSuperficie, novoWinglet, plantaDaAsa,
   recusaDoWinglet, superficieNaPonta, tiposOferecidos, usarPerfilNoWinglet, type AsaDaTela,
@@ -85,6 +86,17 @@ for (const [forma] of FORMAS) {
   verdade("perfil do winglet guardado junto com o das estações", nomes.includes("NACA 0010") && nomes.includes("NACA 2412"), nomes.join());
   usarPerfilNoWinglet(f as never, perfilNaca("2412"));
   verdade("volta ao da estação: o do winglet sai", f.perfis.length === 1);
+}
+
+// trocar a cauda leva o winglet dela, com o perfil
+{
+  const partes = partesDoModelo("convencional");
+  const est = partes.find((p): p is ParteAsa => p.tipo === "asa" && p.papel === "estabilizador")!;
+  est.winglet = { forma: "vertical", altura: 40, inclinacao: 90, raio: 10, enflechamento: 0, cordaPonta: 40, torcao: 0, perfil: est.estacoes[0].perfil };
+  usarPerfilNoWinglet(est as never, perfilNaca("0006"));
+  const nova = trocarCauda(partes, "t").partes.find((p): p is ParteAsa => p.tipo === "asa" && p.papel === "estabilizador")!;
+  const perfil = nova.perfis.find((x) => x.id === nova.winglet?.perfil);
+  verdade("troca de cauda mantém o winglet e o perfil dele", nova.winglet?.forma === "vertical" && perfil?.nome === "NACA 0006", perfil?.nome);
 }
 
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo.");
