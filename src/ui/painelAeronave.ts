@@ -75,9 +75,8 @@ export function formAeronave(grupo: FeatureAeronave, o: OpcoesAeronave): FormAer
 type C = Campo<FormAeronave>;
 
 function escolher(f: FormAeronave, id: string, ctx: ContextoFormulario) {
-  const e = estadoDe(f.grupo.id);
-  if (e.escolhida === id) return;
-  e.escolhida = id;
+  // redesenha mesmo se já era a escolhida: "abrir" pode tê-la marcado sem redesenhar
+  estadoDe(f.grupo.id).escolhida = id;
   redesenhar(ctx);
 }
 
@@ -150,7 +149,7 @@ function lista(f: FormAeronave, o: OpcoesAeronave, ctx: ContextoFormulario): HTM
     if (motivo) box.append(paragrafo("aer-aviso", `⚠ ${p.nome}: ${motivo}`));
   }
   const novos = document.createElement("div");
-  novos.className = "asa-botoes";
+  novos.className = "asa-botoes aer-novos";
   novos.append(
     botao("+ Fuselagem", "Acrescentar uma fuselagem", () => o.criarPartes([novaFuselagem(o.partes())])),
     botao("+ Asa", "Acrescentar uma asa", () => o.criarPartes([novaAsa(o.partes())])),
@@ -267,6 +266,12 @@ export function esquemaAeronave(f: FormAeronave, o: OpcoesAeronave): Esquema<For
   return { titulo: "Aeronave", caixas: [
     ...(partes.length ? [] : [{ titulo: "Ponto de partida", campos: medidas }]),
     { titulo: "Partes", campos: [elemento((x, ctx) => lista(x, o, ctx))] },
+    { titulo: "Vistas", campos: [elemento((x, ctx) => {
+      const box = document.createElement("div");
+      box.className = "aer-vistas";
+      preencherVistasAeronave(box, x, o, (id) => escolher(x, id, ctx));
+      return box;
+    })] },
     ...(p ? [{ titulo: "Parte escolhida", campos: [
       { t: "info", texto: () => p.nome } as C,
       ...(p.tipo === "carenagem" ? [{ t: "info", texto: () => "A carenagem acompanha a asa e a fuselagem dela." } as C] : [
@@ -280,12 +285,6 @@ export function esquemaAeronave(f: FormAeronave, o: OpcoesAeronave): Esquema<For
       { t: "sel", rot: "Tipo de cauda", cam: "cauda", opcoes: TIPOS_CAUDA.map(([v, r]): [string, string] => [v, r]) },
       elemento((x, ctx) => blocoDaCauda(x, o, ctx)),
     ] },
-    { titulo: "Vistas", campos: [elemento((x, ctx) => {
-      const box = document.createElement("div");
-      box.className = "aer-vistas";
-      preencherVistasAeronave(box, x, o, (id) => escolher(x, id, ctx));
-      return box;
-    })] },
     { titulo: "União e carenagem", campos: [
       { t: "check", rot: "Carenagem automática", cam: "grupo.carenagemAutomatica" },
       { t: "info", texto: () => "Ligada: a junção da asa e da cauda com a fuselagem sai arredondada sozinha." },

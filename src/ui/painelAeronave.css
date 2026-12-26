@@ -14,5 +14,7 @@
 .aer-desenho polygon { fill: var(--linha); fill-opacity: 0.55; stroke: var(--texto-2); stroke-width: 0.8; stroke-linejoin: round; }
 .aer-desenho.escolhida polygon { fill: var(--acento); fill-opacity: 0.35; stroke: var(--acento); stroke-width: 1.6; }
 .aer-largo { width: 100%; }
+.aer-novos { flex-wrap: wrap; }
+.aer-novos button { flex: 1 0 auto; white-space: nowrap; }
 /* a regra geral de botão de src/comum/comum.css (36 px) encolhia o − e o + no tablet */
 #painel-comando:has(.aer-vistas) .num button { min-height: var(--toque); }
