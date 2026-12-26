@@ -1,6 +1,7 @@
 # Escolha do perfil pela missão (F6c)
 
-> Especificação levantada em 26/12/2026 sobre o `main` 6f9e27f. **Nada implementado.** Complementa
+> Especificação levantada em 26/12/2026 sobre o `main` 6f9e27f. **F6c-1 (motor puro) entregue em 26/12/2026: como ficou no
+> §15.** Worker, guarda e tela ainda não. Complementa
 > [aerofolios.md](aerofolios.md) §5 (seletor), §8 (polares) e §9 (assistente). Itens com **[F6a]** dependem do motor das
 > polares, em desenvolvimento no ramo `claude/aerofolios-f6a-polares` (lido no commit 820a9cd; os nomes podem mudar até
 > ele entrar no `main`). Só aeromodelo e drone. Rótulo fixo na tela: **"Pré-dimensionamento"**.
@@ -122,14 +123,15 @@ Pesos (editáveis de 0 a 100; soma livre; todos 0 não calcula):
 | Planador | 65 | 20 | 10 | 5 |
 
 Mudar pesos ou os campos do ângulo, da espessura ou da fuga **não recalcula as polares**: só corta e ordena de novo.
-Empate (diferença < 0,05): menor Cd, depois o nome. Aparecem os **10 primeiros**; "Ver mais 10" mostra os seguintes.
+Empate (diferença < 0,05 para o primeiro do grupo): menor Cd, depois o nome. Aparecem os **10 primeiros**; "Ver mais 10" mostra os seguintes.
 
 ### 5.3 A frase do motivo
 
 Montada por regra, sempre igual para os mesmos números:
 
-- **Pontos fortes:** os dois maiores n entre os critérios com peso > 0 (empate: o de maior peso).
-- **Ressalva:** o menor n, se for < 0,5.
+- **Pontos fortes:** os dois maiores n entre os critérios com peso > 0 (empate: o de maior peso), **só se n ≥ 0,5**: sem
+  isso um perfil de 7 % sairia como "espesso". Pode sobrar um só, ou nenhum (a frase é só a ressalva).
+- **Ressalva:** o menor n dos quatro critérios, se for < 0,5.
 
 | Critério | Forte | Ressalva |
 |---|---|---|
@@ -145,6 +147,8 @@ Exemplo: "Espesso (15 %), bom para a longarina, e estol com 22 % de folga; pede 
 Em vez de lista vazia: os contadores, o corte que mais tirou e o que mudar, com botão que aplica o valor:
 
 - **Estol:** "O melhor perfil aceita Vs ≥ 6,4 m/s (ou área ≥ N dm²)", com Vs_min = √(2W / (ρ·S·0,9·Clmáx_melhor)).
+  Se nesse CL o ângulo do nariz passar do limite, vale o maior CL em que os dois cortes passam. O valor é arredondado
+  **para cima** (Vs em 0,01 m/s, área em 0,1 dm²); o que sair da faixa do campo, ou Vs ≥ Vc, não é oferecido.
 - **Ângulo:** "O menor ângulo encontrado é X°. Aumente o limite ou a incidência."
 - **Espessura / fuga:** "Baixe para X".
 
@@ -267,8 +271,9 @@ P4 tem o menor Cd e fica de fora pelo estol: por isso o arrasto é relativo ao m
 
 ### 9.3 Variações
 
-- Planador com **Vs = 5,5 m/s**: CL_s = 1,615 (exige Cl 1,795); os cinco caem no estol; a tela propõe **Vs ≥ 6,34 m/s**
-  (pelo Clmáx 1,35 do P2).
+- Planador com **Vs = 5,5 m/s**: CL_s = 1,615 (exige Cl 1,795); os cinco caem no estol; o mínimo pelo Clmáx 1,35 do
+  P2 é 6,3418 m/s e a tela propõe **Vs ≥ 6,35 m/s** (ou área ≥ 53,2 dm²). Arredondar para 6,34 não serviria:
+  CL_s = 1,2157, e o P2 aceita 0,9 × 1,35 = 1,2150.
 - Área calculada com CL = 1,0: treinador **42,73 dm²**; planador **39,89 dm²**.
 
 ## 10. Critérios de aceite
@@ -314,7 +319,7 @@ Só o que precisa nascer compartilhado; nada além disso na F6c.
 
 | Fatia | Conteúdo | Arquivos | Modelo | Depende de |
 |---|---|---|---|---|
-| **F6c-1** | Motor puro: entradas e validação, §4, cortes, nota, frase, "nenhum passa", área; testes dos §9 | `src/aerofolios/missao.ts`, `scripts/teste-missao.ts`, `package.json` | Opus | F6a no `main` (tipos `CurvasPolar`/`ResumoPolar`) |
+| **F6c-1** ✅ | Motor puro: entradas e validação, §4, cortes, nota, frase, "nenhum passa", área; testes dos §9 | `src/aerofolios/missao.ts`, `scripts/teste-missao.ts`, `package.json` | Opus | F6a no `main` (tipos `CurvasPolar`/`ResumoPolar`) |
 | **F6c-2** | Varredura da missão no Worker em dois estágios, guarda no aparelho, progresso, cancelar, sem pesos; medida de tempo | `src/aerofolios/worker.ts`, `src/aerofolios/armazenamento.ts`, `scripts/teste-missao.ts` | Opus | F6c-1 |
 | **F6c-3** | Tela, "Usar este perfil" e roteiro nos três aparelhos | `src/ui/painelMissao.ts` + `.css` (novos), `src/ui/seletorPerfis.ts`, `src/main.ts`, `scripts/roteiro-missao.cjs` | Sonnet | F6c-2 e a tela das polares (F6b) publicada |
 
@@ -339,3 +344,23 @@ seletor, os mesmos da F6b. Cada fatia atualiza este arquivo, a skill do mapa e, 
 2. **Prioridades da nota:** três conjuntos prontos (Equilibrado, Treinador, Planador), com pesos editáveis.
 3. **Sem saber a área:** o app calcula pela velocidade de estol (CL 1,0 editável) ou pela envergadura.
 4. **"Usar este perfil" pela Toolbox:** cria a asa com a envergadura e a corda da missão.
+
+## 15. Como ficou a F6c-1 (26/12/2026)
+
+`src/aerofolios/missao.ts`, puro: `CAMPOS_MISSAO` (rótulo, unidade, inicial e faixa do §3), `validarMissao`,
+`calcularMissao`, `areaPeloEstol`, `areaPelaEnvergadura`, `avisosDaMissao`, `CONJUNTOS_PESOS` e `selecionarPerfis`.
+Teste: `scripts/teste-missao.ts` (critérios 1 a 6 do §10; com os pesos, também 9 NACA pela rede).
+
+- **Duas fases:** `selecionarPerfis` aceita candidatos sem polar e devolve em `faltam.estol` e `faltam.cruzeiro` os ids a
+  calcular. O Worker chama, calcula o estol, chama de novo, calcula o cruzeiro de quem passou e chama a última vez. No
+  meio do caminho o mesmo retorno é o resultado parcial.
+- **"Não recalcula" (§5.2) vale para pesos e para apertar limites.** Afrouxar espessura, fuga ou ângulo pode trazer de
+  volta perfis cortados antes da polar: eles aparecem em `faltam`, e só esses precisam de conta.
+- **α:** a incidência é medida da corda, então as polares precisam vir com α da corda. As calculadas já vêm (o contorno é
+  normalizado antes da rede). As importadas teriam de passar por `noAlfaDaCorda`, mas não entram na escolha (§6).
+- **"Sem polar"** inclui erro no estol ou no cruzeiro, curva que não sobe e polar sem Cm ou sem confiança.
+- **Espessura mínima** compara o valor com 1 casa, como os filtros do seletor (11,96 % vale 12,0 %).
+- **Forma aproximada:** o motor recebe `desvioForma` por candidato, mas `varrerPerfis` ainda não devolve o desvio do ajuste
+  (`AjusteKulfan.erro`): a F6c-2 precisa acrescentá-lo ao `ResultadoVarredura`.
+- **Sugestões** (§5.4): uma por corte que tirou alguém, do maior ao menor; os valores de cada uma são alternativas (aplicar
+  um só). Vs e área supõem o Cl máximo do Reynolds atual: depois de aplicar, o estol é recalculado no Reynolds novo.
