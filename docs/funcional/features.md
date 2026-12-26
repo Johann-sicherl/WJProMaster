@@ -377,6 +377,9 @@ Abas: **Tipo** · **Posições**
 **Parâmetros**: espessura · **faces a remover** (lista) · Casca para fora · mostrar pré-visualização
 - Sem faces selecionadas = **casca fechada**: peça oca por dentro, parede de espessura constante
   (ver com Vista de seção) ✅. Para fora: a parede cresce para fora e o volume original vira o vazio ✅.
+- **Parede que não cabe** ✅ (26/12/2026): o kernel às vezes devolve a peça cheia, válida e sem erro; quando o volume
+  não muda, o recurso dá erro com o motivo provável e a peça fica como estava. Não pega casca feita com volume errado
+  (ex.: cilindro de raio 10 com parede de 11 ainda sai com um oco falso).
 **Configurações de múltiplas espessuras**: espessura por face (lista de faces + valor)
 
 ## 11. Nervura (Rib) — ✅

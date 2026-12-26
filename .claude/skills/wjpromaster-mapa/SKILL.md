@@ -107,6 +107,7 @@ Rodar só o teste da área enquanto trabalha (`pnpm exec tsx scripts/teste-<x>.t
 | Teste | Cobre |
 |---|---|
 | `teste-kernel.ts`, `teste-recursos.ts` | regeneração, features, chapa (kernel em Node); mesclar face com face, folga com aviso, origem fixa do plano e a TAMPA_JANELA real (`scripts/modelos/tampa-janela.wjcad`) |
+| `teste-casca.ts` | Casca: parede que não cabe é recusada com o motivo (o kernel devolvia a peça cheia calado); caixa, nervura fina, para fora, fechada e asa |
 | `teste-dividir.ts` | Dividir com regiões ("S" cortado 3 vezes: escolher regiões → mover corpo → esboço na face do corte → extrusão até a face com mesclar → 1 corpo), STL sólido e corpo de malha |
 | `teste-desempenho.ts` | Caixa 60×60 do Johann: filete R6 (verticais e bordas de cima) e chanfro abaixo do limite (folga para o CI), prévia em duas partes igual à calculada junto, e o cliente do kernel com Worker simulado (fila com a mais nova, ✓ reaproveitando a prévia pronta ou em voo, medir na ordem, erro não trava) |
 | `teste-distancia-faces.ts` (+ `roteiro-distancia-faces.cjs`, tablet) | distância entre faces planas paralelas e ângulo das não paralelas (opostas, mesmo sentido, coplanares = 0, perpendiculares, 0,01°) e texto pt-BR da barra de status |
