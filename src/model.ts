@@ -8,6 +8,8 @@ export type Plano = "XY" | "XZ" | "YZ";
 /** Y para cima (como nos CADs profissionais): Frontal = XY, Superior = XZ, Lateral = YZ. */
 export const NOME_PLANO: Record<Plano, string> = { XY: "Frontal", XZ: "Superior", YZ: "Lateral" };
 
+import { lerPose } from "./aeronave/grupo";
+import type { AsaNaAeronave, FeatureAeronave } from "./aeronave/tipos";
 import { contarTriangulosStl, LIMITE_TRIANGULOS_SOLIDO } from "./kernel/stl";
 import type { Configuracao } from "./configuracoes";
 import { EIXO_TORCAO, paramAsaPadrao } from "./aerofolios/asa";
@@ -19,7 +21,7 @@ export type Perfil =
   | { tipo: "circulo"; diametro: number }
   | { tipo: "poligono"; lados: number; diametro: number };
 
-interface FeatureBase {
+export interface FeatureBase {
   id: string;
   nome: string;
   suprimida: boolean;
@@ -768,7 +770,7 @@ export interface EstacaoAsa {
 }
 
 /** Parâmetros da Asa. X = corda (ataque → fuga), Y = para cima, Z = envergadura; origem no ataque da raiz. */
-export interface ParamAsa {
+export interface ParamAsa extends AsaNaAeronave {
   perfis: PerfilAsa[];
   estacoes: EstacaoAsa[];
   modoEnflechamento: "recuo" | "angulo";
@@ -1043,7 +1045,7 @@ export type Feature =
   | FeatureFecharCanto | FeatureAlivioCanto | FeatureQuebrarCanto | FeatureDesdobrar | FeatureDobrar | FeatureConverterChapa
   | FeatureImportado | FeatureMoverFace | FeatureExcluirFace | FeatureSubstituirFace
   | FeaturePontoRef | FeatureSistemaCoord | FeatureEscala | FeatureDomo | FeatureMoverCorpo
-  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa;
+  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa | FeatureAeronave;
 
 /**
  * Corpo importado de um arquivo neutro (STEP ou STL, de qualquer CAD): o sólido entra na árvore
@@ -1243,6 +1245,8 @@ export function novaFeature(tipo: Exclude<Feature["tipo"], "esboco" | "importado
       return { ...base, tipo, nome: `Engrenagem${indice}`, ...PARAM_ENGRENAGEM_PADRAO };
     case "asa":
       return { ...base, tipo, nome: `Asa${indice}`, ...paramAsaPadrao() };
+    case "aeronave":
+      return { ...base, tipo, nome: `Aeronave${indice}`, carenagemAutomatica: true, unir: "aoExportar" };
     case "inserirPeca":
       return { ...base, tipo, nome: `Peça${indice}`, arquivo: "", nomeArquivo: "", features: [], espelhar: false, planoEspelho: "YZ", dx: 0, dy: 0, dz: 0, mesclar: false };
     case "moverCorpo":
@@ -1393,6 +1397,7 @@ export const ROTULO_TIPO: Record<Feature["tipo"], string> = {
   rosca: "Rosca",
   engrenagem: "Engrenagem",
   asa: "Asa",
+  aeronave: "Aeronave",
   linhaParticao: "Linha de partição",
   inserirPeca: "Peça inserida",
 };
@@ -1438,6 +1443,11 @@ export function validarDocumento(dados: unknown): Documento {
       f.guiada ??= false; // F3a: só tabela
       f.envergaduraMax ??= 0;
       for (const e of f.estacoes) e.eixoTorcao ??= EIXO_TORCAO; // até a F3b o eixo era fixo
+      if (f.pose) f.pose = lerPose(f.pose);
+    }
+    if (f.tipo === "aeronave") {
+      f.carenagemAutomatica ??= true;
+      f.unir ??= "aoExportar";
     }
     if (f.tipo === "extrusao" || f.tipo === "revolucao" || f.tipo === "varredura" || f.tipo === "loft") f.mesclar ??= true;
     if (f.tipo === "extrusao") {

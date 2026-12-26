@@ -1,4 +1,5 @@
 import { tornarFaixaRolavel } from "./comum/faixaRolavel";
+import { aeronaveDe, estaSuprimida, partesDe } from "./aeronave/grupo";
 import { atualizarExternas } from "./esboco/externas";
 import { abrirCalibracao, lerPxPorMm, pxPorMmAutomatico } from "./esboco/escalaReal";
 import { alternarRegua, reguaAberta } from "./ui/regua";
@@ -2536,7 +2537,7 @@ function acoesDoModelo(): AcaoContexto[] {
 function acoesDaFeature(f: Feature): AcaoContexto[] {
   const out: AcaoContexto[] = [];
   if (f.tipo === "esboco") out.push({ rotulo: "Editar esboço", icone: "esboco", acao: () => void editarEsboco(f) });
-  else out.push({ rotulo: "Editar recurso", icone: iconeFeature(f), acao: () => abrirComando(f, false) });
+  else if (f.tipo !== "aeronave") out.push({ rotulo: "Editar recurso", icone: iconeFeature(f), acao: () => abrirComando(f, false) });
   for (const id of esbocosAbsorvidos(f)) {
     const e = doc.features.find((x): x is FeatureEsboco => x.id === id && x.tipo === "esboco");
     if (e) out.push({ rotulo: `Editar ${e.nome}`, icone: "esboco", acao: () => void editarEsboco(e) });
@@ -3263,6 +3264,8 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
   // esboços consumidos aparecem dentro do recurso que os usa
   const filhos = new Set<string>();
   for (const f of doc.features) for (const e of esbocosAbsorvidos(f)) filhos.add(e);
+  // partes da aeronave aparecem dentro do grupo
+  for (const f of doc.features) if (aeronaveDe(f, doc.features)) filhos.add(f.id);
   const limite = doc.retrocesso ?? doc.features.length;
 
   const itemFeature = (f: Feature, i: number, nivel: number, seta: boolean | null) => {
@@ -3273,7 +3276,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
     li.style.setProperty("--nivel", String(nivel));
     li.classList.toggle("ativo", selArvore().some((s) => s.tipo === "feature" && s.id === f.id) || f.id === comando?.f.id
       || (!!comando && "recursos" in comando.f && comando.f.recursos.includes(f.id)));
-    li.classList.toggle("suprimida", f.suprimida);
+    li.classList.toggle("suprimida", estaSuprimida(f, doc.features));
     li.classList.toggle("retrocedida", i >= limite);
     li.classList.toggle("com-erro", errosPorFeature.has(f.id));
     li.classList.toggle("com-aviso", !errosPorFeature.has(f.id) && avisosPorFeature.has(f.id));
@@ -3318,6 +3321,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       limparSelPeca();
       definirSel({ tipo: "feature", id: f.id });
       renderizarTudo();
+      if (f.tipo === "aeronave") return; // sem painel nem cotas por enquanto
       if (f.tipo === "asa" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
     };
     li.oncontextmenu = (ev) => {
@@ -3329,6 +3333,14 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
 
   /** Recurso na árvore, com seta para mostrar os elementos usados para criá-lo. */
   const adicionar = (f: Feature, i: number, nivel: number) => {
+    if (f.tipo === "aeronave") {
+      const partes = partesDe(f.id, doc.features);
+      // o grupo nasce aberto: aqui `expandidos` guarda o que foi recolhido
+      const aberto = !expandidos.has(f.id) || partes.some((p) => p.id === idSelecionado());
+      lista.appendChild(itemFeature(f, i, nivel, partes.length ? aberto : null));
+      if (aberto) for (const p of partes) adicionar(p, doc.features.indexOf(p), nivel + 1);
+      return;
+    }
     const u = elementosUsados(f);
     const tem = u.esbocos.length + u.recursos.length + u.refs.length > 0;
     // esboço filho selecionado ou em edição: abre o pai para ele ficar visível

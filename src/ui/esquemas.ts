@@ -234,6 +234,8 @@ function esquemaBase(f: Feature, d: DadosEsquema): Esquema<Feature> {
       ] };
     case "engrenagem":
       return { titulo: "Engrenagem", caixas: caixasEngrenagem<FeatureEngrenagem>() as unknown as Caixa<Feature>[] };
+    case "aeronave": // painel próprio na A8; por enquanto nada abre este
+      return { titulo: "Aeronave", caixas: [] };
     case "asa":
       return esquemaAsa(f, d.esbocosAntes, d.asaCalculada) as unknown as Esquema<Feature>;
     case "linhaParticao":
