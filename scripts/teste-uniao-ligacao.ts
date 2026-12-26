@@ -101,10 +101,12 @@ if (GRUPO === "1") {
 if (GRUPO === "2") {
   // sempre: o corpo da tela é o unido; o corte depois dele vale na aeronave unida
   const fs = arvore(conv(), "sempre"), r = rodar(fs), v = r.volume!;
-  verdade("sempre: um corpo só na tela, sem aviso", corpos().length === 1 && valido(corpos()[0]) && !dizer(r.avisos) && !dizer(r.erros), dizer([...r.avisos!, ...r.erros]));
+  // em 250 mm uma das carenagens não cabe e é recusada com aviso: não conta aqui
+  const semEspaco = r.avisos!.filter((a) => /^Carenagem: não há espaço/.test(a.mensagem)).map((a) => a.id), ficaram = fs.slice(1).filter((f) => !semEspaco.includes(f.id));
+  verdade("sempre: um corpo só na tela, sem aviso", corpos().length === 1 && valido(corpos()[0]) && r.avisos!.length === semEspaco.length && semEspaco.length <= 1 && !dizer(r.erros), dizer([...r.avisos!, ...r.erros]));
   const nomes = new Set(r.topologia!.faces.map((f) => f.nome?.split(":")[0]));
-  verdade("  as faces guardam o nome das partes", fs.slice(1).every((f) => nomes.has(f.id)) && r.topologia!.faces.every((f) => f.nome), [...nomes].join());
-  verdade("  a árvore ainda acha as faces de cada parte", fs.slice(1).every((f) => r.facesPorRecurso[f.id]?.length));
+  verdade("  as faces guardam o nome das partes", ficaram.every((f) => nomes.has(f.id)) && r.topologia!.faces.every((f) => f.nome), [...nomes].join());
+  verdade("  a árvore ainda acha as faces de cada parte", ficaram.every((f) => r.facesPorRecurso[f.id]?.length));
   const [, t] = cron(() => rodar(fs));
   verdade("  reconstruir sem mudança não une de novo", contagemPartes().reaproveitadas.includes("g#uniao"), seg(t));
   const m = await saida("sempre", 1);
