@@ -1,5 +1,9 @@
 import { tornarFaixaRolavel } from "./comum/faixaRolavel";
 import { aeronaveDe, estaSuprimida, partesDe } from "./aeronave/grupo";
+import { acrescentarPartes, aplicarTroca, completarCarenagens } from "./aeronave/edicao";
+import { suprimirEmVezDeExcluir } from "./aeronave/juncoes";
+import type { Parte } from "./aeronave/modelos";
+import type { ParteDoGrupo } from "./aeronave/painel";
 import { atualizarExternas } from "./esboco/externas";
 import { abrirCalibracao, lerPxPorMm, pxPorMmAutomatico } from "./esboco/escalaReal";
 import { alternarRegua, reguaAberta } from "./ui/regua";
@@ -67,13 +71,15 @@ import { esquemaCorpo } from "./ui/painelCorpo";
 import { motivoMetade } from "./esboco/aerofolio";
 import { preencherValoresAsa } from "./ui/painelAsa";
 import { preencherVistasFuselagem, type AvisoFuselagem } from "./ui/painelFuselagem";
+import { esquemaAeronave, formAeronave, preencherVistasAeronave, type OpcoesAeronave } from "./ui/painelAeronave";
+import { esquemaCarenagem } from "./ui/painelCarenagem";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
 import { ISO } from "./kernel/furos";
 import { lerDxf, resumoImportacao, type DxfLido, type OpcoesImportarDxf, type RelatorioDxf } from "./esboco/importarDxf";
 import { abrirDialogoImportarDxf } from "./ui/importarDxf";
 import { escolherArquivo } from "./comum/casca";
-import { abrirCopias, abrirDoCofre, desligar, escolherDoCofre, exportarComo, instalarPainelCofre, lerDoCofre, ligar, salvarNoCofre, sincronizarAoAbrir } from "./comum/cofre";
+import { abrirCopias, abrirDoCofre, desligar, escolherDoCofre, exportarComo, instalarPainelCofre, lerDoCofre, ligar, perguntar, salvarNoCofre, sincronizarAoAbrir } from "./comum/cofre";
 import { botaoDiagnostico, registrarMetrica } from "./comum/diagnostico";
 import { Armazem } from "./comum/armazem";
 import {
@@ -204,6 +210,12 @@ interface ComandoAtivo {
   mensagens?: string;
   /** Asa e Fuselagem: fotografias do documento a cada mudança do painel, para o ↶ desfazer dentro dele. */
   passos?: { feitos: string[]; desfeitos: string[] };
+  /** Parte aberta pelo painel da Aeronave: o ✓ e o ✕ dela voltam a este comando. */
+  pai?: ComandoAtivo;
+  /** Aeronave: documento da última reconstrução pedida (mudar só a tela não reconstrói). */
+  ultima?: string;
+  /** rolagem do painel a repor ao voltar de uma parte */
+  rolagem?: number;
 }
 
 type FerramentaAvaliar =
@@ -498,12 +510,13 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   if (!editor) desenharEsbocos();
   atualizarDestaques();
   asasCalculadas = r.asas ?? {};
+  carenagensCalculadas = r.carenagens ?? {};
   atualizarValoresAsa();
   if (comando && regioesMudaram) renderizarComando();
-  else if (comando?.f.tipo === "fuselagem") {
+  else if (comando && redesenhaPorMensagens(comando.f)) {
     // o painel põe cada mensagem no campo dela: redesenha, menos no meio da digitação (o fim dela já redesenha)
     const digitando = document.activeElement instanceof HTMLInputElement && $("painel-comando").contains(document.activeElement);
-    if (comando.mensagens !== mensagensDe(comando.f.id) && !digitando) renderizarComando();
+    if (comando.mensagens !== mensagensDoComando(comando.f) && !digitando) renderizarComando();
   } else if (comando) {
     const msg = erroDoPainel(comando);
     const el = $("painel-comando").querySelector<HTMLElement>(".prop-erro");
@@ -581,6 +594,7 @@ const fotografar = (d: Documento) => fotografiaLeve(d, dadosImportados);
 const revelar = (json: string): Documento => revelarFotografia(json, dadosImportados);
 
 function registrarPasso() {
+  completarCarenagens(doc, () => (historico.length ? revelar(historico[historico.length - 1]).features : undefined));
   historico.push(fotografar(doc));
   if (historico.length > 100) historico.shift();
   refazer.length = 0;
@@ -614,6 +628,7 @@ function restaurar(json: string) {
 function guardarPassoDoComando() {
   const p = comando?.passos;
   if (!p) return;
+  completarCarenagens(doc, () => revelar(p.feitos[p.feitos.length - 1]).features);
   let foto = fotografar(doc);
   const corpo = comando!.corpo;
   if (corpo) {
@@ -633,6 +648,7 @@ function guardarPassoDoComando() {
 function irParaPassoDoComando(foto: string) {
   doc = revelar(foto);
   comando!.f = doc.features.find((f) => f.id === comando!.f.id)!;
+  comando!.ultima = foto;
   if (comando!.corpo) comando!.corpo.p = JSON.parse(comando!.corpo.fotos.get(foto)!);
   salvarAutosave();
   renderizarComando();
@@ -646,6 +662,7 @@ function desfazer() {
     p.desfeitos.push(p.feitos.pop()!);
     return irParaPassoDoComando(p.feitos[p.feitos.length - 1]);
   }
+  if (comando?.pai) return avisar("Nada mais a desfazer nesta parte: ✓ ou ✕ volta à aeronave.");
   editor?.gravarPendente(); // ajustes do painel do perfil ainda sem passo
   if (historico.length < 2) return;
   refazer.push(historico.pop()!);
@@ -851,7 +868,16 @@ function refazerCorpo(c: ComandoAtivo) {
 function prepararComandoDeRecurso() {
   if (editor) sairEsboco();
   if (planificado) alternarPlanificado(false);
-  if (comando) confirmarComando();
+  concluirComandos();
+}
+
+/** ✓ no comando aberto e, se ele era uma parte da aeronave, também no da aeronave. */
+function concluirComandos() {
+  while (comando) {
+    const c = comando;
+    confirmarComando();
+    if (comando === c) break; // ficou aberto: falta escolher algo
+  }
 }
 
 // ---------- criação de recursos ----------
@@ -865,6 +891,7 @@ const TIPO_POR_COMANDO: Record<string, Exclude<Feature["tipo"], "esboco" | "impo
   "mover-corpo": "moverCorpo", escala: "escala", domo: "domo", combinar: "combinar", dividir: "dividir", "excluir-corpo": "excluirCorpo",
   rosca: "rosca", engrenagem: "engrenagem", asa: "asa", "linha-particao": "linhaParticao", "inserir-peca": "inserirPeca", varredura: "varredura", "corte-varredura": "varredura",
   loft: "loft", "corte-loft": "loft",
+  aeronave: "aeronave",
   "flange-base": "flangeBase", "flange-aresta": "flangeAresta", bainha: "bainha", "aba-chapa": "abaChapa", "corte-chapa": "corteChapa", dobra: "dobraEsboco", junta: "junta", "meia-esquadria": "meiaEsquadria",
   "fechar-canto": "fecharCanto", "alivio-canto": "alivioCanto", "quebrar-canto": "quebrarCanto",
   desdobrar: "desdobrar", dobrar: "dobrar", "converter-chapa": "converterChapa",
@@ -1424,6 +1451,18 @@ function escolherEsbocoDaFuselagem(f: Feature) {
 
 /** Esquema do painel do comando ativo (o item "Chapa metálica" mostra só os parâmetros da chapa). */
 function esquemaComando(c: { f: Feature; modo?: "chapa" | "corpo" }): Esquema<Feature> {
+  if (c.f.tipo === "aeronave") {
+    const o = opcoesAeronave(c.f.id);
+    return esquemaAeronave(formAeronave(c.f, o), o) as unknown as Esquema<Feature>;
+  }
+  if (c.f.tipo === "carenagem") {
+    const f = c.f;
+    return esquemaCarenagem(f, {
+      partes: partesDe(f.aeronave, doc.features),
+      avisos: avisosPorFeature.get(f.id)?.split("\n"),
+      usado: carenagensCalculadas[f.id],
+    }) as unknown as Esquema<Feature>;
+  }
   if (c.modo === "corpo") {
     const corpo = (c as ComandoAtivo).corpo!;
     return esquemaCorpo(corpo.p, {
@@ -1454,8 +1493,9 @@ function abrirComando(f: Feature, novo: boolean, modo?: "chapa" | "corpo", comPa
     f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? ["Atalhos de planta", "Distribuir torção"] : []),
     aba: f.tipo === "furo" ? "Tipo" : undefined, modo,
     // Asa e Fuselagem: cada mudança do painel é um passo, para o ↶ (Ctrl+Z) desfazer só ela, sem fechar o painel
-    passos: f.tipo === "asa" || f.tipo === "fuselagem" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
+    passos: f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
     corpo: corpo && { p: corpo.p, fotos: new Map([[fotografar(doc), JSON.stringify(corpo.p)]]) },
+    ultima: f.tipo === "aeronave" ? fotografar(doc) : undefined,
   };
   // caixa de seleção ativa (rosa): a primeira vazia; sem vazia, a que ficou com o padrão de fábrica
   comando.campo = campoInicial(camposDeSelecao(esquemaComando(comando), f, comando.aba), f, novo ? comPadrao : []);
@@ -1473,9 +1513,16 @@ function aoMudarComando(final: boolean) {
   if (comando?.corpo) refazerCorpo(comando);
   if (final) guardarPassoDoComando();
   salvarAutosave();
-  regenerarPrevia(final ? 0 : 300);
+  // Aeronave: mudar só a tela (modelo, tipo de cauda, parte escolhida) não reconstrói a peça
+  const foto = comando?.f.tipo === "aeronave" ? fotografar(doc) : undefined;
+  if (foto === undefined || foto !== comando!.ultima) regenerarPrevia(final ? 0 : 300);
+  if (comando) comando.ultima = foto;
   if (final) renderizarComando();
   else {
+    if (comando?.f.tipo === "aeronave") {
+      const box = $("painel-comando").querySelector<HTMLElement>(".aer-vistas"), o = opcoesAeronave(comando.f.id);
+      if (box) preencherVistasAeronave(box, formAeronave(comando.f, o), o);
+    }
     atualizarValoresAsa();
     const vistas = $("painel-comando").querySelector<HTMLElement>(".fus-vistas");
     if (vistas && comando?.f.tipo === "fuselagem") preencherVistasFuselagem(vistas, comando.f);
@@ -1498,13 +1545,21 @@ function renderizarComando() {
   c.vazias = aj.vazias;
   const corpo = c.corpo?.p;
   // no Corpo aerodinâmico, a expressão do comprimento vai para a cota da corda; a do ângulo, para a Revolução
-  const exprDe = (cam: string) => (corpo && cam !== "angulo" ? corpo.expr[cam] : doc.equacoes?.[`${c.f.id}.${cam}`]);
-  const fus = c.f.tipo === "fuselagem";
-  if (fus) c.mensagens = mensagensDe(c.f.id);
+  // no painel da Aeronave os campos são da tela (forma): a posição é da parte escolhida, o resto do grupo
+  const aer = c.f.tipo === "aeronave" ? formAeronave(c.f, opcoesAeronave(c.f.id)) : undefined;
+  const chave = (cam: string): string | undefined => {
+    if (!aer) return `${c.f.id}.${cam}`;
+    const [dono, ...resto] = cam.split(".");
+    if (dono === "parte") return aer.parte && `${aer.parte.id}.${resto.join(".")}`;
+    return dono === "grupo" ? `${c.f.id}.${resto.join(".")}` : undefined; // "modelo.*" é só da tela
+  };
+  const exprDe = (cam: string) => (corpo && cam !== "angulo" ? corpo.expr[cam] : doc.equacoes?.[chave(cam) ?? ""]);
+  const proprio = redesenhaPorMensagens(c.f);
+  if (proprio) c.mensagens = mensagensDoComando(c.f);
   const ctx: ContextoFormulario = {
     // a Fuselagem recebe recusa e avisos pelo esquema, para mostrar uma vez só, no lugar certo
-    erro: fus ? undefined : erroDoPainel(c),
-    aviso: fus ? undefined : avisosPorFeature.get(c.f.id),
+    erro: proprio ? undefined : erroDoPainel(c),
+    aviso: proprio ? undefined : avisosPorFeature.get(c.f.id),
     aoMudar: aoMudarComando,
     ok: confirmarComando,
     cancelar: cancelarComando,
@@ -1525,7 +1580,8 @@ function renderizarComando() {
         else delete corpo.expr[cam];
         return;
       }
-      const k = `${c.f.id}.${cam}`;
+      const k = chave(cam);
+      if (!k) return;
       doc.equacoes ??= {};
       if (expr) doc.equacoes[k] = expr;
       else delete doc.equacoes[k];
@@ -1547,12 +1603,98 @@ function renderizarComando() {
     },
     recolhidas: c.recolhidas,
   };
-  renderizarFormulario($("painel-comando"), (corpo ?? c.f) as Feature, esq, ctx);
+  // redesenhar não pode jogar o painel de volta ao topo
+  const painel = $("painel-comando"), rolagem = painel.dataset.de === c.f.id ? painel.scrollTop : c.rolagem ?? 0;
+  renderizarFormulario(painel, (aer ?? corpo ?? c.f) as Feature, esq, ctx);
+  painel.dataset.de = c.f.id;
+  painel.scrollTop = rolagem;
   const apareceu = renderizarCaixaFlutuante(esq, ctx);
   atualizarDestaques();
   atualizarAlcas();
   atualizarCotasEngrenagem();
   if (apareceu) posicionarCaixaFlutuante();
+}
+
+// ---------- Aeronave (painel do grupo e das partes) ----------
+
+/** Carenagens da última reconstrução: raio e cauda usados. */
+let carenagensCalculadas: NonNullable<ResultadoRegeneracao["carenagens"]> = {};
+
+/** Painéis que mostram as próprias recusas e avisos: redesenham quando eles mudam. */
+const redesenhaPorMensagens = (f: Feature) => f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem";
+
+function mensagensDoComando(f: Feature): string {
+  if (f.tipo === "aeronave") return partesDe(f.id, doc.features).map((p) => mensagensDe(p.id)).join() + mensagensDe(f.id);
+  if (f.tipo === "carenagem") return mensagensDe(f.id) + JSON.stringify(carenagensCalculadas[f.id]);
+  return mensagensDe(f.id);
+}
+
+function opcoesAeronave(grupo: string): OpcoesAeronave {
+  const partes = () => partesDe(grupo, doc.features) as ParteDoGrupo[];
+  const criar = (novas: Parte[]) => {
+    if (!partes().length) primeiraRegeneracao = true; // enquadra quando a aeronave aparecer
+    acrescentarPartes(doc, grupo, novas);
+  };
+  /** Pergunta antes de tirar partes; false = o usuário manteve (ou o comando acabou enquanto a janela estava aberta). */
+  const confirmarSaida = async (titulo: string, saem: ParteDoGrupo[]) => {
+    const c = comando;
+    const r = await perguntar(titulo, `Saem da aeronave: ${saem.map((p) => p.nome).join(", ")}.\nDá para desfazer com ↶.`,
+      [["manter", "Manter como está"], ["trocar", "Trocar", true]]);
+    return r === "trocar" && comando === c;
+  };
+  return {
+    partes,
+    aviso: (id) => [errosPorFeature.get(id), avisosPorFeature.get(id)].filter(Boolean).join(" ") || undefined,
+    abrirParte: (id) => {
+      const pai = comando, f = doc.features.find((x) => x.id === id);
+      if (!pai || !f) return;
+      pai.rolagem = $("painel-comando").scrollTop;
+      abrirComando(f, false);
+      comando!.pai = pai;
+    },
+    suprimir: (id, suprimida) => {
+      const f = doc.features.find((x) => x.id === id);
+      if (!f) return;
+      f.suprimida = suprimida;
+      aoMudarComando(true);
+    },
+    criarPartes: (novas) => {
+      criar(novas);
+      aoMudarComando(true);
+    },
+    aplicarModelo: (_ponto, novas) => void (async () => {
+      const atuais = partes();
+      if (atuais.length) {
+        if (!(await confirmarSaida("Trocar o ponto de partida", atuais))) return;
+        excluirRecursos(doc, new Set(atuais.map((p) => p.id)));
+      }
+      criar(novas);
+      aoMudarComando(true);
+    })(),
+    trocarPartes: async (m) => {
+      if (m.removidas.length && !(await confirmarSaida("Trocar a cauda", m.removidas))) return false;
+      aplicarTroca(doc, grupo, m.partes, m.removidas.map((p) => p.id));
+      aoMudarComando(true);
+      return true;
+    },
+  };
+}
+
+/** ✓ ou ✕ numa parte aberta pelo painel: volta à aeronave; o que ficou mudado é um passo do ↶ dela. */
+function voltarAoGrupo(pai: ComandoAtivo) {
+  const f = doc.features.find((x) => x.id === pai.f.id);
+  if (!f) return;
+  comando = pai;
+  pai.f = f;
+  guardarPassoDoComando();
+  pai.ultima = fotografar(doc);
+  salvarAutosave();
+  definirSel({ tipo: "feature", id: f.id });
+  mostrarPainel("comando");
+  $("painel-comando").dataset.de = "";
+  renderizarComando();
+  renderizarArvore();
+  regenerar();
 }
 
 /** Asas por curvas: estações geradas na última reconstrução. */
@@ -1696,7 +1838,10 @@ function confirmarComando() {
     return avisar("Fuselagem por extrusão: escolha o esboço do contorno.");
   }
   if (f.tipo === "fuselagem" && f.modo === "revolucao" && !f.perfil) return avisar("Fuselagem por revolução: escolha um perfil simétrico.");
+  if (f.tipo === "aeronave" && comando.novo && !partesDe(f.id, doc.features).length) return avisar("Aeronave sem partes: toque Criar aeronave ou + Fuselagem (ou ✕).");
+  const pai = comando.pai;
   fecharComando();
+  if (pai) return voltarAoGrupo(pai);
   registrarPasso();
   salvarAutosave();
   definirSel({ tipo: "feature", id: f.id });
@@ -1708,8 +1853,9 @@ function cancelarComando() {
   if (!comando) return;
   esconderBarraContexto(); // a seleção rápida do Filete/Chanfro não sobra depois do comando
   doc = JSON.parse(comando.snapshot);
-  const novo = comando.novo;
+  const novo = comando.novo, pai = comando.pai;
   fecharComando();
+  if (pai) return voltarAoGrupo(pai);
   if (novo) definirSel(null);
   salvarAutosave();
   renderizarTudo();
@@ -2283,7 +2429,7 @@ function instalarToqueCurto() {
     renderizarTudo();
     // engrenagem: os valores ficam no painel do recurso (não há esboço com cotas)
     // asa e fuselagem: idem, também quando os esboços que as formam têm cotas
-    if (f.tipo === "asa" || f.tipo === "fuselagem") return abrirComando(f, false);
+    if (f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "carenagem") return abrirComando(f, false);
     if (!mostrarCotasNoModelo(f, false, f.tipo === "engrenagem") && f.tipo === "engrenagem") abrirComando(f, false);
   };
   viewport.aoToqueCurto = (e) => {
@@ -2604,7 +2750,7 @@ function acoesDoModelo(): AcaoContexto[] {
 function acoesDaFeature(f: Feature): AcaoContexto[] {
   const out: AcaoContexto[] = [];
   if (f.tipo === "esboco") out.push({ rotulo: "Editar esboço", icone: "esboco", acao: () => void editarEsboco(f) });
-  else if (f.tipo !== "aeronave") out.push({ rotulo: "Editar recurso", icone: iconeFeature(f), acao: () => abrirComando(f, false) });
+  else out.push({ rotulo: "Editar recurso", icone: iconeFeature(f), acao: () => abrirComando(f, false) });
   for (const id of esbocosAbsorvidos(f)) {
     const e = doc.features.find((x): x is FeatureEsboco => x.id === id && x.tipo === "esboco");
     if (e) out.push({ rotulo: `Editar ${e.nome}`, icone: "esboco", acao: () => void editarEsboco(e) });
@@ -3388,8 +3534,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       limparSelPeca();
       definirSel({ tipo: "feature", id: f.id });
       renderizarTudo();
-      if (f.tipo === "aeronave") return; // sem painel nem cotas por enquanto
-      if (f.tipo === "asa" || f.tipo === "fuselagem" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
+      if (f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
     };
     li.oncontextmenu = (ev) => {
       ev.preventDefault();
@@ -3647,11 +3792,15 @@ function excluirFeature(f: Feature) {
     fechar();
     if (comando && ids.has(comando.f.id)) fecharComando();
     if (editor && ids.has(editor.esb.id)) sairEsboco();
+    // carenagem automática excluída sozinha voltaria na próxima edição: fica suprimida
+    const suprimir = suprimirEmVezDeExcluir(doc.features, ids);
+    for (const x of doc.features) if (suprimir.has(x.id)) x.suprimida = true;
+    for (const id of suprimir) ids.delete(id);
     excluirRecursos(doc, ids);
     definirSel(null);
     alterou(true);
     renderizarTudo();
-    avisar(ids.size > 1 ? `${ids.size} recursos excluídos.` : `${f.nome} excluído.`);
+    avisar(suprimir.has(f.id) ? `${f.nome} suprimida (a carenagem automática a criaria de novo).` : ids.size > 1 ? `${ids.size} recursos excluídos.` : `${f.nome} excluído.`, suprimir.size ? 6000 : undefined);
   };
   const teclas = (e: KeyboardEvent) => {
     if (e.key === "Escape") fechar();
@@ -3829,7 +3978,7 @@ let solver: Promise<SolverEsboco> | null = null;
 const obterSolver = () => (solver ??= SolverEsboco.criar(() => wasmPlaneGcs));
 
 async function comandoEsboco(c: Comando, botao: HTMLElement) {
-  if (comando) confirmarComando();
+  concluirComandos();
   fecharAvaliacao();
   switch (c.id) {
     case "esboco":
@@ -3961,7 +4110,7 @@ async function suporteEscolhido(suporte: SuporteEsboco, pontoTocado: Vec3 | null
 
 async function editarEsboco(esb: FeatureEsboco, ferramenta?: Ferramenta) {
   if (editor) sairEsboco();
-  if (comando) confirmarComando();
+  concluirComandos();
   fecharAvaliacao();
   let s: SolverEsboco;
   try {
@@ -4365,7 +4514,7 @@ function comandoAvaliar(id: string) {
   if (id === "regua") return void alternarRegua(avisar);
   if (id === "escala3d") return void alternarEscala3D();
   if (editor) sairEsboco();
-  if (comando) confirmarComando();
+  concluirComandos();
   switch (id) {
     case "medir":
       if (avaliacao?.tipo === "medir") return fecharAvaliacao();
@@ -4754,7 +4903,7 @@ function alternarPlanificado(liga = !planificado) {
 
 async function comandoChapa(id: string) {
   if (editor) sairEsboco();
-  if (comando) confirmarComando();
+  concluirComandos();
   if (id === "planificar") return alternarPlanificado();
   if (id === "material") return abrirTabelaChapa();
   if (!temChapa()) return avisar("Exportar DXF: a peça não tem chapa metálica (comece por uma Flange base).");
