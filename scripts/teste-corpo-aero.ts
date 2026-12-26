@@ -3,10 +3,10 @@
 import opencascade from "replicad-opencascadejs";
 import { setOC } from "replicad";
 import { createRequire } from "node:module";
-import { corpoPadrao, diametroCorpo, erroCorpo, montarCorpo, perfilDoCorpo, recuoDoFuro, type ParamCorpo } from "../src/aerofolios/corpo";
+import { alturaContorno, alturaCorpo, corpoPadrao, diametroCorpo, erroCorpo, montarCorpo, perfilDoCorpo, recuoDoFuro, type ParamCorpo } from "../src/aerofolios/corpo";
 import { contornoNaca, interpretarNaca } from "../src/aerofolios/naca";
 import { perfilNaca } from "../src/aerofolios/perfil";
-import { contornoAerofolio, noVao, type GeoAerofolio } from "../src/esboco/aerofolio";
+import { avaliarBSpline, contornoAerofolio, noVao, type GeoAerofolio } from "../src/esboco/aerofolio";
 import { mapaPontos } from "../src/esboco/geometria";
 import { SolverEsboco } from "../src/esboco/solver";
 import { massa, verificar } from "../src/kernel/avaliar";
@@ -44,6 +44,14 @@ function solido(nome: string, fs: Feature[], vol: number, tol = 2e-3) {
   return forma;
 }
 const corpo = (naca: string, x: Partial<ParamCorpo> = {}) => ({ ...corpoPadrao(perfilNaca(naca, "aberto")), ...x });
+const extr = (naca: string, x: Partial<ParamCorpo> = {}) => corpo(naca, { forma: "extrusao", ...x });
+/** área do contorno inteiro (curva exata, corda L, com a fuga), por amostragem densa */
+function area(p: ParamCorpo) {
+  const g: GeoAerofolio = { id: "", tipo: "aerofolio", ba: "", bf: "", perfil: perfilDoCorpo(p), fugaMinima: p.fuga };
+  const l = contornoAerofolio(g, { x: 0, y: 0 }, { x: p.comprimento, y: 0 }, false)
+    .flatMap(({ trecho: t }) => (t.tipo === "linha" ? [t.a, t.b] : avaliarBSpline(t, 64)));
+  return Math.abs(l.reduce((s, a, i) => { const b = l[(i + 1) % l.length]; return s + a.x * b.y - b.x * a.y; }, 0)) / 2;
+}
 const esb = (fs: Feature[], i = 0) => fs[i] as FeatureEsboco;
 const V12 = integral("0012");
 
@@ -62,7 +70,7 @@ const V12 = integral("0012");
 }
 // critério 10
 {
-  const p = corpo("2412");
+  const p = corpo("2412", { forma: "revolucao" });
   let msg = "";
   try { montarCorpo(p); } catch (x) { msg = (x as Error).message; }
   verdade("2412 é recusado com o motivo", msg.includes("2412") && msg.includes("arqueado") && msg.includes("simétrico"), `→ "${msg}"`);
@@ -96,6 +104,36 @@ solido("ângulo de 90°", montarCorpo(corpo("0012", { angulo: 90 })), (V12 * 200
   solver.resolver(e);
   const g = regenerar(fs), b = pecaAtual()!.boundingBox.bounds;
   verdade("corda mudada para 260: furo segue na cauda, um corpo só", !g.erros.length && Math.abs(b[0][0] + 260) < 0.1 && b[1][0] < -5 && verificar(pecaAtual()!).valida, JSON.stringify(b));
+}
+// Extrusão plano médio: simétrico e arqueado, altura, largura em Z, volume = área × largura, fuga 0 e 0,8
+for (const naca of ["0012", "4412"]) {
+  for (const fuga of [0, 0.8]) {
+    const p = extr(naca, { largura: 30, fuga }), fs = montarCorpo(p), nome = `extrusão ${naca}, fuga ${fuga}`;
+    verdade(`${nome}: esboço + Extrusão plano médio`, fs.map((f) => f.tipo).join() === "esboco,extrusao" && (fs[1] as any).condicao.tipo === "planoMedio");
+    verdade(`${nome}: perfil inteiro, esboço definido`, !(esb(fs).geos[1] as GeoAerofolio).metade && (solver.resolver(esb(fs)) as any).gl === 0);
+    const f = solido(nome, fs, area(p) * 30)!, b = f.boundingBox.bounds;
+    perto(`${nome}: altura no sólido`, b[1][1] - b[0][1], alturaCorpo(p), 0.02);
+    perto(`${nome}: −Z`, b[0][2], -15, 1e-3);
+    perto(`${nome}: +Z`, b[1][2], 15, 1e-3);
+    perto(`${nome}: nariz e cauda (o nariz arqueado passa um pouco de x = 0)`, b[1][0] - b[0][0], 200, 0.15);
+  }
+}
+{
+  perto("altura do 0012 = 12 % (fuga 0)", alturaCorpo(extr("0012", { fuga: 0 })), 24, 0.03);
+  verdade("fuga 0,8 muda pouco a altura", alturaCorpo(extr("0012")) > alturaCorpo(extr("0012", { fuga: 0 })));
+  const p = extr("4412", { travado: false, altura: 50, largura: 20 });
+  verdade("altura livre: o nome diz", /4412.*altura escalada para 25 %/.test(perfilDoCorpo(p).nome), perfilDoCorpo(p).nome);
+  perto("altura livre de 50 mm no contorno", alturaContorno(perfilDoCorpo(p), 200, p.fuga), 50, 1e-4);
+  const f = solido("altura livre de 50 mm", montarCorpo(p), area(p) * 20)!, b = f.boundingBox.bounds;
+  perto("altura livre no sólido", b[1][1] - b[0][1], 50, 0.02);
+  verdade("arqueado abre em Extrusão, simétrico em Revolução", corpo("2412").forma === "extrusao" && corpo("0012").forma === "revolucao");
+  verdade("Revolução com arqueado segura com o motivo", erroCorpo({ ...corpo("2412"), forma: "revolucao" })!.includes("arqueado"));
+  verdade("largura zero é recusada", erroCorpo(extr("0012", { largura: 0 }))!.includes("largura"));
+  verdade("altura menor que a fuga é recusada", erroCorpo(extr("0012", { travado: false, altura: 0.5 }))!.includes("altura"));
+  verdade("furo e ângulo não entram na extrusão", montarCorpo(extr("0012", { angulo: 0, furo: { ativo: true, diametro: 99, profundidade: 0 } })).length === 2);
+  const doc = documentoVazio();
+  doc.features = montarCorpo(extr("2412", { largura: 40 }));
+  solido("extrusão: salvar e reabrir", validarDocumento(JSON.parse(JSON.stringify(doc))).features, area(extr("2412", { largura: 40 })) * 40);
 }
 // salvar, reabrir e editar
 {

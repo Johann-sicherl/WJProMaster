@@ -1,5 +1,5 @@
-// Roteiro do Corpo aerodinâmico (F5b-1), no tablet (caneta e dedo) e no computador (mouse): criar, seletor só de
-// simétricos, diâmetro travado/livre, ângulo, furo (e o inválido), "=variável", WJFlow, ✕, ↶, Ctrl+Z, editar o
+// Roteiro do Corpo aerodinâmico (F5b-1 e F5b-1b), no tablet (caneta e dedo) e no computador (mouse): criar, Forma
+// (Revolução só com simétricos × Extrusão plano médio com qualquer perfil) e a troca entre elas, diâmetro travado/livre, ângulo, furo (e o inválido), "=variável", WJFlow, ✕, ↶, Ctrl+Z, editar o
 // esboço e a Revolução, e a regressão dos comandos comuns (Extrusão e Asa: criar, cancelar, confirmar, editar).
 //   pnpm dev --port 5199 e depois: node scripts/roteiro-corpo-aero.cjs [pasta-das-capturas]
 const { chromium } = require("playwright");
@@ -41,7 +41,7 @@ async function rodar(b, modo) {
     if (modo === "computador") await l.click();
     else if (modo === "dedo") await l.tap();
     else {
-      await l.scrollIntoViewIfNeeded();
+      await l.evaluate((e) => e.scrollIntoView({ block: "center", inline: "nearest" })); // fora de baixo do cabeçalho fixo do painel
       const c = await l.boundingBox();
       const ev = (type, buttons) => cdp.send("Input.dispatchMouseEvent", { type, x: c.x + c.width / 2, y: c.y + c.height / 2, button: "left", buttons, clickCount: 1, pointerType: "pen" });
       await ev("mouseMoved", 0);
@@ -59,6 +59,10 @@ async function rodar(b, modo) {
       corda: e?.restricoes.find((r) => r.tipo === "distancia")?.valor, expr: e?.restricoes.find((r) => r.tipo === "distancia")?.expr,
       perfil: e?.geos.find((g) => g.tipo === "aerofolio")?.perfil.nome,
       altura: Math.max(0, ...(e?.geos.find((g) => g.tipo === "aerofolio")?.perfil.extradorso.map((q) => q[1]) ?? [0])),
+      metade: e?.geos.find((g) => g.tipo === "aerofolio")?.metade,
+      fuga: e?.geos.find((g) => g.tipo === "aerofolio")?.fugaMinima,
+      largura: d.features.find((f) => f.tipo === "extrusao")?.profundidade,
+      condicao: d.features.find((f) => f.tipo === "extrusao")?.condicao?.tipo,
     };
   });
   const erros = () => p.evaluate(() => [...document.querySelectorAll("#arvore li.com-erro, #arvore li.com-aviso")].map((li) => li.title || li.textContent));
@@ -106,23 +110,69 @@ async function rodar(b, modo) {
     await pronto();
   };
 
-  // ---------- 1. botão, seletor travado em simétricos, ✕ ----------
+  const forma = () => painel.locator("label.campo", { hasText: /^\s*Forma/ }).locator("select");
+  const mudarForma = async (v) => { await forma().selectOption(v); await pronto(); };
+
+  // ---------- 1. botão, seletor com todos os perfis ----------
   await clicar(p.getByRole("tab", { name: "Toolbox" }));
   const botaoCorpo = p.locator("#faixa-comandos button", { hasText: "Corpo aerodinâmico" }).first();
   if (tablet) ok(R("botão da faixa com 44 px ou mais"), (await botaoCorpo.boundingBox()).height >= 43.5);
   await clicar(botaoCorpo);
   await seletor.waitFor();
-  ok(R("seletor travado em simétricos"), (await p.locator("#pf-sim").isChecked()) && (await p.locator("#pf-sim").isDisabled()));
+  ok(R("seletor mostra todos os perfis"), !(await p.locator("#pf-sim").isDisabled()));
   await p.locator("#pf-nome").fill("2412");
   await espera(700);
-  ok(R("2412 não aparece no seletor"), (await seletor.getByText("NACA 2412", { exact: true }).count()) === 0);
+  ok(R("2412 aparece no seletor"), (await seletor.getByText("NACA 2412", { exact: true }).count()) === 1);
   await p.keyboard.press("Escape");
   await espera(700);
   ok(R("cancelar o seletor não cria nada"), !(await doc()).tipos.length && !(await aberto()));
 
+  // ---------- 1b. arqueado abre em Extrusão; troca para Revolução segura o ✓ ----------
+  await faixa("Toolbox", "Corpo aerodinâmico");
+  await escolher("2412");
+  let d = await doc();
+  ok(R("arqueado abre em Extrusão plano médio"), d.tipos.join() === "esboco,extrusao" && d.condicao === "planoMedio" && !d.metade && d.fuga === 0.8 && !(await erros()).length, JSON.stringify(d));
+  ok(R("painel da extrusão: altura e largura, sem ângulo nem furo"), (await forma().inputValue()) === "extrusao" && /Altura:/.test(await texto()) && /Largura total/.test(await texto()) && !/Furo traseiro/.test(await texto()) && !/Ângulo/.test(await texto()));
+  await digitar("Largura", 40);
+  ok(R("largura 40"), (await doc()).largura === 40 && !(await erros()).length);
+  await digitar("Bordo de fuga", 0);
+  ok(R("fuga 0"), (await doc()).fuga === 0);
+  await clicar(chave("proporção do perfil"));
+  await pronto();
+  await digitar("Altura", 50);
+  d = await doc();
+  ok(R("altura livre de 50 com o nome dizendo"), /altura escalada para 25 %/.test(d.perfil) && !(await erros()).length, d.perfil);
+  await mudarForma("revolucao");
+  ok(R("Revolução com arqueado: motivo no painel"), /arqueado/.test(await texto()), (await texto()).slice(0, 200));
+  ok(R("a forma não muda sozinha nem o perfil"), (await forma().inputValue()) === "revolucao" && (await doc()).tipos.join() === "esboco,extrusao");
+  await okCmd();
+  ok(R("✓ fica seguro"), await aberto());
+  if (PASTA && modo === "caneta") await p.screenshot({ path: `${PASTA}/corpo-motivo.png` });
+  await tecla("Control+z");
+  ok(R("↶ volta para a Extrusão"), (await forma().inputValue()) === "extrusao" && !/arqueado/.test(await texto()));
+  await mudarForma("revolucao");
+  await clicar(painel.locator("button", { hasText: "Trocar perfil" }));
+  await seletor.waitFor();
+  ok(R("Trocar perfil na Revolução trava em simétricos"), (await p.locator("#pf-sim").isChecked()) && (await p.locator("#pf-sim").isDisabled()));
+  await escolher("0012");
+  d = await doc();
+  ok(R("com perfil simétrico vira Revolução, sem sobra"), d.tipos.join() === "esboco,revolucao" && d.metade && !(await erros()).length, JSON.stringify([d.tipos, await erros()]));
+  await mudarForma("extrusao");
+  d = await doc();
+  ok(R("de volta à Extrusão, mesmos nomes"), d.tipos.join() === "esboco,extrusao" && d.nomes.join() === "Perfil do corpo,Corpo aerodinâmico" && d.largura === 40, JSON.stringify([d.tipos, d.nomes, d.largura]));
+  if (PASTA && modo === "caneta") await p.screenshot({ path: `${PASTA}/corpo-extrusao.png` });
+  await okCmd();
+  ok(R("✓ confirma a extrusão"), !(await aberto()) && !(await erros()).length);
+  await tecla("Control+z");
+  ok(R("Ctrl+Z depois do ✓ desfaz tudo"), !(await doc()).tipos.length, `${(await doc()).tipos}`);
+  await novoCorpo();
+  await mudarForma("extrusao");
+  await xCmd();
+  ok(R("✕ depois de trocar de forma não deixa nada"), !(await doc()).tipos.length && !(await aberto()));
+
   // ---------- 2. criar, ✕ ----------
   await novoCorpo();
-  let d = await doc();
+  d = await doc();
   ok(R("cria esboço + Revolução"), d.tipos.join() === "esboco,revolucao" && d.corda === 200 && d.angulo === 360 && !(await erros()).length, JSON.stringify([d.tipos, d.corda, await erros()]));
   ok(R("painel aberto com o diâmetro travado"), (await aberto()) && /Diâmetro máximo: 24/.test(await texto()));
   if (tablet) {
