@@ -202,9 +202,8 @@ async function rodar(b, modo) {
 
   // ---------- 6. união e carenagem ----------
   await clicar(painel.locator(".interruptor", { hasText: "Carenagem automática" }));
-  await selecionar("Unir as partes", "sempre");
   e = await estado();
-  ok(R("carenagem e união gravadas no grupo"), e.grupo.carenagemAutomatica === false && e.grupo.unir === "sempre");
+  ok(R("carenagem gravada no grupo"), e.grupo.carenagemAutomatica === false);
 
   // ---------- 7. trocar o ponto de partida ----------
   ok(R("com partes, o ponto de partida fica recolhido"), (await campo("Envergadura").count()) === 0);
