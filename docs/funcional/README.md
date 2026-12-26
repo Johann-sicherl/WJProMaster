@@ -27,7 +27,7 @@ Arquivos:
 | Perfis aerodinâmicos, Asa, Corpo aerodinâmico e Assistente de aeronave (pedido de 25/12/2026, fatias F1–F8) | [aerofolios.md](aerofolios.md) |
 | Escolha do perfil pela missão do aeromodelo: os 10 melhores do catálogo, com o motivo (fatias F6c; F6c-1, motor, entregue; Worker e tela a implementar) | [perfil-por-missao.md](perfil-por-missao.md) |
 | Aeronave: função-mãe do Toolbox com fuselagens, asas, caudas, superfícies, winglets e carenagens (pedido de 26/12/2026, especificação A0; nada implementado) | [aeronave.md](aeronave.md) |
-| Disposição estrutural da Aeronave: oco, nervuras, cavernas, treliça, partes e encaixes para impressão 3D (proposta de 26/12/2026; nada implementado) | [estrutura-aeronave.md](estrutura-aeronave.md) |
+| Disposição estrutural da Aeronave: oco, nervuras, cavernas, treliça, partes e encaixes para impressão 3D (especificação aprovada em 26/12/2026; nada implementado) | [estrutura-aeronave.md](estrutura-aeronave.md) |
 
 ## Estado da implementação (22/10/2026)
 

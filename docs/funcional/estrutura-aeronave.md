@@ -1,6 +1,8 @@
 # Disposição estrutural da Aeronave
 
-> **Proposta** (26/12/2026). O Johann ainda não aprovou nada daqui; as perguntas a ele estão no §9. Nada implementado.
+> **Especificação aprovada pelo Johann em 26/12/2026** ("Usar as recomendadas", resposta dada à central sobre as 8 opções do §9). Nada implementado.
+> A aprovação vale para as opções do §9. As regras do §5 marcadas "escolha nossa" ou "a conferir" continuam assim.
+> A implementação só começa depois da aeronave completa (A12 de [aeronave.md](aeronave.md) §6).
 > Para aeromodelo e drone, impressão 3D primeiro. Nada de aeronave tripulada.
 > Base: `main` 6b2f48e e medições no kernel do projeto (§3). Forma da aeronave: [aeronave.md](aeronave.md).
 
@@ -10,9 +12,9 @@
 
 Construção: "Impressão 3D primeiro". Porte: "aeromodelo/drone". Ele não escolheu faixa de envergadura nem de peso: as duas são parâmetros.
 
-## 2. O que a proposta da central vira depois das medições
+## 2. O que a ideia inicial da central virou depois das medições
 
-| Proposta | Situação | Por quê |
+| Ideia inicial | Situação | Por quê |
 |---|---|---|
 | Oco pela casca do kernel | **Refutada** | Na asa, com 0,9 mm, devolveu o sólido **cheio** e disse "válido"; em outros casos falhou ou deu volume errado (§3.1) |
 | Oco por segunda forma deslocada e subtraída | **Confirmada** | Passou em todas as asas e fuselagens prontas medidas |
@@ -126,7 +128,7 @@ Todas as partes: STL gravado e relido com **0 arestas abertas** e um pedaço só
 - Encaixe da treliça e as pontas das partes dela: na asa há nervura começando no ar.
 - Fuselagem por extrusão e por revolução; envergaduras diferentes de 1 m.
 
-## 4. Proposta
+## 4. Solução
 
 ### 4.1 Tipos
 
@@ -184,7 +186,7 @@ type ItemEstrutura = { id: string; em?: Marca; espessura?: number; suprimido?: b
 
 - **Automático não é gravado:** o documento guarda a regra e só as mudanças à mão. O `id` do item sai do tipo e da ordem ("caverna:3"); mudou a quantidade, a mudança órfã vira aviso e não some calada.
 - **Acompanha a forma:** mudou a asa, só a estrutura dela refaz. Chave guardada = a da parte + os campos da estrutura, como as partes guardadas da A2.
-- **Nunca refaz durante o arraste.** Com a forma mudada, a estrutura antiga some da vista e aparece "Estrutura desatualizada → Atualizar", até medir no tablet.
+- **Nunca refaz durante o arraste.** Com a forma mudada, a estrutura antiga some da vista e aparece "Estrutura desatualizada → Atualizar" (decisão 8).
 - **Simetria:** calcula meia asa e espelha.
 
 ### 4.4 Comando e fluxo no tablet
@@ -247,17 +249,18 @@ Começam depois da Aeronave completa (A12 de [aeronave.md](aeronave.md) §6). Ca
 
 | Fatia | Conteúdo | Arquivos | Modelo | Depende de |
 |---|---|---|---|---|
-| **E1** | Contrato e conta pura: seção interna, regras, posições, cortes | `src/aeronave/estrutura/` (tipos, seção, regras), teste | Opus | perguntas do §9 |
+| **E1** | Contrato e conta pura: seção interna, regras, posições, cortes | `src/aeronave/estrutura/` (tipos, seção, regras), teste | Opus | A12 da Aeronave |
 | **E2** | Motor de malha e asa nos três tipos, com tubo | `src/aeronave/estrutura/` (malha, asa), teste | Opus | E1 |
 | **E3** | Fuselagem nos três tipos e nos quatro modelos | `src/aeronave/estrutura/fuselagem.ts`, teste | Opus | E1; paralela à E2 depois de fixado o módulo de malha |
 | **E4** | Partes, luva, peça de teste, conferência, massa e centro | `src/aeronave/estrutura/partes.ts`, teste | Opus | E2, E3 |
-| **E5** | Encontro asa/fuselagem/carenagem, tubo atravessando, cauda, superfícies e winglet. **Medir antes** | `src/aeronave/estrutura/junta.ts`, teste | Opus | E4 |
+| **E5** | Encontro asa/fuselagem/carenagem, tubo atravessando, meias asas presas com parafuso, cauda, superfícies e winglet. **Medir antes** | `src/aeronave/estrutura/junta.ts`, teste | Opus | E4 |
 | **E6** | Ligação na árvore, Worker, partes guardadas, corpo de malha | `src/model.ts`, `src/kernel/regenerar.ts`, `src/kernel/partes.ts` | Opus | E4 |
 | **E7** | Painel, tipos, progresso, lista de partes e aviso | `src/ui/painelEstrutura.ts` e `.css`, `src/main.ts`, roteiro | Sonnet | E6 |
 | **E8** | STL por parte no cofre, com orientação e ajuste de paredes para o WJSlicer3D | `src/ui/painelEstrutura.ts`, `src/slicer/main.ts` | Sonnet | E7 |
 | **E9** | Edição na vista: mover, suprimir, aberturas | `src/viewport.ts`, `src/ui/painelEstrutura.ts`, motor das aberturas | Opus | E7, E5 |
 | **E10** | Longarina por peso, fator de carga e envergadura | `src/aeronave/estrutura/longarina.ts`, painel | Opus | E7 |
 
+**Ordem dos tipos (decisão 1):** em E2 e E3, a casca primeiro.
 **Primeira entrega útil:** E1 a E4, E6 a E8, só com a casca, na asa sem superfícies móveis e na fuselagem. As partes ainda não se montam entre si: isso é a E5.
 
 ## 8. Riscos
@@ -273,13 +276,13 @@ Começam depois da Aeronave completa (A12 de [aeronave.md](aeronave.md) §6). Ca
 | Corpo de malha limita edição e STEP | Dizer no painel; aberturas como campos; STEP parcial depois |
 | Parte alta e fina solta da mesa | Aviso com altura e apoio, e sugestão de borda |
 
-## 9. Perguntas ao Johann (a recomendada primeiro)
+## 9. Decisões do Johann (26/12/2026: "Usar as recomendadas")
 
-1. **Qual tipo sai primeiro?** (a) Casca com nervuras cruzadas, a mais leve medida; (b) semimonocoque; (c) treliça; (d) os três juntos, mais tarde.
-2. **Parede de fábrica?** (a) 1 filete (0,45 mm; ~385 g em 1 m), com 2 como opção; (b) 2 filetes (0,9 mm; ~724 g); (c) 1 na asa e 2 na fuselagem.
-3. **A estrutura pode ser corpo de malha, pronta para STL?** (a) Sim, e STEP depois para os casos simples; (b) só sólido, sem reforçadores nem treliça.
-4. **Como as partes se juntam?** (a) Luva colada, com o tubo de carbono alinhando a asa; (b) topo com pinos; (c) desmontável, com parafuso.
-5. **A asa sai da fuselagem para transporte?** (a) Sim: duas meias asas no tubo, presas com parafuso; (b) asa inteira parafusada em cima ou embaixo; (c) tudo colado.
-6. **Quais tubos de carbono você usa ou acha com facilidade?** (a) Lista comum (4, 6, 8, 10 e 12 mm) e valor livre; (b) só os que você informar.
-7. **Pode imprimir uma peça de teste da luva e uma parte de asa antes de fixarmos folga e parede?** (a) Sim, P1S e Kobra 3; (b) só uma delas; (c) não, seguir com 0,2 mm.
-8. **Mudou a forma da aeronave, a estrutura refaz sozinha?** (a) Não: mostra "desatualizada" e um botão; (b) sim, sempre.
+1. **Primeiro tipo:** casca com nervuras cruzadas. Semimonocoque e treliça vêm depois.
+2. **Parede de fábrica:** 1 filete (0,45 mm), com 2 filetes como opção.
+3. **Corpo de malha, pronto para STL.** STEP depois, só para os casos simples.
+4. **Junção das partes:** luva colada, com o tubo de carbono alinhando a asa.
+5. **A asa sai da fuselagem para transporte:** duas meias asas no tubo, presas com parafuso. A fixação ainda não foi medida: entra na E5.
+6. **Tubos de carbono:** lista de 4, 6, 8, 10 e 12 mm e valor livre.
+7. **Peça de teste da luva e uma parte de asa impressas** na P1S e na Kobra 3, antes de fixar folga e parede.
+8. **Mudou a forma:** a estrutura mostra "desatualizada" e um botão para atualizar; não refaz sozinha.
