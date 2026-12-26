@@ -31,7 +31,7 @@ conversas antes de agir.
 | Filha | Conversa | Ramo | Arquivos só dela |
 |---|---|---|---|
 | A7a-2b tela da fuselagem no tablet (Sonnet) | session_01MWdNygCLCteu25tDaGTvop | claude/aeronave-a7a2-tela (ffba15a) | src/main.ts, src/ui/ |
-| A7a-3 malha, STEP e STL da fuselagem (Opus) | session_01MWdNydve5VVU7jDVu5BLj1 | claude/aeronave-a7a3-malha | src/kernel/partes.ts, fuselagem.ts |
+| A7a-3 PAROU (219 mil): malha 4x mais leve, STEP e STL provados; falta juntar o main, lista de testes e build em conversa nova curta. Ler o resumo dela (última mensagem enviada), com sugestão para regenerar.ts ~2419; depois arquivar | session_01MWdNydve5VVU7jDVu5BLj1 | claude/aeronave-a7a3-malha (f3375b1) | src/kernel/partes.ts |
 | A7b-2 PAROU no teto (183 mil): ARQUIVAR e abrir a A7b-3 | session_01MWdNyeA6TgREfwZRyyRXp2 | claude/aeronave-a7b-carenagem (4a8c236) | ver "A7b-3" abaixo |
 | F6c-3b TERMINOU: arquivar. PR nº 226 aberto (SHA ab30ec5c38480221e6de61022c3b4b70466b37f1): merge quando "verificar" ficar verde | session_01MWdNyhHY1fLfobNDkZpGiP | claude/aerofolios-f6c3-tela | 67/67 testes, build e roteiro do tablet passaram |
 
