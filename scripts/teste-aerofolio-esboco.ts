@@ -1,19 +1,22 @@
 // Perfil aerodinâmico no esboço (src/esboco/aerofolio.ts, docs/funcional/aerofolios.md §6) em Node: contorno exato,
 // corda por cota, incidência, metade, inverter, espelho, cópia, padrão, extrusão, corte, revolução, varredura e loft,
-// nomes de faces, salvar/reabrir e Definir totalmente.
+// nomes de faces, salvar/reabrir, Definir totalmente, CG do WJCalcEng e ornamento da joia.
 import opencascade from "replicad-opencascadejs";
-import { setOC, type Shape3D } from "replicad";
+import { setOC } from "replicad";
 import { createRequire } from "node:module";
 import { areaComSinal } from "../src/aerofolios/curva";
 import { contornoNaca, interpretarNaca } from "../src/aerofolios/naca";
 import { perfilNaca } from "../src/aerofolios/perfil";
-import { novaFeature, novoEsboco, novoId, validarDocumento, type Feature, type FeatureEsboco, type FeatureExtrusao } from "../src/model";
+import { aplicarEquacoes } from "../src/equacoes";
+import { calcular, docNovo, regioesDoEsboco } from "../src/calceng/cg2d";
+import { documentoVazio, novaFeature, novoEsboco, novoId, validarDocumento, type Feature, type FeatureEsboco, type FeatureExtrusao } from "../src/model";
 import { avaliarBSpline, contornoAerofolio, criarAerofolio, motivoMetade, type GeoAerofolio } from "../src/esboco/aerofolio";
 import { areaAssinada, encontrarLacos, mapaPontos, maisPertoNaPolilinha, type P2 } from "../src/esboco/geometria";
 import * as op from "../src/esboco/operacoes";
+import { ornamentar } from "../src/joia/ornamento";
 import { SolverEsboco } from "../src/esboco/solver";
 import { definirTotalmente, RELACOES_DEFINIR } from "../src/esboco/definirTotal";
-import { regenerar } from "../src/kernel/regenerar";
+import { pecaAtual, regenerar } from "../src/kernel/regenerar";
 import { massa, verificar } from "../src/kernel/avaliar";
 import { registroAtual } from "../src/kernel/nomes";
 
@@ -47,14 +50,13 @@ const area = (e: FeatureEsboco) => Math.abs(areaAssinada(encontrarLacos(e)[0].po
 /** área da fórmula NACA (corda c), pelo contorno fino */
 const areaNaca = (naca: string, c: number, fuga: "aberto" | "fechado" = "aberto") => Math.abs(areaComSinal(contornoNaca(interpretarNaca(naca), fuga, 4001))) * c * c;
 const extrusao = (e: FeatureEsboco, d: number, x: Partial<FeatureExtrusao> = {}) => ({ ...(novaFeature("extrusao", 1) as FeatureExtrusao), esboco: e.id, profundidade: d, distancia: d, ...x }) as FeatureExtrusao;
-function solido(nome: string, fs: Feature[], vol?: number, tol = 1e-3) {
-  const r = regenerar(fs);
-  const erros = Object.values((r as any).erros ?? {}).map(String);
-  const p = (r as any).peca as Shape3D | undefined ?? (r as any).corpos?.[0]?.forma;
-  verdade(`${nome}: sem erro`, !erros.length, erros.join(" | "));
-  return { r, p, vol, tol };
+/** regenera, confere que não há erro e que o corpo é um sólido válido; devolve o resultado */
+function solido(nome: string, fs: Feature[], vol: number, tol = 1e-3) {
+  const r = regenerar(fs), erros = r.erros.map((x) => x.mensagem), forma = pecaAtual();
+  verdade(`${nome}: sem erro e sólido válido`, !erros.length && !!forma && verificar(forma).valida, erros.join(" | ").slice(0, 300));
+  if (forma) perto(`${nome}: volume`, massa(forma).volume, vol, Math.abs(vol) * tol);
+  return r;
 }
-export { solido };
 
 // ---------- contorno ----------
 {
@@ -140,13 +142,111 @@ for (const comLinha of [true, false]) {
 }
 
 // ---------- kernel ----------
+const nf = (tipo: Parameters<typeof novaFeature>[0], x: object) => ({ ...novaFeature(tipo, 1), ...x }) as Feature;
+const eixo = (id: string) => ({ tipo: "eixo" as const, id }), refEsboco = (e: FeatureEsboco) => ({ tipo: "esboco" as const, id: e.id });
+const linhaReta = (e: FeatureEsboco, a: P2, b: P2) => {
+  const p1 = novoId(), p2 = novoId();
+  e.pontos.push({ id: p1, ...a }, { id: p2, ...b });
+  e.geos.push({ id: novoId(), tipo: "linha", p1, p2 });
+  return e;
+};
+const perfilEm = (naca: string, c: number, desl = 0, opc: Opc = { fugaMinima: 0 }, ba: P2 = O) => {
+  const e = esboco("XY", desl);
+  por(e, naca, ba, { x: ba.x + c, y: ba.y }, opc);
+  return e;
+};
+const A200 = areaNaca("2412", 200), A100 = areaNaca("2412", 100);
 {
-  const e = esboco();
-  por(e, "2412", O, { x: 200, y: 0 }, { fugaMinima: 0 });
-  const r = regenerar([e, extrusao(e, 50)]);
-  verdade("extrusão sem erro", !Object.keys(r.erros ?? {}).length, JSON.stringify(r.erros ?? {}).slice(0, 200));
-  perto("volume da extrusão = fórmula", r.volume ?? 0, areaNaca("2412", 200) * 50, areaNaca("2412", 200) * 50 * 1e-3);
-  console.log("NOMES", registroAtual()?.entradas.map((x: any) => x.nome.split(":").pop()).join(" "));
+  // extrusão e nomes estáveis ao mudar a corda
+  const e = perfilEm("2412", 200), ext = extrusao(e, 50);
+  const nomes = () => (registroAtual()?.entradas ?? []).map((x) => x.nome).sort().join(" ");
+  solido("extrusão", [e, ext], A200 * 50);
+  const antes = nomes();
+  verdade("5 faces com nome próprio", new Set(antes.split(" ")).size === 5, antes);
+  e.pontos[1].x = 120;
+  solido("extrusão com a corda mudada", [e, ext], areaNaca("2412", 120) * 50);
+  verdade("nomes das faces iguais depois de mudar a corda", nomes() === antes);
+
+  // corte num bloco
+  const base = nf("extrusao", { plano: "XY", centroU: 50, centroV: 0, perfil: { tipo: "retangulo", largura: 140, altura: 60, raioCanto: 0 }, profundidade: 20, distancia: 20 });
+  const bloco = regenerar([base]).volume ?? 0, f = perfilEm("2412", 100);
+  solido("corte passante no bloco", [base, f, extrusao(f, 20, { operacao: "cortar" })], bloco - A100 * 20);
+
+  // padrões do recurso
+  const s = perfilEm("2412", 100), x = extrusao(s, 10);
+  solido("padrão linear de 3", [s, x, nf("padraoLinear", { recursos: [x.id], dir1: { ref: eixo("Y"), inverter: false, espacamento: 40, instancias: 3 } })], 3 * A100 * 10);
+  const sc = perfilEm("2412", 100, 0, { fugaMinima: 0 }, { x: 60, y: 0 }), xc = extrusao(sc, 10);
+  solido("padrão circular de 4", [sc, xc, nf("padraoCircular", { recursos: [xc.id], eixo: eixo("Z"), instancias: 4, angulo: 360, igual: true })], 4 * A100 * 10);
+}
+{
+  // revolução da metade em torno da corda: V = π·∫y²dx
+  const met = (naca: string, c: number) => {
+    const pts = contornoNaca(interpretarNaca(naca), "aberto", 4001).filter(([, y]) => y >= 0).sort((p, q) => p[0] - q[0]);
+    let v = 0;
+    for (let i = 1; i < pts.length; i++) v += ((pts[i][1] ** 2 + pts[i - 1][1] ** 2) / 2) * (pts[i][0] - pts[i - 1][0]);
+    return Math.PI * v * c ** 3;
+  };
+  const e = perfilEm("0012", 100, 0, { metade: true, fugaMinima: 0 });
+  solido("revolução da metade em torno da corda", [e, nf("revolucao", { esboco: e.id, eixo: eixo("X"), angulo: 360 })], met("0012", 100));
+  const c = massa(pecaAtual()).centro;
+  verdade("centro do corpo de revolução sobre a corda", Math.hypot(c[1], c[2]) < 1e-3 && c[0] > 30 && c[0] < 50, c.map((v) => v.toFixed(3)).join(", "));
+  const linha = e.geos[0].id;
+  solido("revolução pela própria linha da corda", [e, nf("revolucao", { esboco: e.id, eixo: { tipo: "linhaEsboco", esboco: e.id, geo: linha }, angulo: 360 })], met("0012", 100));
+
+  // varredura reta e loft entre dois perfis semelhantes (tronco): V = h/3·(A1 + √(A1·A2) + A2)
+  const p = perfilEm("2412", 100), t = linhaReta(esboco("YZ"), O, { x: 80, y: 0 });
+  solido("varredura reta de 80 mm", [p, t, nf("varredura", { perfil: refEsboco(p), trajetoria: [refEsboco(t)] })], A100 * 80);
+  const l1 = perfilEm("2412", 200), l2 = perfilEm("2412", 100, 300);
+  solido("loft entre cordas 200 e 100", [l1, l2, nf("loft", { perfis: [refEsboco(l1), refEsboco(l2)] })], (300 / 3) * (A200 + Math.sqrt(A200 * A100) + A100));
+  const l3 = perfilEm("4412", 100, 300);
+  const rl = regenerar([l1, l3, nf("loft", { perfis: [refEsboco(l1), refEsboco(l3)] })]);
+  verdade("loft entre perfis diferentes: sólido válido", !rl.erros.length && verificar(pecaAtual()).valida && (rl.volume ?? 0) > 100 * (A200 + A100), rl.erros.map((x) => x.mensagem).join(" | "));
+}
+
+// ---------- variável global, arquivo e WJCalcEng ----------
+{
+  const e = esboco(), { linha, g } = por(e, "2412", O, { x: 100, y: 0 }, { fugaMinima: 0 });
+  op.restringir(e, { tipo: "coincidente", a: g.ba, b: "origem" });
+  op.restringir(e, { tipo: "horizontal", a: linha });
+  const cid = op.restringir(e, { tipo: "distancia", a: g.ba, b: g.bf, valor: 100 } as any);
+  (e.restricoes.find((r) => r.id === cid) as any).expr = "=corda";
+  const doc = { ...documentoVazio(), features: [e, extrusao(e, 50)], variaveis: [{ nome: "corda", expr: "200" }] };
+  const eq = aplicarEquacoes(doc);
+  verdade("variável global alcança a cota da corda", eq.esbocosAlterados.includes(e.id) && !eq.erros.length);
+  solver.resolver(e);
+  solido("corda pela variável global", doc.features, A200 * 50);
+
+  const lido = validarDocumento(JSON.parse(JSON.stringify(doc)));
+  verdade("salvar e reabrir mantém o perfil inteiro", JSON.stringify((lido.features[0] as FeatureEsboco).geos) === JSON.stringify(e.geos));
+  solido("peça reaberta", lido.features, A200 * 50);
+  const antigo = { ...documentoVazio(), features: [linhaReta(esboco(), O, { x: 10, y: 0 })] };
+  verdade("arquivo sem perfil abre igual", JSON.stringify(validarDocumento(JSON.parse(JSON.stringify(antigo))).features) === JSON.stringify(antigo.features));
+
+  // CG da área contra a integral do contorno fino da fórmula
+  const q = contornoNaca(interpretarNaca("2412"), "aberto", 4001);
+  let A = 0, X = 0, Y = 0;
+  q.forEach(([x0, y0], i) => { const [x1, y1] = q[(i + 1) % q.length], k = x0 * y1 - x1 * y0; A += k / 2; X += ((x0 + x1) * k) / 6; Y += ((y0 + y1) * k) / 6; });
+  const { regioes, avisos } = regioesDoEsboco(e), cg = calcular(regioes, {}, { ...docNovo().cg2d.material, espessura: 1 });
+  verdade("WJCalcEng: uma região, sem avisos", regioes.length === 1 && !avisos.length, avisos.join(" | "));
+  perto("WJCalcEng: área", Math.abs(regioes[0].contorno.A), A200, A200 * 5e-4);
+  perto("WJCalcEng: CG x", cg.cg!.x, (200 * X) / A, 0.02);
+  perto("WJCalcEng: CG y", cg.cg!.y, (200 * Y) / A, 0.02);
+}
+{
+  // CG: furo dentro do perfil desconta; círculo atravessando o contorno avisa
+  const e = perfilEm("2412", 100), circulo = (x: number, r: number) => { const c = novoId(); e.pontos.push({ id: c, x, y: 1 }); e.geos.push({ id: novoId(), tipo: "circulo", c, r }); };
+  circulo(30, 3);
+  const f = regioesDoEsboco(e), maior = f.regioes.find((r) => r.profundidade === 0)!;
+  perto("WJCalcEng: furo dentro do perfil desconta a área", maior.liquida.A, A100 - Math.PI * 9, 0.5);
+  verdade("WJCalcEng: furo de dentro não gera aviso", !f.avisos.length);
+  circulo(100, 8);
+  verdade("WJCalcEng: contorno cruzado avisa", regioesDoEsboco(e).avisos.some((a) => a.includes("perfil aerodinâmico")));
+
+  // WJGoldDiamond: o perfil não vira fio, avisa e não derruba os outros fios
+  const j = perfilEm("2412", 5);
+  linhaReta(j, { x: 0, y: 2 }, { x: 4, y: 2 });
+  const o = ornamentar([{ id: "o", nome: "Ornamento 1", ativo: true, esboco: j, altura: 0.1, diametro: 0.6, simetria: "nenhuma", envolver: true, pontas: true, fios: {}, pontos: {} }], 9, () => 1.7);
+  verdade("joia: perfil fica de fora com aviso, a linha continua", o.fios.length === 1 && o.avisos.some((a) => a.includes("perfil aerodinâmico")), o.avisos.join(" | "));
 }
 console.log(falhas ? `${falhas} FALHA(S)` : "Tudo certo");
 process.exit(falhas ? 1 : 0);

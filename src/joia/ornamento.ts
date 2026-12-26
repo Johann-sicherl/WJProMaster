@@ -145,6 +145,11 @@ export function ornamentar(orns: Ornamento[], R: number, t: (th: number) => numb
         }
         continue;
       }
+      if (g.tipo === "aerofolio") {
+        // contorno fechado com quina viva na fuga: não serve de caminho de fio
+        avisos.push(`${o.nome}: o perfil aerodinâmico não vira fio e ficou de fora. Desenhe o contorno com linhas, arcos ou spline.`);
+        continue;
+      }
       const pl = amostrar(g, mp, Math.PI / 36);
       if (pl.length < 2) continue;
       const cfg = o.fios[g.id] ?? {};
