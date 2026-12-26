@@ -129,7 +129,6 @@ function lista(f: FeatureAsa, ctx: ContextoFormulario, t: TelaDaAsa): HTMLElemen
   for (const tipo of tiposOferecidos(f)) {
     mais.append(botao(`+ ${nomeDoTipo(tipo)}`, `Acrescentar ${nomeDoTipo(tipo).toLowerCase()}`, () => {
       const s = novaSuperficie(f, tipo, t.calculada, t.guiada);
-      if (tipo === "freio") s.posicao = 60;
       (f.superficies ??= []).push(s);
       ctx.aoMudar(true);
       irParaCaixa(tituloDaCaixa(s), ctx);

@@ -24,7 +24,7 @@ const asa = (): AsaDaTela => {
 // cada tipo, sozinho numa asa padrão, nasce aceito
 for (const tipo of tiposOferecidos(asa())) {
   const f = asa(), s = novaSuperficie(f, tipo);
-  if (tipo === "freio") s.posicao = 60;
+  if (tipo === "freio") verdade("freio novo já traz a articulação", s.posicao === 60);
   f.superficies = [s];
   const c = conferirNaTela(f)!;
   verdade(`novo ${tipo} cabe`, !c.falhas.size, `${s.de}–${s.ate} ${s.corda}% ${[...c.falhas.values()]}`);
@@ -58,7 +58,7 @@ for (const tipo of tiposOferecidos(asa())) {
 {
   const s: Superficie = { id: 1, tipo: "aileron", de: 0, ate: 100, corda: 58, folga: 0.5, deflexao: -40, ladoOposto: "contrario" };
   mudarTipo(s, "freio");
-  verdade("aileron → freio: corda e abertura na faixa", s.corda === 15 && s.deflexao === 0 && s.ladoOposto === "igual", JSON.stringify(s));
+  verdade("aileron → freio: corda e abertura na faixa", s.corda === 15 && s.deflexao === 0 && s.ladoOposto === "igual" && s.posicao === 60, JSON.stringify(s));
 }
 // winglet: toda forma nasce aceita e tem desenho
 for (const [forma] of FORMAS) {

@@ -65,7 +65,8 @@ export function mudarTipo(s: Superficie, tipo: TipoSuperficie) {
   const t = TIPOS[tipo]!;
   if (!(s.corda >= t.corda[0] && s.corda <= t.corda[1])) s.corda = PARTIDA[tipo].corda;
   s.deflexao = Math.min(t.limite[1], Math.max(t.limite[0], s.deflexao));
-  if (tipo !== "freio") delete s.posicao;
+  if (tipo === "freio") s.posicao ??= POSICAO_FREIO;
+  else delete s.posicao;
   if (s.tipo !== tipo) s.ladoOposto = ladoDeFabrica(tipo);
   s.tipo = tipo;
 }
@@ -146,6 +147,7 @@ export function novaSuperficie(f: AsaDaTela, tipo: TipoSuperficie, calculada?: A
   const d = PARTIDA[tipo];
   const base = (de: number, ate: number, corda: number): Superficie => ({
     id, tipo, de: r1(de), ate: r1(ate), corda, folga: 0.5, deflexao: 0, ladoOposto: ladoDeFabrica(tipo),
+    ...(tipo === "freio" && { posicao: POSICAO_FREIO }),
   });
   const trechos: [number, number][] = [[d.de * semi, d.ate * semi]];
   for (const [a, b] of livres(lista, semi)) {

@@ -519,12 +519,12 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     if (comando.mensagens !== mensagensDoComando(comando.f) && !digitando) renderizarComando();
   } else if (comando) {
     const msg = erroDoPainel(comando);
-    const el = $("painel-comando").querySelector<HTMLElement>(".prop-erro");
+    const el = $("painel-comando").querySelector<HTMLElement>(":scope > .prop-erro"); // só o do cabeçalho: há recusas por campo
     if (msg && !el) renderizarComando();
     else if (el) msg ? (el.textContent = msg) : el.remove();
     if (!msg) {
       const aviso = avisosPorFeature.get(comando.f.id);
-      const ea = $("painel-comando").querySelector<HTMLElement>(".prop-aviso");
+      const ea = $("painel-comando").querySelector<HTMLElement>(":scope > .prop-aviso");
       if (aviso && !ea) renderizarComando();
       else if (ea) aviso ? (ea.textContent = `⚠ ${aviso}`) : ea.remove();
     }

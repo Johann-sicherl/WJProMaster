@@ -167,7 +167,7 @@ function vistaDaPlanta(pl: PlantaEstacao[], inteira: boolean, numerar: boolean, 
       s.append(no("polyline", { points: meia.map((e) => `${px(e.z, lado)},${base - e.y * k}`).join(" "), class: "asa-planta-frente" }));
       for (const linha of w?.frente ?? []) s.append(no("polyline", { points: linha.map(([z, y]) => `${px(L + z, lado)},${base - (ponta.y + y) * k}`).join(" "), class: `asa-planta-frente asa-planta-ponta-linha${extras.winglet!.recusado ? " recusada" : ""}` }));
     }
-    s.append(no("text", { x: 8, y: alto + 28, class: "asa-planta-num", "text-anchor": "start" }, "de frente"));
+    s.append(no("text", { x: 8, y: alto + 28, class: "asa-planta-num", style: "text-anchor: start" }, "de frente"));
   }
   return s;
 }
