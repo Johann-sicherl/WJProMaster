@@ -12,3 +12,5 @@ Thumbs.db
 *.SLDASM
 *.SLDDRW
 scripts/estresse-*.png
+# pesos da rede das polares: gerados por `pnpm pesos`, nunca no git
+public/polares/
