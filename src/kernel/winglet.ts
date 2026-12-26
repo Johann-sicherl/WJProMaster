@@ -82,8 +82,10 @@ function costurar(asa: SolidoAsa, tirar: Face[], novas: FaceDaAsa[]): { solido: 
     mk.Add(casca.wrapped);
     const solido = cast(mk.Solid()) as Shape3D;
     if (volumeFino(solido) < 0) solido.wrapped.Reverse();
-    const doSolido = solido.faces;
+    const doSolido = solido.faces, daAsa = asa.solido.faces;
     const faces = [...asa.faces.filter((f) => !tirar.some((p) => p.isSame(f.face))), ...novas].map((f) => {
+      // a asa suave une as metades por booleana e já entrega faces soltas do sólido: o nome delas é achado pela forma
+      if (!novas.includes(f) && !daAsa.some((x) => x.isSame(f.face))) return f;
       const nova = cast(costura.Modified(f.face.wrapped)) as Face, face = doSolido.find((x) => x.isSame(nova));
       if (!face) throw new Error("uma face perdeu o nome na costura");
       return { ...f, face };
