@@ -32,9 +32,18 @@ conversas antes de agir.
 |---|---|---|---|
 | A7a-2b tela da fuselagem no tablet (Sonnet) | session_01MWdNygCLCteu25tDaGTvop | claude/aeronave-a7a2-tela (ffba15a) | src/main.ts, src/ui/ |
 | A7a-3 malha, STEP e STL da fuselagem (Opus) | session_01MWdNydve5VVU7jDVu5BLj1 | claude/aeronave-a7a3-malha | src/kernel/partes.ts, fuselagem.ts |
-| A7b-2 carenagem automática, nota, testes (Opus) | session_01MWdNyeA6TgREfwZRyyRXp2 | claude/aeronave-a7b-carenagem (2732ace) | src/model.ts, src/kernel/regenerar.ts, src/aeronave/carenagem.ts, juncoes.ts; recurso manual já pronto no motor |
+| A7b-2 PAROU no teto (183 mil): ARQUIVAR e abrir a A7b-3 | session_01MWdNyeA6TgREfwZRyyRXp2 | claude/aeronave-a7b-carenagem (4a8c236) | ver "A7b-3" abaixo |
 | F6c-3b fecha a tela da missão: mapa, nota, testes (Sonnet) | session_01MWdNyhHY1fLfobNDkZpGiP | claude/aerofolios-f6c3-tela (8fc4fa0) | só docs e a junção do nº 225; tela pronta, roteiro do tablet passou, não precisou de main.ts |
 
+- **A 26ª pediu às filhas que não mandem o resultado a ela: ler a última mensagem de cada uma (list_events, limit pequeno) ou o ramo.**
+- **A7b-3, primeira a abrir (curta, Opus, ramo claude/aeronave-a7b-carenagem):** (1) teste da carenagem com asa guiada por curvas em
+  scripts/teste-carenagem-arvore.ts (molde scripts/teste-asa-curvas.ts:52, curva() e asa()) e tirar "ainda sem teste" da nota; (2) um caso com
+  kernel: inserirCarenagens(doc) + regenerar, e a asa que se afasta; (3) rodar de novo teste-carenagem-arvore.ts, mesclar origin/main, check,
+  teste-mapa, pnpm pesos + lista "teste" 4 em paralelo, build, push. Dispensar a leitura de aeronave.md, do motor e do diff: a leitura
+  inicial sozinha levou a A7b-2 a 163 mil. Pronto lá: src/aeronave/juncoes.ts (carenagensQueFaltam, inserirCarenagens,
+  suprimirEmVezDeExcluir) e encosta() em carenagem.ts (6 ms por par no Node, tablet não medido); teste-juncoes.ts passa.
+  Escolhas da sessão, a dizer ao Johann: excluir uma carenagem com a automática ligada suprime também a manual; para apagar de verdade,
+  desligar a automática do grupo. Asa guiada sem curva escolhida usa a tabela e ganha carenagem.
 - Carenagem automática: escolha da central (não do Johann): recurso de verdade na árvore, criado por função pura que a tela chama ao
   editar; excluir uma automática a suprime; abrir documento antigo não insere nada. Commit separado.
 - NÃO ARQUIVAR a A0 (session_01MWdNyfnvne2ZXU7UZdtqp5): os scripts de medição só existem no contêiner dela e só vão ao ramo
