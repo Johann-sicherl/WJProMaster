@@ -1,25 +1,28 @@
 // Aeronave, fatia A7b (docs/funcional/aeronave.md §4.1, §4.2 e §6): a carenagem como recurso da árvore. Salvar e abrir,
 // campos inválidos, corpo separado no lugar certo, automática e com tamanho, pose, asa e fuselagem espelhadas, partes
-// guardadas (só a carenagem ligada ao que mudou refaz), falha isolada, asa ou fuselagem que falta, STEP e STL.
+// guardadas (só a carenagem ligada ao que mudou refaz), falha isolada, asa ou fuselagem que falta, STEP e STL, asa
+// guiada por curvas e a automática do grupo (inserirCarenagens) com a asa que se afasta e volta.
 import opencascade from "replicad-opencascadejs";
-import { importSTEP, setOC, type Shape3D } from "replicad";
+import { DistanceQuery, importSTEP, setOC, type Shape3D } from "replicad";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { idEstacao, usarPerfil } from "../src/aerofolios/asa";
 import { perfilNaca } from "../src/aerofolios/perfil";
+import { inserirCarenagens } from "../src/aeronave/juncoes";
 import type { FeatureCarenagem, FeatureFuselagem } from "../src/aeronave/tipos";
 import { excluirRecursos, filhosDe } from "../src/dependencias";
+import * as op from "../src/esboco/operacoes";
 import { solidoCarenagem } from "../src/kernel/carenagem";
 import { verificar, volumeFino } from "../src/kernel/avaliar";
 import { contagemPartes, esquecerPartes } from "../src/kernel/partes";
 import { exportar, pecaAtual, regenerar } from "../src/kernel/regenerar";
 import { listarSolidos } from "../src/kernel/topologia";
-import { documentoVazio, novaFeature, ROTULO_TIPO, validarDocumento, type Feature, type FeatureAsa, type FeatureInserirPeca } from "../src/model";
+import { documentoVazio, novaFeature, novoEsboco, ROTULO_TIPO, validarDocumento, type Feature, type FeatureAsa, type FeatureEsboco, type FeatureInserirPeca } from "../src/model";
 
-// sem argumento, roda os três grupos ao mesmo tempo, cada um com o próprio kernel; "1", "2" ou "3" roda só aquele
+// sem argumento, roda os quatro grupos ao mesmo tempo, cada um com o próprio kernel; "1", "2", "3" ou "4" roda só aquele
 const GRUPO = process.argv[2];
 if (!GRUPO) {
-  const t0 = performance.now(), codigos = await Promise.all(["1", "2", "3"].map((g) => new Promise<number>((fim) => {
+  const t0 = performance.now(), codigos = await Promise.all(["1", "2", "3", "4"].map((g) => new Promise<number>((fim) => {
     const p = spawn(process.execPath, [...process.execArgv, process.argv[1], g]);
     let texto = "";
     for (const q of [p.stdout, p.stderr]) q.on("data", (d) => { texto += d; });
@@ -213,6 +216,50 @@ if (GRUPO === "3") {
   }
   const soltas = [...arestas.values()].filter((q) => q % 2).length;
   verdade("STL: malha fechada, mesmo volume", dv.byteLength === 84 + 50 * nt && nt > 0 && soltas === 0 && perto(v, vb, 0.002), `${nt} triângulos, ${soltas} arestas soltas, ${v.toFixed(0)} × ${vb.toFixed(0)}`);
+}
+
+// ---------- asa guiada por curvas ----------
+if (GRUPO === "4") {
+  /** curva no plano Superior; pontos = [z, x] da asa, antes da pose */
+  const curva = (id: string, tipo: "spline" | "linhas", pts: [number, number][]): FeatureEsboco => {
+    const e = novoEsboco(id === "ata" ? 1 : 2, { tipo: "plano", plano: "XZ", deslocamento: 0 }), ids = pts.map(([z, x]) => op.ponto(e, { x, y: -z }));
+    if (tipo === "spline") op.spline(e, ids);
+    else ids.slice(1).forEach((b, i) => op.linha(e, ids[i], b));
+    return { ...e, id };
+  };
+  const guiada = asa({ guiada: true, curvaAtaque: { tipo: "esboco", id: "ata" }, curvaFuga: { tipo: "esboco", id: "fug" } });
+  const reta = (fuga: number) => [curva("ata", "linhas", [[0, 0], [300, 30]]), curva("fug", "linhas", [[0, 150], [300, fuga]])];
+  const vol = (n: number) => solidos().slice(-n).reduce((v, s) => v + volumeFino(s), 0);
+  const tab = rodar([grupo, asa(), fus(), car()]), vt = vol(2);
+  const g = rodar([...reta(130), grupo, guiada, fus(), car()]), vg = vol(2);
+  verdade("curvas retas: válida e igual à da asa por tabela", limpo(tab) && limpo(g) && !!g.asas?.asa1 && solidos().length === 4 && verificar(pecaAtual()!).valida && perto(vg, vt, 1e-3) && nomes(g, "car1").join() === nomes(tab, "car1").join(), `${vg.toFixed(1)} × ${vt.toFixed(1)} ${erros(g)}${avisos(g)}`);
+  verdade("… com o mesmo raio e a mesma cauda", perto(g.carenagens!.car1.raio, tab.carenagens!.car1.raio, 1e-3) && perto(g.carenagens!.car1.cauda, tab.carenagens!.car1.cauda, 1e-3), JSON.stringify(g.carenagens));
+  const m = rodar([...reta(110), grupo, guiada, fus(), car()]);
+  verdade("mudar a curva: refaz a asa e a carenagem, não a fuselagem", limpo(m) && refeitas() === "asa1,car1" && Math.abs(vol(2) / vg - 1) > 1e-4, refeitas());
+
+  // planta elíptica por spline: 1/4 de elipse em cada bordo, corda 160 na raiz
+  const elipse = (lado: 1 | -1) => Array.from({ length: 25 }, (_, i): [number, number] => [320 * Math.sin((Math.PI / 48) * i), 80 + lado * 80 * Math.cos((Math.PI / 48) * i)]);
+  const t = performance.now(), r = rodar([curva("ata", "spline", elipse(-1)), curva("fug", "spline", elipse(1)), grupo, guiada, fus(), car()]), ms = performance.now() - t;
+  verdade("elíptica: asa, fuselagem e um corpo por lado, tudo válido", limpo(r) && solidos().length === 4 && verificar(pecaAtual()!).valida, `${erros(r)}${avisos(r)} ${r.asas?.asa1?.estacoes.length} estações, ${ms.toFixed(0)} ms`);
+  const [sa, sf, ...cs] = solidos();
+  const folgas = cs.flatMap((c) => { const q = new DistanceQuery(c), d = [sa, sf].map((s) => (s ? q.distanceTo(s) : NaN)); q.delete(); return d; });
+  verdade("… cada corpo encosta na asa e na fuselagem", folgas.length === 4 && folgas.every((d) => d < 0.05), folgas.map((d) => d.toFixed(4)).join());
+  verdade("… tamanho pela corda no encontro: 8 % e 15 %", !!r.carenagens?.car1 && perto(r.carenagens.car1.raio, 12.8, 0.05) && perto(r.carenagens.car1.cauda, 24, 0.05), JSON.stringify(r.carenagens));
+}
+
+// ---------- automática do grupo, com a asa que se afasta ----------
+if (GRUPO === "4") {
+  const doc = { ...documentoVazio(), features: [grupo, asa(), cauda(), fus()] as Feature[] };
+  const novas = inserirCarenagens(doc), r = rodar(doc.features), ids = novas.map((c) => c.id);
+  verdade("automática: uma carenagem por asa, tudo válido", limpo(r) && ids.length === 2 && solidos().length === 6 && verificar(pecaAtual()!).valida && ids.every((id) => !!r.carenagens?.[id]), `${ids.join()} ${erros(r)}${avisos(r)}`);
+  const mao = rodar(aviao());
+  verdade("… igual à criada à mão", perto(r.volume!, mao.volume!, 1e-9), `${r.volume} × ${mao.volume}`);
+  const longe = doc.features.map((f) => (f.id === "asa1" ? asa({ pose: pose(230, 0, 90), inteira: false }) : f));
+  const dl = { ...doc, features: longe }, criadas = inserirCarenagens(dl).length, l = rodar(dl.features);
+  const doPar = novas.find((c) => c.asa === "asa1")!.id;
+  verdade("asa que se afasta: a carenagem fica na árvore, com aviso e sem corpo", criadas === 0 && dl.features.some((f) => f.id === doPar) && !erros(l) && l.avisos.length === 1 && l.avisos[0].id === doPar && /não encosta na fuselagem/.test(avisos(l)) && !l.carenagens?.[doPar] && !nomes(l, doPar).length && solidos().length === 4 && verificar(pecaAtual()!).valida, `${solidos().length} corpos; ${erros(l)}${avisos(l)}`);
+  const volta = rodar(doc.features);
+  verdade("a asa volta: a carenagem volta igual", limpo(volta) && volta.volume === r.volume && solidos().length === 6, avisos(volta));
 }
 
 if (falhas) console.error(`${falhas} falha(s) no grupo ${GRUPO}`);

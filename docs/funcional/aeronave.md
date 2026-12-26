@@ -324,7 +324,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Excluir:** passar os ids por `suprimirEmVezDeExcluir(features, ids)`; os que ela devolve são suprimidos, porque a próxima edição criaria de novo. Desligar `carenagemAutomatica` não apaga nenhuma. Asa que se afasta: a carenagem fica, com aviso e sem corpo.
 - **Teste leve de encosto** (`encosta`): igual ao motor em 29 posições; 6 ms por par em média, 17 ms no pior, no Node; tablet não medido.
 - **Não cria** com extrusão, asa suave de três ou mais estações, estabilizador no T e asa guiada por curvas (a forma dela só existe no kernel: criar à mão).
-- **Limites:** asa com `espelhar` só ganha a cópia na A9, e até lá a carenagem do outro lado fica sem asa; suprimir a asa solta a carenagem da memória; o volume total soma as sobreposições até a união (A12). Carenagem com asa por curvas: o código existe, **ainda sem teste**.
+- **Limites:** asa com `espelhar` só ganha a cópia na A9, e até lá a carenagem do outro lado fica sem asa; suprimir a asa solta a carenagem da memória; o volume total soma as sobreposições até a união (A12). Carenagem com asa por curvas testada no kernel: curvas retas dão o volume da asa por tabela (≤ 0,1 %) e a planta elíptica por spline sai válida, encostada na asa e na fuselagem.
 
 **Parte pura da A9 (26/12/2026, `src/aeronave/modelos.ts`, sem tela e sem geometria):** `partesDoModelo(ponto, {envergadura, cordaRaiz, cordaPonta})`, `trocarCauda(partes, tipo)` → `{partes, avisos}` e `volumesDeCauda(partes)`. As partes saem sem `id` nem `aeronave` (quem liga dá).
 
