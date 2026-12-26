@@ -1511,6 +1511,7 @@ function abrirComando(f: Feature, novo: boolean, modo?: "chapa" | "corpo", comPa
 
 function aoMudarComando(final: boolean) {
   if (comando?.corpo) refazerCorpo(comando);
+  if (final) partirDoTamanhoEmUso();
   if (final) guardarPassoDoComando();
   salvarAutosave();
   // Aeronave: mudar só a tela (modelo, tipo de cauda, parte escolhida) não reconstrói a peça
@@ -1528,6 +1529,16 @@ function aoMudarComando(final: boolean) {
     if (vistas && comando?.f.tipo === "fuselagem") preencherVistasFuselagem(vistas, comando.f);
   }
   renderizarArvore();
+}
+
+/** Ao desligar o tamanho automático da carenagem, Raio e Cauda começam nos valores em uso: a forma não pula. */
+function partirDoTamanhoEmUso() {
+  const f = comando?.f, foto = comando?.passos?.feitos.at(-1);
+  if (f?.tipo !== "carenagem" || f.automatica || !foto) return;
+  const antes = revelar(foto).features.find((x) => x.id === f.id), usado = carenagensCalculadas[f.id];
+  if (antes?.tipo !== "carenagem" || !antes.automatica || !usado) return;
+  f.raio = Number(usado.raio.toFixed(2));
+  f.cauda = Number(usado.cauda.toFixed(2));
 }
 
 /** Erro do painel: no Corpo aerodinâmico valem também os campos e o furo, que são de outro recurso. */

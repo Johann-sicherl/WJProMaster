@@ -178,6 +178,15 @@ async function tablet(b) {
   await duploToque(item(/^Carenagem1/));
   ok("duplo toque na carenagem abre o painel dela", (await c.titulo()) === "Carenagem", await c.titulo());
   await captura("8-carenagem");
+  const car1 = async () => (await doTipo(p, "carenagem")).find((f) => f.nome === "Carenagem1");
+  const usado = await c.painel.innerText().then((t) => /raio ([\d,]+) mm e cauda ([\d,]+) mm/.exec(t)?.slice(1).map((v) => Number(v.replace(",", "."))));
+  const vAuto = await volume(p);
+  await c.tocar(c.painel.locator(".interruptor", { hasText: "Tamanho automático" }));
+  const k = await car1();
+  ok("desligar o tamanho automático parte dos valores em uso", !!usado && !k.automatica && Math.abs(k.raio - usado[0]) < 0.1 && Math.abs(k.cauda - usado[1]) < 0.1 && Math.abs((await volume(p)) - vAuto) < 1, `${usado} → ${k.raio}, ${k.cauda}`);
+  await p.evaluate(() => { window.__cad.doc().variaveis.push({ nome: "RaioCar", expr: "12" }); });
+  await c.digitar("Raio", "=RaioCar");
+  ok("variável global no raio da carenagem", (await car1()).raio === 12 && (await doc(p)).equacoes?.[`${k.id}.raio`] === "=RaioCar", JSON.stringify((await doc(p)).equacoes));
   await c.cancelar();
   const antesX = JSON.stringify((await doc(p)).features);
   await duploToque(item(/^Aeronave1/));
