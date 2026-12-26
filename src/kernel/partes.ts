@@ -364,7 +364,8 @@ export class PartesDaReconstrucao {
 let emCurso: PartesDaReconstrucao | null = null;
 definirMontador((peca) => emCurso?.topologia(peca) ?? null);
 
-const juntar = (s: Shape3D[]): Shape3D => (s.length === 1 ? s[0] : (makeCompound(s.map((x) => x.clone())) as unknown as Shape3D));
+/** Um corpo só, ou o conjunto de CÓPIAS deles (`makeCompound` apaga as formas que recebe). */
+export const juntar = (s: Shape3D[]): Shape3D => (s.length === 1 ? s[0] : (makeCompound(s.map((x) => x.clone())) as unknown as Shape3D));
 
 /** Volume e centro do conjunto. */
 function somar(ms: Medida[]): Medida {

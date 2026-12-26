@@ -9,7 +9,8 @@ export type Plano = "XY" | "XZ" | "YZ";
 export const NOME_PLANO: Record<Plano, string> = { XY: "Frontal", XZ: "Superior", YZ: "Lateral" };
 
 import { lerPose } from "./aeronave/grupo";
-import type { AsaNaAeronave, FeatureAeronave } from "./aeronave/tipos";
+import { secoesDoModelo } from "./aeronave/fuselagem";
+import type { AsaNaAeronave, FeatureAeronave, FeatureCarenagem, FeatureFuselagem } from "./aeronave/tipos";
 import { contarTriangulosStl, LIMITE_TRIANGULOS_SOLIDO } from "./kernel/stl";
 import type { Configuracao } from "./configuracoes";
 import { EIXO_TORCAO, paramAsaPadrao } from "./aerofolios/asa";
@@ -1045,7 +1046,7 @@ export type Feature =
   | FeatureFecharCanto | FeatureAlivioCanto | FeatureQuebrarCanto | FeatureDesdobrar | FeatureDobrar | FeatureConverterChapa
   | FeatureImportado | FeatureMoverFace | FeatureExcluirFace | FeatureSubstituirFace
   | FeaturePontoRef | FeatureSistemaCoord | FeatureEscala | FeatureDomo | FeatureMoverCorpo
-  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa | FeatureAeronave;
+  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa | FeatureAeronave | FeatureFuselagem | FeatureCarenagem;
 
 /**
  * Corpo importado de um arquivo neutro (STEP ou STL, de qualquer CAD): o sólido entra na árvore
@@ -1190,6 +1191,9 @@ export function novoEsboco(indice: number, suporte: SuporteEsboco): FeatureEsboc
 const COND_PADRAO = (dist: number): Condicao => ({ tipo: "cego", dist });
 const FINO_PADRAO = (): RecursoFino => ({ ativo: false, tipo: "uma", t1: 2, t2: 2, inverter: false });
 
+/** Tamanho pela corda; raio e cauda são os da corda de 200 mm, para quem desligar a automática. */
+const CARENAGEM_NEUTRA = { raio: 16, cauda: 30, automatica: true };
+
 export function novaFeature(tipo: Exclude<Feature["tipo"], "esboco" | "importado">, indice: number): Feature {
   const base = { id: novoId(), suprimida: false };
   switch (tipo) {
@@ -1247,6 +1251,10 @@ export function novaFeature(tipo: Exclude<Feature["tipo"], "esboco" | "importado
       return { ...base, tipo, nome: `Asa${indice}`, ...paramAsaPadrao() };
     case "aeronave":
       return { ...base, tipo, nome: `Aeronave${indice}`, carenagemAutomatica: true, unir: "aoExportar" };
+    case "fuselagem": // quem cria põe o grupo em `aeronave`
+      return { ...base, tipo, nome: `Fuselagem${indice}`, aeronave: "", pose: lerPose({}), espelhar: false, modo: "secoes", secoes: secoesDoModelo("aeromodelo") };
+    case "carenagem": // quem cria põe o grupo, a asa e a fuselagem
+      return { ...base, tipo, nome: `Carenagem${indice}`, aeronave: "", asa: "", fuselagem: "", ...CARENAGEM_NEUTRA };
     case "inserirPeca":
       return { ...base, tipo, nome: `Peça${indice}`, arquivo: "", nomeArquivo: "", features: [], espelhar: false, planoEspelho: "YZ", dx: 0, dy: 0, dz: 0, mesclar: false };
     case "moverCorpo":
@@ -1398,6 +1406,8 @@ export const ROTULO_TIPO: Record<Feature["tipo"], string> = {
   engrenagem: "Engrenagem",
   asa: "Asa",
   aeronave: "Aeronave",
+  fuselagem: "Fuselagem",
+  carenagem: "Carenagem",
   linhaParticao: "Linha de partição",
   inserirPeca: "Peça inserida",
 };
@@ -1425,6 +1435,8 @@ export function esbocosAbsorvidos(f: Feature): string[] {
       .flatMap((r) => (r?.tipo === "esboco" ? [r.id] : []))
       .filter((id, i, a) => a.indexOf(id) === i);
   }
+  // o esboço continua guardado ao trocar o modo, mas só a extrusão o usa
+  if (f.tipo === "fuselagem" && f.modo !== "extrusao") return [];
   return "esboco" in f && f.esboco ? [f.esboco] : [];
 }
 
@@ -1448,6 +1460,26 @@ export function validarDocumento(dados: unknown): Documento {
     if (f.tipo === "aeronave") {
       f.carenagemAutomatica ??= true;
       f.unir ??= "aoExportar";
+    }
+    if (f.tipo === "fuselagem") {
+      // campo que falta ou veio torto ganha o neutro; medida errada fica, e o motor a recusa dizendo onde está
+      f.pose = lerPose(f.pose ?? {});
+      f.espelhar = f.espelhar === true;
+      if (!["secoes", "extrusao", "revolucao"].includes(f.modo)) f.modo = "secoes";
+      f.secoes = (Array.isArray(f.secoes) ? f.secoes : []).filter((s) => s && typeof s === "object");
+      let id = Math.max(0, ...f.secoes.map((s) => (Number.isFinite(s.id) ? s.id : 0)));
+      const usados = new Set<number>();
+      for (const s of f.secoes) {
+        s.centroY ??= 0;
+        s.canto ??= 0;
+        if (!Number.isFinite(s.id) || usados.has(s.id)) s.id = ++id;
+        usados.add(s.id);
+      }
+    }
+    if (f.tipo === "carenagem") {
+      for (const k of ["aeronave", "asa", "fuselagem"] as const) if (typeof f[k] !== "string") f[k] = "";
+      for (const k of ["raio", "cauda"] as const) if (typeof f[k] !== "number") f[k] = CARENAGEM_NEUTRA[k];
+      if (typeof f.automatica !== "boolean") f.automatica = CARENAGEM_NEUTRA.automatica;
     }
     if (f.tipo === "extrusao" || f.tipo === "revolucao" || f.tipo === "varredura" || f.tipo === "loft") f.mesclar ??= true;
     if (f.tipo === "extrusao") {

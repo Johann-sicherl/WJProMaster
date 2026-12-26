@@ -258,7 +258,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A5a** ✅ | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
 | **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
 | **A6** ✅ | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
-| **A7** | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
+| **A7** (motor ✅, falta a tela da carenagem) | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
 | **A8** | Painel da Aeronave, arraste e coordenadas | `src/ui/painelAeronave.ts`, `src/viewport.ts`, `src/main.ts` | Opus | A7 |
 | **A9** | Caudas e pontos de partida | `src/aeronave/modelos.ts`, `src/ui/painelAeronave.ts`, `src/main.ts` | Sonnet | A8 |
 | **A10** | Ligação das superfícies na Asa | `src/ui/painelAsa.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | A5a, A8 (A5b entra depois) |
@@ -316,6 +316,15 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
   - `tirarTrecho(solido, faces, trechos)`: a asa pronta sem o que a carenagem substitui, com os nomes das faces que sobram. **Usar antes de unir**: unir por cima da asa inteira dá sólido errado. Enquanto as partes ficam separadas, a carenagem cobre a asa e não é preciso tirar nada. Asa com mais de uma carenagem: juntar os `trechos` de todas.
   - Unir tudo numa operação só: fuselagem como argumento, asas sem o trecho e carenagens como ferramentas.
   - **Nomes:** `cima`, `baixo`, `fuga` (só com fuga aberta), `encosto` (plano comum com a asa) e `dentro`, `dentroCima`, `dentroBaixo`, `dentroFuga` (dentro da fuselagem, somem na união). Sufixos nesta ordem: `E` = lado −Z da asa, `2` = segunda fuselagem, `M` = asa espelhada.
+
+**Como ficou a A7b (26/12/2026):** carenagem na árvore e automática do grupo, só motor (`scripts/teste-carenagem-arvore.ts`, `scripts/teste-juncoes.ts`); a tela é outra etapa.
+- **Criar à mão:** `novaFeature("carenagem")` mais `aeronave`, `asa` e `fuselagem` (ids), depois das duas na árvore. `filhosDe` já a traz como dependente das duas. Ícone provisório: o da aeronave.
+- **Ler:** o que impede a carenagem vem em `avisos`, não em `erros`; `carenagens[id]` traz o raio e a cauda usados.
+- **Automática (escolha da central, não do Johann):** recurso de verdade na árvore, um por par asa + fuselagem que se encostam. `inserirCarenagens(doc)` (`src/aeronave/juncoes.ts`) põe as que faltam e ajusta a barra de retrocesso. Chamar ao criar, mover ou mudar parte, no mesmo passo de desfazer, **nunca ao abrir**.
+- **Excluir:** passar os ids por `suprimirEmVezDeExcluir(features, ids)`; os que ela devolve são suprimidos, porque a próxima edição criaria de novo. Desligar `carenagemAutomatica` não apaga nenhuma. Asa que se afasta: a carenagem fica, com aviso e sem corpo.
+- **Teste leve de encosto** (`encosta`): igual ao motor em 29 posições; 6 ms por par em média, 17 ms no pior, no Node; tablet não medido.
+- **Não cria** com extrusão, asa suave de três ou mais estações, estabilizador no T e asa guiada por curvas (a forma dela só existe no kernel: criar à mão).
+- **Limites:** asa com `espelhar` só ganha a cópia na A9, e até lá a carenagem do outro lado fica sem asa; suprimir a asa solta a carenagem da memória; o volume total soma as sobreposições até a união (A12). Carenagem com asa por curvas testada no kernel: curvas retas dão o volume da asa por tabela (≤ 0,1 %) e a planta elíptica por spline sai válida, encostada na asa e na fuselagem.
 
 **Parte pura da A9 (26/12/2026, `src/aeronave/modelos.ts`, sem tela e sem geometria):** `partesDoModelo(ponto, {envergadura, cordaRaiz, cordaPonta})`, `trocarCauda(partes, tipo)` → `{partes, avisos}` e `volumesDeCauda(partes)`. As partes saem sem `id` nem `aeronave` (quem liga dá).
 
