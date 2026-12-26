@@ -258,7 +258,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A5a** ✅ | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
 | **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
 | **A6** ✅ | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
-| **A7** (A7a: fuselagem no modelo e no kernel ✅; faltam painel e carenagem) | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
+| **A7** (A7a: fuselagem no modelo, no kernel e no painel ✅; falta a carenagem) | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
 | **A8** | Painel da Aeronave, arraste e coordenadas | `src/ui/painelAeronave.ts`, `src/viewport.ts`, `src/main.ts` | Opus | A7 |
 | **A9** | Caudas e pontos de partida | `src/aeronave/modelos.ts`, `src/ui/painelAeronave.ts`, `src/main.ts` | Sonnet | A8 |
 | **A10** | Ligação das superfícies na Asa | `src/ui/painelAsa.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | A5a, A8 (A5b entra depois) |
@@ -305,7 +305,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **A6 chama** `superficieFuselagem(f)` (null na extrusão: ali o encontro com a asa sai do sólido): `ponto(x, t, lado)` e `secaoEm(x)` dão a pele, e `meiaLarguraEm(s, x, y)` diz a que |Z| a asa sai (null = fora da fuselagem). Tudo no sistema local; `aplicarPose` e `desfazerPose` levam para a aeronave e de volta. A cópia de `espelhar` é a mesma pele com Z trocado de sinal depois da pose.
 - **A7 chama** `solidoFuselagem(f, esboco?)`, que devolve `solidos` (um, ou dois com `espelhar`), `faces` com nome e rótulo, já na posição, e `avisos`; recusa é `Error` com o motivo. Na extrusão, a árvore acha o esboço e passa junto com o plano. `MODELOS_FUSELAGEM` e `secoesDoModelo(id)` preenchem a tabela: Aeromodelo, Caixote de treino, Planador e Boom.
 
-**Como ficou a A7a (modelo e kernel, 26/12/2026):** a fuselagem é um recurso da árvore (tipo `fuselagem` em `src/model.ts`), sem painel ligado ainda. Testes: `scripts/teste-fuselagem-arvore.ts`.
+**Como ficou a A7a (modelo e kernel, 26/12/2026):** a fuselagem é um recurso da árvore (tipo `fuselagem` em `src/model.ts`); o painel veio na A7a-2. Testes: `scripts/teste-fuselagem-arvore.ts`.
 - **Sempre corpo separado**, nunca mesclado, e pelas partes guardadas da A2. A chave são os campos da fuselagem mais os pontos, as geometrias e o plano do esboço da extrusão: mudar a asa não a refaz, e vice-versa.
 - **Espelhar** = dois corpos na mesma parte, juntados por **cópias** (`juntar`), porque `makeCompound` apaga as formas que recebe.
 - **Medida errada fica no documento:** a leitura só neutraliza campo de tipo inválido; quem recusa é o motor, dizendo a seção. As outras partes continuam.
