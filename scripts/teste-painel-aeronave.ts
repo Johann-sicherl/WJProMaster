@@ -1,6 +1,8 @@
 // Contas do painel da Aeronave (src/aeronave/painel.ts): partes novas, troca de cauda, volumes e contornos das vistas.
 import { cascoConvexo, mudancaDeCauda, novaAsa, novaFuselagem, textoVolumes, vistasDaAeronave, type ParteDoGrupo } from "../src/aeronave/painel";
 import { partesDoModelo, type Parte } from "../src/aeronave/modelos";
+import { acrescentarPartes, aplicarTroca, completarCarenagens } from "../src/aeronave/edicao";
+import { documentoVazio, novaFeature, type Feature } from "../src/model";
 
 let falhas = 0, total = 0;
 const ok = (nome: string, cond: boolean, extra = "") => {
@@ -79,6 +81,32 @@ ok("parte que não dá para desenhar: motivo, e as outras saem", ruim.desenhos.l
 for (const ponto of ["caudaT", "caudaV", "asaVoadora"] as const) {
   const r = vistasDaAeronave(noGrupo(partesDoModelo(ponto)));
   ok(`${ponto}: todas as partes desenhadas, números finitos`, !Object.keys(r.falhas).length && r.desenhos.every((x) => Object.values(x.poligonos).flat(2).every((q) => q.every(Number.isFinite))));
+}
+
+// edição no documento (A8b)
+{
+  const g = { ...novaFeature("aeronave", 1), id: "g" } as Feature, depois = { ...novaFeature("extrusao", 1), id: "ex" } as Feature;
+  const doc = { ...documentoVazio(), features: [g, depois] };
+  const antes = structuredClone(doc.features);
+  acrescentarPartes(doc, "g", partesDoModelo("convencional"));
+  const ids = () => doc.features.map((f) => f.id);
+  ok("partes entram logo depois do grupo, com id e aeronave", doc.features.length === 6 && doc.features[5].id === "ex" && doc.features.slice(1, 5).every((f) => "aeronave" in f && f.aeronave === "g" && !f.suprimida) && new Set(ids()).size === 6);
+  completarCarenagens(doc, () => undefined);
+  ok("sem passo anterior (abrir documento): nenhuma carenagem", !doc.features.some((f) => f.tipo === "carenagem"));
+  const semMexer = structuredClone(doc.features);
+  completarCarenagens(doc, () => semMexer);
+  ok("nada mudou nas partes: nenhuma carenagem", !doc.features.some((f) => f.tipo === "carenagem"));
+  completarCarenagens(doc, () => antes);
+  const car = doc.features.filter((f) => f.tipo === "carenagem").length;
+  ok("partes novas: carenagens no mesmo passo", car === 3, `${car}`);
+  acrescentarPartes(doc, "g", [partesDoModelo("convencional")[0]]);
+  ok("nome repetido ganha número", new Set(doc.features.map((f) => f.nome)).size === doc.features.length);
+  const m = mudancaDeCauda(doc.features.filter((f) => "aeronave" in f) as ParteDoGrupo[], "v");
+  aplicarTroca(doc, "g", m.partes, m.removidas.map((p) => p.id));
+  ok("troca de cauda: saem as antigas, entra a V, o resto fica", doc.features.some((f) => f.tipo === "asa" && f.papel === "v") && !doc.features.some((f) => f.tipo === "asa" && f.papel === "deriva") && doc.features.some((f) => f.id === "ex") && new Set(ids()).size === ids().length);
+  const parado = { ...documentoVazio(), features: [g, depois], retrocesso: 1 };
+  acrescentarPartes(parado, "g", [partesDoModelo("convencional")[0]]);
+  ok("com a barra de retrocesso: parte entra antes dela", parado.retrocesso === 2 && parado.features[1].tipo === "fuselagem");
 }
 
 console.log(`\n${total - falhas}/${total} ok`);
