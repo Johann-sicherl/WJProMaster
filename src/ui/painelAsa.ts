@@ -2,11 +2,14 @@
 // (uma caixa por estação) e valores calculados ao vivo. O esquema é refeito a cada desenho, então o número de caixas
 // acompanha a tabela. Os campos usam o caminho com índice ("estacoes.1.corda"): equações e calculadora vêm de graça.
 
-import { estacaoNova, converterModo, mm, planta, usarPerfil, valoresAsa, valoresDaPlanta, type AsaCalculada, type PlantaEstacao } from "../aerofolios/asa";
+import { estacaoNova, converterModo, mm, planta, tirarPerfisSemUso, usarPerfil, valoresAsa, valoresDaPlanta, type AsaCalculada, type PlantaEstacao } from "../aerofolios/asa";
 import { CAMPOS_PLANTA, conferirPlanta, distribuirTorcao, PLANTAS, plantaPadrao, tabelaDaPlanta, type ParamPlanta, type TipoPlanta } from "../aerofolios/atalhosAsa";
 import { CONDICAO_PADRAO, type CondicaoVoo } from "../aerofolios/voo";
+import { conferirNaTela, contornosDasSuperficies, desenhoDoWinglet, recusaDoWinglet, type Contorno, type PontaNoDesenho } from "../aeronave/telaSuperficies";
 import type { EstacaoAsa, FeatureAsa, Referencia } from "../model";
 import type { Caixa, Campo, ContextoFormulario, Esquema } from "./formulario";
+import { caixasDasSuperficies, preencherMensagens, type TelaDaAsa } from "./painelSuperficies";
+import { caixaDoWinglet, preencherRecusaDoWinglet } from "./painelWinglet";
 
 type C = Campo<FeatureAsa>;
 
@@ -32,7 +35,7 @@ function mexerNaTabela(f: FeatureAsa, ctx: ContextoFormulario, mexer: (l: Linha[
   const antes = l.length;
   mexer(l);
   f.estacoes = l.map((x) => x.e);
-  f.perfis = f.perfis.filter((p) => f.estacoes.some((e) => e.perfil === p.id));
+  tirarPerfisSemUso(f);
   for (let i = 0; i < Math.max(antes, l.length); i++) for (const c of COM_EQUACAO) ctx.definirEquacao(`estacoes.${i}.${c}`, l[i]?.x[c] ?? null);
   ctx.aoMudar(true);
 }
@@ -109,22 +112,46 @@ function no(tag: string, atributos: Record<string, string | number>, texto?: str
   return e;
 }
 
-/** Planta vista de cima (e, com diedro, de frente), das estações: desenho leve, na hora, sem o kernel. */
-function vistaDaPlanta(pl: PlantaEstacao[], inteira: boolean, numerar: boolean): SVGElement {
+interface Extras {
+  superficies: Contorno[];
+  recusadas: Set<number>;
+  winglet?: { desenho: PontaNoDesenho; recusado: boolean };
+}
+
+/** Planta vista de cima (e, com diedro ou winglet, de frente), das estações: desenho leve, na hora, sem o kernel. */
+function vistaDaPlanta(pl: PlantaEstacao[], inteira: boolean, numerar: boolean, extras: Extras): SVGElement {
   const x0 = pl[0].x, z0 = pl[0].z, y0 = pl[0].y, L = Math.max(1e-6, pl[pl.length - 1].z - z0);
   const meia = pl.map((e) => ({ z: e.z - z0, x: e.x - x0, corda: e.corda, y: e.y - y0 }));
-  const lados = inteira ? [-1, 1] : [1], minX = Math.min(...meia.map((e) => e.x)), maxX = Math.max(...meia.map((e) => e.x + e.corda));
-  const largura = (inteira ? 2 : 1) * L, W = 300, k = (W - 16) / largura, alto = (maxX - minX) * k;
-  const px = (z: number, lado: number) => 8 + (inteira ? L + lado * z : z) * k, py = (x: number) => 14 + (x - minX) * k;
-  const temDiedro = meia.some((e) => Math.abs(e.y) > L / 500), hY = temDiedro ? Math.max(...meia.map((e) => Math.abs(e.y))) * k : 0;
-  const H = alto + 24 + (temDiedro ? hY + 22 : 0);
+  const ponta = meia[meia.length - 1], w = extras.winglet?.desenho;
+  const lados = inteira ? [-1, 1] : [1];
+  const xs = [...meia.map((e) => e.x), ...meia.map((e) => e.x + e.corda), ...(w?.cima.flat().map((q) => q[1]) ?? [])];
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const fora = w ? Math.max(0, ...w.cima.flat().map((q) => q[0]), ...w.frente.flat().map((q) => q[0])) : 0;
+  const largura = (inteira ? 2 : 1) * (L + fora), W = 300, k = (W - 16) / largura, alto = (maxX - minX) * k;
+  const px = (z: number, lado: number) => 8 + (inteira ? L + fora + lado * z : z) * k, py = (x: number) => 14 + (x - minX) * k;
+  // de frente: alturas (para cima) da asa e do winglet, que parte da ponta
+  const alturas = [...meia.map((e) => e.y), ...(w?.frente.flat().map((q) => ponta.y + q[1]) ?? [])];
+  const temFrente = !!w || meia.some((e) => Math.abs(e.y) > L / 500);
+  const cima = Math.max(0, ...alturas) * k, baixo = -Math.min(0, ...alturas) * k;
+  const H = alto + 24 + (temFrente ? cima + baixo + 26 : 0);
   const s = no("svg", { viewBox: `0 0 ${W} ${Math.ceil(H)}`, class: "asa-planta", role: "img", "aria-label": "Planta da asa vista de cima" });
   for (const lado of lados) {
     const pts = [...meia.map((e) => `${px(e.z, lado)},${py(e.x)}`), ...[...meia].reverse().map((e) => `${px(e.z, lado)},${py(e.x + e.corda)}`)];
     s.append(no("polygon", { points: pts.join(" "), class: "asa-planta-contorno" }));
+    for (const c of extras.superficies) {
+      const q = no("polygon", { points: c.pontos.map(([z, x]) => `${px(z, lado)},${py(x)}`).join(" "), class: `asa-planta-movel${extras.recusadas.has(c.id) ? " recusada" : ""}`, "data-superficie": c.id });
+      q.append(no("title", {}, c.rotulo));
+      s.append(q);
+    }
+    for (const poli of w?.cima ?? []) s.append(no("polygon", { points: poli.map(([z, x]) => `${px(L + z, lado)},${py(x)}`).join(" "), class: `asa-planta-ponta${extras.winglet!.recusado ? " recusada" : ""}` }));
+  }
+  // número de cada superfície, no meio dela (só de um lado)
+  for (const c of extras.superficies) {
+    const z = c.pontos.reduce((t, q) => t + q[0], 0) / c.pontos.length, x = c.pontos.reduce((t, q) => t + q[1], 0) / c.pontos.length;
+    s.append(no("text", { x: px(z, 1), y: py(x) + 3, class: "asa-planta-num" }, String(c.id)));
   }
   // números sem embolar: só a 14 unidades do anterior, e a ponta sempre (as estações se juntam perto dela)
-  const fimX = px(meia[meia.length - 1].z, 1);
+  const fimX = px(ponta.z, 1);
   let ultimo = -Infinity;
   meia.forEach((e, i) => {
     for (const lado of lados) s.append(no("line", { x1: px(e.z, lado), x2: px(e.z, lado), y1: py(e.x), y2: py(e.x + e.corda), class: "asa-planta-estacao" }));
@@ -134,16 +161,50 @@ function vistaDaPlanta(pl: PlantaEstacao[], inteira: boolean, numerar: boolean):
       s.append(no("text", { x, y: 10, class: "asa-planta-num" }, String(i + 1)));
     }
   });
-  if (temDiedro) {
-    const base = alto + 24 + hY + 8;
-    for (const lado of lados) s.append(no("polyline", { points: meia.map((e) => `${px(e.z, lado)},${base - e.y * k}`).join(" "), class: "asa-planta-frente" }));
-    s.append(no("text", { x: 8, y: alto + 28, class: "asa-planta-num", "text-anchor": "start" }, "de frente"));
+  if (temFrente) {
+    const base = alto + 24 + cima + 14;
+    for (const lado of lados) {
+      s.append(no("polyline", { points: meia.map((e) => `${px(e.z, lado)},${base - e.y * k}`).join(" "), class: "asa-planta-frente" }));
+      for (const linha of w?.frente ?? []) s.append(no("polyline", { points: linha.map(([z, y]) => `${px(L + z, lado)},${base - (ponta.y + y) * k}`).join(" "), class: `asa-planta-frente asa-planta-ponta-linha${extras.winglet!.recusado ? " recusada" : ""}` }));
+    }
+    s.append(no("text", { x: 8, y: alto + 28, class: "asa-planta-num", style: "text-anchor: start" }, "de frente"));
   }
   return s;
 }
 
+/** A planta da asa com as superfícies e a ponta; null se a tabela ainda não a define. */
+function desenhoDaAsa(f: FeatureAsa, t: TelaDaAsa): SVGElement | null {
+  const pl = t.guiada ? t.calculada?.estacoes : planta(f);
+  if (!pl || pl.length < 2 || !(pl[pl.length - 1].z > pl[0].z)) return null;
+  const ponta = pl[pl.length - 1], c = conferirNaTela(f, t.guiada);
+  const w = f.winglet;
+  return vistaDaPlanta(pl, f.inteira && !f.vertical, !t.guiada, {
+    superficies: contornosDasSuperficies(f, pl),
+    recusadas: new Set(c?.falhas.keys() ?? []),
+    ...(w && { winglet: { desenho: desenhoDoWinglet(w, { x: ponta.x - pl[0].x, corda: ponta.corda }), recusado: recusaDoWinglet(f, w, t.guiada, t.calculada) !== null } }),
+  });
+}
+
+/** Asa guiada por uma curva que existe: a planta vem da reconstrução, não da tabela. */
+const telaDaAsa = (f: FeatureAsa, calculada: AsaCalculada | undefined, existe: Existe): TelaDaAsa =>
+  ({ calculada, guiada: f.guiada && [f.curvaAtaque, f.curvaFuga, f.curvaDiedro].some(existe) });
+
+/** Tudo que muda a cada tecla sem redesenhar os campos: valores, desenhos, recusas e avisos. */
+export function atualizarPainelAsa(painel: HTMLElement, f: FeatureAsa, calculada: AsaCalculada | undefined, existe: Existe) {
+  const t = telaDaAsa(f, calculada, existe);
+  const valores = painel.querySelector<HTMLElement>(".asa-valores");
+  if (valores) preencherValoresAsa(valores, f, calculada, existe);
+  for (const box of painel.querySelectorAll<HTMLElement>(".asa-desenho")) box.replaceChildren(...[desenhoDaAsa(f, t)].filter((x) => !!x));
+  preencherMensagens(painel, f, t);
+  preencherRecusaDoWinglet(painel, f, t);
+}
+
+/** Caixas que começam recolhidas: as de superfície e winglet enquanto a asa não tem. */
+export const caixasRecolhidasDaAsa = (f: FeatureAsa) =>
+  ["Atalhos de planta", "Distribuir torção", ...(f.superficies?.length ? [] : ["Superfícies móveis"]), ...(f.winglet ? [] : ["Winglet"])];
+
 /** Preenche a planta e os valores; chamada de novo a cada tecla e a cada reconstrução. */
-export function preencherValoresAsa(box: HTMLElement, f: FeatureAsa, calculada: AsaCalculada | undefined, existe: Existe) {
+function preencherValoresAsa(box: HTMLElement, f: FeatureAsa, calculada: AsaCalculada | undefined, existe: Existe) {
   const guiada = f.guiada && [f.curvaAtaque, f.curvaFuga, f.curvaDiedro].some(existe);
   const voo = condicaoDeVoo(), num = (v: number, c = 0) => v.toLocaleString("pt-BR", { maximumFractionDigits: c, minimumFractionDigits: c });
   box.replaceChildren();
@@ -160,8 +221,8 @@ export function preencherValoresAsa(box: HTMLElement, f: FeatureAsa, calculada: 
     ...(v.reynolds ? [["Reynolds", `${num(v.reynolds.raiz / 1000)} · ${num(v.reynolds.media / 1000)} · ${num(v.reynolds.ponta / 1000)} mil`, "Na raiz, na corda média e na ponta"] as [string, string, string]] : []),
   ];
   if (!v.area || !Number.isFinite(v.alongamento)) return void box.append("Confira a tabela de estações.");
-  const pl = guiada ? calculada!.estacoes : planta(f);
-  if (pl.length > 1 && pl[pl.length - 1].z > pl[0].z) box.append(vistaDaPlanta(pl, f.inteira && !f.vertical, !guiada));
+  const desenho = desenhoDaAsa(f, { calculada, guiada: !!guiada });
+  if (desenho) box.append(desenho);
   const dl = document.createElement("dl");
   for (const [r, t, dica] of linhas) {
     const dt = document.createElement("dt"), dd = document.createElement("dd");
@@ -430,6 +491,8 @@ export function esquemaAsa(f: FeatureAsa, esbocosAntes: [string, string][], calc
       { t: "num", rot: "Envergadura máxima, da raiz à ponta (0 = até o fim das curvas)", cam: "envergaduraMax", un: "mm", min: 0, passo: 10 },
       { t: "info", texto: (x) => `Um esboço para cada curva (spline, linhas ou arcos), da raiz à ponta. Bordos no plano ${x.vertical ? "Frontal" : "Superior"}, diedro no Lateral. Sem a curva, vale a tabela.` },
     ] },
+    ...caixasDasSuperficies(f, { calculada, guiada }),
+    caixaDoWinglet(f, { calculada, guiada }),
     { titulo: "Estações", campos: [{ t: "elemento", criar: (x) => irParaEstacao(x) }] },
     ...f.estacoes.map((_, i) => estacao(i)),
     { titulo: "Tabela", campos: [

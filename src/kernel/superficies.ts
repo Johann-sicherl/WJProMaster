@@ -4,7 +4,7 @@
 // teórico; a superfície que falha sai com o motivo, e a asa e as outras continuam.
 // Tudo no sistema local da asa: a pose vem depois, na asa e nas móveis juntas.
 
-import { assembleWire, cast, getOC, isShape3D, makeLine, makeThreePointArc, type Face, type Shape3D } from "replicad";
+import { assembleWire, cast, DistanceQuery, getOC, isShape3D, makeLine, makeThreePointArc, type Face, type Shape3D } from "replicad";
 import type { ParamAsa, Vec3 } from "../model";
 import { montarAsa, pontaRedonda, type AsaGuiada } from "../aerofolios/asa";
 import {
@@ -13,6 +13,8 @@ import {
 } from "../aeronave/superficies";
 import type { FaceDaAsa, SolidoAsa } from "./asa";
 import { volumeFino } from "./avaliar";
+import { distancia, pontoNaFace } from "./facesRecurso";
+import { ehFatal } from "./regenerar";
 import { listarSolidos, listarTopo } from "./topologia";
 
 type OC = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -184,6 +186,23 @@ function espelhar(s: Shape3D, faces: FaceDaAsa[], vertical: boolean): { solido: 
 
 // ---------- asa suave ----------
 
+/** A asa suave inteira une as metades por booleana e entrega faces soltas do sólido: troca cada uma pelas do sólido que
+ *  estão nela, para a história do corte as achar. */
+function facesNoSolido(asa: SolidoAsa): FaceDaAsa[] {
+  const doSolido = listarTopo(asa.solido, "face") as Face[], no = (f: Face) => doSolido.some((x) => x.isSame(f));
+  if (asa.faces.every((f) => no(f.face))) return asa.faces;
+  const semNome = doSolido.filter((x) => !asa.faces.some((f) => f.face.isSame(x))).map((face) => ({ face, p: pontoNaFace(face) }));
+  return asa.faces.flatMap((f) => {
+    if (no(f.face)) return [f];
+    const q = new DistanceQuery(f.face);
+    try {
+      return semNome.filter(({ p }) => p && distancia(q, p) < 1e-3).map(({ face }) => ({ ...f, face }));
+    } finally {
+      q.delete();
+    }
+  });
+}
+
 /** Seções lidas da própria superfície: a suave não é reta entre as estações. */
 function envoltoriaSuave(p: ParamAsa, m: ReturnType<typeof montarAsa>, asa: SolidoAsa): Envoltoria {
   const ultima = m.estacoes[m.estacoes.length - 1].nome, c = paraContas({ vertical: p.vertical, lado: m.lado });
@@ -244,7 +263,7 @@ export function cortarAsa(p: ParamAsa, asa: SolidoAsa, guiada?: AsaGuiada): AsaC
   const lista = p.superficies ?? [];
   const inteira: AsaCortada = { solido: asa.solido, faces: asa.faces, moveis: [], falhas: [], avisos: [] };
   if (!lista.length) return inteira;
-  const m = montarAsa(p, guiada), eixos = { vertical: p.vertical, lado: m.lado };
+  const daAsaInteira = facesNoSolido(asa), m = montarAsa(p, guiada), eixos = { vertical: p.vertical, lado: m.lado };
   const env = p.transicao === "suave" && m.secoes.length > 2 ? envoltoriaSuave(p, m, asa) : envoltoria(p, m);
   const lados: { esp: boolean; mapa: Mapa }[] = [{ esp: false, mapa: daAsa(eixos) }];
   if (p.inteira) lados.push({ esp: true, mapa: daAsa({ ...eixos, lado: -m.lado as 1 | -1 }) });
@@ -262,7 +281,7 @@ export function cortarAsa(p: ParamAsa, asa: SolidoAsa, guiada?: AsaGuiada): AsaC
       const na = s.sup.ate > env.s[env.s.length - 1] - 0.02 ? redonda : 0;
       if (corpos.length !== 1 || !valido(corpos[0]) || !confere(volumeFino(corpos[0]), s.volumeMovel, na)) throw new Error(FALHOU);
       const pf = prefixoSuperficie(s.sup), faces = [
-        ...asa.faces.flatMap((x) => historia(x.face).map((face) => ({ entidade: `${pf}:${x.entidade}`, face, rotulo: `${x.rotulo} do ${s.nome}` }))),
+        ...daAsaInteira.flatMap((x) => historia(x.face).map((face) => ({ entidade: `${pf}:${x.entidade}`, face, rotulo: `${x.rotulo} do ${s.nome}` }))),
         ...nomear(s, f, s.movel.planos, historia, PAPEL_MOVEL, false),
       ];
       op.delete();
@@ -285,7 +304,7 @@ export function cortarAsa(p: ParamAsa, asa: SolidoAsa, guiada?: AsaGuiada): AsaC
       if (corpos.length > 1) throw new Error("a abertura separa a asa em mais de uma parte. Diminua a corda ou o trecho.");
       if (corpos.length !== 1 || !valido(corpos[0]) || !confere(tirado, sai, na)) throw new Error(FALHOU);
       const faces = [
-        ...asa.faces.flatMap((x) => historia(x.face).map((face) => ({ ...x, face }))),
+        ...daAsaInteira.flatMap((x) => historia(x.face).map((face) => ({ ...x, face }))),
         ...ferr.flatMap(({ s, l, f }) => nomear(s, f, s.abertura.planos, historia, PAPEL_ASA, l.esp)),
       ];
       return { solido: corpos[0], faces, moveis };
@@ -301,11 +320,13 @@ export function cortarAsa(p: ParamAsa, asa: SolidoAsa, guiada?: AsaGuiada): AsaC
     try {
       return fim(tentar(prontas));
     } catch (erro) {
+      if (ehFatal(erro)) throw erro;
       // qual delas? cada uma sozinha; se todas passam sozinhas, a última é a que não cabe com as outras
       const motivo = (s: SuperficiePronta[]) => {
         try {
           return void tentar(s);
         } catch (e) {
+          if (ehFatal(e)) throw e;
           return e instanceof Error ? e.message : FALHOU;
         }
       };

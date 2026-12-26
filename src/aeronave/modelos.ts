@@ -9,6 +9,7 @@
 // Braço, alongamento, afilamento, enflechamento da cauda e a fuselagem são escolhas nossas, sem fonte.
 
 import { perfilNaca } from "../aerofolios/perfil";
+import { usarPerfilNoWinglet } from "./telaSuperficies";
 import { paramAsaPadrao, usarPerfil, valoresAsa } from "../aerofolios/asa";
 import { tabelaDaPlanta, type TipoPlanta } from "../aerofolios/atalhosAsa";
 import type { ParamAsa } from "../model";
@@ -305,10 +306,17 @@ export function trocarCauda<P extends Parte>(partes: P[], tipo: TipoCauda): { pa
       incidencia: a.incidencia, fugaMinima: a.fugaMinima, ponta: a.ponta, transicao: a.transicao, mesclar: a.mesclar,
       perfis: nova.perfis.map((x) => ({ ...x })), estacoes: nova.estacoes.map((e) => ({ ...e })),
     } as P & ParteAsa;
+    // o winglet continua, com o perfil dele: os ids dos perfis são refeitos abaixo
+    const doWinglet = a.winglet && a.perfis.find((x) => x.id === a.winglet!.perfil);
+    delete junta.winglet;
     for (const [k, e] of junta.estacoes.entries()) {
       const velha = a.estacoes[k ? a.estacoes.length - 1 : 0], perfil = a.perfis.find((x) => x.id === velha.perfil);
       e.id = velha.id;
       if (perfil) usarPerfil(junta, k, perfil);
+    }
+    if (doWinglet) {
+      junta.winglet = { ...a.winglet! };
+      usarPerfilNoWinglet(junta, doWinglet);
     }
     return junta;
   });
