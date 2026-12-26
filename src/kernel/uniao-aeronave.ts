@@ -7,11 +7,12 @@
 // faltar diz qual parte não entrou.
 
 import { cast, getOC, makeBox, type Face, type Shape3D } from "replicad";
-import { compararPorRetas, limites, stlBinario, stlPorRegiao, toleranciaStl, type GrupoStl, type MalhaDeTriangulos } from "../aeronave/uniao";
+import { areaDaMalha, compararPorRetas, faltasDaUniao, limites, stlBinario, stlPorRegiao, toleranciaStl, type GrupoStl, type MalhaDeTriangulos } from "../aeronave/uniao";
 import type { Vec3 } from "../model";
 import { volumeCentro } from "./avaliar";
 import { tirarTrecho, type TrechoDaAsa } from "./carenagem";
 import { juntar } from "./partes";
+import { ehFatal } from "./regenerar";
 import { indicesDasFaces, listarSolidos, listarTopo } from "./topologia";
 
 /** Face com nome, como sai do motor da parte. */
@@ -72,10 +73,6 @@ const nucleo = () => getOC() as unknown as OC;
 /** Corpo que vai para a booleana, com a parte de onde veio. */
 interface Corpo { parte: ParteDaUniao; solido: Shape3D; faces: FaceDaUniao[]; copia: boolean }
 
-/** Parte dela que pode faltar ou sobrar pelas retas sem acusar; abaixo disso é erro da malha. */
-const TOL_PARTE = 0.02;
-const TOL_TOTAL = 0.003;
-
 const valido = (s: Shape3D): boolean => {
   const an = new (nucleo().BRepCheck_Analyzer)(s.wrapped, true, false, false);
   try {
@@ -112,11 +109,18 @@ function operar(classe: "BRepAlgoAPI_Fuse" | "BRepAlgoAPI_Common", a: Shape3D[],
     const seguidas = faces.flatMap((f) => {
       if (mk.IsDeleted(f.face.wrapped)) return [];
       const l = mk.Modified(f.face.wrapped), novas: FaceDaUniao[] = [];
-      for (; l.Size(); l.RemoveFirst()) novas.push({ ...f, face: cast(l.First()) as Face });
+      for (; l.Size(); l.RemoveFirst()) {
+        const x = l.First();
+        novas.push({ ...f, face: cast(x) as Face });
+        x.delete();
+      }
+      l.delete();
       return novas.length ? novas : [f];
     });
     return { solido, faces: seguidas };
   } finally {
+    // sem o Clear, cada booleana prende ≈ 13 MB no kernel mesmo apagada
+    mk.Clear();
     for (const x of [mk, A, B, passo]) x.delete();
   }
 }
@@ -133,8 +137,8 @@ function facesDoCorpo(p: ParteDaUniao, solido: Shape3D): FaceDaUniao[] {
 
 const lista = (nomes: string[]) => (nomes.length < 2 ? nomes.join("") : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`);
 const nomesDe = (ps: ParteDaUniao[]) => [...new Set(ps)].map((p) => p.nome);
-const falha = (ps: ParteDaUniao[], porque: string) => new ErroUniao(`Não foi possível unir a aeronave: ${lista(nomesDe(ps))} ${porque}`, [...new Set(ps)].map((p) => p.id));
-const NAO_UNIU = "não uniu com as outras partes. Mude um pouco a posição ou as medidas dela.";
+const falha = (ps: ParteDaUniao[], porque: string, saida: string) => new ErroUniao(`União da aeronave: ${porque}: ${lista(nomesDe(ps))}. ${saida}`, [...new Set(ps)].map((p) => p.id));
+const naoUniu = (ps: ParteDaUniao[]) => falha(ps, "o kernel não conseguiu unir às outras partes", "Mude um pouco a posição ou as medidas.");
 
 /** Cópia do corpo com as mesmas faces: o corte de `tirarTrecho` mexe nas tolerâncias da asa que recebe. */
 function copiar(c: Corpo): Pick<Corpo, "solido" | "faces"> {
@@ -154,7 +158,8 @@ function tentar(corpos: Corpo[]): { solido: Shape3D; faces: FaceDaUniao[] } | nu
   try {
     const r = operar("BRepAlgoAPI_Fuse", [corpos[0].solido], corpos.slice(1).map((c) => c.solido), corpos.flatMap((c) => c.faces));
     return valido(r.solido) ? r : null;
-  } catch {
+  } catch (e) {
+    if (ehFatal(e)) throw e;
     return null;
   }
 }
@@ -186,7 +191,7 @@ export function unirAeronave(partes: ParteDaUniao[]): AeronaveUnida {
   const inteiros = [...fixas].sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo)).flatMap((parte) =>
     listarSolidos(parte.solido).map((solido, i): Corpo => ({ parte, solido, faces: facesDoCorpo(parte, solido), copia: !!parte.espelhada && i > 0 })));
   const sem = fixas.filter((p) => !inteiros.some((c) => c.parte === p));
-  if (sem.length) throw falha(sem, "está sem sólido.");
+  if (sem.length) throw falha(sem, "sem sólido para unir", "Corrija a parte ou suprima-a.");
 
   // tamanho pela malha grossa: a caixa do kernel leva até 1,4 s na pele da fuselagem
   const grossa = inteiros.map((c) => malhar(c.solido, 1)), caixa = limites(grossa), maior = Math.max(...caixa.max.map((x, k) => x - caixa.min[k]));
@@ -208,34 +213,33 @@ export function unirAeronave(partes: ParteDaUniao[]): AeronaveUnida {
         aparou = true;
         r = operar("BRepAlgoAPI_Common", [r.solido], [meioEspaco(min[2] + max[2] > 0 ? 1 : -1, M)], r.faces);
       }
-    } catch {
-      throw falha([c.parte], "não aceitou o corte da junção. Mude um pouco a posição dela ou o tamanho da carenagem.");
+    } catch (e) {
+      if (ehFatal(e)) throw e;
+      throw falha([c.parte], "o kernel não conseguiu abrir o lugar da carenagem", "Mude um pouco a posição ou o tamanho da carenagem.");
     }
     return { ...c, ...r };
   }).filter((c) => listarSolidos(c.solido).length);
 
+  const areas = malhas.map(areaDaMalha);
   const conferir = (u: Shape3D): ParteDaUniao[] => {
-    const m = malhar(u, tol), ruins = new Set<ParteDaUniao>();
+    const m = malhar(u, tol);
     // na envergadura e na altura: asa e deriva são finas numa delas
-    for (const eixo of [1, 2] as const) {
-      const r = compararPorRetas(malhas, m, eixo);
-      inteiros.forEach((c, i) => { if (r.falta[i] > TOL_PARTE * r.volumes[i]) ruins.add(c.parte); });
-      if (!ruins.size && Math.abs(r.volumeUniao / r.volumePartes - 1) > TOL_TOTAL) return fixas;
-    }
-    return [...ruins];
+    const rs = ([1, 2] as const).map((eixo) => faltasDaUniao(compararPorRetas(malhas, m, eixo), areas, tol));
+    const ruins = [...new Set(rs.flatMap((r) => r.partes))].map((i) => inteiros[i].parte);
+    return ruins.length || !rs.some((r) => r.sobra) ? ruins : fixas;
   };
 
   const unir = (corpos: Corpo[]) => {
     const r = corpos.length === 1 ? corpos[0] : tentar(corpos);
-    if (!r) throw falha([culpado(corpos).parte], NAO_UNIU);
+    if (!r) throw naoUniu([culpado(corpos).parte]);
     const solidos = listarSolidos(r.solido);
     if (solidos.length !== 1) {
-      const maiorDeles = solidos.map((s) => volumeCentro(s).volume), principal = solidos[maiorDeles.indexOf(Math.max(...maiorDeles))];
-      const dele = listarTopo(principal, "face"), soltas = fixas.filter((p) => !indicesDasFaces(dele, r.faces.filter((f) => f.parte === p.id).map((f) => f.face)).length);
-      throw soltas.length ? falha(soltas, `não encosta${soltas.length > 1 ? "m" : ""} nas outras partes. Aproxime até entrar nelas.`) : falha(fixas, NAO_UNIU);
+      const volumes = solidos.map((s) => volumeCentro(s).volume), principal = listarTopo(solidos[volumes.indexOf(Math.max(...volumes))], "face");
+      const soltas = fixas.filter((p) => { const l = r.faces.filter((f) => f.parte === p.id).map((f) => f.face); return indicesDasFaces(principal, l).length < l.length; });
+      throw falha(soltas, "sem contato com as outras partes", "Aproxime até uma entrar na outra.");
     }
     const ruins = conferir(solidos[0]);
-    if (ruins.length) throw falha(ruins, NAO_UNIU);
+    if (ruins.length) throw naoUniu(ruins);
     return { solido: solidos[0], faces: r.faces };
   };
 
@@ -244,19 +248,19 @@ export function unirAeronave(partes: ParteDaUniao[]): AeronaveUnida {
     r = unir(preparar(true));
   } catch (e) {
     // par que se cruza longe da linha de centro: aparar em Z = 0 tira um pedaço que é só dele
-    if (!aparou) throw e;
+    if (!aparou || ehFatal(e)) throw e;
     r = unir(preparar(false));
   }
-  // ordem e conjunto do próprio sólido: face que a história perdeu apareceria aqui
   const todas = listarTopo(r.solido, "face"), faces: (FaceDaUniao | undefined)[] = todas.map(() => undefined);
   for (const f of r.faces) {
     const [i] = indicesDasFaces(todas, [f.face]);
     if (i !== undefined) faces[i] ??= f;
   }
-  if (faces.some((f) => !f)) throw falha(fixas, "perderam a origem de uma face.");
+  const perdidas = faces.filter((f) => !f).length;
+  if (perdidas) avisos.push(`União: ${perdidas} face${perdidas > 1 ? "s ficaram" : " ficou"} sem o nome da parte de origem.`);
   const medidas = [r.solido, ...moveis.map((m) => m.solido)].map(volumeCentro), volume = medidas.reduce((s, m) => s + m.volume, 0);
   return {
-    solido: r.solido, faces: faces as FaceDaUniao[], moveis, volume, maior, avisos,
+    solido: r.solido, faces: faces.map((f, i) => f ?? { parte: fixas[0].id, face: todas[i] }), moveis, volume, maior, avisos,
     centro: [0, 1, 2].map((k) => medidas.reduce((s, m) => s + m.volume * m.centro[k], 0) / volume) as Vec3,
   };
 }

@@ -27,6 +27,27 @@ export function limites(ms: MalhaDeTriangulos[]): { min: Vec3; max: Vec3 } {
   return { min, max };
 }
 
+/** mm² */
+export function areaDaMalha({ vertices: v, triangulos: t }: MalhaDeTriangulos): number {
+  let soma = 0;
+  for (let i = 0; i < t.length; i += 3) {
+    const [P, Q, R] = [3 * t[i], 3 * t[i + 1], 3 * t[i + 2]], a = [0, 1, 2].map((k) => v[Q + k] - v[P + k]), b = [0, 1, 2].map((k) => v[R + k] - v[P + k]);
+    soma += Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]) / 2;
+  }
+  return soma;
+}
+
+/**
+ * Índices das partes a que falta material na união. O limite é 1 % da parte mais o que a tolerância da malha explica
+ * na pele dela (numa asa fina pesa mais que o 1 %). `sobra` = a união tem material que não é de parte nenhuma.
+ */
+export function faltasDaUniao(c: Conferencia, areas: number[], tolerancia: number): { partes: number[]; sobra: boolean } {
+  return {
+    partes: c.falta.flatMap((f, i) => (f > 0.01 * c.volumes[i] + 0.25 * areas[i] * tolerancia ? [i] : [])),
+    sobra: c.sobra > 0.002 * c.volumePartes + 0.25 * areas.reduce((s, a) => s + a, 0) * tolerancia,
+  };
+}
+
 /** Onde cada reta paralela a `eixo` cruza a malha: chave da reta → posições em ordem. */
 function cruzamentos(m: MalhaDeTriangulos, eixo: 0 | 1 | 2, origem: Vec3, passo: number, colunas: number): Map<number, number[]> {
   const { vertices: v, triangulos: t } = m, a = (eixo + 1) % 3, b = (eixo + 2) % 3, out = new Map<number, number[]>();
