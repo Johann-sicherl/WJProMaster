@@ -61,10 +61,13 @@ async function lerStl(b: Blob) {
   return { n, volume, abertas: [...arestas.values()].filter((x) => x !== 1001).length };
 }
 /** Os dois arquivos e a massa da última reconstrução contam a mesma história: `n` sólidos válidos, um volume só. */
+/** Tempo da primeira conta de massa da última `saida` (a que une), para comparar na mesma máquina e carga. */
+let tUniao = 0;
 async function saida(nome: string, n: number) {
   const [m, tm] = cron(massaDaPeca), step = exportarComAvisos("step"), lida = (await importSTEP(step.arquivo)) as Shape3D, stl = await lerStl(exportar("stl")), v = volumeCentro(lida);
   verdade(`${nome}: STEP com ${n} sólido(s) válido(s), STL fechado, massa e centro iguais`, listarSolidos(lida).length === n && valido(lida) && !stl.abertas && !step.avisos.length && !m.avisos.length && m.aeronaveUnida
     && perto(v.volume, m.volume, 1e-5) && perto(stl.volume, m.volume, 3e-3) && m.centro.every((c, k) => Math.abs(c - v.centro[k]) < 0.01), `${listarSolidos(lida).length} sólidos, ${stl.abertas} abertas, ${(m.volume / 1000).toFixed(2)} cm³, 1ª conta ${seg(tm)} ${dizer(m.avisos)}`);
+  tUniao = tm;
   return m;
 }
 
@@ -83,7 +86,7 @@ if (GRUPO === "1") {
   verdade("ao exportar: a reconstrução não une e os corpos continuam separados", corpos().length >= n && !contagemPartes().refeitas.includes("g#uniao") && !dizer(r.erros), `${corpos().length} corpos; ${dizer(r.avisos)}`);
   const m1 = await saida("convencional", 1), [m2, t2] = cron(massaDaPeca);
   verdade("  a massa conta o material em comum uma vez só", m1.volume < 0.999 * r.volume!, `${(100 * (1 - m1.volume / r.volume!)).toFixed(1)} % a menos que a soma`);
-  verdade("  segunda conta sem unir de novo", t2 < 700 && m2.volume === m1.volume, seg(t2));
+  verdade("  segunda conta sem unir de novo", t2 < tUniao / 4 && m2.volume === m1.volume, `${seg(t2)} contra ${seg(tUniao)}`);
   verdade("  medir e exportar não mexem na peça da tela", corpos().length >= n);
   rodar(fs);
   massaDaPeca();
