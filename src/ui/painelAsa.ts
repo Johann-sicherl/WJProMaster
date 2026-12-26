@@ -400,7 +400,7 @@ export function esquemaAsa(f: FeatureAsa, esbocosAntes: [string, string][], calc
   };
   return { titulo: "Asa", caixas: [
     { titulo: "Diedro e enflechamento", campos: [
-      ...(pela(f.curvaDiedro) ? [{ t: "info", texto: () => "O diedro vem da linha de diedro (Guiar por curvas)." } as C] : [
+      ...(pela(f.curvaDiedro) ? [{ t: "info", texto: () => "O diedro vem da linha de diedro." } as C] : [
         { t: "sel", rot: "Diedro em", cam: "modoDiedro", opcoes: [["altura", "Altura desde a raiz (origem) (mm)"], ["anguloRaiz", "Ângulo desde a raiz (origem) (°)"], ["angulo", "Ângulo do painel (°)"]], aoMudar: modo("modoDiedro") } as C,
         { t: "info", texto: () => "Positivo = diedro (ponta para cima); negativo = anedro (ponta para baixo). Trocar a medida não muda a asa." } as C,
       ]),
