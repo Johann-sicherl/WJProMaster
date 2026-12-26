@@ -145,6 +145,8 @@ Aeronave precisa entregar a cada um:
 
 - "Válido" não basta: o loft suave (ThruSections) deu volume absurdo ou negativo e passou como válido. Conferir sempre o volume.
 - `makeCompound` do replicad apaga as formas de entrada: passar clones.
+- **A triangulação fica presa no kernel mesmo com a forma apagada** (≈ 2 MB por asa a cada malha). As partes a limpam com `BRepTools.Clean` depois de extrair a malha; o resto do app ainda não.
+- `delete` de `NCollection_Array1` não devolve a memória, e as referências de `Current()`, `Moved()` e `Located()` precisam ser apagadas à mão.
 - Unir tudo em **uma** operação (`BRepAlgoAPI_Fuse` com listas): uma parte de cada vez custa de 2 a 3 vezes mais.
 
 ## 4. Proposta
@@ -243,7 +245,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | Fatia | Conteúdo | Arquivos | Modelo | Depende de |
 |---|---|---|---|---|
 | **A1** ✅ | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
-| **A2** | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
+| **A2** ✅ | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
 | **A3** | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
 | **A4** | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
 | **A5a** | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
@@ -257,6 +259,26 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A12** | União, massa, exportação (com a de simulação, §3.6) e roteiro final | `src/kernel/partes.ts`, `src/kernel/regenerar.ts`, roteiro no tablet | Opus | A9, A11 |
 
 **Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: na Asa, `superficies` e `winglet` existem só no tipo e são ignorados sem aviso; STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
+
+**Como ficou a A2 (26/12/2026):** `src/kernel/partes.ts`, ligada só às asas de uma Aeronave; Asa solta e peça antiga seguem o caminho de antes.
+- **Chave:** o JSON de todos os campos do recurso, menos nome, supressão, mesclar e grupo, mais os pontos das curvas da asa guiada e a chave das partes de que ela depende. Campo novo entra sozinho. A tolerância refaz só a malha.
+- **O que fica guardado:** o sólido em texto BREP, fora da memória do kernel, com malha, topologia, medidas e nomes. Cada reconstrução lê uma cópia; a ida e volta deu a mesma malha, bit a bit, nas formas medidas (2 a 4 ms).
+- **Parte intacta** na peça final entra pronta. Se um filete, corte ou união mexeu numa parte, só ela e os corpos comuns são calculados; se nenhuma ficou intacta, a peça inteira.
+- **Liberação:** ao sair do documento, ao mudar a chave e quando o kernel reinicia. Suprimida continua guardada. Limite de 64 partes; as que passam são refeitas a cada vez.
+- **Falha** não é guardada, e as outras partes continuam.
+- **Tempos** (execução única, mesma máquina do §3; tablet não medido):
+
+| Asa, estabilizador e deriva | Antes | Depois |
+|---|---|---|
+| Nada mudou nas partes | 0,84 s | 0,08 s |
+| Incidência da deriva | 0,84 s | 0,15 s |
+| Mover o estabilizador | 0,84 s | 0,27 s |
+| Incidência da asa | 0,84 s | 0,63 s |
+| 12 partes, muda um estabilizador | 3,5 s | 0,61 s |
+
+- **O que sobra** (0,43 s com 12 partes e nada mudado) é nomear e atribuir as faces: `pontoNaFace` é refeito três vezes por face. Guardar esse ponto por parte é o próximo ganho.
+- **A7 e A10:** `ctx.partes.obter({ recurso, item?, dados, depende?, calcular })`. Fuselagem: `dados: dadosDoRecurso(f)` com os pontos dos esboços. Carenagem: `depende: [asa, fuselagem]`, e `calcular(forma)` recebe cópias delas, que o motor apaga. Superfície ou winglet que não deva refazer a asa: `item: "flap1"`, com os dados dela fora dos `dados` da asa.
+- **A12:** a união pode ser uma parte com `depende` de todas; só é refeita quando alguma muda.
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
