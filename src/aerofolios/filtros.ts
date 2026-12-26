@@ -47,7 +47,7 @@ const comparador = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "bas
 
 const EPS = 1e-9;
 /** Os filtros comparam o valor como a tela mostra (1 casa): 11,998 % e 12,004 % são "12,0". */
-const comoNaTela = (v: number) => Math.round(v * 10) / 10;
+export const comoNaTela = (v: number) => Math.round(v * 10) / 10;
 
 export function filtrar(itens: readonly ItemIndice[], f: Filtros, ctx: Contexto, ordem: Ordem = "nome", decrescente = false): ItemIndice[] {
   const nome = chaveDeBusca(f.nome);
