@@ -434,7 +434,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
 
-**Como ficou a A12, motor (26/12/2026):** `src/kernel/uniao-aeronave.ts`, provado em Node (`scripts/teste-uniao-aeronave.ts`); falta ligar na árvore e na tela.
+**Como ficou a A12, motor (26/12/2026):** `src/kernel/uniao-aeronave.ts`, provado em Node (`scripts/teste-uniao-aeronave.ts`); ligado no kernel (bloco seguinte); falta a tela.
 - **Todos os modelos prontos unem** num sólido válido, em 1.000 e 250 mm: convencional, T, V, V invertido, cruciforme, H, sobre booms e dois booms. A asa voadora é uma parte só. Volume a menos de 0,05 % da conta por retas, sem booleana. Fora do teste, 51 variações sorteadas (200 a 3.000 mm; posição, incidência, canto, ponta e carenagem ao acaso): 42 uniram e 9 foram recusadas por falta de contato.
 - **Ordem:** tirar de cada asa os trechos das carenagens dela, aparar o par espelhado em Z = 0 e unir tudo numa operação. Se o par passa da linha de centro e aparar perderia material, a união é refeita sem aparar.
 - **Conferência:** além de válido e corpo único, a união é comparada com as partes por retas em duas direções (≈ 0,2 s, mais a malha). Pega a união errada que o kernel chama de válida e diz a que parte falta material.
@@ -454,6 +454,15 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 - **Massa** com uma densidade só para a aeronave toda, maciça; as móveis entram na conta.
 - **Ligação:** `partes.obter({ recurso: <grupo>, item: "uniao", dados, depende: [todas], calcular })`. `calcular` recebe as cópias por `forma(id)` e chama `unirAeronave`. A carenagem precisa guardar `trechos` no `extra` dela (hoje só `raio` e `cauda`). Devolver `faces: []`: os nomes das partes já estão no registro. Com a fuselagem primeiro em `dados`, a malha da tela fica leve (`toleranciaDaTela`).
 - **Memória:** `tirarTrecho` (A6) ainda prende ≈ 5 a 7 MB por corte (único crescimento que sobrou: ≈ 7 MB por união; sem o `Clear` da booleana seriam ≈ 45) e altera as tolerâncias da asa que recebe; a união lhe passa uma cópia. A correção é nele: `mk.Clear()` e `SetNonDestructive`.
+
+**Como ficou a A12, ligação (26/12/2026):** `src/kernel/ligacao-uniao.ts`, provado em Node (`scripts/teste-uniao-ligacao.ts`); falta a tela.
+- **"aoExportar":** a reconstrução não une; a união sai ao exportar ou medir e é reaproveitada enquanto nada mudar.
+- **"sempre":** une depois da última parte do grupo; os recursos seguintes valem no corpo unido; as móveis continuam separadas.
+- **Recusa:** aviso no grupo com o motivo e `partes`.
+- **Invasão:** superfície móvel que entra em outra parte (não a própria asa) une assim mesmo, com um aviso por superfície (a cópia espelhada junto). Medido: zero nas medidas normais (convencional, T e V); com o flap começando na raiz, invade fuselagem e carenagem. A conta só é feita quando as caixas se cruzam e fica guardada (≈ 7 s a mais nesse caso; tablet não medido).
+- **Para a tela:** `cliente.exportarComAvisos(formato)` → `{ arquivo, avisos }` (o `cliente.exportar` antigo não mostra avisos); `cliente.massa()` → o de antes + `{ aeronaveUnida, avisos }`.
+- **Escolhas** (não são frase do Johann): outros corpos da Peça saem junto, separados, STL a 0,01 mm (aeronave: maior medida ÷ 20 000); corte ou filete sobre uma parte com "aoExportar" não une, saem os corpos da tela com aviso e a massa conta o material comum duas vezes; mudar a deflexão não refaz a união; o volume da barra de status em "aoExportar" segue sendo a soma das partes.
+- **Limites:** peça com Aeronave inserida em outra (`inserirPeca`) ou em Montagem/Desenho segue com corpos separados; `inserirPeca` ignora também "sempre". Se a união derrubar o kernel, a reconstrução volta com as partes separadas e aviso (escrito, não testado).
 
 ## 7. Riscos
 
