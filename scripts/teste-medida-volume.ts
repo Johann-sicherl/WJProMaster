@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { areaComSinal } from "../src/aerofolios/curva";
 import { contornoNaca, interpretarNaca } from "../src/aerofolios/naca";
 import { perfilNaca } from "../src/aerofolios/perfil";
-import { idEstacao, usarPerfil } from "../src/aerofolios/asa";
+import { idEstacao, montarAsa, pontaRedonda, usarPerfil } from "../src/aerofolios/asa";
 import { criarAerofolio } from "../src/esboco/aerofolio";
 import * as op from "../src/esboco/operacoes";
 import { massa } from "../src/kernel/avaliar";
@@ -105,6 +105,13 @@ for (const n of ["0006", "0009", "2412"]) {
   const anel = perfil(n, 100, 0, 50), s = secao(n, 100);
   confere(`revolução ${n} em anel`, [anel, nf("revolucao", { esboco: anel.id, eixo: { tipo: "eixo", id: "X" }, angulo: 360 })], 2 * Math.PI * (50 + s.gy) * s.A);
   confere(`Asa ${n}`, [asa(n, 200, 120, 500)], tronco(n, 200, 120, 500));
+}
+
+// ---------- ponta arredondada (B-spline racional): asa reta pela fórmula + meia elipse da ponta ----------
+for (const [n, c2] of [["0006", 200], ["2412", 120], ["4415", 40]] as [string, number][]) {
+  const f = asa(n, 200, c2, 500, { inteira: true }), pontas = 2 * pontaRedonda(montarAsa(f), f).volume, reta = 2 * tronco(n, 200, c2, 500);
+  const m = confere(`Asa ${n} com ponta arredondada de corda ${c2}`, [{ ...f, ponta: "arredondada" }], reta + pontas);
+  if (m) pct(`Asa ${n} com ponta arredondada de corda ${c2}: volume total`, m.volume, reta + pontas, 0.01);
 }
 
 // ---------- Asa com outros recursos ----------

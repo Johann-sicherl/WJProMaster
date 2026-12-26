@@ -209,7 +209,7 @@ Entidade nova de `GeoEsboco`: `aerofolio`, controlada por **dois pontos**, bordo
 - **Medida de volume corrigida** (26/12/2026; era limitação em aberto): uma medida só para volume, massa, centro e inércia, na reconstrução, em cada corpo, no painel e nas massas da Montagem. Erro contra a fórmula ≤ 0,003 % em extrusão, loft, revolução e Asa com 0006, 0009 e 2412, e nas misturas com Asa. Antes:
   - **sem Asa:** extrusão do 0009 +0,11 %, revolução do 0006 +0,15 %; loft do 2412 −0,07 %, do 0009 −1,2 %, do 0006 −2,7 %;
   - **com Asa + extrusão de perfil:** a parte extrudada saía −5 a −8 %. Colada à Asa e do mesmo comprimento: −3,8 % (0006), −3,2 % (0009) e −2,4 % (2412) no total. Uma revolução de perfil na mesma peça saía +0,9 a +1,7 %. Spline comum de poucos pontos não errava;
-  - **causa:** a integração refinada do kernel não divide a face de extrusão nos nós da curva; na revolução parava cedo demais.
+  - **causa:** a integração refinada do kernel não divide a face de extrusão nos nós da curva; na revolução e na ponta arredondada (+0,01 a +0,1 % na asa) parava cedo demais.
 
 ---
 

@@ -188,14 +188,24 @@ interface KernelProps {
 
 /** Superfícies em que a medida padrão do kernel usa pontos de menos (perfil fino: até 2,7 % de erro). */
 const LIVRES = new Set(["BSPLINE_SURFACE", "BEZIER_SURFACE", "EXTRUSION_SURFACE", "REVOLUTION_SURFACE", "OFFSET_SURFACE", "OTHER_SURFACE"]);
+/** B-spline com pesos (ponta arredondada da Asa, flanco helicoidal): não é polinômio, a integração de grau fixo não é exata. */
+function racional(f: Face): boolean {
+  const a = new (oc().BRepAdaptor_Surface)(f.wrapped, false), b = a.BSpline() as { IsURational(): boolean; IsVRational(): boolean; delete(): void };
+  const r = b.IsURational() || b.IsVRational();
+  b.delete();
+  a.delete();
+  return r;
+}
 /**
  * Método por grupo de faces. A integração refinada não divide a face de extrusão nos nós da curva (erra −5 a −8 % em
  * perfil aerodinâmico, com qualquer tolerância): ali vale a Gauss-Kronrod, que na peça inteira passaria de 6 s numa asa
- * de 40 painéis. Com 1e-3 a refinada é exata em B-spline e plano, mas para cedo demais na revolução (+1,7 %).
+ * de 40 painéis. Com 1e-3 a refinada é exata em plano e em B-spline sem pesos (polinômio), mas para cedo demais na
+ * revolução (+1,7 %) e na B-spline racional (ponta arredondada: até +0,1 % na peça inteira): essas vão com 1e-5, que em
+ * tudo deixaria a asa de 40 painéis com ponta 28 % mais lenta.
  */
-const METODOS: { serve: (geom: string) => boolean; medir: (O: KernelProps, forma: unknown, g: PropsKernel) => void }[] = [
-  { serve: (t) => t === "EXTRUSION_SURFACE", medir: (O, forma, g) => O.BRepGProp.VolumePropertiesGK(forma, g, 1e-3, false, true, true, true, false) },
-  { serve: (t) => t === "BSPLINE_SURFACE" || t === "PLANE", medir: (O, forma, g) => O.BRepGProp.VolumeProperties(forma, g, 1e-3, false, false) },
+const METODOS: { serve: (f: Face, geom: string) => boolean; medir: (O: KernelProps, forma: unknown, g: PropsKernel) => void }[] = [
+  { serve: (_, t) => t === "EXTRUSION_SURFACE", medir: (O, forma, g) => O.BRepGProp.VolumePropertiesGK(forma, g, 1e-3, false, true, true, true, false) },
+  { serve: (f, t) => t === "PLANE" || (t === "BSPLINE_SURFACE" && !racional(f)), medir: (O, forma, g) => O.BRepGProp.VolumeProperties(forma, g, 1e-3, false, false) },
   { serve: () => true, medir: (O, forma, g) => O.BRepGProp.VolumeProperties(forma, g, 1e-5, false, false) },
 ];
 
@@ -227,7 +237,10 @@ export function propriedadesVolume(s: Shape3D): PropsKernel {
       continue;
     }
     const grupos: Face[][] = METODOS.map(() => []);
-    for (const f of faces) grupos[METODOS.findIndex((m) => m.serve(f.geomType))].push(f);
+    for (const f of faces) {
+      const t = f.geomType;
+      grupos[METODOS.findIndex((m) => m.serve(f, t))].push(f);
+    }
     grupos.forEach((dentro, i) => {
       if (!dentro.length) return;
       if (dentro.length === faces.length) return somar((g) => METODOS[i].medir(O, c.wrapped, g));
