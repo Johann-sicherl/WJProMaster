@@ -21,7 +21,7 @@ CABEÇALHO (pôr antes de cada prompt):
   **Trilha B (WJCAD):** Aerofólios F1 (Opus) → F2 → F3 → F4 → ⏸ teste do Johann no tablet + **lacuna 1 (Definir totalmente, Opus)** → F5 → F6 → F7 → F8 (`docs/funcional/aerofolios.md` §11). Estimativa ≈ 24 % da semana nas 8 fatias.
   **Dois Opus em paralelo:** janela de 5 h conferida com frequência; 70 % = push das duas e pausar a trilha B primeiro.
 **Estado (25/12/2026, 12ª central):** F1 #194, F2 #196, F3a #197, F3b #198, F3c este PR; próximas F4 (Sonnet, com Distribuir torção) → lacuna 1 → F5 → F6 → F7 → F8; trilha A Slicer 2 parada esperando o fatiado da Kobra 3.
-**Estado (26/12/2026, 14ª central):** F3c #199, logo #200 e #201, F4 #202, Definir totalmente #203, F5a-1 neste PR; próximas: medida de volume → F5a-2 → F5b → F6 → F7 → F8.
+**Estado (26/12/2026, 14ª central):** F3c #199, logo #200 e #201, F4 #202, Definir totalmente #203, F5a-1 #204, medida de volume neste PR; próximas: F5a-2 → F5b → F6 → F7 → F8.
 **Medir contexto (03/12/2026):** o `context_usage.used_tokens` do `get_session` pode vir 0 mesmo com a conversa grande (a filha do padrão de esboço passou de 240 mil marcando 0). A central mede pelo `list_events` (kinds ["assistant"]), somando `cache_read_input_tokens` + `cache_creation_input_tokens` + `input_tokens` da última mensagem, sempre que o `get_session` der 0. Toda filha também confere o próprio tamanho e faz a passagem sozinha a ~180 mil.
 
 1. WJPDM — PRONTO PR #127 (15/11)

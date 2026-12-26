@@ -763,7 +763,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **B-spline com polos próprios** (`Geom_BSplineCurve`), não `makeBSplineApproximation`: os pontos vêm em cosseno do comprimento, então os nós são iguais em todo perfil e o `ThruSections` não precisa compatibilizar nada (`CheckCompatibility(false)`).
 - **Face pelo construtor:** `GeneratedFace(aresta)` do `ThruSections` devolve a face de cada aresta; usar as arestas do fio (`fio.edges`), não as avulsas.
 - **Nome de face curva** (`src/kernel/nomes.ts`): `registrarFace` guarda a face gerada, e a face da peça é dela se um ponto real está sobre ela (`pontoNaFace`). `ligarFace`, chamado em `topologia()`, liga a assinatura à face. Vale para qualquer recurso novo com face curva.
-- **`measureVolume` erra até 1,1 % em face B-spline** (0009; ~0,08 % no 2412). `volumeFino` (`src/kernel/avaliar.ts`) refina; `massaFina()` liga na peça com Asa. Em testes de diferença pequena, tolerância 1e-5.
+- **`measureVolume` erra até 2,7 % em face livre** (loft do 0006). Para volume, centro ou inércia de peça usar `propriedadesVolume`/`volumeCentro`/`volumeFino`/`massa` (`src/kernel/avaliar.ts`); detalhes em "Medida única de volume".
 - **`src/model.ts` importa `src/aerofolios/asa.ts`** (asa de fábrica); o motor importa de `model.ts` só tipos.
 
 ## Aerofólios — Asa por curvas e painel (F3b, 25/12/2026)
@@ -784,7 +784,11 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 
 - **B-spline por polos no `draw()` do replicad:** a pena não tem esse comando; `bsplineNaPena` (`src/kernel/regenerar.ts`) põe uma `Geom2d_BSplineCurve` direto em `pendingCurves` e move o `pointer`.
 - **Um perfil = contorno de 2 ou 3 trechos** (`Trecho` `bspline` em `src/esboco/geometria.ts`): quem percorre `trechosDe` precisa passar por todos. O CG do WJCalcEng (`src/calceng/cg2d.ts`) trata como cadeia que fecha em si, um vão de nós por parte; antes integrava só o 1º trecho.
-- **Medida de volume, limitação em aberto** (números em `aerofolios.md` §6.1): `measureVolume` erra até −2,7 % em loft de perfil fino; `volumeFino` acerta o loft e erra −5 a −8 % na extrusão (provável: não divide nos nós das faces de extrusão e revolução; não confirmado). Não usar o volume como prova fina de teste nesses casos.
+- **Medida única de volume** (`propriedadesVolume`, `src/kernel/avaliar.ts`; 26/12/2026): volume, centro e inércia da reconstrução, dos corpos, do painel e das massas da Montagem. Peça só com plano/cilindro/cone/esfera/toro = medida padrão do kernel, sem mudança. Com face livre, por sólido e por grupo de faces: extrusão = `VolumePropertiesGK` 1e-3; B-spline e plano = `VolumeProperties` com eps 1e-3; o resto (revolução, cilindro…) = eps 1e-5. Erro ≤ 0,003 % (`teste-medida-volume.ts`). Armadilhas:
+  - a medida com eps **não divide a face de extrusão nos nós da curva** (`BRepGProp_Face` diz 1 trecho): erra −5 a −8 % com qualquer eps; na revolução, eps 1e-3 para cedo demais (+1,7 %);
+  - `VolumePropertiesGK` na peça inteira com centro e inércia: > 6 s numa asa de 40 painéis, e não termina em 60 s numa cônica de 40 dentes; só nas faces de extrusão;
+  - cada forma é medida a partir da **média dos vértices dela**: medidas de faces soltas não se somam. Cada grupo leva os contornos dos outros (mesmos vértices → mesmo ponto) e aí `GProp_GProps.Add` vale;
+  - `BRepBuilderAPI_NurbsConvert` só aparece em comentário do `.d.ts`: **não está ligada** no kernel.
 
 ## Aerofólios — F4: desfazer por passo dentro do comando (25/12/2026)
 

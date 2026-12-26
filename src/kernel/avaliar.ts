@@ -188,15 +188,21 @@ interface KernelProps {
 
 /** Superfícies em que a medida padrão do kernel usa pontos de menos (perfil fino: até 2,7 % de erro). */
 const LIVRES = new Set(["BSPLINE_SURFACE", "BEZIER_SURFACE", "EXTRUSION_SURFACE", "REVOLUTION_SURFACE", "OFFSET_SURFACE", "OTHER_SURFACE"]);
-/** A integração refinada pede 1e-5: com 1e-3 ela para cedo demais na revolução (+1,7 %). */
-const TOL_REFINADA = 1e-5;
+/**
+ * Método por grupo de faces. A integração refinada não divide a face de extrusão nos nós da curva (erra −5 a −8 % em
+ * perfil aerodinâmico, com qualquer tolerância): ali vale a Gauss-Kronrod, que na peça inteira passaria de 6 s numa asa
+ * de 40 painéis. Com 1e-3 a refinada é exata em B-spline e plano, mas para cedo demais na revolução (+1,7 %).
+ */
+const METODOS: { serve: (geom: string) => boolean; medir: (O: KernelProps, forma: unknown, g: PropsKernel) => void }[] = [
+  { serve: (t) => t === "EXTRUSION_SURFACE", medir: (O, forma, g) => O.BRepGProp.VolumePropertiesGK(forma, g, 1e-3, false, true, true, true, false) },
+  { serve: (t) => t === "BSPLINE_SURFACE" || t === "PLANE", medir: (O, forma, g) => O.BRepGProp.VolumeProperties(forma, g, 1e-3, false, false) },
+  { serve: () => true, medir: (O, forma, g) => O.BRepGProp.VolumeProperties(forma, g, 1e-5, false, false) },
+];
 
 /**
  * Propriedades de volume (volume, centro e inércia de uma vez só), a medida única da peça, dos corpos e do painel.
  * - Só planos, cilindros, cones, esferas e toros: a padrão do kernel, exata nesses casos.
- * - Com superfície livre, sólido a sólido: refinada nas faces em geral e Gauss-Kronrod nas de extrusão. A refinada não
- *   divide a face de extrusão nos nós da curva (erra −5 a −8 % em perfil aerodinâmico, com qualquer tolerância), e a
- *   Gauss-Kronrod na peça inteira passa de 6 s numa asa de 40 painéis.
+ * - Com superfície livre: sólido a sólido, cada grupo de faces pelo método que acerta nele (`METODOS`).
  * Quem chama apaga o resultado.
  */
 export function propriedadesVolume(s: Shape3D): PropsKernel {
@@ -220,21 +226,18 @@ export function propriedadesVolume(s: Shape3D): PropsKernel {
       somar((g) => O.BRepGProp.VolumeProperties(c.wrapped, g, false, false, false));
       continue;
     }
-    const extrudadas = faces.filter((f) => f.geomType === "EXTRUSION_SURFACE");
-    if (!extrudadas.length) {
-      somar((g) => O.BRepGProp.VolumeProperties(c.wrapped, g, TOL_REFINADA, false, false));
-      continue;
-    }
-    const outras = faces.filter((f) => f.geomType !== "EXTRUSION_SURFACE");
-    // O kernel mede cada forma a partir da média dos vértices dela; partes de um sólido só se somam se medidas do
-    // mesmo ponto. Cada grupo leva junto os contornos (sem face, não contam) do outro: mesmos vértices, mesmo ponto.
-    const grupo = (dentro: Face[], fora: Face[], medir: (forma: unknown, g: PropsKernel) => void) => {
+    const grupos: Face[][] = METODOS.map(() => []);
+    for (const f of faces) grupos[METODOS.findIndex((m) => m.serve(f.geomType))].push(f);
+    grupos.forEach((dentro, i) => {
+      if (!dentro.length) return;
+      if (dentro.length === faces.length) return somar((g) => METODOS[i].medir(O, c.wrapped, g));
+      // O kernel mede cada forma a partir da média dos vértices dela; partes de um sólido só se somam se medidas do
+      // mesmo ponto. Cada grupo leva junto os contornos (sem face, não contam) dos outros: mesmos vértices, mesmo ponto.
+      const fora = grupos.filter((_, k) => k !== i).flat();
       const forma = makeCompound([...dentro.map((f) => f.clone()), ...fora.flatMap((f) => f.wires.map((w) => w.clone()))]);
-      somar((g) => medir(forma.wrapped, g));
+      somar((g) => METODOS[i].medir(O, forma.wrapped, g));
       forma.delete();
-    };
-    grupo(extrudadas, outras, (forma, g) => O.BRepGProp.VolumePropertiesGK(forma, g, 1e-3, false, true, true, true, false));
-    if (outras.length) grupo(outras, extrudadas, (forma, g) => O.BRepGProp.VolumeProperties(forma, g, TOL_REFINADA, false, false));
+    });
   }
   return total;
 }
