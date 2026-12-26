@@ -410,6 +410,19 @@ Se a decisão 2 for aprovada:
 - **Varredura medida** (1.650 perfis, 35 ângulos, no computador da sessão): **6 s** no Node; **14 s** no Chromium, incluindo gerar os NACA pela fórmula. No tablet não foi medida.
 - **Conferido fora do repositório** com 2.075 perfis reais: nenhum erro; 53 sem estol até 22° e 36 sem Cl = 0 a partir de −12°.
 
+### 8.2 Como ficou a tela (F6b, 26/12/2026)
+
+- **Onde:** no detalhe do seletor de perfis, abaixo das grandezas: **Polares** (etiqueta "estimado") → **Ver polares (Cl, Cd, Cm)**. Os pesos só são baixados nesse toque; aberto uma vez, continua aberto e acompanha o perfil marcado enquanto a página está aberta.
+- **Condição:** Re e Mach saem da "Condição de voo" do seletor; **Ncrit** (padrão 9, guardado no aparelho) fica junto dos gráficos. O cálculo é no Worker, com 0,2 s de espera a cada mudança.
+- **Gráficos** (SVG próprio, sem dependência): Cl × α, Cd × α, Cl × Cd, Cm × α e Cl/Cd × α. Toque (ou mouse) lê os valores; no Cl × Cd vale o ponto mais próximo. Confiança baixa em tracejado. Nos eixos de Cd o teto é o maior Cd com |α| ≤ 12° (o pós-estol sai pela borda).
+- **Até 4 perfis:** o marcado e os da comparação. A cor é do perfil (tirar um não repinta os outros); paleta conferida para daltonismo.
+- **Tabela de valores:** uma coluna por curva. "≥" no Cl máximo = o estol não apareceu na faixa; "—" = não saiu.
+- **Importar polar** (texto do XFOIL/XFLR5 ou CSV): vai para o perfil marcado, desenhada com pontos e marcada "(importada)", até 4 por perfil. **Vale só enquanto a página está aberta** (não é guardada).
+- **α da importada:** `α da corda = α do arquivo − transformacao.angulo` (ângulo anti-horário da corda no arquivo), conferido em teste com um perfil girado. Para o AG36 (ângulo negativo) isso soma cerca de 1,4°. A tela diz quanto ajustou.
+- **Avisos:** os da polar calculada (Re baixo, Mach > 0,3, estol, confiança, forma aproximada), os do arquivo importado e Re do arquivo diferente em mais de 10 %.
+- **Sem pesos ou sem internet no 1º uso:** a mensagem aparece no lugar dos gráficos, com "Tentar de novo". Fechar o seletor encerra o Worker.
+- **Fica para a F6c:** ordenar e filtrar pelos valores das polares.
+
 ---
 
 ## 9. Entrega D: Assistente de veículo
@@ -487,13 +500,13 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 | **F5b-1** ✅ | Corpo de revolução (§7.2) | Opus | F5a-2 |
 | **F5b-1b** ✅ | Forma Extrusão plano médio no Corpo e três medidas de diedro na Asa (§7.1 e §7.2) | Sonnet | F5b-1 |
 | **F6a** ✅ | Motor das polares (§8.1): pesos no build, rede em Worker, valores derivados, varredura e leitor de texto; sem tela | Opus | F2 |
-| **F6b** | Tela das polares (§8): gráficos, valores, avisos, importar polar | Sonnet | F6a |
+| **F6b** ✅ | Tela das polares (§8.2): gráficos, valores, avisos, importar polar | Sonnet | F6a |
 | **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares: [perfil-por-missao.md](perfil-por-missao.md) | Opus | F6a |
 | **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
 | **F8** | Interface do assistente dentro da Aeronave, na Peça | Sonnet | F7 |
 
-Ordem do que falta (central, 26/12/2026): F6a → F6b → F6c → F5b-2 → F7 → F8.
+Ordem do que falta (central, 26/12/2026): F6c → F5b-2 → F7 → F8 (F6a e F6b prontas).
 
 As fatias mexem em `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts`: nunca em paralelo entre si.
 Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras/wjcad.md`.
@@ -509,3 +522,45 @@ Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpr
 - Refazer o Loft com guias
 
 ---
+
+## 13. Malha de vórtices (V1, 26/12/2026): motor, sem tela
+
+Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/aerofolios/vortices.ts`, sem dependência nova, ainda **sem ligação com o app**. Teste: `scripts/teste-vortices.ts`.
+
+- **Método:** anéis de vórtice, frente a 1/4 do painel e ponto de controle a 3/4; esteira reta na direção do ar a partir da fuga; sistema linear próprio (LU). Anéis em vez de ferraduras: os lados acompanham torção, incidência e diedro. A linha média do perfil entra na inclinação da normal.
+- **Eixos:** os da peça (§7.1): x para a fuga, y para cima, z na envergadura, mm. Ângulo positivo = nariz para cima, ar em (cos α, sen α, 0). Cm positivo = nariz para cima.
+- **API:** `superficieDaAsa(asa, guiada?)` (estações, torção com eixo, incidência, deriva e linha média do recurso Asa) → `malhaVortices({ superficies, simetria, mach, referencia… })` → `resolverVortices(malha, alfa)`. A malha serve para todos os ângulos.
+- **Saídas:** CL, CDi (Trefftz) com conferência pela força nos painéis, Cm, CLα e Cmα por radiano, ponto neutro, fator de Oswald, valores por superfície, por faixa (cl, carga, ângulo induzido) e por painel (força, ΔCp).
+- **Várias superfícies** na mesma conta, cada uma com `origem` (asa + estabilizador). Com `simetria`, desenha-se só um lado de z = 0 e o resultado é o da aeronave inteira; a deriva no plano fica de fora (não recebe carga sem vento lateral).
+- **Malha de fábrica:** 6 na corda, 20 na envergadura; cosseno na envergadura, uniforme na corda. Limite de 3.000 painéis.
+- **Mach:** Prandtl-Glauert, até 0,7.
+
+**Validação** (erro medido):
+
+| Caso | Resultado |
+|---|---|
+| Asa elíptica, CDi = CL²/(π·AR) | +0,1 %; e = 0,999 |
+| Asa elíptica AR 8, CLα × Helmbold | −2,4 % |
+| Asa retangular, CLα × linha sustentadora (Glauert) | −8,4 % (AR 5), −4,2 % (10), −2,0 % (20), −0,8 % (50) |
+| Asa retangular, CLα × Helmbold | −7,1 % (AR 5), −6,1 % (10), −4,5 % (20), −2,6 % (50) |
+| Asa retangular, e × linha sustentadora | +2,7 % (AR 5) a +5,3 % (AR 50); não converge, a ponta não é linha |
+| Asa esbelta (Jones, NACA 835), CLα = π·AR/2 | −0,01 % (retangular), −1,4 % (delta) |
+| Bertin: 45°, AR 5, 1 × 4 painéis, CLα = 3,443/rad ¹ | +0,03 % |
+| Warren 12 (Mason, cap. 6), CLα = 2,743 e Cmα = −3,10 ¹ | +0,2 % e −0,05 % |
+| NACA 2412, ângulo de sustentação nula (perfil fino: −2,077°) | −2,078° pela fórmula da linha média; −2,114° pelos pontos do perfil |
+| Ponto neutro, asa reta AR 20 | 24,7 % da corda |
+| Deflexão muito atrás da asa elíptica, 2·CLα/(π·AR) | +1,5 % |
+| Força nos painéis × Trefftz, CL | até 0,1 % |
+| Força nos painéis × Trefftz, CDi | elíptica −1 %; flecha de 45° −12,6 % (4 × 16) e −4,6 % (16 × 64) |
+| Malha de fábrica × 16 × 80 (retangular AR 8) | 0,03 % |
+
+¹ Os livros não abriram na sessão: os valores foram confirmados só em fontes que os citam, e a planta da Warren 12 (raiz 1,5, ponta 0,5, meia envergadura √2, ataque a 53,54°) veio de memória, não da fonte. Conferir no original quando possível.
+
+**Tempo** no Node do computador de teste, um ângulo com derivadas e simetria: 200 painéis 18 ms, 500 ≈ 130 ms, 1.000 ≈ 0,7 s. Não medido no tablet; na tela, rodar em Worker.
+
+**Limites:**
+- Não vê separação, estol, espessura do perfil nem viscosidade: não há CL máximo nem arrasto de perfil (este depende das polares, F6a).
+- A esteira é reta: sem enrolamento. Sem fuselagem, flapes, vento lateral nem rotação.
+- Usar o CDi de Trefftz; o da força nos painéis converge devagar com flecha. O CDi por superfície só existe pela força.
+- Esteira que passa rente a outra superfície é amortecida por um núcleo de 1/4 da largura da faixa.
+- Asa elíptica: a última estação precisa de corda maior que 0.

@@ -4,9 +4,10 @@
 // Sem os pesos (`pnpm pesos`), a parte da rede é pulada com aviso.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { P2 } from "../src/aerofolios/curva";
+import { dominio, GRAFICOS, lerEmAlfa, maisProximo, marcas, noAlfaDaCorda, tabelaValores, trechos } from "../src/aerofolios/graficosPolar";
 import { ajustarKulfan, contornoSelig } from "../src/aerofolios/kulfan";
 import { avaliarRede, lerPesos } from "../src/aerofolios/neuralfoil";
-import { perfilNaca } from "../src/aerofolios/perfil";
+import { perfilDeTexto, perfilNaca } from "../src/aerofolios/perfil";
 import { ORIGEM_PESOS } from "../src/aerofolios/pesosPolares";
 import { ALFAS_PADRAO, ALFAS_VARREDURA, calcularPolar, interpolar, resumirPolar, varrerPerfis, type CurvasPolar, type ResultadoVarredura } from "../src/aerofolios/polar";
 import { lerPolarTexto } from "../src/aerofolios/polarTexto";
@@ -182,6 +183,32 @@ if (!existsSync(caminho)) {
     dEf = Math.max(dEf, Math.abs(grosso.melhor!.eficiencia / fino.melhor!.eficiencia - 1));
   }
   verdade("passo de 1° da varredura: Clmáx e Cl/Cd próximos do passo de 0,5°", dCl < 0.02 && dEf < 0.03, `ΔClmáx ${dCl.toFixed(4)}, ΔCl/Cd ${(100 * dEf).toFixed(2)} %`);
+}
+
+// ---------- contas da tela (F6b) ----------
+{
+  const c: CurvasPolar = { alfa: [-2, 0, 2, 4], cl: [0, 0.2, 0.4, 0.6], cd: [0.01, 0.008, 0.009, 0.012], cm: null, xtrSup: null, xtrInf: null, confianca: [0.5, 0.99, 0.99, 0.5] };
+  const t = trechos(GRAFICOS[0].pontos(c));
+  verdade("tracejado onde a confiança é baixa, sem abrir a linha", t.length === 3 && t[0].baixa && !t[1].baixa && t[2].baixa && t[0].pontos.at(-1)![0] === t[1].pontos[0][0]);
+  verdade("importada sem confiança: linha inteira cheia", trechos(GRAFICOS[0].pontos({ ...c, confianca: null })).every((x) => !x.baixa));
+  verdade("polar sem Cm não desenha Cm × α", GRAFICOS[3].pontos(c).length === 0 && dominio(GRAFICOS[3], [c]) === null);
+  const m = marcas(-0.13, 1.47);
+  verdade("marcas redondas cobrindo os dados", m[0] <= -0.13 && m.at(-1)! >= 1.47 && m.includes(0) && m.length <= 9, m.join(" "));
+  const longa: CurvasPolar = { ...c, alfa: [0, 8, 20], cl: [0, 1, 1], cd: [0.01, 0.02, 0.4], confianca: null };
+  verdade("o pós-estol não achata o eixo do Cd", dominio(GRAFICOS[1], [longa])!.y[1] <= 0.025 && dominio(GRAFICOS[2], [longa])!.x[0] === 0);
+  verdade("ponto mais próximo do toque", maisProximo([[0, 0], [5, 5], [10, 0]], 6, 4) === 1 && maisProximo([], 0, 0) === -1);
+  verdade("leitura num α, fora da faixa = nada", Math.abs(lerEmAlfa(c, 1).cl! - 0.3) < 1e-9 && lerEmAlfa(c, 9).cd === null && lerEmAlfa(c, 1).cm === null);
+  // arquivo girado: bordo de fuga 3° acima do eixo x. O α da corda é o do arquivo MENOS os 3°.
+  const reto = perfilNaca("2412");
+  const g = (3 * Math.PI) / 180;
+  const dat = [...[...reto.extradorso].reverse(), ...reto.intradorso.slice(1)].map(([x, y]) => `${(x * Math.cos(g) - y * Math.sin(g)).toFixed(6)} ${(x * Math.sin(g) + y * Math.cos(g)).toFixed(6)}`);
+  const girado = perfilDeTexto(["girado", ...dat].join("\n"), "girado.dat");
+  verdade("ângulo da corda no arquivo girado", Math.abs(girado.transformacao.angulo - 3) < 0.05, girado.transformacao.angulo.toFixed(3));
+  const imp = lerPolarTexto("alpha CL CD\n0 0.2 0.01\n5 0.7 0.012", "x.txt");
+  const na = noAlfaDaCorda(imp, 3);
+  verdade("polar importada vai para o α da corda sem mexer no original", na.curvas.alfa[0] === -3 && na.curvas.alfa[1] === 2 && imp.curvas.alfa[0] === 0 && noAlfaDaCorda(imp, 0) === imp);
+  const tab = tabelaValores([resumirPolar(c), resumirPolar({ ...c, alfa: [0, 1], cl: [0, 0.1], cd: [0.01, 0.01] })]);
+  verdade("tabela: uma coluna por série; o que não saiu vira —", tab.length === 7 && tab.every((l) => l.valores.length === 2) && tab[1].valores[1] === "—");
 }
 
 console.log(falhas ? `\n${falhas} falha(s)` : "\nPolares: tudo certo.");
