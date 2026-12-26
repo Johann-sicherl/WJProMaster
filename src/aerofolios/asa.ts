@@ -43,9 +43,25 @@ export const EIXO_TORCAO = 25;
 /** Eixo da estação. Peça dentro de montagem ou desenho não passa por `validarDocumento`: pode vir sem o campo. */
 export const eixoDaTorcao = (e: Pick<EstacaoAsa, "eixoTorcao">) => e.eixoTorcao ?? EIXO_TORCAO;
 
-/** Todas as estações com o mesmo perfil e a corda da raiz, sem enflechamento, diedro nem torção. */
-export function asaRetangular(asa: ParamAsa, perfil: Pick<PerfilAero, "nome" | "extradorso" | "intradorso">) {
-  const corda = asa.estacoes[0].corda;
+/** Medidas da escolha pela missão (painelMissao.ts), levadas junto com o perfil: mm, mm e graus. */
+export interface MedidasDaAsa {
+  envergadura: number;
+  corda: number;
+  incidencia: number;
+}
+
+/**
+ * Todas as estações com o mesmo perfil e a corda da raiz, sem enflechamento, diedro nem torção. Com `medidas`, a corda,
+ * a envergadura e a incidência são as delas.
+ */
+export function asaRetangular(asa: ParamAsa, perfil: Pick<PerfilAero, "nome" | "extradorso" | "intradorso"> & { medidas?: MedidasDaAsa }) {
+  const m = perfil.medidas;
+  const corda = m ? m.corda : asa.estacoes[0].corda;
+  if (m) {
+    const escala = m.envergadura / (asa.inteira ? 2 : 1) / asa.estacoes[asa.estacoes.length - 1].posicao;
+    for (const e of asa.estacoes) e.posicao *= escala;
+    asa.incidencia = m.incidencia;
+  }
   asa.estacoes.forEach((e, i) => {
     Object.assign(e, { corda, recuo: 0, enflechamento: 0, altura: 0, diedro: 0, torcao: 0, eixoTorcao: EIXO_TORCAO, espessura: 100 });
     usarPerfil(asa, i, perfil);

@@ -58,6 +58,22 @@
 .pf-tabela th { font-weight: 500; color: var(--texto-2); }
 .pf-comp i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 
+/* ---------- pela missão: a mesma janela, com outro conteúdo ---------- */
+.dialogo-perfis [data-b="voltar-missao"], .dialogo-perfis [data-b="lista-completa"] { display: none; }
+.dialogo-perfis[data-modo="missao"] [data-b="lista-completa"] { display: inline-block; }
+.dialogo-perfis[data-modo="missao"] :is([data-b="missao"], [data-b="importar"], .pf-contagem, .pf-telas, .pf-corpo) { display: none; }
+.dialogo-perfis:not([data-modo="missao"]) .pm { display: none; }
+/* detalhe de um perfil da lista da missão, por cima dela */
+.dialogo-perfis[data-modo="missao"][data-sobre="detalhe"] [data-b="voltar-missao"] { display: inline-block; }
+.dialogo-perfis[data-modo="missao"][data-sobre="detalhe"] .pm { display: none; }
+.dialogo-perfis[data-modo="missao"][data-sobre="detalhe"] .pf-corpo { display: grid; grid-template-columns: minmax(0, 1fr); }
+.dialogo-perfis[data-modo="missao"][data-sobre="detalhe"] .pf-corpo > :is(.pf-filtros, .pf-lista) { display: none; }
+.dialogo-perfis[data-modo="missao"][data-sobre="detalhe"] .pf-detalhe { display: block; }
+.pf-alerta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-top: 2px solid #d18b00; background: var(--painel-2); font-size: 14px; }
+.pf-alerta[hidden] { display: none; }
+.pf-alerta p { flex: 1 1 320px; margin: 0; }
+.pf-alerta button { padding: 0 16px; }
+
 /* ---------- polares ---------- */
 .pf-polares { margin-top: 12px; }
 .pf-polares h3 { margin: 8px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--acento); }
