@@ -32,7 +32,7 @@ conversas antes de agir.
 | A7a-2b tela da fuselagem no tablet (Sonnet) | session_01MWdNygCLCteu25tDaGTvop | claude/aeronave-a7a2-tela (ffba15a) | src/main.ts, src/ui/ |
 | A7a-3 malha, STEP e STL da fuselagem (Opus) | session_01MWdNydve5VVU7jDVu5BLj1 | claude/aeronave-a7a3-malha | src/kernel/partes.ts, fuselagem.ts |
 | A7b carenagem na árvore, modelo e kernel (Opus) | session_01MWdNydeQGmVtmgAoDN9EU3 | claude/aeronave-a7b-carenagem | src/model.ts, src/kernel/regenerar.ts |
-| F6c-3 tela da missão (Sonnet) | session_01MWdNye2hD2xo9xkVzGTpdy | claude/aerofolios-f6c3-tela | não mexe em main.ts: manda o trecho, que entra depois da A7a-2 |
+| F6c-3b fecha a tela da missão: mapa, nota, testes (Sonnet) | session_01MWdNyhHY1fLfobNDkZpGiP | claude/aerofolios-f6c3-tela (8fc4fa0) | só docs e a junção do nº 225; tela pronta, roteiro do tablet passou, não precisou de main.ts |
 
 - Carenagem automática: escolha da central (não do Johann): recurso de verdade na árvore, criado por função pura que a tela chama ao
   editar; excluir uma automática a suprime; abrir documento antigo não insere nada. Commit separado.
