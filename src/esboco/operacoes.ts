@@ -8,6 +8,8 @@ import type {
 
 export type { OpcoesPadraoCircular, OpcoesPadraoLinear } from "../model";
 import { novoId } from "../model";
+import { ErroAerofolio } from "../aerofolios/curva";
+import { AVISO_APARAR, AVISO_DESLOCAR } from "./aerofolio";
 import {
   angulo, angulosArco, areaAssinada, centroTresPontos, cruz2, dist, distPontoSegmento, EIXO_H, EIXO_V,
   elipseDe, esc2, extremidades, IDS_IMPLICITOS, parabolaDe, paramElipse, paramParabola, pontoElipse, pontoParabola, intersecoes, mapaPontos, mult, norm, ORIGEM, paramNoArco, polar,
@@ -233,6 +235,8 @@ export function aparar(esb: FeatureEsboco, geoId: string, toque: P2, opc: Opcoes
     else excluir(esb, [g.id]);
     return true;
   };
+  // o contorno do aerofólio nasce do perfil: cortado, deixaria de ser ele (excluir continua podendo)
+  if (g.tipo === "aerofolio") throw new ErroAerofolio(AVISO_APARAR);
   // sem interseção analítica: a curva sai inteira
   if (g.tipo === "spline" || g.tipo === "ponto" || g.tipo === "elipse" || g.tipo === "arcoElipse" || g.tipo === "parabola" || g.tipo === "texto") return apagarInteira();
   const cortes = cortesNaGeo(esb, g, pts, opc.cortadores);
@@ -580,6 +584,7 @@ function saidaDaCadeia(e: Elo, pts: MapaPontos, fim: boolean): P2 {
 export function deslocar(esb: FeatureEsboco, geoIds: string[], d: number, opc: OpcoesOffset = {}): string[] {
   const pts = mapaPontos(esb);
   const geos = esb.geos.filter((g) => geoIds.includes(g.id));
+  if (geos.some((g) => g.tipo === "aerofolio")) throw new ErroAerofolio(AVISO_DESLOCAR);
   const novas: string[] = [];
   const cotar = opc.cotar ?? true;
   const lados = opc.bidirecional ? [d, -d] : [d];
@@ -718,7 +723,7 @@ export function espelhar(esb: FeatureEsboco, geoIds: string[], eixo: string): st
  */
 function copiarCurva(
   esb: FeatureEsboco,
-  g: Geo<"spline" | "elipse" | "arcoElipse" | "parabola" | "texto">,
+  g: Geo<"spline" | "elipse" | "arcoElipse" | "parabola" | "texto" | "aerofolio">,
   m: (id: string) => string,
   espelhada: boolean,
   linear: (v: P2) => P2,
@@ -736,6 +741,11 @@ function copiarCurva(
     const e1 = linear({ x: 1, y: 0 }), e2 = linear({ x: 0, y: 1 });
     const t: [number, number, number, number] = [e1.x * a + e2.x * c, e1.x * b + e2.x * d, e1.y * a + e2.y * c, e1.y * b + e2.y * d];
     return novo({ tipo: "texto", p: m(g.p), opc: { ...g.opc }, contornos: g.contornos, transf: t });
+  }
+  if (g.tipo === "aerofolio") {
+    // espelhado, o extradorso passa para o outro lado da corda
+    const { ba, bf, id: _, inverter, construcao: __, ...resto } = g;
+    return novo({ ...resto, ba: m(ba), bf: m(bf), ...(!!inverter !== espelhada && { inverter: true }) });
   }
   if (g.tipo === "parabola") {
     const [ini, fim] = espelhada ? [g.fim, g.ini] : [g.ini, g.fim];

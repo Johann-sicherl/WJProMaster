@@ -154,7 +154,7 @@ export function alvoDoArraste(esb: FeatureEsboco, arrastado: string, p: P2, tol:
   dm = tol;
   const ids = new Set(proprias.map((g) => g.id));
   for (const g of esb.geos) {
-    if (ids.has(g.id) || g.oculta || g.tipo === "ponto" || g.tipo === "texto") continue;
+    if (ids.has(g.id) || g.oculta || g.tipo === "ponto" || g.tipo === "texto" || g.tipo === "aerofolio") continue; // o solver não conhece o contorno do aerofólio
     const d = distanciaGeo(g, pts, p);
     if (d < dm) {
       dm = d;

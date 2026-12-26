@@ -11,7 +11,8 @@
 import { DistanceQuery, type Face, type Shape3D } from "replicad";
 import type { AssinaturaAresta, AssinaturaFace, FeatureEsboco, Vec3 } from "../model";
 import type { Referencial } from "../esboco/referencial";
-import { angulosArco, mapaPontos } from "../esboco/geometria";
+import { avaliarBSpline, contornoAerofolio } from "../esboco/aerofolio";
+import { angulosArco, maisPertoNaPolilinha, mapaPontos } from "../esboco/geometria";
 import { distancia, pontoNaFace } from "./facesRecurso";
 import { assinaturaFace, geomDaFace, listarTopo, type Topologia } from "./topologia";
 
@@ -98,6 +99,8 @@ function rotuloEntidade(ent: string): string {
   if (ent === "fim2") return "a face final da direção 2";
   const asa = /^(extradorso|intradorso|fuga|ponta|raiz)/.exec(ent)?.[1];
   if (asa) return ({ extradorso: "o extradorso de um painel", intradorso: "o intradorso de um painel", fuga: "o bordo de fuga de um painel", ponta: "a face da ponta", raiz: "a face da raiz" } as Record<string, string>)[asa];
+  const aero = /\.(extradorso|intradorso|fuga|corda)$/.exec(ent)?.[1];
+  if (aero) return { extradorso: "o extradorso do aerofólio", intradorso: "o intradorso do aerofólio", fuga: "o bordo de fuga do aerofólio", corda: "a face da corda do aerofólio" }[aero]!;
   return "uma face lateral";
 }
 
@@ -255,6 +258,24 @@ export function nomearExtrusao(
     }
     const g = pts && geos.find((x) => geraLateral(x, ass, pts, r, mundo));
     if (g) reg.registrar(`${id}:${g.id}`, ass, caixaDe(f));
+  }
+  // aerofólio: cada face pelo trecho do contorno em que o meio dela cai
+  for (const g of pts ? esb!.geos : []) {
+    if (g.tipo !== "aerofolio" || g.construcao || g.oculta) continue;
+    const ba = pts!.get(g.ba)!, bf = pts!.get(g.bf)!, tol = Math.max(1e-4, 1e-4 * Math.hypot(bf.x - ba.x, bf.y - ba.y));
+    const trechos = contornoAerofolio(g, ba, bf).map(({ parte, trecho: t }) => ({ parte, pl: t.tipo === "linha" ? [t.a, t.b] : avaliarBSpline(t, 8) }));
+    for (const f of faces) {
+      try {
+        const m = f.pointOnSurface(0.5, 0.5), n = f.normalAt(m);
+        const nn = Math.abs(esc3([n.x, n.y, n.z], r.normal));
+        const v = sub3([m.x, m.y, m.z], r.origem), p = { x: esc3(v, r.x), y: esc3(v, r.y) };
+        m.delete();
+        n.delete();
+        if (nn > 0.9999) continue; // tampa
+        const alvo = trechos.map(({ parte, pl }) => ({ parte, d: maisPertoNaPolilinha(pl, p).d })).sort((a, b) => a.d - b.d)[0];
+        if (alvo.d < tol) reg.registrar(`${id}:${g.id}.${alvo.parte}`, assinaturaFace(f), caixaDe(f));
+      } catch { /* face sem parâmetros: fica pela assinatura */ }
+    }
   }
   // tampas: a do plano de partida é "inicio"; a mais longe no sentido da extrusão, "fim"; a do
   // outro lado (direção 2, plano médio, passante nos dois sentidos), "fim2"

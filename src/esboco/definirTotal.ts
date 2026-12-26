@@ -996,7 +996,7 @@ export function posicionarCotas(esb: FeatureEsboco, ids: string[], mmPx: number)
 
 const NOME_GEO: Record<GeoEsboco["tipo"], string> = {
   linha: "Linha", circulo: "Círculo", arco: "Arco", spline: "Spline", elipse: "Elipse", arcoElipse: "Elipse parcial",
-  parabola: "Parábola", texto: "Texto", ponto: "Ponto",
+  parabola: "Parábola", texto: "Texto", ponto: "Ponto", aerofolio: "Aerofólio",
 };
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 

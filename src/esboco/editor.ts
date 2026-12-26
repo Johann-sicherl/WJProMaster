@@ -12,6 +12,7 @@ import {
   amostrar, angulo, angulosArco, centroTresPontos, tracosDaGeo, paramElipse, parabolaDe, paramParabola, pontoElipse, pontoParabola, dist, distanciaGeo, distPontoSegmento, EIXO_H, EIXO_V, extremidades,
   cruzamentoDoLaco, encontrarLacos, idsNaSelecao, mapaPontos, mult, ORIGEM, pontosDaGeo, polar, projetarNaGeo, soma, splineBeziers, pontoBezier, sub, type FormaSelecao, type P2,
 } from "./geometria";
+import { AVISO_APARAR } from "./aerofolio";
 import * as op from "./operacoes";
 import { carregarFonte, fonteLida } from "./fontesTexto";
 import { gerarContornos, OPCOES_TEXTO_PADRAO, type GuiaTexto } from "./texto";
@@ -2175,6 +2176,10 @@ export class EditorEsboco {
   private aparoNoPonto(id: string, p: P2): boolean {
     const g = this.esb.geos.find((x) => x.id === id);
     if (!g || (g.externa && g.construcao) || (g.construcao && this.aparo.ignorarConstrucao)) return false;
+    if (g.tipo === "aerofolio") {
+      this.h.avisar(AVISO_APARAR);
+      return false;
+    }
     return apararConvertida(this.esb, id, () => op.aparar(this.esb, id, p, { construcao: this.aparo.construcao }));
   }
 
@@ -2216,7 +2221,13 @@ export class EditorEsboco {
     const geos = this.geosSelecionadas();
     if (!geos.length || !this.distOffset) return;
     const [d, opc] = this.opcoesOffset();
-    const novas = op.deslocar(this.esb, geos, d, opc);
+    let novas: string[];
+    try {
+      novas = op.deslocar(this.esb, geos, d, opc);
+    } catch (e) {
+      this.h.avisar(e instanceof Error ? e.message : String(e)); // perfil aerodinâmico não se desloca
+      return;
+    }
     this.selecao = new Set(novas);
     this.resolver(true);
   }

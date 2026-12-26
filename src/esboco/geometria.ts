@@ -2,6 +2,7 @@
 // e montagem dos contornos fechados que viram perfil. Sem dependências: roda no navegador,
 // no worker do kernel e nos testes em Node.
 
+import { avaliarBSpline, contornoAerofolio, polilinhaAerofolio, type BSpline2 } from "./aerofolio";
 import type { ComandoTexto, FeatureEsboco, GeoEsboco } from "../model";
 
 export interface P2 {
@@ -223,6 +224,8 @@ export function pontosDaGeo(g: GeoEsboco): string[] {
       return [g.v, g.f, g.ini, g.fim];
     case "texto":
       return [g.p];
+    case "aerofolio":
+      return [g.ba, g.bf];
   }
 }
 
@@ -242,6 +245,7 @@ export function extremidades(g: GeoEsboco): [string, string] | null {
     case "elipse":
     case "ponto":
     case "texto":
+    case "aerofolio": // contorno já fechado
       return null;
   }
 }
@@ -325,11 +329,13 @@ export function amostrar(g: GeoEsboco, pts: MapaPontos, passoAng = Math.PI / 48)
     }
     case "texto":
       return caixaDoTexto(g, pts);
+    case "aerofolio":
+      return polilinhaAerofolio(g, pts.get(g.ba)!, pts.get(g.bf)!);
   }
 }
 
 /** Distância e ponto mais próximo numa polilinha. */
-function maisPertoNaPolilinha(pl: P2[], p: P2): { d: number; q: P2 } {
+export function maisPertoNaPolilinha(pl: P2[], p: P2): { d: number; q: P2 } {
   let d = Infinity, q = pl[0];
   for (let i = 0; i + 1 < pl.length; i++) {
     const r = distPontoSegmento(p, pl[i], pl[i + 1]);
@@ -423,6 +429,7 @@ export function distanciaGeo(g: GeoEsboco, pts: MapaPontos, p: P2): number {
     case "elipse":
     case "arcoElipse":
     case "parabola":
+    case "aerofolio":
       return maisPertoNaPolilinha(amostrar(g, pts, Math.PI / 180), p).d;
     case "texto": {
       // dentro da caixa do texto conta como em cima dele
@@ -451,6 +458,7 @@ export function projetarNaGeo(g: GeoEsboco, pts: MapaPontos, p: P2): P2 {
     case "elipse":
     case "arcoElipse":
     case "parabola":
+    case "aerofolio":
       return maisPertoNaPolilinha(amostrar(g, pts, Math.PI / 180), p).q;
     case "texto":
       return pts.get(g.p)!;
@@ -544,7 +552,9 @@ export type Trecho =
   /** Bézier quadrática (arco de parábola, exato). */
   | { tipo: "quad"; a: P2; c1: P2; b: P2 }
   /** Arco de elipse de a (parâmetro t0) a b (t1); t1 > t0 = anti-horário. */
-  | { tipo: "elipse"; a: P2; b: P2; e: Elipse2; t0: number; t1: number };
+  | { tipo: "elipse"; a: P2; b: P2; e: Elipse2; t0: number; t1: number }
+  /** B-spline cúbica exata (lado de um aerofólio). */
+  | ({ tipo: "bspline"; a: P2; b: P2 } & BSpline2);
 
 export type Laco =
   | { tipo: "circulo"; c: P2; r: number; poligono: P2[] }
@@ -573,6 +583,8 @@ export function trechosDe(g: GeoEsboco, pts: MapaPontos, invertido: boolean): Tr
     const pb = parabolaDe(g, pts);
     const a = pts.get(g.ini)!, b = pts.get(g.fim)!;
     t = [{ tipo: "quad", a, c1: controleParabola(pb, paramParabola(pb, a), paramParabola(pb, b)), b }];
+  } else if (g.tipo === "aerofolio") {
+    t = contornoAerofolio(g, pts.get(g.ba)!, pts.get(g.bf)!).map((x) => x.trecho);
   } else {
     return [];
   }
@@ -580,6 +592,7 @@ export function trechosDe(g: GeoEsboco, pts: MapaPontos, invertido: boolean): Tr
   return t.reverse().map((x): Trecho =>
     x.tipo === "linha" || x.tipo === "arco" || x.tipo === "quad" ? { ...x, a: x.b, b: x.a }
     : x.tipo === "elipse" ? { ...x, a: x.b, b: x.a, t0: x.t1, t1: x.t0 }
+    : x.tipo === "bspline" ? { ...x, a: x.b, b: x.a, polos: [...x.polos].reverse(), nos: x.nos.map((u) => 1 - u).reverse() }
     : { tipo: "bezier", a: x.b, c1: x.c2, c2: x.c1, b: x.a },
   );
 }
@@ -605,6 +618,8 @@ function poligonoDeTrechos(ts: Trecho[]): P2[] {
     } else if (t.tipo === "elipse") {
       const n = Math.max(8, Math.ceil(Math.abs(t.t1 - t.t0) / (Math.PI / 24)));
       for (let i = 0; i < n; i++) out.push(pontoElipse(t.e, t.t0 + ((t.t1 - t.t0) * i) / n));
+    } else if (t.tipo === "bspline") {
+      out.push(...avaliarBSpline(t).slice(0, -1));
     } else {
       for (let k = 0; k < 12; k++) out.push(pontoBezier([t.a, t.c1, t.c2, t.b], k / 12));
     }
@@ -644,6 +659,15 @@ export function encontrarLacos(esb: Pick<FeatureEsboco, "pontos" | "geos">): Lac
     }
     if (g.tipo === "elipse") lacos.push({ tipo: "elipse", e: elipseDe(g, pts), poligono: amostrar(g, pts).slice(0, -1) });
     if (g.tipo === "texto") for (const ts of contornosDoTexto(g, pts)) lacos.push({ tipo: "trechos", trechos: ts, poligono: poligonoDeTrechos(ts) });
+    if (g.tipo === "aerofolio") {
+      let trechos: Trecho[];
+      try {
+        trechos = trechosDe(g, pts, false);
+      } catch (e) {
+        throw new ErroPerfil(e instanceof Error ? e.message : String(e));
+      }
+      lacos.push({ tipo: "trechos", trechos, poligono: poligonoDeTrechos(trechos) });
+    }
   }
 
   // nós por posição

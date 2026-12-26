@@ -15,7 +15,7 @@ import { numerosDeVoo, type CondicaoVoo } from "./voo";
 const rad = (g: number) => (g * Math.PI) / 180;
 const graus = (r: number) => (r * 180) / Math.PI;
 /** abertura da fuga abaixo disto (mm) = fechada */
-const FUGA_FECHADA = 1e-3;
+export const FUGA_FECHADA = 1e-3;
 /** fuga mínima 0 com estações abertas e fechadas misturadas: as fechadas abrem isto (mm) */
 const FUGA_MISTA = 0.1;
 
@@ -168,20 +168,20 @@ function engrossar(ext: P2[], int: P2[], k: number): { ext: P2[]; int: P2[] } {
 }
 
 /** Lados da estação em mm, no plano da seção (ataque na origem, corda em +x, sem torção). */
-interface LadosEstacao {
+export interface LadosEstacao {
   ext: P2[];
   int: P2[];
   /** espessura do bordo de fuga (mm) */
   fuga: number;
 }
 
-const aberturaFuga = (ext: P2[], int: P2[]) => {
+export const aberturaFuga = (ext: P2[], int: P2[]) => {
   const a = ext[ext.length - 1], b = int[int.length - 1];
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 };
 
 /** Abre a fuga até `alvo` mm somando ±(x/c)·Δ/2 a cada lado: sem degrau e sem mudar a corda. */
-function abrirFuga(l: LadosEstacao, alvo: number): LadosEstacao {
+export function abrirFuga(l: LadosEstacao, alvo: number): LadosEstacao {
   if (l.fuga >= alvo) return l;
   const e = l.ext[l.ext.length - 1], i = l.int[l.int.length - 1];
   const dx = Math.min(Math.abs(e[0] - i[0]), alvo);
@@ -251,7 +251,7 @@ function polosCubica(u: number[], v: number[], m: number[]): number[] {
 }
 
 /** Polos dos dois lados, nascidos de uma spline só por todo o contorno. */
-function polosDaSecao(ext: P2[], int: P2[]): { ext: P2[]; int: P2[] } {
+export function polosDaSecao(ext: P2[], int: P2[]): { ext: P2[]; int: P2[] } {
   const n = ext.length, u = nosDaSecao(n);
   const comp = (l: P2[]) => l.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0);
   const le = comp(ext), li = comp(int);
