@@ -700,6 +700,15 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   `ate1`. Editor: campo `ate1` do `campoPadrao`, `padraoLin.dir1.{usarAte, ate, offset}`, `passoAteCalculado`.
 
 
+## Definir totalmente e solver por partes (25/12/2026)
+
+- A memória do PlaneGCS (WASM) é fixa: abortava com ~650 linhas ou ~150 arcos. Acima de `TAMANHO_MAX_SOLVER` = 600
+  (≈ parâmetros, `tamanhoSolver`), `resolver` e `livres` trabalham por **partes sem ligação** (`uniaoDoEsboco`: geometria,
+  relações, cotas e `cota1`/`cota2` dos padrões ligam; origem e eixos não). Abaixo do limite o caminho é o de sempre.
+  Relação nova com outro campo de referência → incluir em `citadosPor`. Se uma parte falha, nenhuma posição é gravada.
+- `definirTotal.ts`: gerador `definirEmPassos` (o editor roda numa cópia, em etapas) e `definirTotalmente` (síncrono).
+- distanciaH/distanciaV: o sinal vem da posição atual; valor negativo troca o lado a cada resolução, gravar sempre positivo.
+
 ## Atalhos de teclado do perfil Computador (03/12/2026)
 
 - Decisão do Johann: mesmos atalhos do CAD de referência, **só em `body.disp-computador`**; tablet e celular sem mudança; em conflito vale a referência; extras nossos sem conflito ficam (Ctrl+1…8, Espaço, F, 1, X/V filtro, A/P/M/V no esboço).

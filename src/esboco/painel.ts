@@ -4,6 +4,7 @@
 import { ehCota, type OpcoesTexto, type RestricaoEsboco } from "../model";
 import { textoCota } from "./cotas";
 import { EIXO_H, EIXO_V, entidadesMinusculas, LIMITE_MINUSCULA, ORIGEM } from "./geometria";
+import { RELACOES_DEFINIR } from "./definirTotal";
 import { avaliar, COMANDOS_SELECAO, ROTULO_FERRAMENTA, type EditorEsboco } from "./editor";
 
 const NOME_RELACAO: Record<string, string> = {
@@ -109,6 +110,17 @@ export function renderizarPainelEsboco(
   painel.append(def);
   if (ed.estado.definicao === "superdefinido") {
     painel.append(botao("Excluir relações em conflito", () => ed.excluirConflitos(), "perigo largo"));
+  }
+
+  // fechar os graus de liberdade com um toque
+  if (ed.estado.definicao === "subdefinido" && ed.ferramenta === "selecionar" && esb.geos.length) {
+    painel.append(botao("Definir totalmente…", () => ed.definirFerramenta("definirTotal"), "largo esb-definir"));
+  }
+  if (ed.resultadoDefinir) {
+    const caixa = el("div", "aviso-minusculas esb-definir-resultado"), r = ed.resultadoDefinir;
+    caixa.append(el("span", "", r.texto));
+    if (r.sobras.length) caixa.append(botao("Selecionar", () => ed.selecionarSomente(r.sobras)));
+    painel.append(caixa);
   }
 
   // entidades minúsculas (quase sempre involuntárias): só aviso, o esboço continua valendo
@@ -409,15 +421,17 @@ export function renderizarPainelEsboco(
     );
     painel.append(botao(ed.selecao.size ? "Aplicar offset" : "Toque uma entidade", () => ed.aplicarOffset(), "destaque largo"));
   }
+  painel.classList.toggle("painel-definir", ed.ferramenta === "definirTotal" || !!ed.resultadoDefinir);
+  if (ed.ferramenta === "definirTotal") painelDefinir(painel, ed);
   if (ed.ferramenta === "spline") {
     painel.append(botao("Concluir curva", () => ed.concluirSpline(), "largo"));
   }
-  if (!["selecionar", "aparar", "offset", "espelhar", "cota", "padraoLinearEsboco", "padraoCircularEsboco", "exibirRelacoes"].includes(ed.ferramenta)) {
+  if (!["selecionar", "aparar", "offset", "espelhar", "cota", "padraoLinearEsboco", "padraoCircularEsboco", "exibirRelacoes", "definirTotal"].includes(ed.ferramenta)) {
     painel.append(interruptor("Geometria de construção", ed.construcao, (v) => (ed.construcao = v)));
   }
 
   // seleção
-  const sel = [...ed.selecao];
+  const sel = ed.ferramenta === "definirTotal" ? [] : [...ed.selecao]; // lá a seleção é a caixa do comando
   if (sel.length) {
     painel.append(el("h3", "prop-titulo", `Seleção (${sel.length})`));
     const acoes = el("div", "prop-rodape coluna");
@@ -477,6 +491,56 @@ export function renderizarPainelEsboco(
   const fim = el("div", "prop-rodape");
   fim.append(botao("✓ Sair do esboço", sair, "destaque"));
   painel.append(fim);
+}
+
+/** Painel "Definir totalmente": o que definir, relações que podem ser criadas, cotas e referência delas. */
+function painelDefinir(painel: HTMLElement, ed: EditorEsboco) {
+  const o = ed.definir, refazer = () => { ed.redesenhar(); ed.definirMudou(); };
+  const lista = (rot: string, valor: string, ops: [string, string][], mudar: (v: string) => void) => {
+    const l = el("label", "campo");
+    l.append(el("span", "campo-rotulo", rot));
+    const s = el("select");
+    for (const [v, r] of ops) s.add(new Option(r, v));
+    s.value = valor;
+    s.onchange = () => { mudar(s.value); refazer(); };
+    l.append(s);
+    painel.append(l);
+  };
+  const aplicar = botao(ed.definindo ? "Definindo…" : "Definir totalmente", () => void ed.aplicarDefinir(), "destaque largo");
+  aplicar.disabled = ed.definindo;
+  painel.append(aplicar);
+
+  painel.append(el("h3", "prop-titulo", "O que definir"));
+  lista("Entidades", o.alvo, [["inteiro", "Esboço inteiro"], ["selecao", "Só as selecionadas"]], (v) => {
+    o.alvo = v as typeof o.alvo;
+    o.campo = "entidades";
+    if (o.alvo === "inteiro") ed.selecao.clear();
+  });
+  const n = ed.geosSelecionadas().length;
+  if (o.alvo === "selecao") {
+    painel.append(...campoSelecao("Entidades selecionadas", false, o.campo === "entidades", "Toque as entidades", n ? [`${n} entidade${n > 1 ? "s" : ""}`] : [],
+      () => { o.campo = "entidades"; refazer(); }, () => { ed.selecao.clear(); refazer(); }));
+  }
+
+  painel.append(el("h3", "prop-titulo", "Relações que podem ser criadas"));
+  const todas = o.relacoes.size === RELACOES_DEFINIR.length;
+  painel.append(interruptor("Todas", todas, (v) => { o.relacoes = new Set(v ? RELACOES_DEFINIR : []); refazer(); }));
+  const grade = el("div", "esb-definir-relacoes");
+  for (const r of RELACOES_DEFINIR) grade.append(interruptor(NOME_RELACAO[r], o.relacoes.has(r), (v) => {
+    if (v) o.relacoes.add(r); else o.relacoes.delete(r);
+    refazer();
+  }));
+  painel.append(grade);
+  painel.append(interruptor("Ajustar o que está quase alinhado (±1°)", o.ajustar, (v) => { o.ajustar = v; refazer(); }));
+  painel.append(el("p", "dica", o.ajustar ? "Linhas e pontos quase alinhados ou encostados podem andar um pouco para cumprir a relação." : "Desligado: a geometria não se move."));
+
+  painel.append(el("h3", "prop-titulo", "Cotas"));
+  painel.append(interruptor("Criar cotas", o.cotas, (v) => { o.cotas = v; refazer(); }));
+  if (!o.cotas) return;
+  lista("Esquema", o.esquema, [["base", "Da referência (H e V)"], ["medidas", "Comprimentos e ângulos"]], (v) => (o.esquema = v as typeof o.esquema));
+  painel.append(...campoSelecao("Referência das cotas", true, o.campo === "referencia", "", [ed.nomeReferenciaDefinir],
+    () => { o.campo = "referencia"; refazer(); }, () => { o.referencia = ORIGEM; o.campo = "entidades"; refazer(); }));
+  painel.append(interruptor("Cotar pontos das splines", o.cotarSplines, (v) => { o.cotarSplines = v; refazer(); }));
 }
 
 function itemRelacao(r: RestricaoEsboco, ed: EditorEsboco): HTMLElement {

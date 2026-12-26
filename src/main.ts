@@ -3710,6 +3710,10 @@ async function comandoEsboco(c: Comando, botao: HTMLElement) {
       if (!editor) return avisar("Relações: abra um esboço primeiro.");
       editor.definirFerramenta(c.id);
       return;
+    case "definirTotal":
+      if (!editor) return avisar("Definir totalmente: abra um esboço primeiro.");
+      editor.definirFerramenta(c.id);
+      return;
     case "padraoLinearEsboco":
     case "padraoCircularEsboco":
       if (!editor) return avisar("Padrão de esboço: abra um esboço primeiro.");

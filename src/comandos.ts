@@ -243,6 +243,7 @@ export const ABAS: Aba[] = [
           { id: "relacao", rotulo: "Adicionar relação", icone: "relacao", dica: "Coincidente, horizontal, paralelo, tangente… para a seleção", grupo: 4 },
         ],
       },
+      { id: "definirTotal", rotulo: "Definir totalmente", icone: "definirTotal", dica: "Cria só as relações e cotas que faltam para o esboço ficar totalmente definido, sem mover a geometria", grupo: 4 },
       { id: "construcao", rotulo: "Construção", icone: "construcao", dica: "Alterna geometria de construção (seleção ou próximas entidades)", grupo: 4 },
       {
         id: "grupo-escala", rotulo: "Escala 1:1", icone: "escalaReal", dica: "Desenhar no tablet em tamanho real (régua sobre a tela)", grupo: 5,

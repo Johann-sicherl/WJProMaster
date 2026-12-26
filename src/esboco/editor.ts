@@ -27,13 +27,14 @@ const ICONE_CALCULADORA = `<svg viewBox="0 0 24 24" width="22" height="22" fill=
 import { aplicarValorGradual, type ResultadoSolver, type SolverEsboco } from "./solver";
 import { construirCamada, descartarCamada } from "./visual";
 import { celulaSilhueta, cortarMalha, entidadesDe, silhuetaMalha } from "./malhaPlano";
+import { definirEmPassos, RELACOES_DEFINIR, textoResultado, type RelacaoDefinir } from "./definirTotal";
 import { importarDxfNoEsboco, type DxfLido, type OpcoesImportarDxf, type RelatorioDxf } from "./importarDxf";
 
 export type Ferramenta =
   | "selecionar" | "ponto" | "linha" | "retangulo" | "circulo" | "arco" | "rasgo" | "poligono" | "spline"
   | "elipse" | "elipseParcial" | "parabola" | "texto"
   | "aparar" | "estender" | "dividir" | "fileteEsboco" | "chanfroEsboco" | "offset" | "espelhar" | "cota" | "converter"
-  | "padraoLinearEsboco" | "padraoCircularEsboco" | "exibirRelacoes";
+  | "padraoLinearEsboco" | "padraoCircularEsboco" | "exibirRelacoes" | "definirTotal";
 
 export const ROTULO_FERRAMENTA: Record<Ferramenta, string> = {
   selecionar: "Selecionar", ponto: "Ponto", linha: "Linha", retangulo: "Retângulo", circulo: "Círculo", arco: "Arco",
@@ -42,7 +43,7 @@ export const ROTULO_FERRAMENTA: Record<Ferramenta, string> = {
   fileteEsboco: "Filete de esboço", chanfroEsboco: "Chanfro de esboço", offset: "Offset",
   espelhar: "Espelhar", cota: "Cota", converter: "Converter entidades",
   padraoLinearEsboco: "Padrão linear de esboço", padraoCircularEsboco: "Padrão circular de esboço",
-  exibirRelacoes: "Exibir/Excluir relações",
+  exibirRelacoes: "Exibir/Excluir relações", definirTotal: "Definir totalmente",
 };
 
 export type TipoRetangulo = "canto" | "centro" | "3pontos" | "centro3" | "paralelogramo";
@@ -55,7 +56,7 @@ export type TipoRasgo = "reto" | "centro" | "arco3" | "arcoCentro";
  * aplica e o Esc vale como ✕ (cancela sem aplicar); nas outras ferramentas o Esc só encerra a ferramenta
  * mantendo o que foi desenhado (como no CAD de referência) e só o botão ✕ desfaz.
  */
-export const COMANDOS_SELECAO: Ferramenta[] = ["espelhar", "fileteEsboco", "offset", "padraoLinearEsboco", "padraoCircularEsboco"];
+export const COMANDOS_SELECAO: Ferramenta[] = ["espelhar", "fileteEsboco", "offset", "padraoLinearEsboco", "padraoCircularEsboco", "definirTotal"];
 /** Ferramentas que desenham geometria nova (as que o espelhamento dinâmico acompanha). */
 const FERRAMENTAS_DESENHO: string[] = ["ponto", "linha", "retangulo", "circulo", "arco", "rasgo", "poligono", "spline", "elipse", "elipseParcial", "parabola"];
 
@@ -113,6 +114,9 @@ function instrucao(f: Ferramenta, n: number, ed?: EditorEsboco): string {
     case "aparar": return "Toque o trecho a apagar (entre interseções).";
     case "offset": return "Toque uma entidade (a cadeia ligada a ela vai junto) ou arraste no vazio para a caixa; as entidades são copiadas à distância indicada.";
     case "exibirRelacoes": return "Toque uma relação da lista para ver as entidades; toque entidades no desenho para filtrar por elas.";
+    case "definirTotal": return ed?.definir.campo === "referencia"
+      ? "Toque o ponto de onde as cotas devem sair (um círculo ou arco vale pelo centro)."
+      : "✓ cria só as relações e cotas que faltam, sem mover a geometria. Para definir só uma parte, toque as entidades ou arraste no vazio para a caixa.";
     case "padraoLinearEsboco":
     case "padraoCircularEsboco": {
       const c = ed?.campoPadrao;
@@ -371,6 +375,14 @@ export class EditorEsboco {
     // (trocar só o tipo/variante da mesma ferramenta não reinicia o ponto)
     if (f !== this.ferramenta || !this.inicioFerramenta) this.inicioFerramenta = f === "selecionar" ? null : JSON.stringify(this.esb);
     this.ferramenta = f;
+    this.resultadoDefinir = null;
+    this.rodadaDefinir++;
+    this.definindo = false;
+    if (f === "definirTotal") {
+      this.definir.campo = "entidades";
+      this.definir.alvo = this.geosSelecionadas().length ? "selecao" : "inteiro";
+      if (this.definir.referencia !== ORIGEM && !this.esb.pontos.some((p) => p.id === this.definir.referencia)) this.definir.referencia = ORIGEM;
+    }
     this.cliques = [];
     this.cotaEntidades = [];
     this.aparoRefs = [];
@@ -382,7 +394,7 @@ export class EditorEsboco {
       this.campoTexto = "posicao";
     }
     this.editandoTexto = false;
-    if (!["selecionar", "espelhar", "offset", "padraoLinearEsboco", "padraoCircularEsboco", "exibirRelacoes"].includes(f)) {
+    if (!["selecionar", "espelhar", "offset", "padraoLinearEsboco", "padraoCircularEsboco", "exibirRelacoes", "definirTotal"].includes(f)) {
       this.selecao.clear();
       if (podarExternas(this.esb, this.selecao)) this.resolver(false);
     }
@@ -412,6 +424,7 @@ export class EditorEsboco {
 
   /** Resolve, atualiza estado/definição e redesenha. `final` grava passo de desfazer. */
   resolver(final: boolean, notificar = true) {
+    this.resultadoDefinir = null;
     podarExternas(this.esb, this.selecao);
     // referência ao modelo que só serve a relação/cota não vira linha no esboço
     ocultarRefsAuxiliares(this.esb);
@@ -726,7 +739,7 @@ export class EditorEsboco {
 
   private ferramentaUsaEncaixe() {
     return !["selecionar", "aparar", "estender", "fileteEsboco", "chanfroEsboco", "offset", "espelhar", "cota", "converter",
-      "padraoLinearEsboco", "padraoCircularEsboco", "exibirRelacoes"].includes(this.ferramenta);
+      "padraoLinearEsboco", "padraoCircularEsboco", "exibirRelacoes", "definirTotal"].includes(this.ferramenta);
   }
 
   private aoMover(e: PointerEvent) {
@@ -864,7 +877,7 @@ export class EditorEsboco {
    */
   private caixaNoComando(): boolean {
     const f = this.ferramenta;
-    return (f === "espelhar" && this.espelho.campo === "entidades") || f === "offset"
+    return (f === "espelhar" && this.espelho.campo === "entidades") || f === "offset" || (f === "definirTotal" && this.definir.campo === "entidades" && !this.definindo)
       || ((f === "padraoLinearEsboco" || f === "padraoCircularEsboco") && this.campoPadrao === "entidades" && !this.editandoPadrao);
   }
 
@@ -934,6 +947,7 @@ export class EditorEsboco {
       const geos = new Set(this.esb.geos.filter((x) => x.tipo !== "ponto").map((x) => x.id));
       ids = ids.filter((id) => geos.has(id) && id !== this.espelho.eixo);
       for (const id of ids) this.selecao.add(id);
+      if (this.ferramenta === "definirTotal" && ids.length) this.definir.alvo = "selecao";
       this.redesenhar();
       this.h.atualizarInterface();
       if (ids.length) this.h.avisar(`${ids.length} entidade(s) somada(s) à lista (${this.geosSelecionadas().length} no total).`);
@@ -1206,6 +1220,10 @@ export class EditorEsboco {
     }
     if (f === "texto") {
       this.toqueTexto(enc, tol);
+      return;
+    }
+    if (f === "definirTotal") {
+      this.toqueDefinir(this.achar(enc.p, tol));
       return;
     }
     if (f === "exibirRelacoes") {
@@ -1529,6 +1547,7 @@ export class EditorEsboco {
   confirmarFerramenta() {
     const f = this.ferramenta;
     if (f === "selecionar") return;
+    if (f === "definirTotal") return void this.aplicarDefinir();
     const n = this.geosSelecionadas().length;
     if (f === "spline" && this.cliques.length >= 2) this.concluirSpline();
     else if (f === "fileteEsboco" && this.cantosFilete.length) this.aplicarFiletes();
@@ -1601,6 +1620,120 @@ export class EditorEsboco {
     }
     if (this.ferramenta !== "selecionar") this.definirFerramenta("selecionar");
     else if (this.selecao.size || this.caixaRel) this.limparSelecao();
+  }
+
+  // ---------- definir totalmente ----------
+
+  /** Opções do painel "Definir totalmente" (valem até sair do esboço). */
+  definir = {
+    alvo: "inteiro" as "inteiro" | "selecao",
+    campo: "entidades" as "entidades" | "referencia",
+    relacoes: new Set<RelacaoDefinir>(RELACOES_DEFINIR),
+    cotas: true,
+    esquema: "base" as "base" | "medidas",
+    referencia: ORIGEM,
+    cotarSplines: false,
+    ajustar: false,
+  };
+  /** Cálculo em andamento (dividido em etapas, para a tela não travar). */
+  definindo = false;
+  private rodadaDefinir = 0;
+  /** O que o comando fez e o que sobrou: fica no painel até a próxima mudança. */
+  resultadoDefinir: { texto: string; sobras: string[] } | null = null;
+
+  private toqueDefinir(alvo: Alvo | null) {
+    const o = this.definir;
+    if (this.definindo || !alvo) return;
+    if (o.campo === "referencia") {
+      const g = this.esb.geos.find((x) => x.id === alvo.id);
+      const p = alvo.tipo === "ponto" ? alvo.id : g?.tipo === "ponto" ? g.p : g && "c" in g ? g.c : null;
+      if (!p) return this.h.avisar("Toque um ponto do esboço, a origem ou um círculo/arco (vale o centro).");
+      o.referencia = p;
+      o.campo = "entidades";
+    } else {
+      // ponta de uma curva: vale a curva mais perto
+      if (alvo.tipo !== "geo" || alvo.id === EIXO_H || alvo.id === EIXO_V) return;
+      if (this.selecao.has(alvo.id)) this.selecao.delete(alvo.id);
+      else this.selecao.add(alvo.id);
+      o.alvo = this.geosSelecionadas().length ? "selecao" : "inteiro";
+    }
+    this.redesenhar();
+    this.h.atualizarInterface();
+  }
+
+  /** Opção mudou no painel: refaz a interface. */
+  definirMudou() { this.h.atualizarInterface(); }
+
+  /** Nome do ponto de referência das cotas, para o painel. */
+  get nomeReferenciaDefinir(): string {
+    const r = this.definir.referencia;
+    if (r === ORIGEM) return "Origem do esboço";
+    const p = mapaPontos(this.esb).get(r);
+    const f = (v: number) => Number(v.toFixed(2)).toLocaleString("pt-BR");
+    return p ? `Ponto (${f(p.x)}; ${f(p.y)})` : "Origem do esboço";
+  }
+
+  /** Escala (mm por pixel) para espaçar as cotas novas: a da tela, ou a do desenho inteiro à vista. */
+  private mmPxDasCotas(): number {
+    const atual = this.h.viewport.mmPorPixel(this.ref);
+    const ps = [...mapaPontos(this.esb).values()];
+    const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+    const amplitude = (v: number[]) => v.reduce((m, x) => Math.max(m, x), -Infinity) - v.reduce((m, x) => Math.min(m, x), Infinity);
+    const tela = this.h.overlay.getBoundingClientRect();
+    const cabe = Math.max(amplitude(xs) / Math.max(200, tela.width * 0.6), amplitude(ys) / Math.max(200, tela.height * 0.55));
+    return cabe > 0 ? Math.min(Math.max(atual, cabe), 4 * cabe) : atual;
+  }
+
+  /**
+   * Cria as relações e cotas que faltam. Trabalha numa cópia, em etapas; no fim troca o esboço de uma vez
+   * (um passo de desfazer). Cancelar, trocar de ferramenta ou desfazer no meio descarta a cópia.
+   */
+  async aplicarDefinir() {
+    if (this.definindo) return;
+    const o = this.definir, sel = o.alvo === "selecao" ? this.geosSelecionadas() : [];
+    if (!this.esb.geos.length) return this.h.avisar("O esboço está vazio: não há o que definir.");
+    if (o.alvo === "selecao" && !sel.length) return this.h.avisar("Toque as entidades a definir ou escolha “Esboço inteiro”.");
+    if (!o.cotas && !o.relacoes.size) return this.h.avisar("Marque ao menos uma relação ou “Criar cotas”.");
+    const alvo = this.esb, copia = structuredClone(alvo), rodada = ++this.rodadaDefinir;
+    this.definindo = true;
+    this.h.atualizarInterface();
+    try {
+      const passos = definirEmPassos(copia, this.h.solver, {
+        ids: sel, relacoes: o.relacoes, cotas: o.cotas, esquema: o.esquema, referencia: o.referencia,
+        cotarSplines: o.cotarSplines, ajustar: o.ajustar, tol: this.tolMm("mouse"), mmPx: this.mmPxDasCotas(),
+      });
+      let p;
+      do {
+        await new Promise((r) => setTimeout(r)); // a tela respira entre as etapas
+        if (rodada !== this.rodadaDefinir || this.esb !== alvo) return;
+        p = passos.next();
+      } while (!p.done);
+      const r = p.value;
+      const texto = textoResultado(r, copia, !!sel.length);
+      this.definindo = false;
+      if (r.estado === "nada") { // continua no comando: dá para mudar as opções
+        this.resultadoDefinir = { texto, sobras: r.sobras.map((s) => s.id) };
+        this.h.avisar(texto);
+        return;
+      }
+      this.inicioFerramenta = null;
+      this.selecao.clear();
+      this.definirFerramenta("selecionar");
+      if (r.relacoes.length + r.cotas.length) {
+        alvo.pontos = copia.pontos;
+        alvo.geos = copia.geos;
+        alvo.restricoes = copia.restricoes;
+        this.resolver(true);
+      }
+      this.resultadoDefinir = { texto, sobras: r.sobras.map((s) => s.id) };
+      this.h.avisar(texto);
+    } catch (e) {
+      console.error(e);
+      this.h.avisar("Não foi possível definir o esboço: o cálculo falhou e nada foi alterado.");
+    } finally {
+      if (rodada === this.rodadaDefinir) this.definindo = false;
+      this.h.atualizarInterface();
+    }
   }
 
   /** Campo ativo do espelhar (como os campos rosa dos comandos), eixo escolhido e Copiar. */
