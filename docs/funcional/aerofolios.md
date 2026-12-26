@@ -564,3 +564,15 @@ Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/ae
 - Usar o CDi de Trefftz; o da força nos painéis converge devagar com flecha. O CDi por superfície só existe pela força.
 - Esteira que passa rente a outra superfície é amortecida por um núcleo de 1/4 da largura da faixa.
 - Asa elíptica: a última estação precisa de corda maior que 0.
+
+### 13.1 Como ficou a tela (26/12/2026)
+
+- **Onde:** janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`), aberta por `abrirMalhaVortices(asas, { selecionada })`. **O botão no app ainda não existe.**
+- **Entradas:** asa principal (referência) e as outras marcadas (as da mesma aeronave já vêm marcadas); ângulo de ataque **ou** CL desejado (o ângulo é calculado); velocidade (m/s, com km/h ao lado), altitude, ar a 20 °C; malha Normal (6 × 20) ou Fina (12 × 40). Meia asa na peça: "Somar o outro lado" (marcada).
+- **Saídas:** CL, sustentação em N e kgf, CDi e arrasto induzido em N, Cm (e N·m, em torno de 1/4 da corda média), Oswald, ponto neutro (mm e % da corda média), CL e Cm por grau, CL e Cm por superfície; carga (cl·c/c̄, com a elíptica de mesma sustentação) e cl ao longo da envergadura; CL × α, CL × CDi e Cm × α. Toque lê os gráficos.
+- **Conta:** no Worker (`src/aerofolios/vorticesWorker.ts`); o ponto pedido aparece primeiro, depois a curva de −4° a 12° de 2 em 2 (**de 4 em 4 acima de 800 painéis**). Mudar uma entrada ou tocar em Cancelar encerra o Worker.
+- **Posição na aeronave:** vale o deslocamento da pose; giro 90° = deriva. **Outro giro (cauda em V) é recusado com o motivo**: o motor só tem "deitada" ou "vertical". Deriva no plano de simetria fica de fora, com aviso.
+- **Não entram (com aviso na tela):** winglet e deflexão das superfícies de comando. Asa guiada por curvas precisa de `guiadas[id]` (`asaPorCurvas`); sem isso é recusada.
+- **Aviso fixo** com os limites do método em linguagem simples.
+- **Tempo** no Chromium do computador de teste (não medido no tablet): asa de fábrica, ponto e 9 ângulos, 0,1 a 0,2 s; três superfícies em malha fina (1.440 painéis), modo CL, 21 s.
+- **Testes:** `scripts/teste-tela-vortices.ts` (contra o motor direto) e `scripts/roteiro-vortices-tela.cjs` (tablet, celular, computador).
