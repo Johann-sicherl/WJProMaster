@@ -178,8 +178,8 @@ export function volumeDasSecoes(secoes: SecaoFuselagem[]): number {
   return v;
 }
 
-/** Superfície de um lado para o kernel: polos[i][j], i de cima para baixo (grau 3), j ao longo de X (parâmetro = X). */
-export interface PeleBSpline { polos: Vec3[][]; pesos: number[][]; nosSecao: number[]; nos: number[]; grau: number }
+/** Superfície de um lado para o kernel: polos[i][j], i de cima para baixo, j ao longo de X (parâmetro = X). */
+export interface PeleBSpline { polos: Vec3[][]; pesos: number[][]; nosSecao: number[]; grauSecao: number; nos: number[]; grau: number }
 
 const binomio = (n: number, k: number): number => (k ? (binomio(n, k - 1) * (n - k + 1)) / k : 1);
 /** Produto de dois polinômios em Bézier. */
@@ -210,28 +210,40 @@ export function peleDoLado(secoes: SecaoFuselagem[], lado: LadoFuselagem): PeleB
       colunas.push(linhas.map((l) => l.map((c) => c[j])));
     }
   }
-  const nosSecao = nosDaSecao(Math.max(...M.map((v, i) => Math.max(v[0] / E[i][0], v[3] / E[i][3]))));
-  const u = [0, 0, ...nosSecao, 1, 1];
-  // polo de uma cúbica nos nós novos = o polinômio polarizado em três nós seguidos: a forma não muda
+  // 1 na elipse; com canto, quantas vezes o topo é percorrido mais depressa que o resto
+  const pressa = Math.sqrt(3 * Math.max(...M.map((v, i) => Math.max(v[0] / E[i][0], v[3] / E[i][3]))));
+  const nosSecao = nosDaSecao(pressa), troca = trocaDeParametro(pressa), grauSecao = troca.length - 1;
+  const bordas = Array<number>(grauSecao - 1), u = [...bordas.fill(0), ...nosSecao, ...bordas.map(() => 1)];
+  // polo nos nós novos = o polinômio polarizado em tantos nós seguidos quanto o grau: a forma não muda
   const polo = (c: number[][], k: number) => {
     let q = c;
-    for (const t of [u[k], u[k + 1], u[k + 2]]) q = q.slice(1).map((b, i) => b.map((v, d) => (1 - t) * q[i][d] + t * v));
+    for (const t of u.slice(k, k + grauSecao)) q = q.slice(1).map((b, i) => b.map((v, d) => (1 - t) * q[i][d] + t * v));
     return q[0];
   };
-  const homog = u.slice(2).map((_, k) => colunas.map((c) => polo(c, k)));
+  const trocadas = colunas.map((c) => troca.map((l) => c[0].map((_, d) => l.reduce((soma, v, i) => soma + v * c[i][d], 0))));
+  const homog = u.slice(grauSecao - 1).map((_, k) => trocadas.map((c) => polo(c, k)));
   return {
     polos: homog.map((l) => l.map(([x, y, z, w]): Vec3 => [x / w, y / w, z / w])), pesos: homog.map((l) => l.map((q) => q[3])),
-    nosSecao, nos: xs, grau,
+    nosSecao, grauSecao, nos: xs, grau,
   };
 }
 
 /**
- * Com canto, a curva faz a volta num trecho curtinho do parâmetro. O kernel integra entre nós: sem nós ali, volume e
- * massa saem até 44 % errados com a forma certa. A elipse (Ω = 1/3) não precisa de nenhum.
+ * Com canto, a cúbica percorre o topo até 700 vezes mais depressa que o lado, e acima de canto ~80 o kernel perde o
+ * corte: seção vazia ou sólido errado, sem acusar. Aqui a mesma curva ganha um parâmetro mais uniforme:
+ * t = (1 + s)/2, s = (1 + k)σ/(1 + kσ²), simétrico e sem quebra. Devolve cada polo novo como soma dos 4 antigos.
  */
-function nosDaSecao(omega: number): number[] {
+function trocaDeParametro(pressa: number): number[][] {
+  if (pressa < 1 + 1e-9) return [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+  const k = (pressa - 1) / (pressa + 1), n = [0, (1 - k) / 2, 1 + k], r = [...n].reverse();
+  const termos = [vezes(vezes(r, r), r), vezes(vezes(r, r), n).map((v) => 3 * v), vezes(vezes(r, n), n).map((v) => 3 * v), vezes(vezes(n, n), n)];
+  return termos[0].map((_, j) => termos.map((t) => t[j]));
+}
+
+/** O kernel integra entre nós: com um vão só, volume e massa saem errados com a forma certa (até 44 % com canto). */
+function nosDaSecao(pressa: number): number[] {
   const l: number[] = [];
-  if (omega > 0.34) for (let t = 0.5; t > 0.5 / (3 * omega); t /= 3) l.unshift(t);
+  for (let t = 0.5; t > 0.45 / pressa; t /= 3) l.unshift(t);
   return [0, ...l, ...l.slice(0, -1).reverse().map((t) => 1 - t), 1];
 }
 

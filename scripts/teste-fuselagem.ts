@@ -1,7 +1,7 @@
 // Aeronave, fatia A3 (docs/funcional/aeronave.md §5, critério 2): motor da fuselagem. O volume e as seções do sólido
 // são conferidos contra uma conta refeita aqui (polígono da curva da seção), não contra a função que o motor usa.
 import opencascade from "replicad-opencascadejs";
-import { getOC, setOC, type Shape3D } from "replicad";
+import { getOC, makeBox, setOC, type Shape3D } from "replicad";
 import { createRequire } from "node:module";
 import {
   aplicarPose, areaDaSecao, desfazerPose, erroSecoes, meiaLarguraEm, MODELOS_FUSELAGEM, secoesDoModelo, superficieFuselagem, volumeDasSecoes,
@@ -110,6 +110,19 @@ for (const [nome, secoes, esperado] of casos) {
     }
   }
   verdade(`${nome}: seção na posição pedida e pele calculada = sólido, < 0,05 mm`, pior < 0.05 && fora < 0.05 && Number.isFinite(pior + fora), `${pior.toExponential(1)} · ${fora.toExponential(1)} mm`);
+}
+
+// ---------- a pele aguenta operação do kernel (com canto alto ele já devolveu sólido errado sem acusar) ----------
+for (const [nome, cantos] of [["canto 100", base.map(() => 100)], ["canto 0, 100 e 40", [0, 0, 100, 100, 40, 0, 0]], ["canto 85", base.map(() => 85)]] as [string, number[]][]) {
+  const f = fus(base.map((s, i) => ({ ...s, canto: cantos[i] }))), s = solidoFuselagem(f).solidos[0], sup = superficieFuselagem(f)!;
+  const soma = (n: number, a: number, b: number, g: (x: number) => number) => Array.from({ length: n }, (_, i) => g(a + ((i + 0.5) * (b - a)) / n)).reduce((x, y) => x + y, 0) * (b - a) / n;
+  const frente = soma(400, 0, 333, (x) => areaDaSecao(sup.secaoEm(x)));
+  const meia = volumeFino(s.clone().cut(makeBox([333, -300, -300], [2000, 300, 300])) as Shape3D);
+  verdade(`${nome}: cortada em X = 333, o volume bate com a conta`, dv(meia, frente) < 0.002, `${(100 * dv(meia, frente)).toFixed(4)} %`);
+  // placa que atravessa de lado, como uma asa
+  const comum = soma(40, 250, 400, (x) => soma(30, -6, 9, (y) => 2 * meiaLarguraEm(sup, x, y)!));
+  const unida = s.clone().fuse(makeBox([250, -6, -300], [400, 9, 300])) as Shape3D, alvo = volumeDasSecoes(f.secoes) + 150 * 15 * 600 - comum;
+  verdade(`${nome}: unida a uma placa que atravessa, um corpo e volume certo`, listarSolidos(unida).length === 1 && valido(unida) && dv(volumeFino(unida), alvo) < 0.002, `${(100 * dv(volumeFino(unida), alvo)).toFixed(4)} %`);
 }
 
 // ---------- forma da seção ----------

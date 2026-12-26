@@ -56,8 +56,8 @@ function faceDoLado(f: FeatureFuselagem, lado: LadoFuselagem): Face {
     g.delete();
     W.SetValue(i + 1, j + 1, p.pesos[i][j]);
   }));
-  const [U, MU] = vetorNos(oc, p.nosSecao, 3, 1), [V, MV] = vetorNos(oc, p.nos, p.grau, p.grau - 1);
-  const sup = new oc.Geom_BSplineSurface(P, W, U, V, MU, MV, 3, p.grau, false, false);
+  const [U, MU] = vetorNos(oc, p.nosSecao, p.grauSecao, 1), [V, MV] = vetorNos(oc, p.nos, p.grau, p.grau - 1);
+  const sup = new oc.Geom_BSplineSurface(P, W, U, V, MU, MV, p.grauSecao, p.grau, false, false);
   const mk = new oc.BRepBuilderAPI_MakeFace(sup, 1e-6);
   try {
     return cast(mk.Face()) as Face;
