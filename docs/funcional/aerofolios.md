@@ -233,7 +233,7 @@ Um **único recurso** na árvore, com tabela de estações. Não criar um plano 
 | Corda (mm) | > 0 |
 | Posição na envergadura (mm) | Crescente, da raiz para a ponta |
 | Enflechamento | Recuo do bordo de ataque em mm **ou** ângulo no 1/4 da corda |
-| Diedro | Altura em mm **ou** ângulo do painel |
+| Diedro | Altura desde a raiz em mm, ângulo desde a raiz **ou** ângulo do painel; + diedro, − anedro |
 | Torção (°) | Positivo = nariz para cima (wash-in); negativo = nariz para baixo (washout) |
 | Eixo da torção (% da corda) | Onde a seção gira, por estação: 0 = bordo de ataque, 100 = bordo de fuga; padrão 25 |
 | Espessura (%) | Escala da espessura; 100 = original |
@@ -308,11 +308,18 @@ Com painéis de cordas c₁ e c₂ e largura Δ, na meia asa:
 - **Eixo no bordo de fuga (100 %):** o ponto parado é o fim da linha da corda, no meio da abertura da fuga.
 - **Vários perfis na mesma asa** (raiz, meio e ponta), com torções e eixos diferentes: conferido no tablet simulado.
 
+#### Como ficou (F5b-1b, 26/12/2026): diedro
+
+- O **Diedro** fica na **1ª caixa do painel** ("Diedro e enflechamento"), e vale para a asa toda, em uma de três medidas: **Altura desde a raiz (origem) (mm)**, **Ângulo desde a raiz (origem) (°)** ou **Ângulo do painel (°)**. Positivo = diedro; negativo = anedro. Trocar a medida não muda a asa.
+- **Ângulo desde a raiz:** a altura da estação é `posição × tan(ângulo)`, medida da raiz. **Ângulo do painel:** soma painel a painel, como antes.
+- A estação nova e os atalhos de planta respeitam a medida escolhida (o atalho preenche em altura e converte sem mudar a forma).
+- Com **linha de diedro** nas curvas (§7.4), a caixa só informa que o diedro vem da curva.
+
 ### 7.2 Corpo de revolução
 
 Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, bico ou lastro.
 
-- O seletor abre **travado em simétricos**. Perfil com arqueamento não entra: o eixo é a corda, e os dois lados precisam ser espelho um do outro.
+- **Na Revolução** só entra perfil **simétrico**: o eixo é a corda, e os dois lados precisam ser espelho um do outro. Desde a F5b-1b existe a Forma Extrusão plano médio, para qualquer perfil (abaixo).
 - Campos: perfil, comprimento (= corda), diâmetro máximo (= espessura; travado à proporção do perfil ou livre), ângulo (360° padrão), furo traseiro opcional.
 - **Não criar motor novo:** o comando cria um esboço com a entidade `aerofolio` em modo **metade**, uma linha de construção na corda e o recurso **Revolução** existente em torno dela. Tudo fica editável.
 - **Não mostrar a polar 2D como desempenho do corpo.** Ela vale para seção de asa, não para corpo de revolução. Oferecer "Abrir no WJFlow".
@@ -326,6 +333,14 @@ Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, 
 - **Os campos do corpo só existem na criação.** Depois do ✓ editam-se o esboço e a Revolução; o furo não se reajusta sozinho se a corda mudar.
 - Campo inválido mostra o motivo e segura o ✓; ↶ volta passo a passo dentro do painel; ✕ não deixa nada na árvore.
 - **Testes:** `scripts/teste-corpo-aero.ts` (motor) e `scripts/roteiro-corpo-aero.cjs` (tablet com caneta e com dedo, computador; inclui a regressão de Extrusão e Asa).
+
+#### Como ficou (F5b-1b, 26/12/2026): Forma
+
+- Campo **Forma**: **Revolução** (só simétricos) ou **Extrusão plano médio** (qualquer perfil). O seletor de perfis abre sem trava; perfil **arqueado abre em Extrusão**, simétrico em Revolução. Ao trocar o perfil com a Forma em Revolução, o seletor trava em simétricos.
+- **Extrusão:** esboço com o perfil inteiro, visto de lado, e Extrusão simétrica (plano médio). **Largura** = largura total (metade para cada lado); nasce com a altura do perfil arredondada (mínimo 1 mm).
+- **Altura** = altura total do contorno, **travada** na proporção do perfil ou **livre** (o y do perfil é escalado e o nome diz a porcentagem).
+- **Bordo de fuga** 0,8 mm, editável (0 = original). Na Revolução continua 0 (os 0,8 mm mudariam o diâmetro).
+- Ângulo e furo traseiro só existem na Revolução.
 
 ### 7.3 Loft com perfis
 
@@ -470,12 +485,15 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 | **Medida** ✅ | Medida única de volume, massa, centro e inércia com faces curvas (§6.1) | Opus | F5a-1 |
 | **F5a-2** ✅ | Tela do perfil no esboço: criar, opções e teste no tablet | Opus | medida de volume |
 | **F5b-1** ✅ | Corpo de revolução (§7.2) | Opus | F5a-2 |
-| **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
+| **F5b-1b** ✅ | Forma Extrusão plano médio no Corpo e três medidas de diedro na Asa (§7.1 e §7.2) | Sonnet | F5b-1 |
 | **F6a** ✅ | Motor das polares (§8.1): pesos no build, rede em Worker, valores derivados, varredura e leitor de texto; sem tela | Opus | F2 |
 | **F6b** | Tela das polares (§8): gráficos, valores, avisos, importar polar | Sonnet | F6a |
 | **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares: [perfil-por-missao.md](perfil-por-missao.md) | Opus | F6a |
+| **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
 | **F8** | Interface do assistente dentro da Aeronave, na Peça | Sonnet | F7 |
+
+Ordem do que falta (central, 26/12/2026): F6a → F6b → F6c → F5b-2 → F7 → F8.
 
 As fatias mexem em `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts`: nunca em paralelo entre si.
 Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras/wjcad.md`.
