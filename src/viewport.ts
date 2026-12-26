@@ -89,6 +89,8 @@ export class Viewport {
   interceptador: ((e: PointerEvent) => boolean) | null = null;
   /** Toque/clique curto que a navegação não usou (ex.: escolher face, limpar seleção). */
   aoToqueCurto: ((e: PointerEvent) => void) | null = null;
+  /** Ponteiro cujo soltar não vale como toque (virou arraste). */
+  private toqueGasto = -1;
   /** Depois de cada quadro desenhado (posicionar rótulos HTML, lupa). */
   aposDesenhar: (() => void) | null = null;
   /** Câmera mudou (zoom/órbita): a camada do esboço refaz setas na escala certa. */
@@ -449,6 +451,10 @@ export class Viewport {
       inicios.delete(e.pointerId);
       if (fimLongo(e)) {
         consumido = -1;
+        return;
+      }
+      if (this.toqueGasto === e.pointerId) {
+        this.toqueGasto = -1;
         return;
       }
       // só o botão esquerdo é "toque" (o direito abre o menu de contexto; o do meio gira)
@@ -1238,6 +1244,91 @@ export class Viewport {
     if (caixa.isEmpty()) return null;
     const c = caixa.getCenter(new THREE.Vector3());
     return [c.x, c.y, c.z];
+  }
+
+  // ---------- arraste de partes (src/ui/arrasteAeronave.ts) ----------
+
+  consumirToque(ponteiro: number) {
+    this.toqueGasto = ponteiro;
+  }
+
+  /** Câmera parada enquanto um arraste próprio usa o ponteiro. */
+  travarNavegacao(travada: boolean) {
+    this.controles.enabled = !travada;
+  }
+
+  /** Face (índice na topologia) sob o ponto da tela. */
+  faceSob(clientX: number, clientY: number): number | null {
+    const tri = this.picarTriangulo(clientX, clientY);
+    if (tri === null) return null;
+    for (let i = 0; i < this.faces.length; i += 3) if (tri * 3 >= this.faces[i] && tri * 3 < this.faces[i] + this.faces[i + 1]) return i / 3;
+    return null;
+  }
+
+  /**
+   * Desloca na tela só as faces pedidas, sem kernel: `mover` por `d`, `espelho` por `d` com o Z ao contrário e
+   * `ocultar` some. Trabalha em cópia dos vértices (a malha recebida não muda); `fim(false)` volta como estava e
+   * `fim(true)` deixa no lugar novo até a próxima `mostrarMalha`.
+   */
+  deslocarFaces(mover: number[], espelho: number[], ocultar: number[]) {
+    const solido = this.grupoPeca.getObjectByName("solido") as THREE.Mesh | undefined;
+    const linhas = this.grupoPeca.getObjectByName("arestas") as THREE.LineSegments | undefined;
+    const idx = solido?.geometry.index;
+    if (!solido || !linhas || !idx) return null;
+    this.destacarEntidades([]);
+    const conjuntos = [mover, espelho, ocultar]; // nesta ordem: aresta comum com face oculta some
+    const copiar = (o: THREE.Mesh | THREE.LineSegments, marcar: (modo: Uint8Array, face: number, m: number) => void) => {
+      const original = o.geometry.getAttribute("position") as THREE.BufferAttribute;
+      const base = original.array as Float32Array;
+      const novo = new THREE.BufferAttribute(base.slice(), 3);
+      const modo = new Uint8Array(novo.count);
+      conjuntos.forEach((l, k) => l.forEach((f) => marcar(modo, f, k + 1)));
+      const sumidouro = modo.indexOf(3);
+      o.geometry.setAttribute("position", novo);
+      o.frustumCulled = false;
+      return {
+        mover: (d: Vec3) => {
+          const a = novo.array as Float32Array;
+          for (let v = 0; v < modo.length; v++) {
+            const m = modo[v];
+            if (!m) continue;
+            const de = m === 3 ? sumidouro * 3 : v * 3;
+            const k = m === 3 ? 0 : 1;
+            a[v * 3] = base[de] + k * d[0];
+            a[v * 3 + 1] = base[de + 1] + k * d[1];
+            a[v * 3 + 2] = base[de + 2] + k * (m === 2 ? -d[2] : d[2]);
+          }
+          novo.needsUpdate = true;
+        },
+        fim: (manter: boolean) => {
+          if (!manter) o.geometry.setAttribute("position", original);
+          o.geometry.boundingBox = null;
+          o.geometry.computeBoundingSphere();
+          o.frustumCulled = true;
+        },
+      };
+    };
+    const partes = [
+      copiar(solido, (modo, f, m) => {
+        for (let k = this.faces[f * 3], fim = k + this.faces[f * 3 + 1]; k < fim; k++) modo[idx.getX(k)] = m;
+      }),
+      copiar(linhas, (modo, f, m) => {
+        for (const e of this.topologia?.arestasDaFace?.[f] ?? []) modo.fill(m, this.gruposArestas[e * 2], this.gruposArestas[e * 2] + this.gruposArestas[e * 2 + 1]);
+      }),
+    ];
+    const zero: Vec3 = [0, 0, 0];
+    partes.forEach((p) => p.mover(zero)); // as ocultas somem já
+    this.precisaRender = true;
+    return {
+      mover: (d: Vec3) => {
+        partes.forEach((p) => p.mover(d));
+        this.precisaRender = true;
+      },
+      fim: (manter: boolean) => {
+        partes.forEach((p) => p.fim(manter));
+        this.precisaRender = true;
+      },
+    };
   }
 
   // ---------- alças de arrasto (profundidade, ângulo) ----------
