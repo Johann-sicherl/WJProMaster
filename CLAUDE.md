@@ -17,7 +17,8 @@
 > importar e exportar formatos abertos é permitido. Os nomes das faces são decisão do Johann
 > (WJWord → WJWrite e WJAirFlow → WJFlow em 28/10/2026; notas de marca em `docs/global/README.md` §6).
 
-> **Regras consolidadas: `docs/global/regras.md` — ler antes de cada tarefa** (fonte única de tudo o
+> **Regras consolidadas: núcleo `docs/global/regras.md` inteiro + o arquivo de regras de cada face em que
+> a tarefa mexe (`docs/global/regras/`), inteiro — ler antes de cada tarefa** (fonte única de tudo o
 > que já foi decidido: como trabalhar, aparelhos, interface, cofre, explorador, CAD, outras faces).
 > Não deduzir além dele; na dúvida, perguntar. Mudou uma regra: atualizar o arquivo no mesmo PR.
 
@@ -62,7 +63,9 @@
 11. **Qualidade acima de economia** (08/11/2026): priorizar sempre a qualidade e o aprimoramento do
    software com o **menor risco possível**; toda entrega coberta por testes (motor em Node, interface no
    navegador simulando o tablet), boa experiência de uso e assertividade. Nunca cortar leitura de regras,
-   testes ou validação para poupar tokens: `docs/global/regras.md` é lido **inteiro** a cada tarefa e a
+   testes ou validação para poupar tokens: o núcleo `docs/global/regras.md` inteiro + o arquivo de regras de
+    cada face em que a tarefa mexe, inteiro, são lidos a cada tarefa (26/12/2026, Johann: "Pode separar as
+    regras por face") e a
    skill `wjpromaster-mapa` é invocada sempre. Economizar só no que não tira qualidade (ir direto ao
    arquivo certo, ler o trecho necessário dos arquivos grandes).
 
