@@ -87,7 +87,7 @@ export function preencherMensagens(painel: HTMLElement, f: FeatureAsa, t: TelaDa
     if (!c) {
       if (campo !== "curso") continue;
       const curso = t.cursos?.find((x) => x.id === id)?.livre;
-      e.append(paragrafo(curso ? textoDoCurso(curso) : "Asa guiada por curvas: a conferência sai na reconstrução.", "dica"));
+      e.append(paragrafo(curso ? textoDoCurso(curso) : "Asa guiada por curvas: o curso livre aparece depois da reconstrução, se a superfície couber (senão, o motivo sai no alto do painel).", "dica"));
       continue;
     }
     const falha = c.falhas.get(id);
