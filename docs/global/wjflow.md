@@ -437,7 +437,16 @@ Memória × malha:
 | **A3** | EDF: disco atuador por célula (empuxo, curva do ventilador ou C_T/C_P), giro opcional, empuxo/vazão/V_e/potência | disco estático validado |
 | **A4** | Veículos e aeronaves: solo móvel, rodas girando, varredura de ângulo (polar), momentos, área frontal automática, correção de bloqueio | Ahmed e NACA 0012 validados |
 | **A5** | Qualidade: colisão cumulante/regularizada, WALE, lei de parede, Bouzidi, malha multinível, esquema *in-place*, linhas de corrente 3D, critério Q, Cp na superfície | degrau descendente validado |
-| **A6** | Servidor (junto com G5/G7): OpenFOAM (k-ω SST, snappyHexMesh) ou SU2 para números de projeto; o tablet configura e vê o resultado | caso do tablet × caso do servidor documentado |
+| **A6** | OpenFOAM **no computador do Johann** (decisão dele, 26/12/2026; antes, servidor): o app gera o caso pronto e lê o resultado; ver abaixo | mesmo caso no WJFlow × OpenFOAM documentado; asa de referência validada |
+
+**Aeronave completa (Johann, 26/12/2026):** "quero poder também simular a aeronave completa no melhor CFD"; onde rodar o
+OpenFOAM: "No meu computador". Proposta da central, em três níveis sobre a mesma aeronave do WJCAD:
+1. **Malha de vórtices + polares**, no app: sustentação, arrasto induzido e de perfil, momento, ponto neutro, superfícies
+   (depois da F6a, `docs/funcional/aerofolios.md`). Não vê separação nas junções nem o estol completo.
+2. **WJFlow**, no app: esteira, vórtices, pressão e comparação entre versões; o Cd absoluto não vale como número de projeto.
+3. **OpenFOAM**, no computador: k-ω SST, com modelo de transição na faixa de Reynolds de aeromodelo. O navegador não inicia
+   programa: o app entrega o caso, ele inicia com um duplo clique e o app abre o resultado. Exige a aeronave como volume único
+   fechado, com regiões por parte. Falta saber processador, RAM e placa de vídeo (tamanho da malha).
 
 ## 10. Limites que o app sempre deixa visíveis
 
