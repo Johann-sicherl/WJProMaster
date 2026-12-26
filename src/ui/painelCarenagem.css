@@ -1,0 +1,9 @@
+/* painel da Carenagem: alvos de toque e avisos (o resto é o formulário comum) */
+.car-aviso { margin: 4px 0; }
+#painel-comando:has(.car-aviso) .prop-aviso { overflow-wrap: anywhere; }
+body.disp-tablet #painel-comando .num button,
+body.disp-celular #painel-comando .num button { min-height: var(--toque); }
+body.disp-tablet #painel-comando .interruptor,
+body.disp-celular #painel-comando .interruptor,
+body.disp-tablet #painel-comando .campo select,
+body.disp-celular #painel-comando .campo select { min-height: var(--toque); }
