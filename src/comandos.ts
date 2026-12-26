@@ -308,6 +308,7 @@ export const ABAS: Aba[] = [
       { id: "biblioteca", rotulo: "Biblioteca de componentes", icone: "biblioteca", dica: "Parafusos, porcas, arruelas, rebites e pinos ISO/DIN: insere e encaixa nos furos (só na Montagem)", grupo: 0, soMontagem: true },
       { id: "engrenagem", rotulo: "Engrenagem", icone: "engrenagem", dica: "Engrenagem de perfil evolvente: retas, helicoidais, cremalheira, cônicas, sem-fim e coroa, internas", grupo: 0 },
       { id: "asa", rotulo: "Asa", icone: "aerofolio", dica: "Asa, empenagem ou deriva: perfil da raiz à ponta por tabela de estações ou guiada por curvas do esboço", grupo: 1 },
+      { id: "corpo-aero", rotulo: "Corpo aerodinâmico", icone: "corpoAero", dica: "Corpo de revolução com perfil simétrico: fuselagem, nacele, carenagem, bico ou lastro, com furo traseiro opcional", grupo: 1 },
       { id: "perfis-aero", rotulo: "Perfis aerodinâmicos", icone: "aerofolio", dica: "Catálogo de perfis: NACA e importados, filtros, comparação e exportação .dat. Usar cria uma asa retangular com o perfil", grupo: 1 },
     ],
   },

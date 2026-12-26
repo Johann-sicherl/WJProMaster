@@ -60,6 +60,9 @@ import { desenharCota, textoComprimentoSelecao, textoCota } from "./esboco/cotas
 import { textoDistanciaSelecao } from "./distanciaFaces";
 import { CotasNoModelo, type RotuloModelo } from "./ui/cotasModelo";
 import { asaRetangular, type AsaCalculada } from "./aerofolios/asa";
+import { corpoPadrao, diametroCorpo, erroCorpo, montarCorpo, type ParamCorpo } from "./aerofolios/corpo";
+import { esquemaCorpo } from "./ui/painelCorpo";
+import { motivoMetade } from "./esboco/aerofolio";
 import { preencherValoresAsa } from "./ui/painelAsa";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -189,7 +192,9 @@ interface ComandoAtivo {
   aba?: string;
   recolhidas: Set<string>;
   /** "chapa": item "Chapa metálica" da árvore (só os parâmetros globais da flange base). */
-  modo?: "chapa";
+  modo?: "chapa" | "corpo";
+  /** Corpo aerodinâmico em criação: os campos do painel (`f` é a Revolução dele) e os valores em cada passo do ↶. */
+  corpo?: { p: ParamCorpo; fotos: Map<string, string> };
   /** Caixas de seleção vazias no último desenho do painel (a que aparecer vazia depois fica ativa). */
   vazias?: string[];
   /** Asa: fotografias do documento a cada mudança do painel, para o ↶ desfazer dentro dele. */
@@ -487,7 +492,7 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   atualizarValoresAsa();
   if (comando && regioesMudaram) renderizarComando();
   else if (comando) {
-    const msg = errosPorFeature.get(comando.f.id);
+    const msg = erroDoPainel(comando);
     const el = $("painel-comando").querySelector<HTMLElement>(".prop-erro");
     if (msg && !el) renderizarComando();
     else if (el) msg ? (el.textContent = msg) : el.remove();
@@ -596,7 +601,13 @@ function restaurar(json: string) {
 function guardarPassoDoComando() {
   const p = comando?.passos;
   if (!p) return;
-  const foto = fotografar(doc);
+  const foto = fotografar(doc), corpo = comando!.corpo;
+  if (corpo) {
+    // o corpo é refeito com ids novos: passo igual se mede pelos campos, não pelo documento
+    const campos = JSON.stringify(corpo.p);
+    if (corpo.fotos.get(p.feitos[p.feitos.length - 1]) === campos) return;
+    corpo.fotos.set(foto, campos);
+  }
   if (p.feitos[p.feitos.length - 1] === foto) return;
   p.feitos.push(foto);
   if (p.feitos.length > 50) p.feitos.splice(1, 1);
@@ -606,6 +617,7 @@ function guardarPassoDoComando() {
 function irParaPassoDoComando(foto: string) {
   doc = revelar(foto);
   comando!.f = doc.features.find((f) => f.id === comando!.f.id)!;
+  if (comando!.corpo) comando!.corpo.p = JSON.parse(comando!.corpo.fotos.get(foto)!);
   salvarAutosave();
   renderizarComando();
   renderizarArvore();
@@ -762,6 +774,7 @@ function executarComando(c: Comando, aba: IdAba, botao: HTMLElement) {
   }
   esconderBarraContexto();
   if (c.id === "perfis-aero") return void abrirPerfisAero();
+  if (c.id === "corpo-aero") return void criarCorpoAero();
   if (aba === "sketch") return void comandoEsboco(c, botao);
   if (aba === "avaliar") return comandoAvaliar(c.id);
   if (aba === "chapa" && ["planificar", "dxf", "material"].includes(c.id)) return comandoChapa(c.id);
@@ -779,6 +792,43 @@ async function abrirPerfisAero() {
   criarRecurso("asa", (f) => {
     if (f.tipo === "asa") asaRetangular(f, p);
   });
+}
+
+/** Perfil simétrico do catálogo; o arqueado é recusado com o motivo. */
+async function escolherSimetrico(): Promise<ParamCorpo["perfil"] | null> {
+  const { abrirSeletorPerfis } = await import("./ui/seletorPerfis");
+  const p = await abrirSeletorPerfis({ somenteSimetricos: true });
+  const motivo = p && motivoMetade(p);
+  if (motivo) avisar(motivo, 8000);
+  return motivo ? null : p;
+}
+
+/** Corpo aerodinâmico: esboço com a metade do perfil + Revolução (+ furo), refeitos a cada mudança do painel. */
+async function criarCorpoAero() {
+  const perfil = await escolherSimetrico();
+  if (!perfil) return;
+  prepararComandoDeRecurso();
+  limparSelPeca();
+  const p = corpoPadrao(perfil), snapshot = JSON.stringify(doc);
+  montarCorpo(p).forEach(inserirFeature);
+  abrirComando(doc.features.find((f) => f.id === p.ids.revolucao)!, true, "corpo", [], { p, snapshot });
+}
+
+/** Refaz os recursos do corpo no mesmo lugar da árvore. Campos inválidos: fica o último corpo bom, e o ✓ espera. */
+function refazerCorpo(c: ComandoAtivo) {
+  const p = c.corpo!.p;
+  if (p.expr.comprimento) p.comprimento = avaliarExpressao(p.expr.comprimento, resolverVariaveis(doc.variaveis).valores);
+  p.diametro = diametroCorpo(p);
+  if (erroCorpo(p)) return;
+  const ids = new Set(Object.values(p.ids)), nomes = new Map(doc.features.map((f) => [f.id, f.nome]));
+  const pos = doc.features.findIndex((f) => ids.has(f.id)), antes = doc.features.length;
+  const resto = doc.features.filter((f) => !ids.has(f.id));
+  const novas = montarCorpo(p);
+  for (const f of novas) f.nome = nomes.get(f.id) ?? nomeUnico(resto.map((x) => x.nome), f.nome);
+  resto.splice(pos, 0, ...novas);
+  if (doc.retrocesso !== undefined) doc.retrocesso += resto.length - antes;
+  doc.features = resto;
+  c.f = novas[1];
 }
 
 function prepararComandoDeRecurso() {
@@ -1313,7 +1363,18 @@ function dadosEsquema(f: Feature): DadosEsquema {
 }
 
 /** Esquema do painel do comando ativo (o item "Chapa metálica" mostra só os parâmetros da chapa). */
-function esquemaComando(c: { f: Feature; modo?: "chapa" }): Esquema<Feature> {
+function esquemaComando(c: { f: Feature; modo?: "chapa" | "corpo" }): Esquema<Feature> {
+  if (c.modo === "corpo") {
+    const corpo = (c as ComandoAtivo).corpo!;
+    return esquemaCorpo({
+      trocarPerfil: () => void escolherSimetrico().then((perfil) => {
+        if (!perfil || comando?.corpo !== corpo) return;
+        corpo.p.perfil = { nome: perfil.nome, extradorso: perfil.extradorso, intradorso: perfil.intradorso };
+        aoMudarComando(true);
+      }),
+      abrirNoWJFlow: () => void abrirNoWJFlow(),
+    }, erroCorpo(corpo.p)) as unknown as Esquema<Feature>;
+  }
   return c.modo === "chapa" ? esquemaParametrosChapa() : (esquemaDe(c.f, dadosEsquema(c.f)) as Esquema<Feature>);
 }
 
@@ -1321,19 +1382,20 @@ function esquemaComando(c: { f: Feature; modo?: "chapa" }): Esquema<Feature> {
  * Abre o painel do recurso. `comPadrao`: caixas de seleção que o comando novo preencheu com o valor de
  * fábrica (sem pré-seleção); sem caixa vazia, a primeira delas fica ativa (o toque troca o padrão).
  */
-function abrirComando(f: Feature, novo: boolean, modo?: "chapa", comPadrao: string[] = []) {
+function abrirComando(f: Feature, novo: boolean, modo?: "chapa" | "corpo", comPadrao: string[] = [], corpo?: { p: ParamCorpo; snapshot: string }) {
   marcar("cmd:abrir");
   if (editor) sairEsboco();
   fecharCotasNoModelo();
   fecharAvaliacao();
   // recurso novo já entra no documento antes do painel abrir: a fotografia do ✕ é o documento sem
   // ele (cancelar não deixa recurso com erro na árvore; o esboço volta a ficar solto)
-  const fotografia = novo ? JSON.stringify({ ...doc, features: doc.features.filter((x) => x !== f) }) : JSON.stringify(doc);
+  const fotografia = corpo ? corpo.snapshot : novo ? JSON.stringify({ ...doc, features: doc.features.filter((x) => x !== f) }) : JSON.stringify(doc);
   comando = {
     f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? ["Atalhos de planta", "Distribuir torção"] : []),
     aba: f.tipo === "furo" ? "Tipo" : undefined, modo,
     // Asa: cada mudança do painel é um passo, para o ↶ (Ctrl+Z) desfazer um atalho inteiro sem fechar o painel
-    passos: f.tipo === "asa" ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
+    passos: f.tipo === "asa" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
+    corpo: corpo && { p: corpo.p, fotos: new Map([[fotografar(doc), JSON.stringify(corpo.p)]]) },
   };
   // caixa de seleção ativa (rosa): a primeira vazia; sem vazia, a que ficou com o padrão de fábrica
   comando.campo = campoInicial(camposDeSelecao(esquemaComando(comando), f, comando.aba), f, novo ? comPadrao : []);
@@ -1347,6 +1409,22 @@ function abrirComando(f: Feature, novo: boolean, modo?: "chapa", comPadrao: stri
   renderizarArvore();
 }
 
+function aoMudarComando(final: boolean) {
+  if (comando?.corpo) refazerCorpo(comando);
+  if (final) guardarPassoDoComando();
+  salvarAutosave();
+  regenerarPrevia(final ? 0 : 300);
+  if (final) renderizarComando();
+  else atualizarValoresAsa();
+  renderizarArvore();
+}
+
+/** Erro do painel: no Corpo aerodinâmico valem também os campos e o furo, que são de outro recurso. */
+function erroDoPainel(c: ComandoAtivo): string | undefined {
+  const p = c.corpo?.p;
+  return (p && (erroCorpo(p) ?? errosPorFeature.get(p.ids.corte))) || errosPorFeature.get(c.f.id);
+}
+
 function renderizarComando() {
   if (!comando) return;
   const c = comando;
@@ -1354,17 +1432,13 @@ function renderizarComando() {
   const aj = ajustarCampo(camposDeSelecao(esq, c.f, c.aba), c.f, c.campo, c.vazias);
   c.campo = aj.campo;
   c.vazias = aj.vazias;
+  const corpo = c.corpo?.p;
+  // no Corpo aerodinâmico, a expressão do comprimento vai para a cota da corda; a do ângulo, para a Revolução
+  const exprDe = (cam: string) => (corpo && cam !== "angulo" ? corpo.expr[cam] : doc.equacoes?.[`${c.f.id}.${cam}`]);
   const ctx: ContextoFormulario = {
-    erro: errosPorFeature.get(c.f.id),
+    erro: erroDoPainel(c),
     aviso: avisosPorFeature.get(c.f.id),
-    aoMudar: (final) => {
-      if (final) guardarPassoDoComando();
-      salvarAutosave();
-      regenerarPrevia(final ? 0 : 300);
-      if (final) renderizarComando();
-      else atualizarValoresAsa();
-      renderizarArvore();
-    },
+    aoMudar: aoMudarComando,
     ok: confirmarComando,
     cancelar: cancelarComando,
     redesenhar: renderizarComando,
@@ -1377,8 +1451,13 @@ function renderizarComando() {
     },
     rotuloRef,
     realcarRef: (r) => atualizarDestaques(r),
-    equacao: (cam) => doc.equacoes?.[`${c.f.id}.${cam}`],
+    equacao: exprDe,
     definirEquacao: (cam, expr) => {
+      if (corpo && cam !== "angulo") {
+        if (expr && cam === "comprimento") corpo.expr[cam] = expr;
+        else delete corpo.expr[cam];
+        return;
+      }
       const k = `${c.f.id}.${cam}`;
       doc.equacoes ??= {};
       if (expr) doc.equacoes[k] = expr;
@@ -1386,11 +1465,13 @@ function renderizarComando() {
     },
     avaliar: (t) => avaliarExpressao(t, resolverVariaveis(doc.variaveis).valores),
     globalDe: (cam) => {
-      const info = infoGlobal(doc.equacoes?.[`${c.f.id}.${cam}`], doc.variaveis);
+      const info = infoGlobal(exprDe(cam), doc.variaveis);
       return info ? { nome: info.simples, dica: dicaGlobal(info), aviso: info.simples ? avisoMudaTambem(doc, info.simples) : "" } : null;
     },
     definirGlobal: (nome, valor) => {
-      if (definirGlobal(doc, nome, valor)) propagarGlobal();
+      if (!definirGlobal(doc, nome, valor)) return;
+      if (corpo) refazerCorpo(c);
+      propagarGlobal();
     },
     abaAtiva: c.aba,
     mudarAba: (a) => {
@@ -1399,7 +1480,7 @@ function renderizarComando() {
     },
     recolhidas: c.recolhidas,
   };
-  renderizarFormulario($("painel-comando"), c.f, esq, ctx);
+  renderizarFormulario($("painel-comando"), (corpo ?? c.f) as Feature, esq, ctx);
   const apareceu = renderizarCaixaFlutuante(esq, ctx);
   atualizarDestaques();
   atualizarAlcas();
@@ -1520,6 +1601,8 @@ function confirmarComando() {
   marcar("cmd:ok");
   esconderBarraContexto(); // a seleção rápida do Filete/Chanfro não sobra depois do comando
   const f = comando.f;
+  const erroDoCorpo = comando.corpo && erroCorpo(comando.corpo.p);
+  if (erroDoCorpo) return avisar(erroDoCorpo, 6000);
   // como nos CADs profissionais, o OK só vale com a seleção obrigatória feita
   if ((f.tipo === "flangeBase" || f.tipo === "abaChapa" || f.tipo === "corteChapa" || f.tipo === "dobraEsboco" || f.tipo === "junta") && !f.esboco) {
     return avisar(`${ROTULO_TIPO[f.tipo]}: escolha o esboço (ou ✕ e desenhe um numa face da chapa).`);
