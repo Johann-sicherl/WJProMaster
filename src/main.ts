@@ -618,6 +618,7 @@ function desfazer() {
     p.desfeitos.push(p.feitos.pop()!);
     return irParaPassoDoComando(p.feitos[p.feitos.length - 1]);
   }
+  editor?.gravarPendente(); // ajustes do painel do perfil ainda sem passo
   if (historico.length < 2) return;
   refazer.push(historico.pop()!);
   restaurar(historico[historico.length - 1]);
@@ -4074,6 +4075,7 @@ async function alternarEscala3D(ligar = !escala3D) {
 function sairEsboco() {
   if (!editor) return;
   const id = editor.esb.id;
+  editor.gravarPendente();
   editor.fechar();
   editor = null;
   aplicarEscalaReal(); // volta à escala real da vista 3D, se estiver ligada nesta janela

@@ -549,6 +549,8 @@ body.disp-tablet .cota-edicao button, body.disp-celular .cota-edicao button { mi
 .st-estado[data-definicao="superdefinido"] { color: var(--erro); }
 .interruptor { display: flex; align-items: center; gap: 10px; min-height: var(--toque); font-size: 14px; }
 .interruptor input { width: 22px; height: 22px; accent-color: var(--acento); }
+.aero-nome { overflow-wrap: anywhere; }
+body.disp-tablet .aero-trocar, body.disp-celular .aero-trocar, body.disp-tablet .aero-contorno, body.disp-celular .aero-contorno { min-height: 44px; }
 .opcoes-radio { display: grid; gap: 2px; margin-bottom: 4px; }
 .opcoes-radio .radio { display: flex; align-items: center; gap: 10px; min-height: var(--toque); font-size: 14px; }
 .opcoes-radio input { width: 20px; height: 20px; accent-color: var(--acento); }

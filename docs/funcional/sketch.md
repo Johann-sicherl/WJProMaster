@@ -217,6 +217,9 @@ Parâmetros: X/Y.
   "Editar texto" no painel de seleção reabre o painel; copiar, girar, espelhar e padrões levam
   as letras junto ✅. Aparar apaga o texto inteiro. Texto em várias linhas ⏸.
 
+### Perfil aerodinâmico — ✅ (F5a-2, 26/12/2026)
+- Perfil NACA ou importado entre o bordo de ataque e o de fuga; duplo toque reabre as opções. Detalhes em `aerofolios.md` §6, §6.1 e §6.2.
+
 ## 3. Ferramentas
 
 ### Filete de esboço — ✅
