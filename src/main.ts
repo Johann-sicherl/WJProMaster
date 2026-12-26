@@ -1604,10 +1604,11 @@ function renderizarComando() {
     recolhidas: c.recolhidas,
   };
   // redesenhar não pode jogar o painel de volta ao topo
-  const painel = $("painel-comando"), rolagem = painel.dataset.de === c.f.id ? painel.scrollTop : c.rolagem ?? 0;
+  const painel = $("painel-comando"), lateral = painel.parentElement!; // quem rola é a lateral
+  const rolagem = painel.dataset.de === c.f.id ? lateral.scrollTop : c.rolagem ?? 0;
   renderizarFormulario(painel, (aer ?? corpo ?? c.f) as Feature, esq, ctx);
   painel.dataset.de = c.f.id;
-  painel.scrollTop = rolagem;
+  lateral.scrollTop = rolagem;
   const apareceu = renderizarCaixaFlutuante(esq, ctx);
   atualizarDestaques();
   atualizarAlcas();
@@ -1648,7 +1649,7 @@ function opcoesAeronave(grupo: string): OpcoesAeronave {
     abrirParte: (id) => {
       const pai = comando, f = doc.features.find((x) => x.id === id);
       if (!pai || !f) return;
-      pai.rolagem = $("painel-comando").scrollTop;
+      pai.rolagem = $("painel-comando").parentElement!.scrollTop;
       abrirComando(f, false);
       comando!.pai = pai;
     },
