@@ -17,8 +17,8 @@ importados), cada um com a nota, os números que a explicam e uma frase com o mo
 | Um Reynolds | **Dois:** no estol (Cl máximo e ângulo) e no cruzeiro (arrasto e momento) | No estol o Re é bem menor (no treinador do §9.1: 129 mil contra 227 mil), e o Cl máximo cai com ele |
 | Ordenar pelo arrasto total | Ordenar pelo **Cd do perfil**; o total só é mostrado | O induzido CL²/(π·e·AR) é igual para todos os perfis: não muda a ordem |
 | Limite de bordo de fuga | **Desligado de fábrica** (0 mm) | A Asa já engrossa a fuga para 0,8 mm (decisão 5); eliminar pela fuga original tiraria quase todo o catálogo |
-| Ângulo do nariz | Curva do perfil + ângulo induzido − **incidência da asa** (campo novo) | Perfil 2D e asa 3D têm ângulos diferentes: a diferença passa de 4° |
-| Polares de todo o catálogo | Cortes geométricos **antes**; o cruzeiro só é calculado para quem passou no estol | Cerca de metade do tempo de cálculo |
+| Ângulo do nariz | Curva do perfil + ângulo induzido − **incidência da asa** (campo novo) | Perfil 2D e asa 3D têm ângulos diferentes: a diferença chega a 4° no treinador do §9.1 |
+| Polares de todo o catálogo | Cortes geométricos **antes**; o cruzeiro só é calculado para quem passou no estol | Poupa boa parte do tempo de cálculo |
 
 ## 3. Entradas
 
@@ -69,7 +69,7 @@ asa" = 1,0 (editável, 0,6 a 1,4): S = 2·m·g / (ρ·Vs²·CL). No exemplo do t
 - **α2D(CL_s)** é o ângulo em que a polar **do perfil** (2D), no Re do estol, atinge Cl = CL_s, no trecho que sobe entre
   Cl = 0 e o estol, por interpolação linear.
 - **θ é o ângulo da asa 3D menos a incidência:** quanto a fuselagem fica com o nariz para cima, voando nivelado, na
-  velocidade de estol. A tela mostra os dois: "perfil 9,2° · avião 8,4°".
+  velocidade de estol. A tela mostra os dois: "perfil 6,2° · avião 8,4°".
 
 **Aproximações, ditas na dica "Como isto é calculado":**
 
@@ -195,7 +195,7 @@ necessidade" continuam como estão. No Corpo aerodinâmico o botão não aparece
 ```
 ┌ Perfil pela missão · Pré-dimensionamento ─────────────── [Lista completa] [✕] ┐
 │ Missão (360 px, rola)      │ 1.734 → espessura 212 · estol 640 · ângulo 45     │
-│  Massa, Vc, Vs             │ ┌ 1  NACA 2415        73   [Usar este perfil] ┐  │
+│  Massa, Vc, Vs             │ ┌ 1  T2 (§9.1)        73   [Usar este perfil] ┐  │
 │  Área  [Calcular]          │ │ Cd 0,0165 · folga 22 % · nariz 8,4° · t 15 % │  │
 │  Alongamento, nariz        │ │ Espesso, bom para a longarina, e estol…      │  │
 │  Temperatura, altitude     │ └──────────────────────────────────────────────┘  │
