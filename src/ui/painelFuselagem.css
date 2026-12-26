@@ -1,0 +1,18 @@
+/* painel da Fuselagem (os botões e o perfil reaproveitam as classes do painel da Asa, em style.css) */
+.fus-vistas .campo-rotulo { display: block; margin-top: 4px; }
+.fus-vista { display: block; width: 100%; }
+.fus-contorno { fill: var(--linha); fill-opacity: 0.45; stroke: var(--texto-2); stroke-width: 1; }
+.fus-secao { stroke: var(--texto-2); stroke-width: 0.8; stroke-dasharray: 3 2; }
+.fus-secao.escolhida { stroke: var(--acento); stroke-width: 3; stroke-dasharray: none; }
+.fus-alvo { fill: transparent; cursor: pointer; }
+.fus-nav { display: flex; align-items: center; gap: 6px; }
+.fus-nav b { flex: 1; text-align: center; font-size: 14px; }
+.fus-nav button { min-width: var(--toque); min-height: var(--toque); font-size: 20px; }
+.fus-tabela { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+.fus-tabela th { color: var(--texto-2); font-weight: 600; font-size: 11px; text-align: right; padding: 2px; }
+.fus-tabela td { text-align: right; padding: 0 2px; height: var(--toque); border-top: 1px solid var(--linha); }
+.fus-tabela tbody tr { cursor: pointer; }
+.fus-tabela tr.escolhida td { background: var(--acento-suave); color: var(--acento); font-weight: 700; }
+.fus-tabela tr.com-erro td:first-child { color: var(--erro); }
+/* a regra geral de botão de src/comum/comum.css (36 px) encolhia o − e o + no tablet */
+#painel-comando:has(.fus-erro) .num button { min-height: var(--toque); }
