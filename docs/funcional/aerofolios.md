@@ -379,6 +379,22 @@ Se a decisão 2 for aprovada:
 - Importar polar de arquivo de texto e mostrar por cima, identificada como importada.
 - XFOIL é GPL: **não** portar nem embutir.
 
+### 8.1 Como ficou o motor (F6a, 26/12/2026; sem tela)
+
+- **Rede:** NeuralFoil **0.3.3**, modelo `xlarge` (o padrão do pacote). As 0.4.x tinham até 2 dias na data: a carência do projeto é de 3 (regra 1.11). Trocar de versão: `ORIGEM_PESOS` em `src/aerofolios/pesosPolares.ts`, `pnpm pesos` e regerar a referência.
+- **Pesos:** `pnpm pesos` (também no começo do `pnpm build`) baixa o pacote, confere o SHA-256 dele e o do arquivo montado e grava `public/polares/` (fora do git, com a licença): **280 KB**. Hash diferente = falha; sem rede e sem cache = aviso, e o app sai sem polares.
+- **No aparelho:** só no primeiro pedido, guardados num cache próprio (`wjpolares`), que sobrevive às versões novas do app. O `sw.js` não mudou.
+- **Uso pela tela (F6b/F6c):** `new MotorPolares()` de `src/aerofolios/polaresCliente.ts`:
+  - `polar(perfil, { re, ncrit?, mach?, alfas? })` → `{ polar, resumo }`;
+  - `varrer(ids do catálogo, condição, { aoLote, sinal, lote? })` → `true` completa, `false` cancelada;
+  - `PesosAusentes` traz a mensagem pronta para a tela. `lerPolarTexto(texto, arquivo)` lê a polar importada, no mesmo formato.
+- **Valores (`resumo`):** saem do **trecho reto** (4° de maior subida de Cl), não de Cl = 0: em perfil muito arqueado o Cl = 0 cai no estol negativo. Estol = primeiro pico seguido de queda real; se não aparecer até 22°, `noLimite` e estol vazio. Perfil sem trecho reto subindo (60 % de espessura) volta vazio, sem inventar.
+- **α é medido da corda do app** (a da Asa). Polar publicada costuma usar o eixo do arquivo, que pode estar girado (AG36: 1,4°): ao sobrepor uma importada, a F6b deve considerar `perfil.transformacao.angulo`.
+- **Confiança baixa** = abaixo de 0,9; **Reynolds muito baixo** = abaixo de 50.000 (escolhas da sessão, constantes em `src/aerofolios/polar.ts`).
+- **Critério 12, medido:** 9 contornos × 6 condições × 7 ângulos (378 casos) contra o Python original: erro máximo **5 × 10⁻⁸** no Cl e 5 × 10⁻⁹ nos demais (é o arredondamento da tabela). Tabela em `scripts/referencia-polares.json`, gerada por `scripts/gerar-referencia-polares.py`.
+- **Varredura medida** (1.650 perfis, 35 ângulos, no computador da sessão): **6 s** no Node; **14 s** no Chromium, incluindo gerar os NACA pela fórmula. No tablet não foi medida.
+- **Conferido fora do repositório** com 2.075 perfis reais: nenhum erro; 53 sem estol até 22° e 36 sem Cl = 0 a partir de −12°.
+
 ---
 
 ## 9. Entrega D: Assistente de veículo
@@ -455,7 +471,9 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F5a-2** ✅ | Tela do perfil no esboço: criar, opções e teste no tablet | Opus | medida de volume |
 | **F5b-1** ✅ | Corpo de revolução (§7.2) | Opus | F5a-2 |
 | **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
-| **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |
+| **F6a** ✅ | Motor das polares (§8.1): pesos no build, rede em Worker, valores derivados, varredura e leitor de texto; sem tela | Opus | F2 |
+| **F6b** | Tela das polares (§8): gráficos, valores, avisos, importar polar | Sonnet | F6a |
+| **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares | Opus | F6a |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
 | **F8** | Interface do assistente na Montagem | Sonnet | F7 |
 
