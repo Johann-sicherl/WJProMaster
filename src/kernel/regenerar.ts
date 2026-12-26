@@ -48,7 +48,8 @@ import { asaPorCurvas, PASSO_ELIPSE, pontosDosTrechos, ROTULO_CURVA, type Curvas
 import type { AsaCalculada } from "../aerofolios/asa";
 import type { FeatureAsa } from "../model";
 import { avisoSemAeronave, estaSuprimida, idDaAeronave } from "../aeronave/grupo";
-import { chaveDaParte, dadosDoRecurso, malhaDe, PartesDaReconstrucao, type ContagemPartes } from "./partes";
+import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDaReconstrucao, type ContagemPartes } from "./partes";
+import { solidoFuselagem } from "./fuselagem";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
 import {
   areaContorno, circuloAlivio, comprimentoReto, desenhoDoPoligono, local3, ModeloChapa, normalExterna, recortarPoligono, recuo, retanguloDesenho,
@@ -3631,6 +3632,23 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
       return aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], f.mesclar);
     }
+    case "fuselagem": {
+      const esboco = f.modo === "extrusao" && f.esboco ? esbocoDe(f.esboco, ctx) : undefined;
+      const ent = esboco && { esboco, referencial: referencial(esboco.suporte, ctx.planos) };
+      const calcular = () => {
+        const { solidos, faces, avisos } = solidoFuselagem(f, ent);
+        const solido = juntarCorpos(solidos);
+        if (solidos.length > 1) for (const s of solidos) s.delete();
+        return { solido, faces, avisos };
+      };
+      const dados = [dadosDoRecurso(f), ent && [ent.esboco.pontos, ent.esboco.geos, ent.referencial]];
+      // numa peça inserida não há partes guardadas
+      const { solido, faces, avisos } = ctx.partes ? { ...ctx.partes.obter({ recurso: f.id, dados, calcular }), faces: [] } : calcular();
+      for (const m of avisos) (ctx.avisos ??= []).push({ id: f.id, mensagem: m });
+      const reg = registroAtual();
+      for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
+      return aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], false);
+    }
     case "inserirPeca":
       return aplicar(ctx, f.id, [{ tool: pecaInserida(f), op: "adicionar" }], f.mesclar);
     case "combinar":
@@ -3690,6 +3708,7 @@ const DICA_FALHA: Partial<Record<Feature["tipo"], string>> = {
   nervura: "Não foi possível fazer a nervura: o esboço precisa ficar sobre a peça e a nervura precisa encostar nela.",
   furo: "Não foi possível fazer o furo: confira se os pontos estão sobre a face e a profundidade.",
   varredura: "Não foi possível varrer: o perfil não pode ser maior que a curvatura da trajetória nem se cruzar.",
+  fuselagem: "Não foi possível gerar a fuselagem: confira as medidas das seções, o perfil ou o esboço.",
   asa: "Não foi possível gerar a asa: confira as cordas, as posições e a torção das estações.",
   loft: "Não foi possível fazer o loft: confira a ordem dos perfis e se eles não se cruzam.",
   padraoLinear: "Não foi possível repetir: as cópias precisam encostar na peça (ou mude o espaçamento).",
@@ -3702,7 +3721,7 @@ function traduzirErro(e: unknown, tipo?: Feature["tipo"]): string {
   if (/fillet|chamfer/i.test(msg)) return "Raio/distância grande demais para as arestas escolhidas.";
   if (/shell|thick/i.test(msg)) return "Não foi possível fazer a casca (espessura grande demais para a peça?).";
   if (/draft/i.test(msg)) return "Não foi possível inclinar essas faces (verifique o plano neutro).";
-  if (/boolean|fuse|cut|intersect/i.test(msg)) return "Falha na operação booleana.";
+  if (/boolean|fuse(?!lagem)|cut|intersect/i.test(msg)) return "Falha na operação booleana.";
   // Exceções C++ do OpenCascade chegam como números ou WebAssembly.Exception, sem texto útil.
   // forma vazia/nula devolvida pelo kernel (replicad em inglês): mesma dica da falha sem texto
   if (typeof e === "number" || /WebAssembly|object|has not type|is null|null shape|not a valid/i.test(msg)) {

@@ -1,5 +1,5 @@
 // Aeronave — contrato de tipos (docs/funcional/aeronave.md §4.2). As fatias A2 a A12 partem daqui: mudou um campo,
-// mudar o §4.2 junto. Fuselagem e carenagem ainda são só tipo: entram na árvore (união `Feature`) na A7.
+// mudar o §4.2 junto. A carenagem ainda é só tipo: entra na árvore (união `Feature`) com o motor dela (A6).
 // Sistema da aeronave = o da peça: X para trás (ataque → fuga), Y para cima, Z na envergadura.
 
 import type { FeatureBase, PerfilEsboco } from "../model";
