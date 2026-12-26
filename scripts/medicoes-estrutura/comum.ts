@@ -252,12 +252,12 @@ export function comCavidades(fora: Shape3D, celulas: Shape3D[]): Shape3D {
   return r;
 }
 
-/** Espessura da parede da fuselagem ao longo de X com uma caverna de altura `h` e alma `e` em cada posição, com rampa de 45° dos dois lados (imprime em pé sem suporte). */
-export function comCavernas(x0: number, x1: number, t: number, cavernas: number[], h: number, e: number, passo = 12) {
-  const f = (x: number) => { let m = 0; for (const c of cavernas) m = Math.max(m, Math.min(h, h - (Math.abs(x - c) - e / 2))); return t + m; };
+/** Espessura da parede da fuselagem ao longo de X com uma caverna de altura `h` e alma `e` em cada posição, com rampa dos dois lados (`rampa` = comprimento ÷ altura; 1 = 45°) (imprime em pé sem suporte). */
+export function comCavernas(x0: number, x1: number, t: number, cavernas: number[], h: number, e: number, passo = 12, rampa = 1) {
+  const f = (x: number) => { let m = 0; for (const c of cavernas) m = Math.max(m, Math.min(h, h - (Math.abs(x - c) - e / 2) / rampa)); return t + m; };
   const xs = new Set<number>();
-  for (const c of cavernas) for (const d of [e / 2, e / 2 + h]) { xs.add(c - d); xs.add(c + d); }
+  for (const c of cavernas) for (const d of [e / 2, e / 2 + h * rampa]) { xs.add(c - d); xs.add(c + d); }
   const q = [...xs], n = Math.ceil((x1 - x0) / passo);
-  for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; if (!cavernas.some((c) => Math.abs(x - c) < e / 2 + h + 1)) q.push(x); }
+  for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; if (!cavernas.some((c) => Math.abs(x - c) < e / 2 + h * rampa + 1)) q.push(x); }
   return { t: f, xs: q.filter((x) => x >= x0 && x <= x1).sort((a, b) => a - b) };
 }

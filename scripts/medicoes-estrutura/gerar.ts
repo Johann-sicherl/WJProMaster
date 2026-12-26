@@ -6,23 +6,34 @@ import type { FeatureFuselagem, SecaoFuselagem } from "../../src/aeronave/tipos"
 import type { ParamAsa } from "../../src/model";
 import { comCavernas, secoesInternas } from "./comum";
 import { leitor } from "./leitor";
-import { deAneis, Manifold, type M, type V3 } from "./malha";
+import { CrossSection, deAneis, Manifold, type M, type V3 } from "./malha";
 import { secaoLivre, type P2 } from "./secao";
 
 export type Tipo = "casca" | "semimonocoque" | "trelica";
-export interface Opcoes { parede: number; nervura: number; passo: number; altura: number; tubo: { d: number; folga: number; parede: number } | null; folga: number; luva: number; mesa: number }
-export const PADRAO: Opcoes = { parede: 0.9, nervura: 0.9, passo: 80, altura: 5, tubo: { d: 8, folga: 0.1, parede: 0.9 }, folga: 0.2, luva: 12, mesa: 240 };
+export interface Opcoes { parede: number; nervura: number; passo: number; altura: number; tubo: { d: number; folga: number; parede: number } | null; folga: number; luva: number; mesa: number; rampa: number }
+export const PADRAO: Opcoes = { parede: 0.9, nervura: 0.9, passo: 80, altura: 5, tubo: { d: 8, folga: 0.1, parede: 0.9 }, folga: 0.2, luva: 12, mesa: 240, rampa: 1.4 };
 export interface Peca { nome: string; corpo: M; eixo: 0 | 2; sentido: 1 | -1 }
 
 const u = (l: M[]) => Manifold.union(l);
 /** Asa (meia) deslocada t para dentro, por anéis; t = 0 = a de fora. Prolonga `sobra` nas duas pontas. */
-export function peleAsa(p: ParamAsa, t: number, sobra = 0, vaoFuga = 0.5, zde = -Infinity, zate = Infinity): M {
+export function peleAsa(p: ParamAsa, esp: number | { t: (z: number) => number; xs: number[] }, sobra = 0, vaoFuga = 0.5): M {
+  const variavel = typeof esp === "object", t = variavel ? 0 : (esp as number);
   const m = montarAsa({ ...p, pose: undefined } as ParamAsa);
   let an = m.secoes.map((s) => {
     const e = s.extradorso.map((q): P2 => [q[0], q[1]]), i = s.intradorso.map((q): P2 => [q[0], q[1]]);
     const r = t > 0 ? secaoLivre(e, i, t, vaoFuga, 61) : { ext: e, int: i };
     return [...r.ext, ...[...r.int].reverse().slice(0, -1)].map(([x, y]): V3 => [x, y, s.z]);
   });
+  if (variavel) {
+    // nervura com rampa: a parede muda com z; cada anel é a erosão da seção de lá, com a espessura de lá
+    const v = esp as { t: (z: number) => number; xs: number[] }, S = m.secoes, meia = m.secoes[0].extradorso.length;
+    return deAneis(v.xs.map((z) => {
+      const k = Math.max(1, S.findIndex((q) => q.z >= Math.min(z, S[S.length - 1].z))), a = S[k - 1], c = S[k], f = (z - a.z) / (c.z - a.z);
+      const mix = (l: "extradorso" | "intradorso") => Array.from({ length: meia }, (_, i): P2 => [a[l][i][0] + (c[l][i][0] - a[l][i][0]) * f, a[l][i][1] + (c[l][i][1] - a[l][i][1]) * f]);
+      const r = secaoLivre(mix("extradorso"), mix("intradorso"), v.t(z), vaoFuga, 61);
+      return [...r.ext, ...[...r.int].reverse().slice(0, -1)].map(([x, y]): V3 => [x, y, z]);
+    }));
+  }
   const n = an.length - 1;
   const est = (a: V3[], b: V3[], d: number) => a.map((q, k): V3 => { const f = d / Math.abs(b[k][2] - q[2]); return [q[0] + (q[0] - b[k][0]) * f, q[1] + (q[1] - b[k][1]) * f, q[2] + (q[2] - b[k][2]) * f]; });
   if (sobra) { const [a, b] = [est(an[0], an[1], sobra), est(an[n], an[n - 1], sobra)]; an[0] = a; an[n] = b; }
@@ -32,7 +43,6 @@ export function peleAsa(p: ParamAsa, t: number, sobra = 0, vaoFuga = 0.5, zde = 
     const b = an[k - 1], c = Math.ceil((a[0][2] - b[0][2]) / 10);
     return Array.from({ length: c }, (_, j) => a.map((q, i) => q.map((v, e) => b[i][e] + ((v - b[i][e]) * (j + 1)) / c) as V3));
   });
-  void zde; void zate;
   return deAneis(an);
 }
 export function peleFuselagem(s: SecaoFuselagem[], passo = 6, n = 48): M {
@@ -68,6 +78,10 @@ export function dividir(nome: string, corpo: M, eixo: 0 | 2, a: number, b: numbe
       c = u([c, lingua, cola]);
     }
     if (i > 0) c = c.subtract(base.subtract(livre).intersect(fatia(eixo, cs[i - 1] - 1, cs[i - 1] + o.luva + o.folga)));
+    // restos soltos (pedaço de nervura cortado pela folga): saem
+    // subtrair, e não recompor com o resto: Manifold.compose perdeu as cavidades fechadas e a parte saiu maciça
+    const restos = c.decompose().filter((q) => q.volume() > 0 && q.volume() < 50);
+    if (restos.length) c = c.subtract(u(restos));
     return { nome: `${nome} ${i + 1}`, corpo: c, eixo, sentido };
   });
 }
@@ -78,8 +92,7 @@ export function estruturaAsa(p: ParteAsa, tipo: Tipo, o: Opcoes): { corpo: M; pe
   const memo = new Map<number, M>();
   const pele = (t: number) => { let m = memo.get(t); if (!m) memo.set(t, (m = peleAsa(q, t, 1, 0.3))); return m; };
   const ext = peleAsa(q, 0), oco = pele(o.parede), rib: M[] = [];
-  if (tipo === "casca") for (const g of [45, -45]) for (let z = -cr + o.passo / 2; z < L + cr; z += o.passo) rib.push(placaZ(z, o.nervura, g, cr / 2));
-  else for (let i = 1, n = Math.round(L / o.passo); i < n; i++) rib.push(placaZ((L * i) / n, tipo === "trelica" ? 2 : o.nervura));
+  if (tipo !== "semimonocoque") for (const g of [45, -45]) for (let z = -cr + o.passo / 2; z < L + cr; z += o.passo) rib.push(placaZ(z, tipo === "trelica" ? 1.2 : o.nervura, g, cr / 2));
   // o tubo segue a linha de 30 % da corda até onde a espessura deixa
   let luva: M | null = null, furo: M | null = null;
   if (o.tubo) {
@@ -89,17 +102,26 @@ export function estruturaAsa(p: ParteAsa, tipo: Tipo, o: Opcoes): { corpo: M; pe
     luva = cil(r + o.tubo.parede, 3); furo = cil(r, 5);
   }
   if (tipo === "trelica") {
-    // nervuras com janela, bordo de ataque com casca, tira na fuga e longarina: o resto fica aberto para o filme
+    // nervuras cruzadas a 45° sem casca, bordo de ataque com casca, tira na fuga e longarina: o resto fica aberto para o filme
     const faixa = (f0: number, f1: number) => { const c0 = cr, c1 = ult.corda, r1 = ult.recuo; return Manifold.hull([[f0 * c0, 0], [f1 * c0, 0], [r1 + f0 * c1, L], [r1 + f1 * c1, L]].flatMap(([x, z]) => [-60, 60].map((y) => Manifold.cube([0.01, 0.01, 0.01], true).translate([x, y, z])))); };
-    const alma = u(rib), janela = pele(o.parede + 2.5).intersect(u([faixa(0.4, 0.55), faixa(0.6, 0.8), faixa(0.08, 0.22)]));
-    const partes = [ext.intersect(alma).subtract(janela), ext.subtract(oco).intersect(faixa(-0.05, 0.12)), ext.intersect(faixa(0.9, 1.05)), ext.intersect(u([placaZ(1, 2), placaZ(L - 1, 2)]))];
+    const alma = u(rib);
+    const partes = [ext.intersect(alma), ext.subtract(oco).intersect(faixa(-0.05, 0.12)), ext.intersect(faixa(0.9, 1.05)), ext.intersect(u([placaZ(1, 2), placaZ(L - 1, 2)]))];
     if (luva) partes.push(ext.intersect(luva));
     let c = u(partes);
     if (furo) c = c.subtract(furo);
     return { corpo: c, pele, de: 0, ate: L };
   }
-  let vazio = oco.subtract(u(luva ? [...rib, luva] : rib));
-  if (tipo === "semimonocoque") vazio = vazio.add(pele(o.parede + o.altura).subtract(luva ?? new Manifold()));
+  let vazio: M;
+  if (tipo === "semimonocoque") {
+    const n = Math.round(L / o.passo), h = Math.min(o.altura, 0.03 * ult.corda);
+    const w = comCavernas(-1, L + 1, o.parede, Array.from({ length: n - 1 }, (_, i) => (L * (i + 1)) / n), h, o.nervura, 25, o.rampa);
+    // reforçadores: duas almas a 15 e 60 % da corda, só na faixa junto da casca
+    const alma = (f: number) => { const c0 = cr, c1 = ult.corda, r1 = ult.recuo; return Manifold.hull([[f * c0 - 0.45, -2], [f * c0 + 0.45, -2], [r1 + f * c1 - 0.45, L + 2], [r1 + f * c1 + 0.45, L + 2]].flatMap(([x, z]) => [-60, 60].map((y) => Manifold.cube([0.01, 0.01, 0.01], true).translate([x, y, z])))); };
+    vazio = peleAsa(q, w, 0, 0.3).subtract(u([alma(0.15), alma(0.6)]).subtract(pele(o.parede + 2.5)));
+    // alma cheia no plano do tubo: sem ela a luva fica solta entre as nervuras vazadas
+    vazio = vazio.subtract(alma(0.3));
+    if (luva) vazio = vazio.subtract(luva);
+  } else vazio = oco.subtract(u(luva ? [...rib, luva] : rib));
   let c = ext.subtract(vazio);
   if (furo) c = c.subtract(furo);
   return { corpo: c, pele, de: 0, ate: L };
@@ -116,18 +138,23 @@ export function estruturaFuselagem(p: ParteFuselagem, tipo: Tipo, o: Opcoes): { 
     const pl = [45, -45].flatMap((g) => { const l: M[] = []; for (let x = x0 - 60; x < x1 + 60; x += o.passo) l.push(Manifold.cube([400, 400, o.nervura], true).rotate([0, g, 0]).translate([x, 0, 0])); return l; });
     return { corpo: ext.subtract(pele(o.parede).subtract(u(pl).subtract(pele(o.parede + o.altura)))), pele, de: x0, ate: x1, cavernas: [] };
   }
-  const parede = comCavernas(x0 + o.parede, x1 - o.parede, o.parede, cav, o.altura, 1.8);
+  const parede = comCavernas(x0 + o.parede, x1 - o.parede, o.parede, cav, o.altura, 1.8, 12, o.rampa);
   const interna = peleFuselagem(secoesInternas(s, parede, true, ler)), miolo = pele(o.parede + o.altura);
   if (tipo === "semimonocoque") return { corpo: ext.subtract(interna.subtract(u([22.5, 67.5, 112.5, 157.5].map((g) => radial(g, 1.2))).subtract(miolo))), pele, de: x0, ate: x1, cavernas: cav };
   // treliça: casca grossa com janelas triangulares nos quatro lados
   const furo: M[] = [];
-  for (const [g, campo] of [[0, "altura"], [90, "largura"]] as const) for (let x = x0 + 25, i = 0; x + 70 < x1 - 8; x += 35, i++) {
-    const k = i % 2 ? 1 : -1, y = (q: number) => ler(q)[campo] * 0.41 - 5;
-    if (y(x + 70) < 4) break;
-    const t: [number, number][] = [[x + 5.5, -k * y(x + 5.5)], [x + 64.5, -k * y(x + 64.5)], [x + 35, k * (y(x + 35) - 2)]];
-    furo.push(Manifold.extrude([k > 0 ? t : [...t].reverse()] as any, 300, 0, 0, [1, 1], true).rotate([g, 0, 0]));
+  // cada parte fecha com um quadro inteiro nas duas pontas: corte no meio de uma janela deixaria barras soltas
+  const cs = cortes(x0, x1, o.mesa, [x0], o.luva), lim = [x0, ...cs, x1];
+  for (const [g, campo] of [[0, "altura"], [90, "largura"]] as const) for (let j = 1; j < lim.length; j++) {
+    const de = lim[j - 1] + (j === 1 ? 12 : 4), ate = lim[j] - 4, alt = (q: number) => ler(q)[campo] * 0.36;
+    // losangos com lados a 42° do eixo de impressão, recortados entre as longarinas dos cantos
+    const a = 20, c = a * 0.9, B = 1.5, xs = Array.from({ length: 13 }, (_, k) => de + ((ate - de) * k) / 12);
+    const vao = new CrossSection([[...xs.map((x) => [x, -alt(x)]), ...[...xs].reverse().map((x) => [x, alt(x)])]] as any);
+    const los: any[] = [];
+    for (let x = de, i = 0; x < ate + a; x += a, i++) for (let y = -90 + (i % 2) * c; y < 90; y += 2 * c) los.push(new CrossSection([[[x - a + B * 1.5, y], [x, y - c + B * 1.4], [x + a - B * 1.5, y], [x, y + c - B * 1.4]]] as any));
+    furo.push(vao.intersect(CrossSection.union(los)).extrude(300, 0, 0, [1, 1], true).rotate([g, 0, 0]));
   }
-  return { corpo: ext.subtract(miolo).subtract(u(furo)), pele, de: x0, ate: x1, cavernas: [] };
+  return { corpo: ext.subtract(pele(3)).subtract(u(furo)), pele, de: x0, ate: x1, cavernas: [] };
 }
 
 /** Tubo da asa atravessando a fuselagem e pose: só para o conjunto montado. */
