@@ -125,6 +125,28 @@ Estes tempos são de um lado; o outro é espelho.
 - **STL mais leve:** 0,02 mm → 6,4 s e 29 MB; 0,05 mm → 2,6 s e 9,6 MB.
 - **Massa:** nos corpos soltos a sobreposição conta duas vezes (+2,1 % de volume). Massa e exportação precisam da versão unida.
 
+### 3.6 Simulação da aeronave completa (CFD)
+
+Pedido do Johann (26/12/2026): "quero poder também simular a aeronave completa no melhor CFD". O plano aprovado está em
+[wjflow.md](../global/wjflow.md) §9: malha de vórtices e WJFlow no app, OpenFOAM no computador só para conferência. O que a
+Aeronave precisa entregar a cada um:
+
+| Destino | Precisa de | Situação |
+|---|---|---|
+| Malha de vórtices | Por estação: bordo de ataque (x, y, z), corda, torção, perfil; mais área, corda média, envergadura e a deflexão de cada superfície | `planta` e `valoresAsa` (`src/aerofolios/asa.ts`) já dão parte; falta a posição da asa na aeronave (A1) e a deflexão (A5a) |
+| WJFlow e OpenFOAM | Um volume fechado, sem faces internas | **Medido:** asa, cauda, fuselagem e carenagens unidas = 1 sólido válido em 8,0 s; com 4 superfícies soltas, STL sem aresta fora de par (§3.5) |
+| OpenFOAM | STL com uma região nomeada por parte | **Não medido** |
+
+- **Folgas das superfícies móveis (proposta, a confirmar na A12):** fechadas de fábrica ao exportar para simulação, com a
+  móvel unida à asa na deflexão atual; opção de manter a folga. Folga de 0,3 a 0,5 mm exigiria malha muito fina e não cabe
+  no notebook dele. **Não medido:** o volume único com as móveis unidas e as folgas fechadas.
+
+### 3.7 Armadilhas do kernel encontradas
+
+- "Válido" não basta: o loft suave (ThruSections) deu volume absurdo ou negativo e passou como válido. Conferir sempre o volume.
+- `makeCompound` do replicad apaga as formas de entrada: passar clones.
+- Unir tudo em **uma** operação (`BRepAlgoAPI_Fuse` com listas): uma parte de cada vez custa de 2 a 3 vezes mais.
+
 ## 4. Proposta
 
 ### 4.1 Estrutura
@@ -226,7 +248,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A9** | Caudas e pontos de partida | `src/aeronave/modelos.ts`, `src/ui/painelAeronave.ts`, `src/main.ts` | Sonnet | A8 |
 | **A10** | Ligação das superfícies na Asa | `src/ui/painelAsa.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | A5a, A8 (A5b entra depois) |
 | **A11** | Ligação dos winglets na Asa | os mesmos da A10 | Opus | A4, A10 |
-| **A12** | União, massa, exportação e roteiro final | `src/kernel/partes.ts`, `src/kernel/regenerar.ts`, roteiro no tablet | Opus | A9, A11 |
+| **A12** | União, massa, exportação (com a de simulação, §3.6) e roteiro final | `src/kernel/partes.ts`, `src/kernel/regenerar.ts`, roteiro no tablet | Opus | A9, A11 |
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
