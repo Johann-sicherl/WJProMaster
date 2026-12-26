@@ -792,7 +792,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 
 ## Aerofólios — polares (F6a, 26/12/2026)
 
-- **Pesos fora do git:** sem `public/polares/`, rodar `pnpm pesos`. Atrás de proxy, o `fetch` do Node 22 precisa de `NODE_USE_ENV_PROXY=1`. No CI o cache é da pasta, e o SHA-256 é conferido mesmo quando vem dele.
+- **Pesos fora do git:** sem `public/polares/`, rodar `pnpm pesos`. No CI o cache é da pasta, e o SHA-256 é conferido mesmo quando vem dele.
 - **Contas em f64 com pesos f32**, como no original: por isso a paridade é de 10⁻⁸. O laço de `propagar` é onde a varredura gasta o tempo; medir antes de mexer.
 - **Não recortar pela confiança para achar o estol:** a confiança cai justamente ali. O `resumirPolar` parte do trecho reto.
 - **`roteiro-polares.cjs` com `pnpm dev` já aberto e módulo editado** dá falso erro em `PesosAusentes` (o Vite carrega a classe duas vezes): reiniciar o servidor.
