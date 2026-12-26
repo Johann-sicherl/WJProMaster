@@ -440,7 +440,9 @@ Memória × malha:
 | **A6** | OpenFOAM **no computador do Johann** (decisão dele, 26/12/2026; antes, servidor): o app gera o caso pronto e lê o resultado; ver abaixo | mesmo caso no WJFlow × OpenFOAM documentado; asa de referência validada |
 
 **Aeronave completa (Johann, 26/12/2026):** "quero poder também simular a aeronave completa no melhor CFD"; onde rodar o
-OpenFOAM: "No meu computador". Proposta da central, em três níveis sobre a mesma aeronave do WJCAD:
+OpenFOAM: "No meu computador". **Plano aprovado por ele ("Pode seguir com esse plano"): motores próprios no app, comandados e
+vistos no WJProMaster, e OpenFOAM só para conferência, nunca obrigatório** (não refazer o OpenFOAM do zero). Ordem: 1 → melhorias
+da A5 no WJFlow (malha fina junto à peça, contorno sem escada, lei de parede; arrasto a validar) → 3. Níveis:
 1. **Malha de vórtices + polares**, no app: sustentação, arrasto induzido e de perfil, momento, ponto neutro, superfícies
    (depois da F6a, `docs/funcional/aerofolios.md`). Não vê separação nas junções nem o estol completo.
 2. **WJFlow**, no app: esteira, vórtices, pressão e comparação entre versões; o Cd absoluto não vale como número de projeto.
@@ -451,7 +453,7 @@ OpenFOAM: "No meu computador". Proposta da central, em três níveis sobre a mes
      integrada (memória compartilhada; não acelera o OpenFOAM), SSD SATA de 256 GB com C: e G: (espaço livre não informado).
    - **Consequência (estimativa da central, a medir):** cabem ~5 milhões de células com os programas fechados; meio avião com
      lei de parede (2–3 milhões), de horas a um dia por ângulo. Camada limite resolvida (mais de 10 milhões) não cabe.
-   - **Proposta (falta o Johann confirmar):** no notebook só casos pequenos (seção de asa, winglet, junção com carenagem); o caso
+   - **Uso (proposta da central):** no notebook só casos pequenos (seção de asa, winglet, junção com carenagem); o caso
      gerado roda em qualquer máquina, e a do avião completo (outro computador ou alugado por hora) se decide depois, com custo medido.
 
 ## 10. Limites que o app sempre deixa visíveis
