@@ -18,7 +18,7 @@ São quatro entregas:
 | A | **Seletor de perfis** | Busca e filtros, desenho do perfil, polares, comparação |
 | B | **Perfil no esboço** | O perfil vira uma entidade de esboço presa pela corda, útil em qualquer recurso |
 | C | **Asa** e **Corpo de revolução** | Asa por estações (tipo loft); revolução só com perfil simétrico |
-| D | **Assistente de veículo** | Monta aeronave paramétrica na Montagem e calcula o básico de voo |
+| D | **Assistente de veículo** | Monta aeronave paramétrica na Peça (dentro da Aeronave) e calcula o básico de voo |
 
 **Aparelho:** tablet com caneta (principal) e dedo; também mouse no computador e celular.
 
@@ -383,11 +383,11 @@ Se a decisão 2 for aprovada:
 
 ## 9. Entrega D: Assistente de veículo
 
-Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromodelo convencional** (asa + fuselagem + estabilizador + deriva).
+Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Johann em 26/12/2026; antes previsto na Montagem), comando **Assistente de aeronave**. Primeira versão: **aeromodelo convencional** (asa + fuselagem + estabilizador + deriva).
 
 **Entradas:** massa total estimada, velocidade de cruzeiro, velocidade de estol desejada, envergadura máxima, altitude e perfis (sugeridos e trocáveis).
 
-**Saída:** uma montagem com peças separadas, cada uma com seu recurso `asa` ou corpo de revolução editável, já posicionadas. Alterar uma peça não pode exigir refazer o assistente.
+**Saída:** as partes da Aeronave na mesma Peça, cada uma um recurso editável, já posicionadas. Alterar uma parte não pode exigir refazer o assistente.
 
 **Cálculos** (motor puro, com unidade em tudo e as hipóteses à vista):
 
@@ -402,7 +402,7 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | Ponto neutro (fração de c̄) | h_n ≈ h_ca + η · V_h · (a_h / a_w) · (1 − dε/dα), com dε/dα ≈ 2·a_w / (π·AR) e η ≈ 0,9 |
 | Margem estática | (x_n − x_CG) / c̄; faixa inicial de 5 a 15 % |
 
-- Mostrar na vista: centro de massa (o que a Montagem já calcula + massas pontuais que eu informar, como bateria e motor), ponto neutro, corda média e margem estática, com aviso se estiver instável.
+- Mostrar na vista: centro de massa (o da Peça + massas pontuais que eu informar, como bateria e motor), ponto neutro, corda média e margem estática, com aviso se estiver instável.
 - Rótulo fixo: **"Pré-dimensionamento. Não substitui ensaio nem verificação estrutural."**
 - Usar o app só para aeromodelo, drone e estudo; nada de aeronave tripulada.
 
@@ -455,9 +455,9 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F5a-2** ✅ | Tela do perfil no esboço: criar, opções e teste no tablet | Opus | medida de volume |
 | **F5b-1** ✅ | Corpo de revolução (§7.2) | Opus | F5a-2 |
 | **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
-| **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |
+| **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas. **Escolha do perfil pela missão (F6c):** [perfil-por-missao.md](perfil-por-missao.md) | Opus | F2 |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
-| **F8** | Interface do assistente na Montagem | Sonnet | F7 |
+| **F8** | Interface do assistente dentro da Aeronave, na Peça | Sonnet | F7 |
 
 As fatias mexem em `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts`: nunca em paralelo entre si.
 Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras/wjcad.md`.
