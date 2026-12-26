@@ -24,8 +24,7 @@ import { ICONES, type NomeIcone } from "./icones";
 import { iconeFeature } from "./ui/iconeRecurso";
 import { ClienteKernel } from "./kernel/cliente";
 import { marcar } from "./comum/medicao";
-import type { AtualizacaoRef, InfoCorpo, InfoReferencia, RegiaoDividirInfo, ResultadoRegeneracao } from "./kernel/regenerar";
-import type { PropriedadesMassa } from "./kernel/avaliar";
+import type { AtualizacaoRef, ErroFeature, InfoCorpo, InfoReferencia, RegiaoDividirInfo, ResultadoRegeneracao } from "./kernel/regenerar";
 import {
   documentoExemplo,
   documentoImportado,
@@ -4722,11 +4721,22 @@ async function mostrarPropSecao() {
   }
 }
 
+/** Avisos da saída (aeronave que não uniu…), com o nome do recurso. */
+const textosDosAvisos = (avisos: ErroFeature[]) => avisos.map((a) => {
+  const nome = doc.features.find((f) => f.id === a.id)?.nome;
+  return nome ? `${nome}: ${a.mensagem}` : a.mensagem;
+});
+const htmlDosAvisos = (avisos: string[]) => avisos.map((t) => `<p class="prop-aviso">${escapar(t)}</p>`).join("");
+
 async function mostrarMassa() {
-  let p: PropriedadesMassa;
+  let p: Awaited<ReturnType<typeof kernel.massa>>;
+  const une = ativas().some((f) => f.tipo === "aeronave" && !f.suprimida);
+  if (une) avisar("Calculando a massa: unindo as partes da aeronave, pode levar alguns segundos.", 600_000);
   try {
     p = await kernel.massa();
+    if (une) $("aviso").hidden = true;
   } catch (e) {
+    if (une) $("aviso").hidden = true;
     return abrirJanela("Propriedades de massa", `<p class="prop-erro">${(e as Error).message}</p>`);
   }
   const m = doc.material ? MATERIAIS[doc.material] : undefined;
@@ -4745,10 +4755,12 @@ async function mostrarMassa() {
     ["Lxx; Lyy; Lzz no CM (g·mm²)", I.slice(0, 3).map((v) => num(v, 1)).join("; ")],
     ["Lxy; Lxz; Lyz", I.slice(3).map((v) => num(v, 1)).join("; ")],
   ];
-  abrirJanela("Propriedades de massa", `${tabela(linhas)}
+  if (p.aeronaveUnida) linhas.unshift(["Aeronave", "partes unidas num corpo só (material comum contado uma vez)"]);
+  const avisos = textosDosAvisos(p.avisos ?? []);
+  abrirJanela("Propriedades de massa", `${htmlDosAvisos(avisos)}${tabela(linhas)}
     <div class="prop-rodape"><button id="massa-material">Material…</button><button id="massa-copiar">Copiar</button></div>`);
   $("massa-material").onclick = () => escolherMaterial($("massa-material"));
-  $("massa-copiar").onclick = () => void navigator.clipboard?.writeText(linhas.map((l) => l.join(": ")).join("\n"));
+  $("massa-copiar").onclick = () => void navigator.clipboard?.writeText([...avisos, ...linhas.map((l) => l.join(": "))].join("\n"));
 }
 
 async function mostrarVerificacao() {
@@ -5932,15 +5944,22 @@ async function abrirArquivoEscolhido(arq: File) {
  */
 async function abrirExportar() {
   if (!aberto) return;
+  // com Aeronave, exportar une as partes (segundos): o aviso fica na tela até terminar
+  const une = ativas().some((f) => f.tipo === "aeronave" && !f.suprimida);
+  let avisos: string[] = [];
   try {
     const msg = await exportarComo("cad", doc.nome, [
       { ext: "step", rotulo: "STEP (*.step) — sólido para outros CADs" },
       { ext: "stl", rotulo: "STL (*.stl) — malha para impressão 3D" },
     ], (f) => {
-      avisar(`Exportando ${f.toUpperCase()}…`);
-      return kernel.exportar(f === "stl" ? "stl" : "step");
+      avisar(`Exportando ${f.toUpperCase()}…${une ? " unindo as partes da aeronave, pode levar alguns segundos." : ""}`, 600_000);
+      return kernel.exportarComAvisos(f === "stl" ? "stl" : "step").then((r) => {
+        avisos = textosDosAvisos(r.avisos);
+        return r.arquivo;
+      });
     });
     avisar(msg, 9000);
+    if (avisos.length) abrirJanela("Exportado com aviso", `${htmlDosAvisos(avisos)}<p class="dica">${escapar(msg)}</p>`);
   } catch (e) {
     avisar(`Não foi possível exportar: ${(e as Error).message}`, 9000);
   }
