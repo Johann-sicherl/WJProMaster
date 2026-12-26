@@ -287,7 +287,10 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **A7 e A10:** `ctx.partes.obter({ recurso, item?, dados, depende?, calcular })`. Fuselagem: `dados: dadosDoRecurso(f)` com os pontos dos esboços. Carenagem: `depende: [asa, fuselagem]`, e `calcular(forma)` recebe cópias delas, que o motor apaga. Superfície ou winglet que não deva refazer a asa: `item: "flap1"`, com os dados dela fora dos `dados` da asa.
 - **A12:** a união pode ser uma parte com `depende` de todas; só é refeita quando alguma muda.
 
-**Adiantado da A7 (26/12/2026):** o painel da fuselagem existe como módulo isolado, sem ligação ao app (`src/ui/painelFuselagem.ts`; `scripts/roteiro-painel-fuselagem.cjs`). A A7 só o liga.
+**Adiantado da A7 (26/12/2026):** o painel da fuselagem foi feito primeiro como módulo isolado (`src/ui/painelFuselagem.ts`; `scripts/roteiro-painel-fuselagem.cjs`) e ligado ao app na A7a-2.
+
+**Como ficou a A7a-2 (26/12/2026):** o painel da fuselagem abre por duplo toque na árvore ou na face; ✓/✕ e ↶ funcionam com ele aberto, as vistas acompanham a digitação, a recusa do motor aparece uma vez, no lugar dela, e o − e o + de todos os painéis têm 44 px no tablet e no celular. Provado em `scripts/roteiro-fuselagem.cjs` (tablet 1280×800 e celular 390×844).
+- **Escolhas da sessão (não são decisão do Johann):** o esboço da extrusão é escolhido numa lista; o ✓ recusa extrusão sem esboço e revolução sem perfil.
 
 **Como ficou a A5a (26/12/2026):** motor pronto, sem ligação na Asa (A10) nem tela. `cortarAsa(p, asa)` devolve a asa com as aberturas, as móveis fechadas, as recusas com o motivo e os avisos; `defletir` gira a móvel.
 - **Eixo real:** tudo nasce no sistema da articulação. Nariz e berço são cones do mesmo eixo e as paredes são perpendiculares a ele: a folga pedida vale em toda a faixa do tipo, não só fechada (a perda a 40° do §3.3 acabou).
