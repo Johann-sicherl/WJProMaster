@@ -492,7 +492,7 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   atualizarValoresAsa();
   if (comando && regioesMudaram) renderizarComando();
   else if (comando) {
-    const msg = errosPorFeature.get(comando.f.id);
+    const msg = erroDoPainel(comando);
     const el = $("painel-comando").querySelector<HTMLElement>(".prop-erro");
     if (msg && !el) renderizarComando();
     else if (el) msg ? (el.textContent = msg) : el.remove();
@@ -601,8 +601,13 @@ function restaurar(json: string) {
 function guardarPassoDoComando() {
   const p = comando?.passos;
   if (!p) return;
-  const foto = fotografar(doc);
-  comando!.corpo?.fotos.set(foto, JSON.stringify(comando!.corpo.p));
+  const foto = fotografar(doc), corpo = comando!.corpo;
+  if (corpo) {
+    // o corpo é refeito com ids novos: passo igual se mede pelos campos, não pelo documento
+    const campos = JSON.stringify(corpo.p);
+    if (corpo.fotos.get(p.feitos[p.feitos.length - 1]) === campos) return;
+    corpo.fotos.set(foto, campos);
+  }
   if (p.feitos[p.feitos.length - 1] === foto) return;
   p.feitos.push(foto);
   if (p.feitos.length > 50) p.feitos.splice(1, 1);
@@ -1414,6 +1419,12 @@ function aoMudarComando(final: boolean) {
   renderizarArvore();
 }
 
+/** Erro do painel: no Corpo aerodinâmico valem também os campos e o furo, que são de outro recurso. */
+function erroDoPainel(c: ComandoAtivo): string | undefined {
+  const p = c.corpo?.p;
+  return (p && (erroCorpo(p) ?? errosPorFeature.get(p.ids.corte))) || errosPorFeature.get(c.f.id);
+}
+
 function renderizarComando() {
   if (!comando) return;
   const c = comando;
@@ -1425,7 +1436,7 @@ function renderizarComando() {
   // no Corpo aerodinâmico, a expressão do comprimento vai para a cota da corda; a do ângulo, para a Revolução
   const exprDe = (cam: string) => (corpo && cam !== "angulo" ? corpo.expr[cam] : doc.equacoes?.[`${c.f.id}.${cam}`]);
   const ctx: ContextoFormulario = {
-    erro: (corpo && (erroCorpo(corpo) ?? errosPorFeature.get(corpo.ids.corte))) || errosPorFeature.get(c.f.id),
+    erro: erroDoPainel(c),
     aviso: avisosPorFeature.get(c.f.id),
     aoMudar: aoMudarComando,
     ok: confirmarComando,

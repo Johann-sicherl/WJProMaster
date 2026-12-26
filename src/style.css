@@ -583,6 +583,17 @@ button.largo { width: 100%; margin: 4px 0; }
 .pc-ok, .pc-cancelar { min-width: 44px; padding: 0; font-size: 20px; font-weight: 700; }
 .pc-ok { color: #24883f; border-color: #a8d5b3; background: #edf8f0; }
 .pc-cancelar { color: var(--erro); border-color: #efc2be; background: var(--erro-suave); }
+/* alvos de toque do painel de comando */
+body.disp-tablet .pc-ok,
+body.disp-tablet .pc-cancelar,
+body.disp-tablet #cc-ok,
+body.disp-tablet #cc-cancelar,
+body.disp-tablet #painel-comando button.largo,
+body.disp-celular .pc-ok,
+body.disp-celular .pc-cancelar,
+body.disp-celular #cc-ok,
+body.disp-celular #cc-cancelar,
+body.disp-celular #painel-comando button.largo { min-height: 44px; }
 .pc-abas { display: flex; gap: 2px; margin-bottom: 6px; border-bottom: 1px solid var(--linha); }
 .pc-aba { flex: 1; min-height: 38px; border: none; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; font-weight: 600; color: var(--texto-2); }
 .pc-aba[aria-selected="true"] { color: var(--acento); border-bottom-color: var(--acento); }

@@ -317,6 +317,16 @@ Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, 
 - **Não criar motor novo:** o comando cria um esboço com a entidade `aerofolio` em modo **metade**, uma linha de construção na corda e o recurso **Revolução** existente em torno dela. Tudo fica editável.
 - **Não mostrar a polar 2D como desempenho do corpo.** Ela vale para seção de asa, não para corpo de revolução. Oferecer "Abrir no WJFlow".
 
+#### Como ficou (F5b-1, 26/12/2026)
+
+- **Toolbox → Corpo aerodinâmico** (`src/aerofolios/corpo.ts`, painel em `src/ui/painelCorpo.ts`): cria o esboço com a metade do perfil, a Revolução e, com furo, outro esboço e o corte em revolução.
+- **Cauda na origem, nariz em −X:** mudar a corda no esboço não tira o furo da cauda.
+- **Fuga mínima 0** (perfil original): os 0,8 mm da asa mudariam o diâmetro pedido. Editável no painel do perfil, no esboço.
+- **Profundidade do furo** medida da boca, onde o corpo tem o diâmetro do furo; a ponta mais fina sai, o painel diz quanto, e a boca fica com parede fina.
+- **Os campos do corpo só existem na criação.** Depois do ✓ editam-se o esboço e a Revolução; o furo não se reajusta sozinho se a corda mudar.
+- Campo inválido mostra o motivo e segura o ✓; ↶ volta passo a passo dentro do painel; ✕ não deixa nada na árvore.
+- **Testes:** `scripts/teste-corpo-aero.ts` (motor) e `scripts/roteiro-corpo-aero.cjs` (tablet com caneta e com dedo, computador; inclui a regressão de Extrusão e Asa).
+
 ### 7.3 Loft com perfis
 
 Deve funcionar com o Loft atual e esboços que usem a entidade `aerofolio`, sem guia. Com guia ou linha de centro, medir a deformação do perfil: se passar de 0,1 % da corda, avisar no painel e recomendar o recurso Asa. Melhorar aquele caminho fica fora deste pedido.
@@ -443,7 +453,8 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F5a-1** ✅ | Entidade `aerofolio` no esboço (§6): motor, sem tela (§6.1) | Opus | F2 **e lacuna 1 publicada** (as duas mexem no esboço) |
 | **Medida** ✅ | Medida única de volume, massa, centro e inércia com faces curvas (§6.1) | Opus | F5a-1 |
 | **F5a-2** ✅ | Tela do perfil no esboço: criar, opções e teste no tablet | Opus | medida de volume |
-| **F5b** | Corpo de revolução (§7.2) e Loft (§7.3) | Opus | F5a-2 |
+| **F5b-1** ✅ | Corpo de revolução (§7.2) | Opus | F5a-2 |
+| **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
 | **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
 | **F8** | Interface do assistente na Montagem | Sonnet | F7 |
