@@ -154,8 +154,8 @@ Aeronave precisa entregar a cada um:
 - **Toolbox → Aeronave** cria o grupo na árvore da Peça e abre o painel dele. Asa e Corpo aerodinâmico sozinhos continuam no Toolbox, e arquivos antigos não mudam.
 - **As partes são recursos** ligados ao grupo: fuselagens, asas (inclusive caudas) e carenagens. **Winglets e superfícies ficam dentro da asa a que pertencem** e aparecem na árvore como itens dela.
 - **Erro isolado:** superfície, winglet ou carenagem que falha vira aviso com o motivo; a asa fica sem ela e o resto continua.
-- **Corpos separados enquanto edita**, com a união feita ao exportar, ao medir a massa ou quando pedida (pergunta 1).
-- **Assistente (F7/F8 de aerofolios.md):** estava previsto na Montagem, com peças separadas. Proponho que os cálculos passem a alimentar a Aeronave da Peça (pergunta 2).
+- **Corpos separados enquanto edita**, com a união feita ao exportar e ao medir a massa (decisão 1 do §8).
+- **Assistente (F7/F8 de aerofolios.md):** estava previsto na Montagem, com peças separadas. Passa a ficar dentro da Aeronave, na Peça, e as contas editam as mesmas partes (decisão 2 do §8).
 
 ### 4.2 Modelo de dados (contrato da A1)
 
@@ -236,7 +236,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 
 | Fatia | Conteúdo | Arquivos | Modelo | Depende de |
 |---|---|---|---|---|
-| **A1** | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | respostas do §8 |
+| **A1** | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
 | **A2** | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
 | **A3** | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
 | **A4** | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
@@ -267,20 +267,9 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 | STL de 64 MB | Escolher a tolerância ao exportar a aeronave |
 | Partes da asa para a mesa da impressora, longarinas e encaixes | Fora desta etapa |
 
-## 8. Perguntas ao Johann
+## 8. Decisões do Johann (26/12/2026: "Usar as recomendadas")
 
-1. **As partes ficam como corpos separados ou um corpo só?**
-   - **Separados enquanto edita, unidos ao exportar e na massa** (recomendada: ≈ 0,1–1,8 s por mudança)
-   - Um corpo só o tempo todo (+5 a 8 s por mudança)
-   - Escolher na hora, com um botão Unir no painel
-2. **O Assistente de aeronave, que faz as contas de área, cauda e centro de massa, estava previsto na Montagem. Onde ele fica?**
-   - **Dentro desta Aeronave, na Peça** (recomendada: um lugar só, e as contas editam as mesmas partes)
-   - Na Montagem, como estava, separado
-3. **O que publicar primeiro, depois da base?**
-   - **Fuselagem, posição e carenagem; depois caudas, superfícies e winglets** (recomendada: cedo já sai um avião inteiro)
-   - Superfícies (ailerons e flaps) antes da fuselagem
-   - Winglets antes da fuselagem
-4. **Como desenhar a fuselagem por seções?**
-   - **Tabela de seções com modelos prontos, e curvas do esboço depois** (recomendada: já medida)
-   - Curvas do esboço (vista de lado e de cima) desde o começo, como na Asa
-   - As duas na primeira entrega (fatia maior)
+1. **Partes:** corpos separados enquanto edita, unidos ao exportar e na massa.
+2. **Assistente de aeronave:** dentro da Aeronave, na Peça (antes previsto na Montagem).
+3. **Ordem de publicação depois da base:** fuselagem, posição e carenagem; depois caudas, superfícies e winglets.
+4. **Fuselagem por seções:** tabela de seções com modelos prontos; curvas do esboço depois.
