@@ -8,7 +8,7 @@ export type Plano = "XY" | "XZ" | "YZ";
 /** Y para cima (como nos CADs profissionais): Frontal = XY, Superior = XZ, Lateral = YZ. */
 export const NOME_PLANO: Record<Plano, string> = { XY: "Frontal", XZ: "Superior", YZ: "Lateral" };
 
-import { lerPose } from "./aeronave/grupo";
+import { lerPose, lerSuperficies, lerWinglet } from "./aeronave/grupo";
 import { secoesDoModelo } from "./aeronave/fuselagem";
 import type { AsaNaAeronave, FeatureAeronave, FeatureCarenagem, FeatureFuselagem } from "./aeronave/tipos";
 import { contarTriangulosStl, LIMITE_TRIANGULOS_SOLIDO } from "./kernel/stl";
@@ -1456,6 +1456,14 @@ export function validarDocumento(dados: unknown): Documento {
       f.envergaduraMax ??= 0;
       for (const e of f.estacoes) e.eixoTorcao ??= EIXO_TORCAO; // até a F3b o eixo era fixo
       if (f.pose) f.pose = lerPose(f.pose);
+      if ("superficies" in f) {
+        f.superficies = lerSuperficies(f.superficies);
+        if (!f.superficies) delete f.superficies;
+      }
+      if ("winglet" in f) {
+        f.winglet = lerWinglet(f.winglet, f.estacoes[f.estacoes.length - 1].perfil);
+        if (!f.winglet) delete f.winglet;
+      }
     }
     if (f.tipo === "aeronave") {
       f.carenagemAutomatica ??= true;

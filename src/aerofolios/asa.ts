@@ -23,15 +23,20 @@ const FUGA_MISTA = 0.1;
 
 const mesmosPontos = (a: P2[], b: P2[]) => a.length === b.length && a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]);
 
+/** Tira de `perfis` os que nenhuma estação nem o winglet usam. */
+export function tirarPerfisSemUso(asa: Pick<ParamAsa, "perfis" | "estacoes" | "winglet">) {
+  asa.perfis = asa.perfis.filter((x) => asa.winglet?.perfil === x.id || asa.estacoes.some((e) => e.perfil === x.id));
+}
+
 /** Põe o perfil na estação `i`: reaproveita o igual já guardado e tira os que ninguém usa. */
-export function usarPerfil(asa: Pick<ParamAsa, "perfis" | "estacoes">, i: number, p: Pick<PerfilAero, "nome" | "extradorso" | "intradorso">) {
+export function usarPerfil(asa: Pick<ParamAsa, "perfis" | "estacoes" | "winglet">, i: number, p: Pick<PerfilAero, "nome" | "extradorso" | "intradorso">) {
   let q = asa.perfis.find((x) => x.nome === p.nome && mesmosPontos(x.extradorso, p.extradorso) && mesmosPontos(x.intradorso, p.intradorso));
   if (!q) {
     q = { id: Math.max(0, ...asa.perfis.map((x) => x.id)) + 1, nome: p.nome, extradorso: p.extradorso.map(([x, y]) => [x, y]), intradorso: p.intradorso.map(([x, y]) => [x, y]) };
     asa.perfis.push(q);
   }
   asa.estacoes[i].perfil = q.id;
-  asa.perfis = asa.perfis.filter((x) => asa.estacoes.some((e) => e.perfil === x.id));
+  tirarPerfisSemUso(asa);
 }
 
 /** Id para uma estação nova (as que já existem mantêm o delas: os nomes das faces dependem disso). */
