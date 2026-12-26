@@ -383,6 +383,8 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Antes do OK** (sem kernel): asa ou fuselagem faltando ou suprimida, fuselagem por extrusão, asa suave de três ou mais estações (guiada por curvas fica com o kernel) e raio zero. Com um desses, os avisos do motor ficam ocultos, para não repetir o motivo.
 - **Provado** no tablet simulado, no celular e no computador com um app de mentira; falta o aparelho de verdade.
 
+**Como ficou a A8b (26/12/2026):** a Aeronave está no app. Botão **Aeronave** na aba Toolbox da Peça abre o painel com o ponto de partida; cria o grupo e as partes. Tocar duas vezes no grupo, numa parte ou numa carenagem (na árvore; parte e carenagem também na face) abre o painel. Parte aberta pela lista volta à aeronave no ✓ ou ✕. Dentro do painel o ↶ desfaz passo a passo; depois do ✓ o comando é um passo; ✕ devolve tudo. A carenagem automática entra no mesmo passo da mudança (nunca ao abrir); **Excluir** nela só suprime, para não voltar. Partes novas de `edicao.ts` entram logo depois das do grupo. **Unir as partes** saiu do painel: o motor ainda não faz nada com `unir` (A12). Limite: posição mudada só pela janela de variáveis globais (fora do painel) não cria carenagem nova até a próxima edição de uma parte. Provado em `scripts/roteiro-aeronave-toolbox.cjs` (tablet, celular, computador).
+
 **Como ficou a A4a (26/12/2026):** lâmina única (vertical, inclinado, para baixo e curvo), de −90° a 120°, nos dois lados da asa. Só o motor: nada na tela até a A11.
 - **Uso:** `comWinglet(asa, p, w, guiada?)` em `src/kernel/winglet.ts` recebe o `SolidoAsa` antes da pose e devolve outro com as faces trocadas. Falhou: devolve a asa que entrou, com o aviso "A asa ficou sem o winglet: motivo". Falha fatal do kernel continua subindo.
 - **Medido** (Node, asa de 2 × 500 mm, 200 → 120): espessura perpendicular a ≤ 0,08 % da nominal; volume a ≤ 0,05 % do teórico pelo kernel e ≤ 0,12 % pela malha (tolerância 0,03 mm), sem aresta solta; 0,05 a 0,25 s com os dois lados. O volume de referência usa o contorno em retas entre os pontos do perfil, o que explica os 0,05 % (a Asa tem a mesma diferença).
@@ -434,7 +436,7 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 - **Nomes:** `faces` traz a parte e o nome original de cada face. Sem os nomes na entrada (partes guardadas), o registro da árvore reconhece todas pela posição, com os mesmos nomes. Filete na ponta da asa continua no lugar depois de mover a asa.
 - **Massa** com uma densidade só para a aeronave toda, maciça; as móveis entram na conta.
 - **Ligação:** `partes.obter({ recurso: <grupo>, item: "uniao", dados, depende: [todas], calcular })`. `calcular` recebe as cópias por `forma(id)` e chama `unirAeronave`. A carenagem precisa guardar `trechos` no `extra` dela (hoje só `raio` e `cauda`). Devolver `faces: []`: os nomes das partes já estão no registro. Com a fuselagem primeiro em `dados`, a malha da tela fica leve (`toleranciaDaTela`).
-- **Memória:** `tirarTrecho` (A6) ainda prende ≈ 5 MB por corte e altera as tolerâncias da asa que recebe; a união lhe passa uma cópia. A correção é nele: `mk.Clear()` e `SetNonDestructive`.
+- **Memória:** `tirarTrecho` (A6) ainda prende ≈ 5 a 7 MB por corte (único crescimento que sobrou: ≈ 7 MB por união; sem o `Clear` da booleana seriam ≈ 45) e altera as tolerâncias da asa que recebe; a união lhe passa uma cópia. A correção é nele: `mk.Clear()` e `SetNonDestructive`.
 
 ## 7. Riscos
 

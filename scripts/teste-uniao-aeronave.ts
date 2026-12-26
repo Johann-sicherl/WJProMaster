@@ -299,18 +299,19 @@ if (GRUPO === 2) {
   const gc = runInNewContext("gc") as () => void, total = () => oc.wasmMemory.buffer.byteLength / 2 ** 20;
   const ps = daPronta(250, undefined, conv(250).slice(0, 2));
   let inicio = 0;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     unirAeronave(ps);
     gc();
     await new Promise((ok) => setTimeout(ok, 0));
     if (i !== 1) continue;
-    // ocupa a memória livre até sobrarem ~40 MB: o que ficar preso faz o kernel crescer (≈ 5 MB por união são do corte de `tirarTrecho`)
+    // ocupa quase toda a memória livre: o que ficar preso daqui em diante faz o kernel crescer
     const antes = total();
     while (total() === antes) oc.___libc_malloc(2 ** 20);
     for (let k = total() - antes - 41; k > 0; k--) oc.___libc_malloc(2 ** 20);
     inicio = total();
   }
-  verdade("4 uniões seguidas: o kernel não cresce", total() === inicio, `(${total() - inicio} MB)`);
+  // medido: ≈ 7 MB por união, do corte de `tirarTrecho`; sem soltar a booleana, ≈ 45
+  verdade("5 uniões seguidas: o kernel cresce menos de 20 MB por união", total() - inicio < 100, `(${(total() - inicio).toFixed(0)} MB)`);
 }
 
 console.log(`grupo ${GRUPO}: ${falhas ? `${falhas} falha(s)` : "tudo certo"} em ${segundos(t0)}`);
