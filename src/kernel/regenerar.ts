@@ -3386,6 +3386,17 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
         if (r.tipo !== "face") throw new Error("Selecione faces.");
         return acharFace(peca, r.ass);
       });
+      // Parede que não cabe: o kernel pode devolver a peça cheia, válida e sem erro. Compara com o volume de antes
+      // (para fora também sobra só a parede, então o volume pode cair ou subir; só não pode ficar igual).
+      const v0 = volumeFino(peca);
+      const conferida = (r: Shape3D) => {
+        const v = volumeFino(r), folga = v0 * 1e-9;
+        if (f.paraFora ? Math.abs(v - v0) > folga : v < v0 - folga) return r;
+        const t = `${String(f.espessura).replace(".", ",")} mm`;
+        throw new Error(f.paraFora
+          ? `A casca de ${t} para fora não foi feita: a peça voltou cheia. Motivo provável: vão mais estreito que duas paredes ou canto arredondado encostado na face removida. Diminua a espessura, faça os filetes depois da casca ou escolha outra face.`
+          : `A casca de ${t} não foi feita: a peça voltou cheia. Motivo provável: a parede não cabe em alguma parte (trecho mais fino que duas paredes, como a fuga de uma asa, ou raio menor que a parede). Diminua a espessura ou engrosse a parte fina.`);
+      };
       if (!faces.length) {
         // casca fechada: oca por dentro, parede de espessura constante em toda a volta
         // (sólido deslocado para dentro e subtraído; "para fora" desloca para fora e tira o original)
@@ -3399,12 +3410,12 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
           res = res ? res.fuse(parte) : parte;
         }
         if (!res || !(measureVolume(res) > 0)) throw new Error("Não foi possível fazer a casca (espessura grande demais para a peça?).");
-        ctx.peca = res;
+        ctx.peca = conferida(res);
         return;
       }
       type Ff = { inList(l: Face[]): Ff };
       const t = f.paraFora ? -f.espessura : f.espessura;
-      ctx.peca = peca.shell(t, (fi) => (fi as unknown as Ff).inList(faces) as never);
+      ctx.peca = conferida(peca.shell(t, (fi) => (fi as unknown as Ff).inList(faces) as never));
       return;
     }
 
