@@ -455,7 +455,7 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F5a-2** ✅ | Tela do perfil no esboço: criar, opções e teste no tablet | Opus | medida de volume |
 | **F5b-1** ✅ | Corpo de revolução (§7.2) | Opus | F5a-2 |
 | **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
-| **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas | Opus | F2 |
+| **F6** | Polares (§8, com os pesos no build do §3) e filtros/ordenação que dependem delas. **Escolha do perfil pela missão (F6c):** [perfil-por-missao.md](perfil-por-missao.md) | Opus | F2 |
 | **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
 | **F8** | Interface do assistente na Montagem | Sonnet | F7 |
 
