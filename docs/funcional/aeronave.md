@@ -146,6 +146,8 @@ Aeronave precisa entregar a cada um:
 - "Válido" não basta: o loft suave (ThruSections) deu volume absurdo ou negativo e passou como válido. Conferir sempre o volume.
 - `makeCompound` do replicad apaga as formas de entrada: passar clones.
 - Unir tudo em **uma** operação (`BRepAlgoAPI_Fuse` com listas): uma parte de cada vez custa de 2 a 3 vezes mais.
+- **Volume e massa são integrados entre os nós da superfície** (A3): com um vão só na seção, o número sai errado e a forma está certa (a malha bate). Medido: 13 a 44 % com canto 60 a 100, e 0,47 % na elipse de duas seções. Com nós na seção, no máximo 0,002 %. Pôr nós não muda a forma.
+- **Parâmetro muito desigual faz o kernel perder o corte sem acusar** (A3): com canto acima de ~80, a cúbica percorria o topo até 700 vezes mais depressa que o lado. O corte por plano saía vazio, e meia fuselagem saiu com 127 % a mais de volume. A mesma curva com parâmetro mais uniforme (grau 6) corta e une certo em todos os cantos. Superfície nova: provar corte **e** união, não só "válido" e volume.
 
 ## 4. Proposta
 
@@ -192,6 +194,11 @@ interface FeatureCarenagem extends FeatureBase { tipo: "carenagem"; aeronave: st
 - **Nomes de faces** nascem na parte, já posicionada (`asa:extradorso2`, `flap1:nariz`, `carenagem:cima`), sem Mover corpo.
 - **Partes guardadas:** o Worker guarda sólido, malha e topologia pela chave "parâmetros + partes de que depende". Mudou a asa: refaz a asa e as carenagens dela. A memória é liberada quando a parte sai do documento.
 - **Seções da fuselagem:** cada lado é uma superfície só, lisa do nariz à cauda, calculada em `src/aeronave/`. A carenagem usa a mesma conta para saber onde a asa sai da fuselagem.
+  - **Lados** partidos em Z = 0: "esquerda" = +Z, "direita" = −Z. Meia seção é uma cúbica racional: canto 0 = elipse exata, canto 100 = 98,8 % da área do retângulo.
+  - **Ao longo de X** as medidas passam por cúbicas monótonas: a seção é exata no X da tabela e nada passa das medidas dela. A tangente é contínua; a curvatura pode mudar em cada seção.
+  - **Revolução:** só perfil simétrico, nariz na origem. **Extrusão:** um contorno só, `comprimento` na perpendicular do esboço: esboço no plano YZ sai para trás; nos outros planos, metade para cada lado.
+  - **Faces:** seções = `esquerda`, `direita`, `nariz`, `cauda` (as duas últimas só com a ponta aberta); revolução = `casco`, `cauda`; extrusão = `inicio`, `fim` e o id da entidade do esboço. A cópia de `espelhar` leva `E` no fim.
+  - **Limite:** o nariz em ponto (altura e largura 0) sai pontudo, porque o contrato não tem campo de arredondamento. Contorno: somar seções pequenas perto do nariz.
 
 ### 4.3 Opções
 
@@ -244,8 +251,8 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 |---|---|---|---|---|
 | **A1** ✅ | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
 | **A2** | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
-| **A3** | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
-| **A4** | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
+| **A3** ✅ | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
+| **A4** (A4a ✅, falta A4b) | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
 | **A5a** ✅ | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
 | **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
 | **A6** | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
@@ -266,6 +273,32 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Escolhas desta fatia (não são do Johann):** chapa do bipartido e do freio com 1,2 mm; atrás dela sobram pelo menos 0,8 mm de asa, então a chapa pode terminar antes da fuga; freio articulado em `posicao` (campo novo, padrão 60 % da corda: só a corda não diz onde ele fica); freio e bipartido em "contrário" = o outro lado fechado. O `movelV` já funciona, igual ao profundor.
 - **Medido no Node (os dois lados):** corte com 1 superfície 0,6–0,7 s, com 2, 1,1 s, com 3 na asa enflechada 2,7 s; mudar só a deflexão ≈ 1 ms. Volume asa + móveis + folga = asa inteira a menos de 0,02 %. **No tablet não foi medido.**
 - **Limites:** uma superfície é reta; por cima de uma quebra forte de diedro ou enflechamento ela é recusada e pede duas. Asa por curvas e winglet junto não foram testados.
+
+**Como ficou a A3 (26/12/2026):** só o motor, provado em Node (`scripts/teste-fuselagem.ts`); aparece no app na A7. Sete seções: 35 ms para gerar, na máquina de teste; não medido no tablet. **Malha pesada:** na tolerância do app (0,05 mm), 118 a 158 mil triângulos e 1,3 a 3 s nessa peça de 900 mm; a A7 precisa medir no tablet e, se preciso, usar tolerância maior na tela.
+- **A6 chama** `superficieFuselagem(f)` (null na extrusão: ali o encontro com a asa sai do sólido): `ponto(x, t, lado)` e `secaoEm(x)` dão a pele, e `meiaLarguraEm(s, x, y)` diz a que |Z| a asa sai (null = fora da fuselagem). Tudo no sistema local; `aplicarPose` e `desfazerPose` levam para a aeronave e de volta. A cópia de `espelhar` é a mesma pele com Z trocado de sinal depois da pose.
+- **A7 chama** `solidoFuselagem(f, esboco?)`, que devolve `solidos` (um, ou dois com `espelhar`), `faces` com nome e rótulo, já na posição, e `avisos`; recusa é `Error` com o motivo. Na extrusão, a árvore acha o esboço e passa junto com o plano. `MODELOS_FUSELAGEM` e `secoesDoModelo(id)` preenchem a tabela: Aeromodelo, Caixote de treino, Planador e Boom.
+
+**Como ficou a A4a (26/12/2026):** lâmina única (vertical, inclinado, para baixo e curvo), de −90° a 120°, nos dois lados da asa. Só o motor: nada na tela até a A11.
+- **Uso:** `comWinglet(asa, p, w, guiada?)` em `src/kernel/winglet.ts` recebe o `SolidoAsa` antes da pose e devolve outro com as faces trocadas. Falhou: devolve a asa que entrou, com o aviso "A asa ficou sem o winglet: motivo". Falha fatal do kernel continua subindo.
+- **Medido** (Node, asa de 2 × 500 mm, 200 → 120): espessura perpendicular a ≤ 0,08 % da nominal; volume a ≤ 0,05 % do teórico pelo kernel e ≤ 0,12 % pela malha (tolerância 0,03 mm), sem aresta solta; 0,05 a 0,25 s com os dois lados. O volume de referência usa o contorno em retas entre os pontos do perfil, o que explica os 0,05 % (a Asa tem a mesma diferença).
+- **Costura em vez de fusão:** a lâmina nasce exatamente no contorno da ponta e entra no lugar da face reta, os dois lados numa costura só. Deu o mesmo volume e as mesmas 20 faces do `BRepAlgoAPI_Fuse` com listas, em 0,1 s contra 1,4 s. A fusão fica para a A4b, onde há volume enterrado (duplo, penas e anel).
+- **Caminho:** sai da ponta em +z, arco de raio R, depois reta. `altura` é medida ao longo da lâmina a partir do canto vivo: reta = altura − R·tan(|φ|/2). Abaixo de 1° segue reto. **Curvo:** só a curva, R = altura/tan(|φ|/2), ignora `raio`.
+- **Forma:** corda, 1/4 da corda, torção e perfil mudam em linha reta pelo comprimento do caminho. `torcao` é absoluta, como nas estações (não soma com a da ponta), em torno de 25 % da corda. Curva: spline cúbica C² em v, passo ≤ 7,5°, tangentes exatas nas pontas.
+- **Raio mínimo:** o maior entre a meia espessura e o alcance do perfil para dentro da curva; a mensagem diz o valor. Raio 0 (canto vivo) também é recusado.
+- **Outras recusas:** ponta arredondada, altura menor que a curva, perfil que saiu da asa, fuga fechada na asa e aberta no winglet, lâmina que volta e encosta na asa ou na do outro lado (vista de frente, a favor da segurança).
+- **Nomes:** `wingletCurvaExtradorso`, `wingletCurvaFuga`, `wingletCurvaIntradorso`, `wingletExtradorso`, `wingletFuga`, `wingletIntradorso`, `wingletPonta`, mais `E` no lado espelhado. Os da asa continuam; `ponta` e `pontaE` somem.
+- **Escolhas da central** (não são frase do Johann; mudam se ele pedir): altura a partir do canto vivo; `espessura?` no contrato, só para a placa; penas sempre três, em leque; lâmina de baixo reta com canto vivo; ponta curvada fora, com recusa.
+
+**Projeto da A4b (falta; hoje cada forma devolve "ainda não está disponível"):**
+- **Ponta enflechada:** a mesma lâmina, com φ = 0 valendo; basta liberar em `conferirWinglet` e testar.
+- **Duplo:** a lâmina de cima mais uma reta que nasce dentro da ponta (corda 0,8, de 8 a 88 %), recusada se a raiz dela não couber na asa. **Placa:** chapa plana encostada na ponta, contorno de 10 lados com margem, com `espessura`. **Penas:** três, corda 0,28 em 4, 36 e 68 %, em leque de `inclinacao` até `baixo.inclinacao` (ausente = 0). **Anel:** arco de 330°, R = altura/2, fecha em reta até dentro da asa, sem enflechamento.
+- **Kernel:** cada lâmina que tem raiz enterrada vira sólido próprio (faltam a tampa da raiz e somar em `laminas`); depois `BRepAlgoAPI_Fuse` com listas, numa operação, nomes por `Modified`.
+- **Conferência da união:** volume = asa + Σ(lâmina − parte enterrada), com a parte enterrada calculada no motor puro; mais sólido válido e corpo único.
+
+**Para a A11:**
+- `usarPerfil` (`src/aerofolios/asa.ts`) apaga de `perfis` o que nenhuma estação usa e apagaria o perfil do winglet.
+- O winglet exige a asa com `ponta: "reta"` e entra antes de `posicionar` (hoje `solidoAsa` já posiciona: chamar com a asa sem pose e posicionar depois).
+- `CAMPOS_WINGLET` (`src/aeronave/winglet.ts`) diz os campos que cada forma usa, para esconder os outros.
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.

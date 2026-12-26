@@ -43,6 +43,8 @@ export interface Winglet {
   perfil: number;
   /** lâmina de baixo do winglet duplo */
   baixo?: { altura: number; inclinacao: number };
+  /** espessura da chapa (mm); só na placa de ponta */
+  espessura?: number;
 }
 
 export type TipoSuperficie =
