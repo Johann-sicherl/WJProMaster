@@ -15,7 +15,7 @@
 | Proposta | Situação | Por quê |
 |---|---|---|
 | Aeronave é um grupo na Peça, com painel próprio e cada parte um recurso com erro isolado | **Confirmada** | A carenagem precisa das partes no mesmo modelo, e o erro de uma não derruba as outras |
-| Separar em recursos evita refazer o avião inteiro | **Refutada como está hoje** | `regenerar` refaz a árvore toda a cada mudança: 5,2 s com asa, cauda e fuselagem soltas, 7,5 s mescladas. É preciso **guardar o sólido e a malha de cada parte**; com isso, 0,06–1,8 s (§3.4) |
+| Separar em recursos evita refazer o avião inteiro | **Refutada como está hoje** | `regenerar` refaz a árvore toda a cada mudança: 5,2 s com a asa separada da fuselagem, 7,5 s com tudo mesclado. É preciso **guardar o sólido e a malha de cada parte**; com isso, 0,06–1,8 s (§3.4) |
 | Fuselagem por revolução, extrusão ou seções | **Confirmada** | Por seções: 39 ms, sólido válido. Revolução continua só para perfil simétrico |
 | Caudas pelo motor da Asa | **Confirmada, com um acréscimo** | A forma serve, mas falta **posição e giro** no recurso. Mover corpo solta os nomes das faces |
 | Superfícies móveis | **Confirmada** | Todos os tipos medidos saíram válidos; o encaixe exige conferir a interferência (§3.3) |
@@ -83,12 +83,12 @@ O perfil é cortado em 2D; cada parte vira um sólido entre as duas pontas do tr
 
 | Superfície | Corte na asa | Parte móvel | Resultado |
 |---|---|---|---|
-| Simples (aileron, flap, profundor, leme), eixo a 70, 75 e 85 %, folga 0,3 · 0,5 · 1 mm | 0,34–0,45 s | ≈ 0,03 s | Válida. Folga pedida mantida a ±20°; a 40° cai de 0,5 para 0,2–0,4 mm |
+| Simples (aileron, flap, profundor, leme), eixo a 70, 75 e 85 %, folga 0,3 · 0,5 · 1 mm | 0,34–0,45 s | ≈ 0,03 s | Válida. Folga pedida mantida a ±20°; a 40° cai de 0,5 para 0,2–0,4 mm, e a de 0,3 mm já encosta |
 | Simples a 60° | — | — | **Interfere** com folga 0,3 e 0,5; livre com 1 mm |
 | Com fenda, 28 % da corda | 1,0–1,3 s | ≈ 0,05 s | Válida; fresta de 0,5 mm fechada, 2,2 mm a 20° e 2,8 mm a 40° |
 | Fowler, 30 % da corda | 1,2–1,5 s | ≈ 0,05 s | Válida; fresta de 0,5 · 3,9 · 4,4 mm (0°, 10°, 35°) |
 | Bipartido, chapa de 1,2 mm | 1,0–1,3 s | ≈ 0,06 s | Válida, folga mantida até 60° |
-| Freio aerodinâmico no extradorso | 0,9 s | ≈ 0,06 s | Válida, folga mantida até 60° |
+| Freio aerodinâmico no extradorso | 0,9 s | ≈ 0,06 s | Válida, sem interferência até 60° |
 | Slat, 15 % da corda | 0,5 s | ≈ 0,03 s | Válida; **interfere** na posição intermediária que escolhi e fica a 0,1 mm na estendida |
 
 Slat e Fowler precisam de posição calculada e de conferência de interferência; não basta um deslocamento fixo. A fenda fixa no bordo de ataque (slot) usa o mesmo corte do slat e **não foi medida**.
@@ -113,7 +113,7 @@ Fuselagem, asa, 2 flaps a 20°, 2 ailerons, estabilizador, deriva e 4 carenagens
 
 Estes tempos são de um lado; o outro é espelho.
 
-**Com os recursos de hoje** (Asa, Corpo aerodinâmico e Mover corpo; sem superfícies nem carenagem), cada mudança custa **5,2 s** com a asa e a cauda sem mesclar e **7,5 s** mesclando. A malha sozinha leva ≈ 3 s, e só 8 das 22 faces ficam com nome.
+**Com os recursos de hoje** (Asa, Corpo aerodinâmico e Mover corpo; sem superfícies nem carenagem), cada mudança custa **5,2 s** com a asa em corpo separado e **7,5 s** com tudo mesclado. A malha sozinha leva ≈ 3 s, e só 8 das 22 faces ficam com nome.
 
 ### 3.5 Exportação
 
