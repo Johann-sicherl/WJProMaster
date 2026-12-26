@@ -348,11 +348,11 @@ export function renderizarPainelEsboco(
     const o = ed.opcoesAerofolio;
     const lp = el("div", "campo");
     lp.append(el("span", "campo-rotulo", "Perfil"), el("strong", "aero-nome", o.nome));
-    painel.append(lp, botao("Trocar perfil…", () => void ed.escolherPerfil(), "largo"));
+    painel.append(lp, botao("Trocar perfil…", () => void ed.escolherPerfil(), "largo aero-trocar"));
     painel.append(interruptor("Inverter (extradorso para o outro lado)", o.inverter, (v) => ed.mudarAerofolio({ inverter: v })));
     const lc = el("label", "campo");
     lc.append(el("span", "campo-rotulo", "Contorno"));
-    const sc = el("select");
+    const sc = el("select", "aero-contorno");
     sc.add(new Option("Completo", "completo"));
     sc.add(new Option("Metade (um lado + a corda)", "metade"));
     sc.value = o.metade ? "metade" : "completo";
