@@ -19,7 +19,7 @@ Legenda: ✅ existe · 🟡 parcial · **A0…A6** fase deste documento · ⏸ r
 | Pergunta | Resposta |
 |---|---|
 | Dá para simular no tablet? | **Sim, com fidelidade de engenharia preliminar:** padrão do escoamento, esteira, separação grosseira, zonas de pressão, comparação entre versões da peça, forças com erro típico de 10–30 %. |
-| O que não dá no tablet? | Coeficientes absolutos com precisão de túnel de vento (±2–5 %), camada limite resolvida, transição laminar–turbulenta, crise do arrasto, rotor girando com pás resolvidas. Isso fica para o **servidor** (A6). |
+| O que não dá no tablet? | Coeficientes absolutos com precisão de túnel de vento (±2–5 %), camada limite resolvida, transição laminar–turbulenta, crise do arrasto, rotor girando com pás resolvidas. Isso fica para o **OpenFOAM no computador** (fase A6) |
 | Método | **Lattice-Boltzmann (LBM) D3Q19** em **WebGPU** (compute shader). Malha cartesiana de voxels gerada da peça, sem malhador de CFD. Turbulência por **LES** (Smagorinsky; depois WALE/cumulante). |
 | Por que LBM e não volumes finitos (RANS)? | É explícito e local (cada célula só fala com as 18 vizinhas). Isso é perfeito para GPU. Também não precisa de malha ajustada ao corpo (a parte mais frágil e cara de um CFD clássico), aceita geometria "suja" e é transiente por natureza (mostra o escoamento evoluindo). |
 | Onde fica no ecossistema | **Face separada** (como WJPlan, WJPDM…). O WJCAD continua sem simulação (decisão do Johann). O WJFlow lê a peça do WJCAD/WJPDM. |
