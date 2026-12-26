@@ -14,6 +14,7 @@ import { rotuloComponente, validarMontagem, type DocumentoMontagem } from "./mon
 import { contarTriangulosStl, LIMITE_SOLIDO_EXATO, LIMITE_TRIANGULOS_SOLIDO, triangulosDoStlBase64, triangulosVaziosStl } from "./kernel/stl";
 import { pecasDoStep } from "./montagem/step";
 import "./style.css";
+import "./ui/painelFuselagem.css";
 import { ABAS, type Comando, type IdAba } from "./comandos";
 import { ICONES, type NomeIcone } from "./icones";
 import { iconeFeature } from "./ui/iconeRecurso";
@@ -65,6 +66,7 @@ import { alturaCorpo, corpoPadrao, diametroCorpo, erroCorpo, montarCorpo, type P
 import { esquemaCorpo } from "./ui/painelCorpo";
 import { motivoMetade } from "./esboco/aerofolio";
 import { preencherValoresAsa } from "./ui/painelAsa";
+import { preencherVistasFuselagem, type AvisoFuselagem } from "./ui/painelFuselagem";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
 import { ISO } from "./kernel/furos";
@@ -198,7 +200,9 @@ interface ComandoAtivo {
   corpo?: { p: ParamCorpo; fotos: Map<string, string> };
   /** Caixas de seleção vazias no último desenho do painel (a que aparecer vazia depois fica ativa). */
   vazias?: string[];
-  /** Asa: fotografias do documento a cada mudança do painel, para o ↶ desfazer dentro dele. */
+  /** Fuselagem: recusa e avisos do motor no último desenho do painel (mudou depois da reconstrução = redesenhar). */
+  mensagens?: string;
+  /** Asa e Fuselagem: fotografias do documento a cada mudança do painel, para o ↶ desfazer dentro dele. */
   passos?: { feitos: string[]; desfeitos: string[] };
 }
 
@@ -235,7 +239,7 @@ let selPeca: Referencia[] = [];
 /** Ponto tocado na última face selecionada (posição inicial de furo). */
 let pontoTocado: Vec3 | null = null;
 let errosPorFeature = new Map<string, string>();
-/** avisos que não impedem o recurso (corpo separado no "mesclar") */
+/** avisos que não impedem o recurso (corpo separado no "mesclar"); um por linha */
 let avisosPorFeature = new Map<string, string>();
 let tempos: { id: string; ms: number }[] = [];
 let referenciasKernel: InfoReferencia[] = [];
@@ -474,7 +478,11 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   // shaders dos destaques e da prévia compilados antes do 1º toque de seleção (no tablet, ≈ 1 s)
   if (r.malha) requestAnimationFrame(() => viewport.aquecerShaders());
   errosPorFeature = new Map(r.erros.map((e) => [e.id, e.mensagem]));
-  avisosPorFeature = new Map((r.avisos ?? []).map((e) => [e.id, e.mensagem]));
+  avisosPorFeature = new Map();
+  for (const a of r.avisos ?? []) {
+    const antes = avisosPorFeature.get(a.id);
+    avisosPorFeature.set(a.id, antes ? `${antes}\n${a.mensagem}` : a.mensagem);
+  }
   tempos = r.tempos;
   referenciasKernel = r.referencias;
   facesPorRecurso = r.facesPorRecurso ?? {};
@@ -492,7 +500,11 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   asasCalculadas = r.asas ?? {};
   atualizarValoresAsa();
   if (comando && regioesMudaram) renderizarComando();
-  else if (comando) {
+  else if (comando?.f.tipo === "fuselagem") {
+    // o painel põe cada mensagem no campo dela: redesenha, menos no meio da digitação (o fim dela já redesenha)
+    const digitando = document.activeElement instanceof HTMLInputElement && $("painel-comando").contains(document.activeElement);
+    if (comando.mensagens !== mensagensDe(comando.f.id) && !digitando) renderizarComando();
+  } else if (comando) {
     const msg = erroDoPainel(comando);
     const el = $("painel-comando").querySelector<HTMLElement>(".prop-erro");
     if (msg && !el) renderizarComando();
@@ -1336,6 +1348,11 @@ function dadosEsquema(f: Feature): DadosEsquema {
       });
     },
     asaCalculada: asasCalculadas[f.id],
+    fuselagem: f.tipo !== "fuselagem" ? undefined : {
+      avisos: mensagensDaFuselagem(f.id),
+      escolherEsboco: () => escolherEsbocoDaFuselagem(f),
+      nomeDoEsboco: (id) => antes.find((x) => x.id === id && x.tipo === "esboco")?.nome,
+    },
     sistemasAntes: antes.filter((x) => x.tipo === "sistemaCoord" && !x.suprimida).map((x) => [x.id, x.nome]),
     regioesDividir: f.tipo === "dividir" ? listaRegioesDividir : undefined,
     malhasAntes: antes.flatMap((x): [string, string, number][] => (x.tipo === "importado" && x.malha && !x.suprimida ? [[x.id, x.nome, triangulosDoStlBase64(x.dados)]] : [])),
@@ -1365,6 +1382,44 @@ function dadosEsquema(f: Feature): DadosEsquema {
       void editarEsboco(e, "ponto");
     },
   };
+}
+
+const mensagensDe = (id: string) => JSON.stringify([errosPorFeature.get(id), avisosPorFeature.get(id)]);
+
+/** Recusa e avisos do motor para o painel da Fuselagem, que os põe na seção ou no campo. */
+function mensagensDaFuselagem(id: string): AvisoFuselagem[] {
+  const erro = errosPorFeature.get(id), avisos = avisosPorFeature.get(id)?.split("\n") ?? [];
+  return [...(erro ? [{ texto: erro, recusa: true }] : []), ...avisos.map((texto) => ({ texto }))];
+}
+
+/** Extrusão da fuselagem: o contorno é escolhido numa lista dos esboços de antes dela (um toque). */
+function escolherEsbocoDaFuselagem(f: Feature) {
+  const esbocos = dadosEsquema(f).esbocosAntes;
+  if (!esbocos.length) return avisar("Não há esboço antes da fuselagem: ✕, desenhe o contorno fechado, suba-o para antes da aeronave e volte.", 6000);
+  const fundo = document.createElement("div");
+  fundo.className = "fundo-dialogo";
+  const dlg = document.createElement("div");
+  dlg.className = "dialogo dialogo-esbocos";
+  dlg.setAttribute("role", "dialog");
+  dlg.setAttribute("aria-modal", "true");
+  dlg.innerHTML = `<header><strong>Esboço da extrusão</strong></header><div class="esbocos-lista"></div><footer><button type="button">Cancelar</button></footer>`;
+  fundo.append(dlg);
+  const fechar = () => fundo.remove();
+  for (const [id, nome] of esbocos) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = nome;
+    b.onclick = () => {
+      fechar();
+      if (comando?.f.id !== f.id || comando.f.tipo !== "fuselagem") return;
+      comando.f.esboco = id;
+      aoMudarComando(true);
+    };
+    dlg.querySelector(".esbocos-lista")!.append(b);
+  }
+  dlg.querySelector<HTMLButtonElement>("footer button")!.onclick = fechar;
+  fundo.onclick = (e) => e.target === fundo && fechar();
+  document.body.append(fundo);
 }
 
 /** Esquema do painel do comando ativo (o item "Chapa metálica" mostra só os parâmetros da chapa). */
@@ -1398,8 +1453,8 @@ function abrirComando(f: Feature, novo: boolean, modo?: "chapa" | "corpo", comPa
   comando = {
     f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? ["Atalhos de planta", "Distribuir torção"] : []),
     aba: f.tipo === "furo" ? "Tipo" : undefined, modo,
-    // Asa: cada mudança do painel é um passo, para o ↶ (Ctrl+Z) desfazer um atalho inteiro sem fechar o painel
-    passos: f.tipo === "asa" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
+    // Asa e Fuselagem: cada mudança do painel é um passo, para o ↶ (Ctrl+Z) desfazer só ela, sem fechar o painel
+    passos: f.tipo === "asa" || f.tipo === "fuselagem" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
     corpo: corpo && { p: corpo.p, fotos: new Map([[fotografar(doc), JSON.stringify(corpo.p)]]) },
   };
   // caixa de seleção ativa (rosa): a primeira vazia; sem vazia, a que ficou com o padrão de fábrica
@@ -1420,7 +1475,11 @@ function aoMudarComando(final: boolean) {
   salvarAutosave();
   regenerarPrevia(final ? 0 : 300);
   if (final) renderizarComando();
-  else atualizarValoresAsa();
+  else {
+    atualizarValoresAsa();
+    const vistas = $("painel-comando").querySelector<HTMLElement>(".fus-vistas");
+    if (vistas && comando?.f.tipo === "fuselagem") preencherVistasFuselagem(vistas, comando.f);
+  }
   renderizarArvore();
 }
 
@@ -1440,9 +1499,12 @@ function renderizarComando() {
   const corpo = c.corpo?.p;
   // no Corpo aerodinâmico, a expressão do comprimento vai para a cota da corda; a do ângulo, para a Revolução
   const exprDe = (cam: string) => (corpo && cam !== "angulo" ? corpo.expr[cam] : doc.equacoes?.[`${c.f.id}.${cam}`]);
+  const fus = c.f.tipo === "fuselagem";
+  if (fus) c.mensagens = mensagensDe(c.f.id);
   const ctx: ContextoFormulario = {
-    erro: erroDoPainel(c),
-    aviso: avisosPorFeature.get(c.f.id),
+    // a Fuselagem recebe recusa e avisos pelo esquema, para mostrar uma vez só, no lugar certo
+    erro: fus ? undefined : erroDoPainel(c),
+    aviso: fus ? undefined : avisosPorFeature.get(c.f.id),
     aoMudar: aoMudarComando,
     ok: confirmarComando,
     cancelar: cancelarComando,
@@ -1629,6 +1691,11 @@ function confirmarComando() {
   if (f.tipo === "meiaEsquadria" && (!f.esboco || !f.arestas.length)) {
     return avisar("Flange de meia-esquadria: escolha o esboço do perfil e as arestas.");
   }
+  // como nos outros comandos, o OK só vale com a seleção obrigatória feita
+  if (f.tipo === "fuselagem" && f.modo === "extrusao" && !(f.esboco && dadosEsquema(f).esbocosAntes.some(([id]) => id === f.esboco))) {
+    return avisar("Fuselagem por extrusão: escolha o esboço do contorno.");
+  }
+  if (f.tipo === "fuselagem" && f.modo === "revolucao" && !f.perfil) return avisar("Fuselagem por revolução: escolha um perfil simétrico.");
   fecharComando();
   registrarPasso();
   salvarAutosave();
@@ -2215,8 +2282,8 @@ function instalarToqueCurto() {
     definirSel({ tipo: "feature", id: f.id });
     renderizarTudo();
     // engrenagem: os valores ficam no painel do recurso (não há esboço com cotas)
-    // asa: idem, também quando os esboços que a guiam têm cotas
-    if (f.tipo === "asa") return abrirComando(f, false);
+    // asa e fuselagem: idem, também quando os esboços que as formam têm cotas
+    if (f.tipo === "asa" || f.tipo === "fuselagem") return abrirComando(f, false);
     if (!mostrarCotasNoModelo(f, false, f.tipo === "engrenagem") && f.tipo === "engrenagem") abrirComando(f, false);
   };
   viewport.aoToqueCurto = (e) => {
@@ -3322,7 +3389,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       definirSel({ tipo: "feature", id: f.id });
       renderizarTudo();
       if (f.tipo === "aeronave") return; // sem painel nem cotas por enquanto
-      if (f.tipo === "asa" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
+      if (f.tipo === "asa" || f.tipo === "fuselagem" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
     };
     li.oncontextmenu = (ev) => {
       ev.preventDefault();
