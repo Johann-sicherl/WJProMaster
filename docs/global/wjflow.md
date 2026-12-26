@@ -446,7 +446,13 @@ OpenFOAM: "No meu computador". Proposta da central, em três níveis sobre a mes
 2. **WJFlow**, no app: esteira, vórtices, pressão e comparação entre versões; o Cd absoluto não vale como número de projeto.
 3. **OpenFOAM**, no computador: k-ω SST, com modelo de transição na faixa de Reynolds de aeromodelo. O navegador não inicia
    programa: o app entrega o caso, ele inicia com um duplo clique e o app abre o resultado. Exige a aeronave como volume único
-   fechado, com regiões por parte. Falta saber processador, RAM e placa de vídeo (tamanho da malha).
+   fechado, com regiões por parte.
+   - **Notebook dele (26/12/2026):** i7-7600U (2 núcleos), 15,9 GB de RAM (13 GB em uso na captura), Intel HD Graphics 620
+     integrada (memória compartilhada; não acelera o OpenFOAM), SSD SATA de 256 GB com C: e G: (espaço livre não informado).
+   - **Consequência (estimativa da central, a medir):** cabem ~5 milhões de células com os programas fechados; meio avião com
+     lei de parede (2–3 milhões), de horas a um dia por ângulo. Camada limite resolvida (mais de 10 milhões) não cabe.
+   - **Proposta (falta o Johann confirmar):** no notebook só casos pequenos (seção de asa, winglet, junção com carenagem); o caso
+     gerado roda em qualquer máquina, e a do avião completo (outro computador ou alugado por hora) se decide depois, com custo medido.
 
 ## 10. Limites que o app sempre deixa visíveis
 
