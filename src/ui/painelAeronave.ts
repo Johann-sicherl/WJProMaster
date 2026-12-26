@@ -7,7 +7,7 @@
 //   renderizarFormulario(painel, forma, esquemaAeronave(forma, o), ctx);
 //
 // e redesenha com o mesmo par depois de qualquer mudança. Os campos gravam direto nos objetos do documento, pelos
-// caminhos "grupo.carenagemAutomatica", "grupo.unir" e "parte.pose.x|y|z|giro" (a `parte` é `forma.parte`, a escolhida:
+// caminhos "grupo.carenagemAutomatica" e "parte.pose.x|y|z|giro" (a `parte` é `forma.parte`, a escolhida:
 // é nela que o app guarda a equação do campo); "modelo.*" e "cauda" são estado só da tela. No `ctx.aoMudar(final)`, o
 // app regenera; com `final` falso (digitando), basta chamar `preencherVistasAeronave(painel.querySelector(".aer-vistas"),
 // forma, o)`. `ctx.redesenhar` é usado quando muda só a escolha.
@@ -34,7 +34,7 @@ export interface OpcoesAeronave {
   /** ponto de partida escolhido. Com o grupo já preenchido, o app TEM de confirmar antes de trocar o que existe. */
   aplicarModelo(ponto: PontoDePartida, partes: Parte[]): void;
   /** troca de cauda: `mudanca.partes` é a lista nova do grupo (sem `id` = nova); o app confirma se houver `removidas` */
-  trocarPartes(mudanca: MudancaDeCauda): void;
+  trocarPartes(mudanca: MudancaDeCauda): void | Promise<boolean>;
 }
 
 interface Estado {
@@ -165,7 +165,14 @@ function blocoDaCauda(f: FormAeronave, o: OpcoesAeronave, ctx: ContextoFormulari
     const m = mudancaDeCauda(o.partes(), f.cauda);
     const sai = m.removidas.map((p) => p.nome).join(", ");
     estadoDe(f.grupo.id).avisosCauda = [...(sai ? [`Saem da aeronave: ${sai}.`] : []), ...m.avisos];
-    if (m.partes.length !== partes.length || m.partes.some((p, i) => p !== partes[i])) o.trocarPartes(m);
+    if (m.partes.length !== partes.length || m.partes.some((p, i) => p !== partes[i])) {
+      // troca recusada na confirmação: os avisos dela deixam de valer
+      void Promise.resolve(o.trocarPartes(m)).then((feita) => {
+        if (feita !== false) return;
+        estadoDe(f.grupo.id).avisosCauda = [];
+        redesenhar(ctx);
+      });
+    }
     redesenhar(ctx);
   }, !temAsa);
   b.className = "largo aer-largo";
@@ -285,11 +292,10 @@ export function esquemaAeronave(f: FormAeronave, o: OpcoesAeronave): Esquema<For
       { t: "sel", rot: "Tipo de cauda", cam: "cauda", opcoes: TIPOS_CAUDA.map(([v, r]): [string, string] => [v, r]) },
       elemento((x, ctx) => blocoDaCauda(x, o, ctx)),
     ] },
-    { titulo: "União e carenagem", campos: [
+    { titulo: "Carenagem", campos: [
       { t: "check", rot: "Carenagem automática", cam: "grupo.carenagemAutomatica" },
       { t: "info", texto: () => "Ligada: a junção da asa e da cauda com a fuselagem sai arredondada sozinha." },
-      { t: "sel", rot: "Unir as partes", cam: "grupo.unir", opcoes: [["aoExportar", "Ao exportar e na massa"], ["sempre", "Sempre"]] },
-      { t: "info", texto: () => "“Ao exportar”: partes em corpos separados enquanto edita (mais rápido)." },
+      { t: "info", texto: () => "As partes ficam em corpos separados. Unir num corpo só ainda não está disponível." },
     ] },
     ...(partes.length ? [{ titulo: "Trocar o ponto de partida", opcional: "modelo.trocar", campos: medidas }] : []),
   ] };

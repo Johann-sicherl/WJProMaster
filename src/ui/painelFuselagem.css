@@ -14,5 +14,3 @@
 .fus-tabela tbody tr { cursor: pointer; }
 .fus-tabela tr.escolhida td { background: var(--acento-suave); color: var(--acento); font-weight: 700; }
 .fus-tabela tr.com-erro td:first-child { color: var(--erro); }
-/* a regra geral de botão de src/comum/comum.css (36 px) encolhia o − e o + no tablet */
-#painel-comando:has(.fus-erro) .num button { min-height: var(--toque); }

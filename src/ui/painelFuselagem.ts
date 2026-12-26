@@ -1,12 +1,12 @@
 // Painel da Fuselagem (docs/funcional/aeronave.md §4.2 a §4.4): modo, vistas lateral e de cima, seção escolhida, tabela de
 // seções, revolução, extrusão e posição. Mesmo formato do painel da Asa: um `Esquema` para `renderizarFormulario`, que
-// edita a própria fuselagem e avisa pelo `ctx.aoMudar`. Ainda não está ligado ao app (entra na A7).
+// edita a própria fuselagem e avisa pelo `ctx.aoMudar`. O app liga pelo `esquemaDe` (src/ui/esquemas.ts) e pelo main.ts.
 // A validação oficial é a do motor (src/aeronave/fuselagem.ts); aqui só o básico, e o que o motor disser chega em `avisos`.
+// Sem importar o .css (o esquema também é lido em Node pelos testes): quem importa painelFuselagem.css é o main.ts.
 
 import type { FeatureFuselagem, SecaoFuselagem } from "../aeronave/tipos";
 import { motivoMetade } from "../esboco/aerofolio";
 import type { Campo, ContextoFormulario, Esquema } from "./formulario";
-import "./painelFuselagem.css";
 
 type F = FeatureFuselagem;
 type C = Campo<F>;
@@ -15,6 +15,8 @@ type C = Campo<F>;
 export interface AvisoFuselagem {
   texto: string;
   campo?: string;
+  /** o motor não gerou a fuselagem: se o painel já mostra o motivo no mesmo lugar, o texto dele não se repete */
+  recusa?: boolean;
 }
 
 export interface OpcoesFuselagem {
@@ -33,18 +35,19 @@ const fechada = (s: SecaoFuselagem) => s.altura === 0 && s.largura === 0;
 
 // ---------- seção escolhida (estado da tela, não vai para o documento) ----------
 
-const escolhidas = new WeakMap<F, number>();
+// pelo id do recurso: o ↶ do painel troca o objeto, e a seção escolhida continua a mesma
+const escolhidas = new Map<string, number>();
 
 /** Índice da seção escolhida; a primeira aberta enquanto nada foi tocado. */
 export function secaoEscolhida(f: F): number {
-  const i = f.secoes.findIndex((s) => s.id === escolhidas.get(f));
+  const i = f.secoes.findIndex((s) => s.id === escolhidas.get(f.id));
   return i >= 0 ? i : Math.max(0, f.secoes.findIndex((s) => !fechada(s)));
 }
 
 function escolher(f: F, i: number, ctx: ContextoFormulario) {
   const s = f.secoes[i];
   if (!s || i === secaoEscolhida(f)) return;
-  escolhidas.set(f, s.id);
+  escolhidas.set(f.id, s.id);
   if (ctx.redesenhar) ctx.redesenhar();
   else ctx.aoMudar(false);
 }
@@ -83,14 +86,14 @@ function inserirSecao(f: F, ctx: ContextoFormulario, i: number) {
     x: q ? meio("x") : arred(p.x + (ant && p.x > ant.x ? p.x - ant.x : 100)),
     altura: meio("altura"), largura: meio("largura"), centroY: meio("centroY"), canto: meio("canto"),
   };
-  escolhidas.set(f, s.id);
+  escolhidas.set(f.id, s.id);
   mexerNasSecoes(f, ctx, (l) => void l.splice(a + 1, 0, { s, x: {} }));
 }
 
 function removerSecao(f: F, ctx: ContextoFormulario, i: number) {
   const vizinha = f.secoes[i + 1] ?? f.secoes[i - 1];
   if (f.secoes.length <= 2 || !vizinha) return;
-  escolhidas.set(f, vizinha.id);
+  escolhidas.set(f.id, vizinha.id);
   mexerNasSecoes(f, ctx, (l) => void l.splice(i, 1));
 }
 
@@ -99,7 +102,7 @@ const emOrdem = (f: F) => f.secoes.every((s, i) => !i || f.secoes[i - 1].x <= s.
 /** Do nariz para a cauda. A escolha segue a mesma seção (é pelo `id`). */
 function ordenarPorX(f: F, ctx: ContextoFormulario) {
   const s = f.secoes[secaoEscolhida(f)];
-  if (s) escolhidas.set(f, s.id);
+  if (s) escolhidas.set(f.id, s.id);
   mexerNasSecoes(f, ctx, (l) => void l.sort((a, b) => a.s.x - b.s.x));
 }
 
@@ -139,12 +142,30 @@ function errosDaFuselagem(f: F, o: OpcoesFuselagem): Erros {
     else if (o.nomeDoEsboco(f.esboco) === undefined) por("esboco", "O esboço escolhido não existe mais. Escolha outro.");
   }
   if (f.espelhar && f.pose.z === 0) por("pose.z", "Para espelhar (dois booms), afaste do plano de simetria: Z diferente de 0.");
+  const atual = secaoEscolhida(f);
   for (const a of o.avisos ?? []) {
-    const { texto, campo } = typeof a === "string" ? { texto: a, campo: undefined } : a;
-    const secao = /^Seção (\d+)\b/.exec(texto)?.[1];
-    por(campo ?? (secao && f.modo === "secoes" && f.secoes[+secao - 1] ? `secoes.${+secao - 1}` : GERAL), texto);
+    const { texto, campo, recusa } = typeof a === "string" ? { texto: a } as AvisoFuselagem : a;
+    // "Seção 3: …", "Seção 3 fora de ordem…", "As seções 2 e 3 estão na mesma posição…"
+    const n = f.modo === "secoes" ? /^(?:Seção|As seções \d+ e) (\d+)\b/.exec(texto)?.[1] : undefined;
+    const i = n && f.secoes[+n - 1] ? +n - 1 : undefined;
+    const lugar = campo ?? (i !== undefined ? `secoes.${i}` : recusa ? campoDaRecusa(texto) : GERAL);
+    // à vista só estão os campos da seção escolhida
+    const escondido = i !== undefined && i !== atual;
+    const jaDito = recusa && !escondido && lugar !== GERAL && [...e.keys()].some((k) => k === lugar || k.startsWith(`${lugar}.`));
+    if (jaDito) continue;
+    por(lugar, texto);
+    if (escondido) por(GERAL, texto);
   }
   return e;
+}
+
+/** Em que campo mostrar o motivo de uma recusa do motor que não fala de uma seção. */
+function campoDaRecusa(t: string): string {
+  if (/comprimento precisa/.test(t)) return "comprimento";
+  if (/diâmetro precisa/.test(t)) return "diametro";
+  if (/perfil/.test(t)) return "perfil";
+  if (/esboço|contorno/.test(t)) return "esboco";
+  return /^Espelhar/.test(t) ? "pose.z" : GERAL;
 }
 
 /** Parágrafo de erro logo abaixo do campo; a caixa vazia também marca o painel para o painelFuselagem.css. */

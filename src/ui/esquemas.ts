@@ -15,6 +15,7 @@ import type { Caixa, Campo, ContextoFormulario, Esquema } from "./formulario";
 import type { FeatureEngrenagem } from "../model";
 import type { AsaCalculada } from "../aerofolios/asa";
 import { esquemaAsa } from "./painelAsa";
+import { esquemaFuselagem, type OpcoesFuselagem } from "./painelFuselagem";
 import { caixasEngrenagem } from "../biblioteca/painelEngrenagens";
 
 export interface DadosEsquema {
@@ -31,6 +32,8 @@ export interface DadosEsquema {
   regioesDividir?(f: Feature, ctx: ContextoFormulario): HTMLElement;
   /** Asa por curvas: estações geradas na última reconstrução */
   asaCalculada?: AsaCalculada;
+  /** Fuselagem: recusa e avisos do motor e a escolha do esboço da extrusão */
+  fuselagem?: OpcoesFuselagem;
   /** corpos de malha (STL) antes do recurso: id do recurso importado, nome e nº de triângulos (0 = não sei) */
   malhasAntes?: [string, string, number][];
   /** converte o corpo de malha (STL) do recurso importado em sólido: forma exata ou simplificada */
@@ -236,8 +239,8 @@ function esquemaBase(f: Feature, d: DadosEsquema): Esquema<Feature> {
       return { titulo: "Engrenagem", caixas: caixasEngrenagem<FeatureEngrenagem>() as unknown as Caixa<Feature>[] };
     case "aeronave": // painel próprio na A8; por enquanto nada abre este
       return { titulo: "Aeronave", caixas: [] };
-    case "fuselagem": // painel próprio (src/ui/painelFuselagem.ts), ligado na A7a-2
-      return { titulo: "Fuselagem", caixas: [] };
+    case "fuselagem":
+      return esquemaFuselagem(f, d.fuselagem ?? { escolherEsboco: () => {}, nomeDoEsboco: () => undefined }) as unknown as Esquema<Feature>;
     case "carenagem": // painel na próxima etapa da A7
       return { titulo: "Carenagem", caixas: [] };
     case "asa":
