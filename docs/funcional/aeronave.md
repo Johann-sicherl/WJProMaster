@@ -258,6 +258,20 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 
 **Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: na Asa, `superficies` e `winglet` existem só no tipo e são ignorados sem aviso; STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
 
+**Projeto da A4 (26/12/2026; em andamento: só o desenho, nada codificado nem medido ainda).** Trocar por "Como ficou a A4" ao entregar.
+- **Referencial:** contas no plano da asa antes da incidência (x corda, y altura, z envergadura), levadas à peça com `naPeca` como em `montarAsa` (inclusive `lado` −1 e `vertical`); outro lado = espelho de `asaNaOrigem`.
+- **Seções:** `montarAsa({...p, incidencia: 0, vertical: false}, { estacoes: [...estações da asa, ponta do winglet], lado: 1, … })` já devolve seções no plano, com fuga mínima, polos e recusa de perfil cruzado. Se `aberta` mudar em relação à asa, recusar e pedir fuga mínima maior que 0.
+- **Caminho:** sai da ponta em +z, arco de raio R até a inclinação φ, depois reta. `altura` = ao longo da lâmina a partir do canto vivo (a 90° é a altura acima do plano da asa): reta = altura − R·tan(|φ|/2); negativa = recusa. |φ| < 1° = reto.
+- **Forma:** corda, 1/4 da corda (enflechamento), torção e perfil mudam em linha reta pelo comprimento do caminho. No trecho reto dá a superfície regrada da Asa; na curva, os polos são interpolados por spline cúbica C² em v, com tangentes exatas nas pontas e passo ≤ 7,5°. É uma superfície só, sem ThruSections suave.
+- **Volume teórico:** ∫(A − κ·M) ds na curva, M = ∫ n dA (Simpson é exato, grau 3), e prismatoide na reta.
+- **Raio mínimo:** o maior entre a meia espessura e o alcance do perfil para o lado de dentro da curva; a mensagem diz o mínimo. Usar `motivoPainel` para torção exagerada.
+- **Formas:** vertical (φ = 90) · inclinado · curvo (sem reta, R = altura/tan(|φ|/2), ignora `raio`) · para baixo (−|φ|) · ponta enflechada (φ = 0 vale) · **duplo**: o de cima mais uma lâmina reta que nasce dentro da ponta (corda 0,8, de 8 a 88 %), recusada se a raiz dela não couber na asa · **placa**: chapa plana encostada na ponta, contorno de 10 lados com margem; precisa de `espessura?` no contrato (só ela) · **penas**: três, corda 0,28 em 4, 36 e 68 %, em leque de `inclinacao` até `baixo.inclinacao` (ausente = 0) · **anel**: arco de 330°, R = altura/2, fecha em reta até dentro da asa, sem enflechamento · **ponta curvada fica de fora**, com recusa clara (não medida).
+- **Campos usados por forma:** exportar uma tabela, para a A11 esconder os outros.
+- **Kernel:** `Geom_BSplineSurface` por trecho e lado, tampas planas pelas `VIso`, costura; depois `BRepAlgoAPI_Fuse` com listas, numa operação, e nomes por `Modified`. Medir contra a costura direta no lugar da face `ponta` (como `arredondar`), que só serve onde não há volume enterrado.
+- **Conferência da união:** volume = asa + Σ(lâmina − parte enterrada), com a parte enterrada calculada no motor puro; mais sólido válido e corpo único.
+- **Falha:** devolve a asa intacta e o motivo como aviso (`ehFatal` continua subindo).
+- **Para a A11:** `usarPerfil` apaga de `perfis` o que nenhuma estação usa, inclusive o do winglet; o winglet exige a asa com `ponta: "reta"` e entra antes de `posicionar`.
+
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
 
