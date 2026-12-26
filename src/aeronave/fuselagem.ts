@@ -122,9 +122,9 @@ function superficie(x0: number, x1: number, secaoEm: (x: number) => SecaoEmX): S
 export function superficieFuselagem(f: FeatureFuselagem): SuperficieFuselagem | null {
   if (f.modo === "extrusao") return null;
   if (f.modo === "revolucao") {
-    const { curva, comprimento } = meridiano(f);
+    const { curva, comprimento } = meridiano(f), xs = avaliarBSpline(curva, 1).map((p) => p.x);
     return superficie(0, comprimento, (x) => {
-      const r = raioEm(curva, x);
+      const r = raioEm(curva, xs, x);
       return { meiaAltura: r, meiaLargura: r, centroY: 0, e: 1 / raizOmega(0), m: raizOmega(0) };
     });
   }
@@ -260,16 +260,19 @@ export function meridiano(f: Pick<FeatureFuselagem, "perfil" | "comprimento" | "
   return { curva: { polos: t.polos, nos: t.nos }, comprimento: L!, fuga: t.polos[t.polos.length - 1].y };
 }
 
-function raioEm(c: BSpline2, x: number): number {
-  const xs = avaliarBSpline(c, 1).map((p) => p.x);
-  const i = Math.max(0, Math.min(xs.length - 2, xs.findIndex((v) => v >= x) - 1));
-  let a = 0, b = 1;
+/** Raio do meridiano em X. Newton com a bisseção de reserva: a carenagem chama isto centenas de milhares de vezes. */
+function raioEm(c: BSpline2, xs: number[], x: number): number {
+  const i = Math.max(0, Math.min(xs.length - 2, xs.findIndex((v) => v >= x) - 1)), tol = 1e-12 * xs[xs.length - 1];
+  let a = 0, b = 1, w = Math.max(0, Math.min(1, (x - xs[i]) / (xs[i + 1] - xs[i])));
   for (let k = 0; k < 60; k++) {
-    const w = (a + b) / 2;
-    if (noVao(c, i, w).p.x < x) a = w;
+    const { p, d } = noVao(c, i, w), f = p.x - x;
+    if (Math.abs(f) < tol) break;
+    if (f < 0) a = w;
     else b = w;
+    const n = w - f / d.x;
+    w = n > a && n < b ? n : (a + b) / 2;
   }
-  return Math.max(0, noVao(c, i, (a + b) / 2).p.y);
+  return Math.max(0, noVao(c, i, w).p.y);
 }
 
 /** Ponto local → aeronave: gira em X (+Z sobe para +Y) e depois desloca, igual a src/kernel/pose.ts. */
