@@ -10,7 +10,7 @@ import { perfilDeTexto, perfilNaca } from "../src/aerofolios/perfil";
 import { conferirTabela, idEstacao, montarAsa, paramAsaPadrao, planta, usarPerfil, valoresAsa } from "../src/aerofolios/asa";
 import { novaFeature, novoEsboco, validarDocumento, type AssinaturaAresta, type AssinaturaFace, type EstacaoAsa, type Feature, type FeatureAsa, type FeatureExtrusao, type FeatureFilete, type ParamAsa, type Vec3 } from "../src/model";
 import * as op from "../src/esboco/operacoes";
-import { exportar, massaFina, pecaAtual, regenerar } from "../src/kernel/regenerar";
+import { exportar, pecaAtual, regenerar } from "../src/kernel/regenerar";
 import { massa, verificar } from "../src/kernel/avaliar";
 import { solidoAsa } from "../src/kernel/asa";
 
@@ -392,7 +392,7 @@ const A2412 = areaNaca("2412");
   const r = regenerar([f]), teorico = 2 * tronco(areaNaca("0009"), [[200, 0], [120, 300]]);
   semErros("empenagem em NACA 0009", r);
   perto("volume mostrado (% do teórico)", pct(r.volume!, teorico), 0, 0.02);
-  perto("massa (% do teórico)", pct(massa(pecaAtual(), [], massaFina()).volume, teorico), 0, 0.02);
+  perto("massa (% do teórico)", pct(massa(pecaAtual()).volume, teorico), 0, 0.02);
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : `\nTudo certo (${((performance.now() - t0) / 1000).toFixed(0)} s).`);

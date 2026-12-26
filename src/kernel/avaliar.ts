@@ -1,9 +1,9 @@
 // Aba Avaliar no kernel: medições exatas no B-Rep, propriedades de massa (com inércia)
 // e verificação de geometria. Ver docs/funcional/avaliar.md.
 
-import { getOC, measureArea, measureLength, measureShapeSurfaceProperties, measureShapeVolumeProperties, type Shape3D } from "replicad";
+import { getOC, makeCompound, measureArea, measureLength, measureShapeSurfaceProperties, type Face, type Shape3D } from "replicad";
 import type { Referencia, Vec3 } from "../model";
-import { acharAresta, acharFace, assinaturaAresta, assinaturaFace } from "./topologia";
+import { acharAresta, acharFace, assinaturaAresta, assinaturaFace, listarSolidos, listarTopo } from "./topologia";
 
 export interface LinhaMedida {
   rotulo: string;
@@ -174,55 +174,99 @@ function massaDaMalha(malhas: MalhaMassa[]): PropriedadesMassa {
   };
 }
 
-/**
- * Volume por integração que se refina até 0,1 %. A medida padrão usa poucos pontos por face e erra até 1,1 % nas
- * faces B-spline da Asa (perfil simétrico fino); a refinada fica a 0,00005 % e custa ~50 ms numa asa de 40 painéis.
- */
-export function volumeFino(s: Shape3D, tol = 1e-3): number {
-  const g = propriedadesFinas(s, tol);
-  const v = g.Mass();
-  g.delete();
-  return v;
-}
-
 interface PropsKernel {
   Mass(): number;
   CentreOfMass(): { X(): number; Y(): number; Z(): number };
   MomentOfInertia(a: unknown): number;
+  Add(g: PropsKernel, densidade: number): void;
   delete(): void;
 }
-
-function propriedadesFinas(s: Shape3D, tol = 1e-3): PropsKernel {
-  const O = getOC() as unknown as { GProp_GProps: new () => PropsKernel; BRepGProp: { VolumeProperties(...a: unknown[]): number } };
-  const g = new O.GProp_GProps();
-  O.BRepGProp.VolumeProperties(s.wrapped, g, tol, true, false);
-  return g;
+interface KernelProps {
+  GProp_GProps: new () => PropsKernel;
+  BRepGProp: { VolumeProperties(...a: unknown[]): unknown; VolumePropertiesGK(...a: unknown[]): number };
 }
 
-/** `fina`: peça com Asa (ver `volumeFino`). */
-export function massa(peca: Shape3D | null, malhas: MalhaMassa[] = [], fina = false): PropriedadesMassa {
+/** Superfícies em que a medida padrão do kernel usa pontos de menos (perfil fino: até 2,7 % de erro). */
+const LIVRES = new Set(["BSPLINE_SURFACE", "BEZIER_SURFACE", "EXTRUSION_SURFACE", "REVOLUTION_SURFACE", "OFFSET_SURFACE", "OTHER_SURFACE"]);
+/** A integração refinada pede 1e-5: com 1e-3 ela para cedo demais na revolução (+1,7 %). */
+const TOL_REFINADA = 1e-5;
+
+/**
+ * Propriedades de volume (volume, centro e inércia de uma vez só), a medida única da peça, dos corpos e do painel.
+ * - Só planos, cilindros, cones, esferas e toros: a padrão do kernel, exata nesses casos.
+ * - Com superfície livre, sólido a sólido: refinada nas faces em geral e Gauss-Kronrod nas de extrusão. A refinada não
+ *   divide a face de extrusão nos nós da curva (erra −5 a −8 % em perfil aerodinâmico, com qualquer tolerância), e a
+ *   Gauss-Kronrod na peça inteira passa de 6 s numa asa de 40 painéis.
+ * Quem chama apaga o resultado.
+ */
+export function propriedadesVolume(s: Shape3D): PropsKernel {
+  const O = getOC() as unknown as KernelProps;
+  const total = new O.GProp_GProps();
+  const livre = (f: Face) => LIVRES.has(f.geomType);
+  const solidos = listarTopo(s, "face").some(livre) ? listarSolidos(s) : [];
+  if (!solidos.length) {
+    O.BRepGProp.VolumeProperties(s.wrapped, total, false, false, false);
+    return total;
+  }
+  const somar = (medir: (g: PropsKernel) => void) => {
+    const g = new O.GProp_GProps();
+    medir(g);
+    total.Add(g, 1);
+    g.delete();
+  };
+  for (const c of solidos) {
+    const faces = listarTopo(c, "face");
+    if (!faces.some(livre)) {
+      somar((g) => O.BRepGProp.VolumeProperties(c.wrapped, g, false, false, false));
+      continue;
+    }
+    const extrudadas = faces.filter((f) => f.geomType === "EXTRUSION_SURFACE");
+    if (!extrudadas.length) {
+      somar((g) => O.BRepGProp.VolumeProperties(c.wrapped, g, TOL_REFINADA, false, false));
+      continue;
+    }
+    const outras = faces.filter((f) => f.geomType !== "EXTRUSION_SURFACE");
+    // O kernel mede cada forma a partir da média dos vértices dela; partes de um sólido só se somam se medidas do
+    // mesmo ponto. Cada grupo leva junto os contornos (sem face, não contam) do outro: mesmos vértices, mesmo ponto.
+    const grupo = (dentro: Face[], fora: Face[], medir: (forma: unknown, g: PropsKernel) => void) => {
+      const forma = makeCompound([...dentro.map((f) => f.clone()), ...fora.flatMap((f) => f.wires.map((w) => w.clone()))]);
+      somar((g) => medir(forma.wrapped, g));
+      forma.delete();
+    };
+    grupo(extrudadas, outras, (forma, g) => O.BRepGProp.VolumePropertiesGK(forma, g, 1e-3, false, true, true, true, false));
+    if (outras.length) grupo(outras, extrudadas, (forma, g) => O.BRepGProp.VolumeProperties(forma, g, TOL_REFINADA, false, false));
+  }
+  return total;
+}
+
+/** Volume e centro pela medida única (`propriedadesVolume`). */
+export function volumeCentro(s: Shape3D): { volume: number; centro: Vec3 } {
+  const g = propriedadesVolume(s), c = g.CentreOfMass();
+  const r = { volume: g.Mass(), centro: [c.X(), c.Y(), c.Z()] as Vec3 };
+  g.delete();
+  return r;
+}
+export const volumeFino = (s: Shape3D) => volumeCentro(s).volume;
+
+export function massa(peca: Shape3D | null, malhas: MalhaMassa[] = []): PropriedadesMassa {
   if (!peca && malhas.length) return massaDaMalha(malhas);
   if (!peca) throw new Error("Não há peça.");
-  type Props = { volume: number; centerOfMass: Vec3; wrapped: { MomentOfInertia(a: unknown): number } };
-  let props: Props;
-  if (fina) {
-    const g = propriedadesFinas(peca), q = g.CentreOfMass();
-    props = { volume: g.Mass(), centerOfMass: [q.X(), q.Y(), q.Z()], wrapped: g };
-  } else props = measureShapeVolumeProperties(peca) as unknown as Props;
-  const c = props.centerOfMass;
+  const props = propriedadesVolume(peca), q = props.CentreOfMass(), volume = props.Mass();
+  const c: Vec3 = [q.X(), q.Y(), q.Z()];
   const O = oc();
   const I = (d: Vec3) => {
     const n = norma(d);
-    return props.wrapped.MomentOfInertia(new O.gp_Ax1(new O.gp_Pnt(...c), new O.gp_Dir(d[0] / n, d[1] / n, d[2] / n)));
+    return props.MomentOfInertia(new O.gp_Ax1(new O.gp_Pnt(...c), new O.gp_Dir(d[0] / n, d[1] / n, d[2] / n)));
   };
   const ixx = I([1, 0, 0]), iyy = I([0, 1, 0]), izz = I([0, 0, 1]);
   // produtos de inércia a partir de eixos diagonais: I(u) = uᵀ J u
   const ixy = I([1, 1, 0]) - (ixx + iyy) / 2;
   const ixz = I([1, 0, 1]) - (ixx + izz) / 2;
   const iyz = I([0, 1, 1]) - (iyy + izz) / 2;
+  props.delete();
   const { valores, vetores } = autovalores([[ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz]]);
   return {
-    volume: props.volume,
+    volume,
     area: measureArea(peca),
     centro: c,
     inercia: [ixx, iyy, izz, ixy, ixz, iyz],

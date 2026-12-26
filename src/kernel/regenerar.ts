@@ -21,7 +21,6 @@ import {
   makePolygon,
   makeSolid,
   makeSphere,
-  measureShapeVolumeProperties,
   measureVolume,
   Plane,
   type Drawing,
@@ -56,7 +55,7 @@ import {
 import { dxfDoPlanificado, lacosDoDesenho, type ResumoPlanificado } from "./dxf";
 import { cruzarEsbocos, curvaPorPontos, lerPontosXYZ, pontosHelice, polilinhasDe, projetarEmFaces } from "./curvas";
 import { lofting } from "./loft";
-import { volumeFino } from "./avaliar";
+import { volumeCentro, volumeFino } from "./avaliar";
 import {
   acharAresta, acharFace, arestasDosItens, assinaturaAresta, assinaturaFace, ErroReferencia,
   indiceDaAresta, indiceDaFace, indicesDasFaces, listarSolidos, listarTopo, propagarTangente, topologia, type Topologia,
@@ -2412,7 +2411,6 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const peca = ctx.peca;
   ultimaPeca = peca;
   ultimasMalhas = ctx.malhas;
-  temAsa = features.some((f) => !f.suprimida && (f.tipo === "asa" || (f.tipo === "inserirPeca" && f.features.some((x) => x.tipo === "asa"))));
   if (!peca) {
     // só corpos de malha: exibidos sem faces/arestas selecionáveis
     const malha = ctx.malhas.length ? juntarMalhas(null, ctx.malhas) : null;
@@ -2423,12 +2421,13 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const tMalha = performance.now();
   const m = peca.mesh({ tolerance: tolerancia, angularTolerance: 15 });
   const a = peca.meshEdges({ tolerance: tolerancia, angularTolerance: 15 });
-  let volume: number | null = null;
+  let medida: ReturnType<typeof volumeCentro> | null = null;
   try {
-    volume = temAsa ? volumeFino(peca) : measureVolume(peca);
+    medida = volumeCentro(peca);
   } catch {
-    volume = null;
+    medida = null;
   }
+  const volume = medida?.volume ?? null;
   const malhaSolido: MalhaPeca = {
     vertices: Float32Array.from(m.vertices),
     normais: Float32Array.from(m.normals),
@@ -2442,7 +2441,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const facesPorRecurso = planificada ? {} : rastreador.atribuir(peca);
   const topo = topologia(peca).topo;
   if (!planificada) reg.nomearTopologia(topo);
-  const corposInfo = [...corposSolidos(peca, facesPorRecurso, features), ...corposDaMalha(ctx, malhaSolido.triangulos.length)];
+  const corposInfo = [...corposSolidos(peca, facesPorRecurso, features, medida), ...corposDaMalha(ctx, malhaSolido.triangulos.length)];
   etapas.topologia = performance.now() - tTopo;
   return {
     malha: ctx.malhas.length ? juntarMalhas(malhaSolido, ctx.malhas) : malhaSolido,
@@ -2489,7 +2488,7 @@ function atualizacoesDoDocumento(features: Feature[], reg: RegistroNomes): Atual
 }
 
 /** Corpos sólidos da peça final, com as faces e o recurso mais recente que mexeu em cada um. */
-function corposSolidos(peca: Shape3D, facesPorRecurso: Record<string, number[]>, features: Feature[]): InfoCorpo[] {
+function corposSolidos(peca: Shape3D, facesPorRecurso: Record<string, number[]>, features: Feature[], medida: ReturnType<typeof volumeCentro> | null): InfoCorpo[] {
   const solidos = listarSolidos(peca);
   if (!solidos.length) return [];
   const todas = topologia(peca).faces as Face[];
@@ -2506,8 +2505,8 @@ function corposSolidos(peca: Shape3D, facesPorRecurso: Record<string, number[]>,
       const d = dono.get(i);
       if (d && (!recurso || (ordem.get(d) ?? -1) > (ordem.get(recurso) ?? -1))) recurso = d;
     }
-    const p = measureShapeVolumeProperties(s) as unknown as { volume: number; centerOfMass: Vec3 };
-    return { recurso, faces, volume: p.volume, centro: p.centerOfMass };
+    // um corpo só = a peça: não mede de novo
+    return { recurso, faces, ...(solidos.length === 1 && medida ? medida : volumeCentro(s)) };
   });
 }
 
@@ -2919,8 +2918,8 @@ function moverCorpo(f: FeatureMoverCorpo, ctx: Ctx) {
 function corposEscolhidos(refs: Referencia[], ctx: Ctx): { solidos: number[]; malhas: number[] } {
   const solidos = ctx.peca ? listarSolidos(ctx.peca) : [];
   const props = solidos.map((s) => {
-    const p = measureShapeVolumeProperties(s) as unknown as { volume: number; centerOfMass: Vec3 };
-    return { v: p.volume, c: p.centerOfMass };
+    const p = volumeCentro(s);
+    return { v: p.volume, c: p.centro };
   });
   const out = { solidos: [] as number[], malhas: [] as number[] };
   for (const r of refs) {
@@ -3129,8 +3128,8 @@ function cortarPorFaces(s0: Shape3D, faces: { wrapped: unknown }[]): Shape3D[] {
   } finally {
     for (const x of [sp, args, ferr, prog]) x.delete();
   }
-  const v0 = measureVolume(s0);
-  const vols = partes.map((p) => measureVolume(p));
+  const v0 = volumeFino(s0);
+  const vols = partes.map((p) => volumeFino(p));
   const soma = vols.reduce((a, b) => a + b, 0);
   if (Math.abs(soma - v0) > 1e-4 * Math.abs(v0) + 1e-3 || vols.some((v) => !(v > 1e-9))) {
     throw new Error(`Dividir: o corte perderia material (${soma.toFixed(1)} de ${v0.toFixed(1)} mm³): o sólido é inválido. Se veio de um STL simplificado, converta a malha em sólido sem simplificar.`);
@@ -3195,8 +3194,7 @@ function dividir(f: FeatureDividir, ctx: Ctx, comMalhas: boolean) {
     const partes = cortarPorFaces(s0, facesCorte);
     if (partes.length < 2) return void intactos.push(s0);
     for (const s of partes) {
-      const p = measureShapeVolumeProperties(s) as unknown as { volume: number; centerOfMass: Vec3 };
-      regioes.push({ origem: k, s, volume: p.volume, centro: p.centerOfMass });
+      regioes.push({ origem: k, s, ...volumeCentro(s) });
     }
   });
   if (!regioes.length) throw new Error("Dividir: o plano não atravessa nenhum corpo.");
@@ -3651,10 +3649,6 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
 let ultimaPeca: Shape3D | null = null;
 /** corpos de malha da última regeneração (propriedades de massa de STL) */
 let ultimasMalhas: MalhaStl[] = [];
-
-/** a peça tem Asa: volume e massa pela medida refinada (`volumeFino`) */
-let temAsa = false;
-export const massaFina = () => temAsa;
 
 export function malhasAtuais(): MalhaStl[] {
   return ultimasMalhas;
