@@ -1,0 +1,88 @@
+// Plano da Estrutura: junta regras, posições, oco e cortes de cada parte (docs/funcional/estrutura-aeronave.md §4.2,
+// passo 1). É a entrada dos motores de malha: E2 (asa) e E3 (fuselagem). Puro, sem kernel nem DOM.
+//
+//   const { planos, falhas } = planejarEstrutura(e, (id) => ({ nome, forma: formaDaAsa(asa) }));
+//   por plano: `cabeOco`/`secaoInterna(secaoDaAsa(forma, z), t)` e `anelInterno(forma, x, t)` dão os anéis do oco,
+//   com t = `paredeAoLongo(plano.parede, cavernas).em(posição)`.
+
+import { cortar, type ParteImpressa } from "./cortes";
+import type { Forma } from "./forma";
+import { itensDaParte, trelicaDaFuselagem, tubosDaAsa, type Item, type Medidas, type TuboPosicionado } from "./posicoes";
+import { ErroEstrutura, erroDaEstrutura, erroDaParte, espacoUtil, estruturaDaPartePadrao, impressora, mm, posicaoDaMarca, REGRAS } from "./regras";
+import { medidaDaSecao, trechosOcos } from "./secao";
+import type { EstruturaDaParte, FeatureEstrutura, TipoEstrutura } from "./tipos";
+
+/** Campos gerais que a conta usa. */
+export type GeralEstrutura = Pick<FeatureEstrutura, "tipoEstrutura" | "impressora" | "filete" | "paredes" | "folga">;
+
+export interface PlanoDaParte {
+  parte: string;
+  tipo: TipoEstrutura;
+  forma: Forma;
+  /** mm, perpendicular à pele */
+  parede: number;
+  itens: Item[];
+  tubos: TuboPosicionado[];
+  /** onde há oco, ao longo do eixo; no resto a parte é maciça */
+  ocos: [number, number][];
+  cortes: number[];
+  partes: ParteImpressa[];
+  avisos: string[];
+}
+
+/** Medidas de uma parte: as da mão ou, sem elas, as da regra. */
+export function medidasDaParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma): Medidas {
+  const tipo = p.tipoEstrutura ?? g.tipoEstrutura, T = REGRAS.trelica, t = g.paredes * g.filete;
+  let altura: number = REGRAS.altura;
+  if (f.tipo === "asa") { const u = f.ext.length - 1, l = f.ext[u]; altura = Math.min(altura, REGRAS.alturaNaCorda * (l[l.length - 1][0] - l[0][0])); }
+  return { tipo, parede: tipo === "trelica" && f.tipo === "fuselagem" ? T.parede : t, nervura: tipo === "trelica" ? T.nervura : t, passo: p.passo ?? REGRAS.passo, altura: p.altura ?? altura };
+}
+
+/** Plano de uma parte. Lança `ErroEstrutura` com o motivo quando não cabe. */
+export function planejarParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma): PlanoDaParte {
+  const erro = erroDaEstrutura({ ...g, partes: [] }) ?? erroDaParte(p);
+  if (erro) throw new ErroEstrutura(erro);
+  const m = medidasDaParte(g, p, f), avisos: string[] = [], asa = f.tipo === "asa";
+  const ocos = trechosOcos(f, m.parede);
+  if (!ocos.length) throw new ErroEstrutura(`Não cabe oco com parede de ${mm(m.parede)}: a maior seção é fina demais. No começo ela ${medidaDaSecao(f, f.de)}.`, m.tipo === "trelica");
+  if (asa && ocos[0][0] > f.de + 1e-6) throw new ErroEstrutura(`Não cabe oco com parede de ${mm(m.parede)} na raiz: a seção ${medidaDaSecao(f, f.de)}.`);
+  // a asa semimonocoque precisa de caverna até a ponta; a fuselagem deixa de fora as que não cabem
+  if (asa && m.tipo === "semimonocoque") {
+    const cabe = trechosOcos(f, m.parede + m.altura);
+    if (cabe.length !== 1 || cabe[0][1] < f.ate - 1e-6) throw new ErroEstrutura(`Semimonocoque não cabe: a ponta ${medidaDaSecao(f, f.ate)}, e a caverna de ${mm(m.altura)} não deixa miolo livre. Use a casca com reforço.`, true);
+  }
+  const cheio = f.ate - ocos[ocos.length - 1][1];
+  if (asa && cheio > 1e-6) avisos.push(`Os últimos ${mm(cheio)} da ponta saem maciços: a seção é fina demais para o oco.`);
+  if (ocos.length > 1) avisos.push(`O oco se interrompe a ${mm(ocos[0][1] - f.de)} do começo: ali a seção é fina demais.`);
+  if (asa && f.sobra) avisos.push(`A ponta arredondada (${mm(f.sobra)}) sai maciça.`);
+  if (g.paredes === 1 && m.tipo !== "trelica") avisos.push("Parede de um filete: no WJSlicer3D, use o gerador de paredes \"largura variável\"; no clássico falta material.");
+  if (p.aberturas.length) avisos.push(p.aberturas.length > 1 ? `${p.aberturas.length} aberturas ainda não são geradas.` : "A abertura ainda não é gerada.");
+  if (p.tubos.length && !asa) throw new ErroEstrutura("O tubo só vale para asa.");
+
+  const aMao = p.cortes.map((c) => posicaoDaMarca(c, f.de, f.ate));
+  const r = itensDaParte(f, p, m, aMao), itens = r.itens;
+  if (m.tipo === "semimonocoque" && !itens.some((i) => i.tipo === "caverna") && !p.itens.some((i) => i.suprimido)) throw new ErroEstrutura(`Semimonocoque não cabe: nenhuma caverna entra nesta parte, de ${mm(f.ate - f.de)}. Use a casca com reforço ou diminua o passo.`, true);
+  const longe = [...itens.flatMap((i) => (i.tipo === "caverna" ? [i.em] : [])), ...(asa ? f.z.slice(1, -1) : [])];
+  const c = cortar(f, espacoUtil(impressora(g.impressora)), longe, aMao);
+  if (m.tipo === "trelica" && !asa) {
+    itens.push(...trelicaDaFuselagem(f, c.partes, (id) => !!r.ajuste(id)?.suprimido));
+    avisos.push("Treliça na fuselagem: confira se não sobram barras soltas onde a seção é pequena.");
+  }
+  return { parte: p.parte, tipo: m.tipo, forma: f, parede: m.parede, itens, tubos: asa ? tubosDaAsa(f, p.tubos, m.parede, g.filete) : [], ocos, cortes: c.cortes, partes: c.partes, avisos: [...avisos, ...r.avisos, ...c.avisos, ...r.orfaos()] };
+}
+
+export interface FalhaDaParte { parte: string; motivo: string; oferecerCasca: boolean }
+
+/**
+ * Todas as partes da aeronave: a que falha não derruba as outras. `partes` = o que existe na árvore; a parte sem linha
+ * em `e.partes` sai pela regra, e a linha de uma parte que não existe mais vira falha.
+ */
+export function planejarEstrutura(e: GeralEstrutura & Pick<FeatureEstrutura, "partes">, partes: { id: string; forma: () => Forma }[]): { planos: PlanoDaParte[]; falhas: FalhaDaParte[] } {
+  const planos: PlanoDaParte[] = [], falhas: FalhaDaParte[] = [];
+  for (const { id, forma } of partes) {
+    try { planos.push(planejarParte(e, e.partes.find((p) => p.parte === id) ?? estruturaDaPartePadrao(id), forma())); }
+    catch (x) { falhas.push({ parte: id, motivo: x instanceof Error ? x.message : String(x), oferecerCasca: x instanceof ErroEstrutura && x.oferecerCasca }); }
+  }
+  for (const p of e.partes) if (!partes.some((x) => x.id === p.parte)) falhas.push({ parte: p.parte, motivo: "Esta parte não existe mais na aeronave; as mudanças feitas nela não valem.", oferecerCasca: false });
+  return { planos, falhas };
+}
