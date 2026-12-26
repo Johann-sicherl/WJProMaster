@@ -1,0 +1,275 @@
+# Aeronave no WJCAD (função-mãe do Toolbox)
+
+> Especificação da fatia **A0** (26/12/2026). Nada aqui está implementado. Base: `main` 6f9e27f e medições no kernel do projeto (§3).
+> Só a forma, para aeromodelo, drone e estudo. Nada de aeronave tripulada, estrutura ou desempenho nesta etapa.
+> Asa, perfis e Corpo aerodinâmico: [aerofolios.md](aerofolios.md).
+
+## 1. Pedido do Johann (26/12/2026, textual)
+
+> "Insira a função asa dentro de uma outra função do toolbox, esta nova função será a "Mãe" de todas, quero poder contruir um aviao/aeromodelo completo com ela, pelo menos a parte de design por enquanto. Primeiro, função, Asa, já está em desenvolviemento mais avançado, quero outra, Fuselagem, abre as opções de desenvolver a fuselagem, sendo completamente editável a quantidade de fuselagens e onde elas irão ficar em relação a asa, e emprenagens, como ailerons, flaps, flap fouler, slots, airbrakes, e também a cauda, se é cauda em V, cauda em T, cauda tradicional, formato paralelo, eliptico, entre outros, acredito que as cauda é semelhante a funçao da asa só que menor, e também de maneira prática, quero arrastar livremente, ou por coodenadas a posição dos corpos, quero que já tenha entre os corpos, os dispositivos de alívio de arrasto, como se fosse um filete entre a asa e a fuselagem, ou entre a fuselagem e a cauda, adicione a função de Winglet, e todas as variações de winglet que existem."
+
+**Empenagem** é a cauda (estabilizador e deriva); ailerons, flaps, slots e freios aerodinâmicos são **superfícies** da asa.
+
+## 2. O que a proposta da central vira depois das medições
+
+| Proposta | Situação | Por quê |
+|---|---|---|
+| Aeronave é um grupo na Peça, com painel próprio e cada parte um recurso com erro isolado | **Confirmada** | A carenagem precisa das partes no mesmo modelo, e o erro de uma não derruba as outras |
+| Separar em recursos evita refazer o avião inteiro | **Refutada como está hoje** | `regenerar` refaz a árvore toda a cada mudança: 5,2 s com a asa separada da fuselagem, 7,5 s com tudo mesclado. É preciso **guardar o sólido e a malha de cada parte**; com isso, 0,06–1,8 s (§3.4) |
+| Fuselagem por revolução, extrusão ou seções | **Confirmada** | Por seções: 39 ms, sólido válido. Revolução continua só para perfil simétrico |
+| Caudas pelo motor da Asa | **Confirmada, com um acréscimo** | A forma serve, mas falta **posição e giro** no recurso. Mover corpo solta os nomes das faces |
+| Superfícies móveis | **Confirmada** | Todos os tipos medidos saíram válidos; o encaixe exige conferir a interferência (§3.3) |
+| Winglet como estação da Asa | **Refutada** | A Asa aceita até 85°, mas afina o winglet: 10,8 mm viram 0,9 mm. O winglet precisa de motor próprio (§3.2) |
+| Junção asa/fuselagem por filete | **Refutada** | O filete do kernel falha na maioria dos casos com a asa fora do centro. A carenagem por loft passou em todos em que o perfil cabe na altura da fuselagem (§3.1) |
+| Prévia leve no arraste | **Confirmada** | Refazer a junção custa ≈ 0,6 s: durante o arraste só a malha se move, a carenagem volta ao soltar |
+
+## 3. Medições
+
+**Como:** Node 22 e o kernel do projeto (uma thread) num Xeon de 2,3 GHz, 4 núcleos, com até 3 medições ao mesmo tempo. Tempos de execução única: servem de ordem de grandeza. **No tablet não foi medido.** Scripts fora do repositório.
+**Modelo:** asa NACA 2412, corda 200 → 120, meia envergadura 600, recuo 20; fuselagem de 900 mm por 7 seções, 100 × 120 mm na maior; caudas em 0009; bordo de fuga de 0,8 mm.
+
+### 3.1 Junção asa/fuselagem
+
+"Altura" é a posição da asa em relação ao centro da fuselagem.
+
+| Filete do kernel | Passou | Falhou ("kernel não concluiu") |
+|---|---|---|
+| Asa no centro, fuselagem por seções | R0,3 · R2 · R5 · R10 (0,2–1,2 s) | R15 · R20 |
+| Asa no centro, fuselagem cilíndrica | R0,3 a R20 | nenhum |
+| Fuga de 0 ou 2 mm, no centro | R2 · R5 · R10 | R20 |
+| Asa a ±15 mm | nenhum | R5 · R10 |
+| Asa a +30 mm | R2 | R5 (com e sem as arestas da fuga) · R10 · R20 |
+| Asa a −30 mm | R1 · R5 só sem as arestas da fuga | R2 · R5 · R10 · R20 |
+| Cilindro, asa a ±30 mm | nenhum | R5 · R10 |
+
+**O bordo de fuga de 0,8 mm não é o que quebra o filete**: no centro ele passa com fuga de 0, 0,8 e 2 mm. O que quebra é a asa alta ou baixa.
+
+| Carenagem por loft (as duas junto com asa e fuselagem) | Resultado |
+|---|---|
+| Raio 5, 10, 20 e 30, asa no centro | Válida, um corpo |
+| Raio 10 e 20 a +30 mm; 2, 5, 10 e 20 a −30 mm; 10 a ±45 mm | Válida, um corpo |
+| Raio 10 a +55 mm | Recusada: o perfil sai da altura da fuselagem |
+| Deriva, cauda em V (35°), V invertido, cruciforme e T | Válida, um corpo, com a **mesma conta** girada em torno do eixo da fuselagem |
+
+- **Criar as duas carenagens:** 0,09–0,19 s. **Unir tudo:** 4,3–6,0 s numa operação só, 7–13 s uma a uma.
+- **O que não funcionou:** unir a carenagem por cima da asa inteira (tangente a ela): 12,9 s e sólido inválido. Funciona tirando o trecho da asa junto à fuselagem e pondo a carenagem no lugar.
+- **Mudar o ângulo de encontro** com a fuselagem (0° a 30°) não alterou o tempo da união.
+- **Forma conferida em uma captura** (asa no centro e estabilizador): contorna o bordo de ataque e termina em cauda atrás da fuga. Nas outras alturas e caudas só foram conferidos validade, corpo único e volume.
+
+### 3.2 Winglet
+
+Altura 80 mm, corda 120 → 60, NACA 0012 (10,8 mm de espessura a meia altura).
+
+| Winglet como 3ª estação da Asa de hoje | 45° | 60° | 75° | 80° | 85° | 86° | 90° |
+|---|---|---|---|---|---|---|---|
+| Espessura real (mm) | 7,6 | 5,3 | 2,7 | 1,8 | 0,9 | recusa | recusa |
+
+A Asa corta sempre em planos paralelos à raiz; quanto mais em pé o painel, mais fino ele fica. O bordo de fuga afina junto.
+
+| Seções perpendiculares ao caminho da envergadura | Resultado |
+|---|---|
+| Inclinação de 15°, 60°, 90°, 105°, 120° e −90°, raio 25; 90° com raio 0, 5, 8 e 60 | Válido, volume a ≤ 0,06 % do teórico, 0,04–0,25 s |
+| Curva em **uma superfície só** | 11 faces em vez de 26 a 62, mesmo tempo |
+| Curva pelo loft suave do kernel | **Errado**: volume absurdo ou negativo, com o kernel dizendo "válido" |
+| Ponta enflechada · placa de ponta · três penas | Válidas: 0,04 · 0,6 · 1,9 s |
+| Duplo, cima e baixo | Válido: 0,8 s com a lâmina de baixo separada; 6,2 s unindo duas asas inteiras |
+| Anel de 330° | Válido: 0,3 s |
+
+**Conferir sempre o volume.** "Válido" no kernel não acusa volume absurdo nem superfície que se cruza: com raio de 5 mm, menor que a meia espessura (7,2 mm), ele também diz válido. O motor precisa recusar raio menor que a meia espessura.
+
+### 3.3 Superfícies com folga e deflexão
+
+O perfil é cortado em 2D; cada parte vira um sólido entre as duas pontas do trecho.
+
+| Superfície | Corte na asa | Parte móvel | Resultado |
+|---|---|---|---|
+| Simples (aileron, flap, profundor, leme), eixo a 70, 75 e 85 %, folga 0,3 · 0,5 · 1 mm | 0,34–0,45 s | ≈ 0,03 s | Válida. Folga pedida mantida a ±20°; a 40° cai de 0,5 para 0,2–0,4 mm, e a de 0,3 mm já encosta |
+| Simples a 60° | — | — | **Interfere** com folga 0,3 e 0,5; livre com 1 mm |
+| Com fenda, 28 % da corda | 1,0–1,3 s | ≈ 0,05 s | Válida; fresta de 0,5 mm fechada, 2,2 mm a 20° e 2,8 mm a 40° |
+| Fowler, 30 % da corda | 1,2–1,5 s | ≈ 0,05 s | Válida; fresta de 0,5 · 3,9 · 4,4 mm (0°, 10°, 35°) |
+| Bipartido, chapa de 1,2 mm | 1,0–1,3 s | ≈ 0,06 s | Válida, folga mantida até 60° |
+| Freio aerodinâmico no extradorso | 0,9 s | ≈ 0,06 s | Válida, sem interferência até 60° |
+| Slat, 15 % da corda | 0,5 s | ≈ 0,03 s | Válida; **interfere** na posição intermediária que escolhi e fica a 0,1 mm na estendida |
+
+Slat e Fowler precisam de posição calculada e de conferência de interferência; não basta um deslocamento fixo. A fenda fixa no bordo de ataque (slot) usa o mesmo corte do slat e **não foi medida**.
+
+### 3.4 Aeronave completa
+
+Fuselagem, asa, 2 flaps a 20°, 2 ailerons, estabilizador, deriva e 4 carenagens (asa e estabilizador): 14 corpos.
+
+| Etapa | Tempo |
+|---|---|
+| Calcular os 14 corpos soltos | 1,2 s |
+| Malha e topologia dos 14 | 2,4 s |
+| Unir asa, cauda, fuselagem e carenagens de uma vez | 8,0 s |
+| Unir metade, espelhar e juntar no plano de simetria | 5,0 s (mesmo volume) |
+
+| Refazer uma parte, com as outras guardadas | Cálculo | Malha e topologia |
+|---|---|---|
+| Deflexão do flap | 0,03–0,05 s | 0,03–0,04 s |
+| Tamanho do flap | 0,8–0,9 s | 0,4 s |
+| Mover a asa, com a carenagem | 0,26 s | 0,37 s |
+| Engordar a fuselagem, com a carenagem | 0,25–0,31 s | 1,5 s |
+
+Estes tempos são de um lado; o outro é espelho.
+
+**Com os recursos de hoje** (Asa, Corpo aerodinâmico e Mover corpo; sem superfícies nem carenagem), cada mudança custa **5,2 s** com a asa em corpo separado e **7,5 s** com tudo mesclado. A malha sozinha leva ≈ 3 s, e só 8 das 22 faces ficam com nome.
+
+### 3.5 Exportação
+
+| | STEP | STL na tolerância atual (0,01 mm) |
+|---|---|---|
+| 14 corpos soltos | 0,1 s, 1,9 MB; reabre com 14 sólidos válidos | 16 s, 66 MB, 1,33 milhão de triângulos; 4 arestas fora de par |
+| Unida (corpo + 4 móveis) | 0,1 s, 2,4 MB; reabre com 5 sólidos válidos | 17 s, 64 MB, 1,28 milhão; malha fechada |
+
+- **STL mais leve:** 0,02 mm → 6,4 s e 29 MB; 0,05 mm → 2,6 s e 9,6 MB.
+- **Massa:** nos corpos soltos a sobreposição conta duas vezes (+2,1 % de volume). Massa e exportação precisam da versão unida.
+
+### 3.6 Simulação da aeronave completa (CFD)
+
+Pedido do Johann (26/12/2026): "quero poder também simular a aeronave completa no melhor CFD". O plano aprovado está em
+[wjflow.md](../global/wjflow.md) §9: malha de vórtices e WJFlow no app, OpenFOAM no computador só para conferência. O que a
+Aeronave precisa entregar a cada um:
+
+| Destino | Precisa de | Situação |
+|---|---|---|
+| Malha de vórtices | Por estação: bordo de ataque (x, y, z), corda, torção, perfil; mais área, corda média, envergadura e a deflexão de cada superfície | `planta` e `valoresAsa` (`src/aerofolios/asa.ts`) já dão parte; falta a posição da asa na aeronave (A1) e a deflexão (A5a) |
+| WJFlow e OpenFOAM | Um volume fechado, sem faces internas | **Medido:** asa, cauda, fuselagem e carenagens unidas = 1 sólido válido em 8,0 s; com 4 superfícies soltas, STL sem aresta fora de par (§3.5) |
+| OpenFOAM | STL com uma região nomeada por parte | **Não medido** |
+
+- **Folgas das superfícies móveis (proposta, a confirmar na A12):** fechadas de fábrica ao exportar para simulação, com a
+  móvel unida à asa na deflexão atual; opção de manter a folga. Folga de 0,3 a 0,5 mm exigiria malha muito fina e não cabe
+  no notebook dele. **Não medido:** o volume único com as móveis unidas e as folgas fechadas.
+
+### 3.7 Armadilhas do kernel encontradas
+
+- "Válido" não basta: o loft suave (ThruSections) deu volume absurdo ou negativo e passou como válido. Conferir sempre o volume.
+- `makeCompound` do replicad apaga as formas de entrada: passar clones.
+- Unir tudo em **uma** operação (`BRepAlgoAPI_Fuse` com listas): uma parte de cada vez custa de 2 a 3 vezes mais.
+
+## 4. Proposta
+
+### 4.1 Estrutura
+
+- **Toolbox → Aeronave** cria o grupo na árvore da Peça e abre o painel dele. Asa e Corpo aerodinâmico sozinhos continuam no Toolbox, e arquivos antigos não mudam.
+- **As partes são recursos** ligados ao grupo: fuselagens, asas (inclusive caudas) e carenagens. **Winglets e superfícies ficam dentro da asa a que pertencem** e aparecem na árvore como itens dela.
+- **Erro isolado:** superfície, winglet ou carenagem que falha vira aviso com o motivo; a asa fica sem ela e o resto continua.
+- **Corpos separados enquanto edita**, com a união feita ao exportar e ao medir a massa (decisão 1 do §8).
+- **Assistente (F7/F8 de aerofolios.md):** estava previsto na Montagem, com peças separadas. Passa a ficar dentro da Aeronave, na Peça, e as contas editam as mesmas partes (decisão 2 do §8).
+
+### 4.2 Modelo de dados (contrato da A1)
+
+```ts
+/** Posição no sistema da aeronave: X para trás, Y para cima, Z envergadura. Aplicada antes de nomear as faces. */
+interface Pose { x: number; y: number; z: number; giro: number } // giro em torno de X: 90 = deriva, 35 = cauda em V
+
+interface FeatureAeronave extends FeatureBase { tipo: "aeronave"; carenagemAutomatica: boolean; unir: "aoExportar" | "sempre" }
+
+interface FeatureFuselagem extends FeatureBase {
+  tipo: "fuselagem"; aeronave: string; pose: Pose; espelhar: boolean; // espelhar = dois booms
+  modo: "secoes" | "extrusao" | "revolucao";
+  secoes: { id: number; x: number; altura: number; largura: number; centroY: number; canto: number }[]; // canto: 0 = elipse, 100 = quase retangular
+  perfil?: PerfilEsboco; comprimento?: number; diametro?: number; // revolução, só simétrico
+  esboco?: string; // extrusão
+}
+
+// ParamAsa ganha campos opcionais: sem eles, a asa sai igual à de hoje
+interface ParamAsa {
+  aeronave?: string; papel?: "asa" | "estabilizador" | "deriva" | "v"; pose?: Pose;
+  winglet?: { forma: FormaWinglet; altura: number; inclinacao: number; raio: number; enflechamento: number; cordaPonta: number; torcao: number; perfil: number; baixo?: { altura: number; inclinacao: number } };
+  superficies?: { id: number; tipo: TipoSuperficie; de: number; ate: number; corda: number; folga: number; deflexao: number; avanco?: number; descida?: number; ladoOposto: "igual" | "contrario" }[];
+}
+
+interface FeatureCarenagem extends FeatureBase { tipo: "carenagem"; aeronave: string; asa: string; fuselagem: string; raio: number; cauda: number; automatica: boolean }
+```
+
+- **Nomes de faces** nascem na parte, já posicionada (`asa:extradorso2`, `flap1:nariz`, `carenagem:cima`), sem Mover corpo.
+- **Partes guardadas:** o Worker guarda sólido, malha e topologia pela chave "parâmetros + partes de que depende". Mudou a asa: refaz a asa e as carenagens dela. A memória é liberada quando a parte sai do documento.
+- **Seções da fuselagem:** cada lado é uma superfície só, lisa do nariz à cauda, calculada em `src/aeronave/`. A carenagem usa a mesma conta para saber onde a asa sai da fuselagem.
+
+### 4.3 Opções
+
+| Grupo | Opções |
+|---|---|
+| Ponto de partida | Convencional · cauda em T · cauda em V · dois booms · asa voadora · vazio. Só preenchem as partes; tudo continua editável |
+| Fuselagem | Por seções · extrusão · revolução, em qualquer quantidade |
+| Cauda | Convencional · T · V · V invertido · cruciforme · H · sobre booms |
+| Contorno da cauda e da asa | Retangular (paralelo) · trapezoidal · elíptico · enflechado · delta (atalhos que a Asa já tem) |
+| Superfícies | Aileron · flap simples, bipartido, com fenda e Fowler · slot e slat · freio aerodinâmico · profundor · leme · móveis da cauda em V |
+| Winglet | Vertical · inclinado · curvo · para baixo · duplo · placa de ponta · ponta enflechada · ponta curvada · penas · anel |
+| Carenagem | Automática · tamanho editável · desligada, por junção |
+
+Nomes sempre genéricos, em português; nunca nomes comerciais. **H, dois booms e ponta curvada não foram medidos.**
+
+### 4.4 Painel e fluxo no tablet
+
+1. **Toolbox → Aeronave**, escolher o ponto de partida: a aeronave aparece montada.
+2. **Painel da Aeronave:** lista das partes com ícone, olho e aviso; **+ Fuselagem**, **+ Asa**, **+ Cauda**; vistas de cima, de lado e de frente em desenho leve. Alvos de 44 px.
+3. **Tocar numa parte**, na lista ou na vista, abre o painel dela. O da asa é o de hoje, com as caixas novas Posição, Winglet e Superfícies.
+4. **Mover:** caneta ou mouse arrastam a parte; o dedo gira a vista. Vistas de frente, de lado e de cima movem nos dois eixos da tela; na vista inclinada, as setas de cada eixo. A caixa Posição mostra X, Y e Z na hora, com calculadora e variável.
+5. **Durante o arraste** só a malha da parte e do que é dela se move, e a carenagem some. **Ao soltar**, a junção é refeita.
+6. **Deflexão** por número; as posições intermediárias conferem interferência e avisam qual parte toca.
+7. **✓, ✕ e ↶** como na Asa: cada passo se desfaz dentro do painel; depois do ✓, o comando todo é um passo.
+
+## 5. Critérios de aceite
+
+**Motor (Node, no `pnpm teste`)**
+1. Peça antiga com Asa ou Corpo aerodinâmico abre e dá o mesmo sólido.
+2. Fuselagem por seções: sólido válido, seção na posição pedida a < 0,05 mm, volume a < 0,2 % da integral.
+3. Winglet de −90° a 120°: espessura perpendicular a < 1 % da nominal, volume a < 0,2 % do teórico; raio menor que a meia espessura é recusado com o motivo.
+4. Carenagem válida com a asa no centro, a ±25 % e a ±40 % da altura da fuselagem, e em deriva, V, V invertido, cruciforme e T; tangente à asa a < 1°. Fora da altura: recusa que diz isso.
+5. Cada superfície: sólidos válidos, folga pedida a ± 0,05 mm fechada, interferência medida em toda a faixa de deflexão.
+6. Mudar uma parte não recalcula as outras (contador de partes refeitas), e o resultado é igual ao da reconstrução completa.
+7. Falha forçada em cada tipo de parte: as outras continuam.
+8. STEP reabre com sólidos válidos; STL da versão unida tem toda aresta em dois triângulos.
+9. Filete feito numa face da asa continua no lugar depois de mover a asa.
+
+**Interface (tablet 1280×800, caneta e dedo; computador com mouse)**
+10. Do Toolbox à aeronave convencional pronta sem teclado físico.
+11. Arrastar com caneta e mouse; o dedo só gira. Coordenada digitada e arrastada dão a mesma posição.
+12. Trocar o tipo de cauda e somar uma segunda fuselagem sem perder as outras edições.
+13. Desfazer e refazer cada passo. Medir no **tablet real** o arraste e a volta da carenagem, e registrar no PR.
+
+## 6. Fatias
+
+Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts` só em sequência.
+
+| Fatia | Conteúdo | Arquivos | Modelo | Depende de |
+|---|---|---|---|---|
+| **A1** | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
+| **A2** | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
+| **A3** | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
+| **A4** | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
+| **A5a** | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
+| **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
+| **A6** | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
+| **A7** | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
+| **A8** | Painel da Aeronave, arraste e coordenadas | `src/ui/painelAeronave.ts`, `src/viewport.ts`, `src/main.ts` | Opus | A7 |
+| **A9** | Caudas e pontos de partida | `src/aeronave/modelos.ts`, `src/ui/painelAeronave.ts`, `src/main.ts` | Sonnet | A8 |
+| **A10** | Ligação das superfícies na Asa | `src/ui/painelAsa.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | A5a, A8 (A5b entra depois) |
+| **A11** | Ligação dos winglets na Asa | os mesmos da A10 | Opus | A4, A10 |
+| **A12** | União, massa, exportação (com a de simulação, §3.6) e roteiro final | `src/kernel/partes.ts`, `src/kernel/regenerar.ts`, roteiro no tablet | Opus | A9, A11 |
+
+**Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
+A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
+
+## 7. Riscos
+
+| Risco | O que fazer |
+|---|---|
+| Tablet bem mais lento que a máquina medida | Medir na A2 e na A8 no aparelho; durante o arraste, nada passa pelo kernel |
+| União de 5–8 s | Só quando preciso, por metade e espelho quando houver simetria, com aviso de progresso |
+| Memória do kernel com partes guardadas | Limite por documento e liberação explícita; partes guardadas caem quando o kernel reinicia |
+| Kernel diz "válido" com forma errada | Conferir volume contra a teoria e cruzamento no motor puro |
+| Asa acima ou abaixo da fuselagem | Recusa clara na primeira versão; pilone ou berço ficam para depois |
+| Flap junto da raiz encontra a carenagem | O trecho da superfície começa depois da carenagem; a conta é do motor |
+| Eixo da articulação em asa afilada não é paralelo à envergadura | Girar a parte móvel como corpo rígido em torno do eixo real; as medições giraram cada seção no próprio plano |
+| STL de 64 MB | Escolher a tolerância ao exportar a aeronave |
+| Partes da asa para a mesa da impressora, longarinas e encaixes | Fora desta etapa |
+
+## 8. Decisões do Johann (26/12/2026: "Usar as recomendadas")
+
+1. **Partes:** corpos separados enquanto edita, unidos ao exportar e na massa.
+2. **Assistente de aeronave:** dentro da Aeronave, na Peça (antes previsto na Montagem).
+3. **Ordem de publicação depois da base:** fuselagem, posição e carenagem; depois caudas, superfícies e winglets.
+4. **Fuselagem por seções:** tabela de seções com modelos prontos; curvas do esboço depois.

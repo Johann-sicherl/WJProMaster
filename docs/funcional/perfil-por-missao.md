@@ -332,15 +332,10 @@ seletor, os mesmos da F6b. Cada fatia atualiza este arquivo, a skill do mapa e, 
 | Muitos aprovados quase iguais (variantes da mesma série) | Aceito na primeira versão; se incomodar, agrupar "parecidos" |
 | Asa real afilada ou elíptica estola diferente | Dito na tela (aproximação 1); malha de vórtices depois |
 
-## 14. Perguntas ao Johann
+## 14. Decisões do Johann (26/12/2026: "Usar as recomendadas")
 
-1. **"Ângulo máximo do nariz" é o quê?** (a) Quanto o avião fica de nariz alto voando na velocidade de estol, já descontada
-   a incidência — recomendado; (b) o ângulo de ataque da asa, sem descontar; (c) o limite no cruzeiro.
-2. **Prioridades da nota:** (a) três conjuntos prontos (Equilibrado, Treinador, Planador) e pesos editáveis — recomendado;
-   (b) um conjunto só, editável; (c) sem pesos: ordenar pelo critério que você tocar.
-3. **Sem saber a área:** (a) o app calcula pela velocidade de estol (CL 1,0 editável) ou pela envergadura — recomendado;
-   (b) só pela envergadura; (c) área obrigatória.
-4. **"Usar este perfil" pela Toolbox:** (a) cria a asa com a envergadura e a corda da missão — recomendado; (b) cria a
-   1000 × 200 de hoje; (c) perguntar na hora.
-
-Enquanto não houver resposta, vale a opção (a).
+1. **Ângulo máximo do nariz** (ele pediu "ângulo máximo de decolagem"): quanto o avião fica de nariz alto voando na
+   velocidade de estol, já descontada a incidência.
+2. **Prioridades da nota:** três conjuntos prontos (Equilibrado, Treinador, Planador), com pesos editáveis.
+3. **Sem saber a área:** o app calcula pela velocidade de estol (CL 1,0 editável) ou pela envergadura.
+4. **"Usar este perfil" pela Toolbox:** cria a asa com a envergadura e a corda da missão.
