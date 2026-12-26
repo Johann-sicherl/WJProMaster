@@ -310,8 +310,8 @@ if (GRUPO === 2) {
     for (let k = total() - antes - 41; k > 0; k--) oc.___libc_malloc(2 ** 20);
     inicio = total();
   }
-  // medido: ≈ 7 MB por união, do corte de `tirarTrecho`; sem soltar a booleana, ≈ 45
-  verdade("5 uniões seguidas: o kernel cresce menos de 20 MB por união", total() - inicio < 100, `(${(total() - inicio).toFixed(0)} MB)`);
+  // medido: de 0 a ≈ 7 MB por união (corte de `tirarTrecho`); sem soltar a booleana, ≈ 45
+  verdade("5 uniões seguidas: o kernel cresce menos de 12 MB por união", total() - inicio < 60, `(${(total() - inicio).toFixed(0)} MB)`);
 }
 
 console.log(`grupo ${GRUPO}: ${falhas ? `${falhas} falha(s)` : "tudo certo"} em ${segundos(t0)}`);

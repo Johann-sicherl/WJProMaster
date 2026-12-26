@@ -262,7 +262,7 @@ interface Ctx {
 }
 
 /** Parte da Aeronave pronta: entra na união do grupo dela. Sem grupo no documento, é um corpo comum. */
-function paraUnir(ctx: Ctx, f: Feature, parte?: Omit<PecaDaUniao, "id" | "nome">, movel?: string) {
+function paraUnir(ctx: Ctx, f: Feature, parte?: Omit<PecaDaUniao, "id" | "nome">, movel?: GrupoDaUniao["moveis"][number]) {
   const id = ctx.partes && aeronaveDe(f, ctx.features)?.id;
   if (!id) return;
   const g = ctx.aeronaves.get(id) ?? ctx.aeronaves.set(id, { id, partes: [], moveis: [], naArvore: false }).get(id)!;
@@ -3768,7 +3768,7 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
           r.avisos.forEach(avisar);
           nomear(r.faces);
           soltas.push({ tool: r.solido, op: "adicionar" });
-          paraUnir(ctx, f, undefined, chaveDaParte(f.id, m.item));
+          paraUnir(ctx, f, undefined, { chave: chaveDaParte(f.id, m.item), asa: f.id, nome: `${tituloSuperficie(m.geometria.sup)} (${f.nome})` });
         } catch (e) {
           if (ehFatal(e)) throw e;
           avisar(`${tituloSuperficie(m.geometria.sup)}: não foi possível pôr a parte móvel no lugar; a abertura ficou vazia.`);

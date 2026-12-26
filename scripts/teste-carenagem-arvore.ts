@@ -15,7 +15,7 @@ import * as op from "../src/esboco/operacoes";
 import { solidoCarenagem } from "../src/kernel/carenagem";
 import { verificar, volumeFino } from "../src/kernel/avaliar";
 import { contagemPartes, esquecerPartes } from "../src/kernel/partes";
-import { exportar, pecaAtual, regenerar } from "../src/kernel/regenerar";
+import { exportar, massaDaPeca, pecaAtual, regenerar } from "../src/kernel/regenerar";
 import { listarSolidos } from "../src/kernel/topologia";
 import { documentoVazio, novaFeature, novoEsboco, ROTULO_TIPO, validarDocumento, type Feature, type FeatureAsa, type FeatureEsboco, type FeatureInserirPeca } from "../src/model";
 
@@ -199,13 +199,16 @@ if (GRUPO === "2") {
 // ---------- peça inserida, STEP e STL ----------
 if (GRUPO === "3") {
   const r = rodar(aviao()), n = solidos().length, vol = r.volume!;
+  // o arquivo sai com a aeronave unida (A12): um corpo, com o volume da massa
+  const unida = massaDaPeca().volume;
   const step = await exportar("step").arrayBuffer(), lido = (await importSTEP(new Blob([step]))) as Shape3D;
-  verdade("STEP: mesmos corpos, válidos, mesmo volume", listarSolidos(lido).length === n && verificar(lido).valida && perto(volumeFino(lido), volumeFino(pecaAtual()!), 1e-5), `${listarSolidos(lido).length} de ${n}`);
+  verdade("STEP: a aeronave unida, um corpo válido com o volume da massa", listarSolidos(lido).length === 1 && verificar(lido).valida && perto(volumeFino(lido), unida, 1e-4) && unida < vol, `${listarSolidos(lido).length} corpo(s) de ${n} na tela, ${volumeFino(lido).toFixed(0)} e ${unida.toFixed(0)}`);
   const ins = { ...(novaFeature("inserirPeca", 1) as FeatureInserirPeca), id: "ins1", nomeArquivo: "Avião", features: aviao() };
   const pi = rodar([ins]);
   verdade("peça inserida: a mesma aeronave, com as carenagens", !erros(pi) && solidos().length === n && perto(pi.volume!, vol, 1e-6), erros(pi));
   // o STL sai sempre fino (0,01 mm): num boom só, para não levar 20 s com um milhão de triângulos
-  const vb = rodar([grupo, asa(), { ...boom, espelhar: false }, car()]).volume!;
+  rodar([grupo, asa(), { ...boom, espelhar: false }, car()]);
+  const va = massaDaPeca().volume;
   const dv = new DataView(await exportar("stl").arrayBuffer()), nt = dv.getUint32(80, true), arestas = new Map<string, number>();
   let v = 0;
   for (let i = 0; i < nt; i++) {
@@ -215,7 +218,7 @@ if (GRUPO === "3") {
     for (let k = 0; k < 3; k++) { const a = [c[k], c[(k + 1) % 3]].sort().join("/"); arestas.set(a, (arestas.get(a) ?? 0) + 1); }
   }
   const soltas = [...arestas.values()].filter((q) => q % 2).length;
-  verdade("STL: malha fechada, mesmo volume", dv.byteLength === 84 + 50 * nt && nt > 0 && soltas === 0 && perto(v, vb, 0.002), `${nt} triângulos, ${soltas} arestas soltas, ${v.toFixed(0)} × ${vb.toFixed(0)}`);
+  verdade("STL: malha fechada, mesmo volume", dv.byteLength === 84 + 50 * nt && nt > 0 && soltas === 0 && perto(v, va, 0.002), `${nt} triângulos, ${soltas} arestas soltas, ${v.toFixed(0)} × ${va.toFixed(0)}`);
 }
 
 // ---------- asa guiada por curvas ----------

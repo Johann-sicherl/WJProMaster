@@ -3,6 +3,7 @@
 
 import type { Shape3D } from "replicad";
 import type { FeatureFuselagem } from "../aeronave/tipos";
+import { volumeCentro } from "./avaliar";
 import { toleranciaStl } from "../aeronave/uniao";
 import type { TrechoDaAsa } from "./carenagem";
 import { chaveDaParte, dadosDoRecurso, juntar, type PartesDaReconstrucao, type PedidoParte } from "./partes";
@@ -21,8 +22,8 @@ export interface PecaDaUniao extends Pick<ParteDaUniao, "id" | "nome" | "espelha
 export interface GrupoDaUniao {
   id: string;
   partes: PecaDaUniao[];
-  /** superfícies móveis (`chaveDaParte`) */
-  moveis: string[];
+  /** superfícies móveis: `chave` = `chaveDaParte`, `asa` = id da asa dona, `nome` = como aparece no aviso */
+  moveis: { chave: string; asa: string; nome: string }[];
   /** `unir: "sempre"` que deu certo: a peça já tem o corpo unido */
   naArvore: boolean;
 }
@@ -72,6 +73,56 @@ function unir(partes: PartesDaReconstrucao, g: GrupoDaUniao): Unida & { avisos: 
   }
 }
 
+/** Volume comum (mm³) de cada par móvel × parte, pela chave das duas: a booleana leva segundos. */
+const comuns = new Map<string, number>();
+const SEM_CONTATO = 1; // mm³: encosto e ruído não são invasão
+
+const caixasSeCruzam = (a: Shape3D, b: Shape3D) => {
+  const [p, q] = [a, b].map((s) => s.boundingBox.bounds);
+  return [0, 1, 2].every((k) => p[0][k] < q[1][k] && q[0][k] < p[1][k]);
+};
+
+function volumeComum(partes: PartesDaReconstrucao, movel: string, parte: string): number {
+  const chave = partes.chave({ dados: null, depende: [movel, parte] });
+  let v = comuns.get(chave);
+  if (v !== undefined) return v;
+  v = 0;
+  for (const a of partes.solidosDe(movel)) {
+    for (const b of partes.solidosDe(parte)) {
+      if (!caixasSeCruzam(a, b)) continue;
+      try {
+        // cópias: a booleana do replicad não pode mexer nos sólidos da peça
+        const x = a.clone(), y = b.clone(), c = x.intersect(y) as Shape3D;
+        for (const s of listarSolidos(c)) v += volumeCentro(s).volume;
+        for (const s of [x, y, c]) s.delete();
+      } catch (e) {
+        if (ehFatal(e)) throw e;
+      }
+    }
+  }
+  if (comuns.size >= 500) comuns.clear();
+  comuns.set(chave, v);
+  return v;
+}
+
+/**
+ * Superfícies móveis que invadem outra parte da aeronave (a própria asa não conta: o lugar delas é cortado nela). A união
+ * sai mesmo assim; um aviso por superfície, com a cópia espelhada junto.
+ */
+function invasoes(partes: PartesDaReconstrucao, g: GrupoDaUniao) {
+  const achadas = new Map<string, Set<PecaDaUniao>>();
+  for (const m of g.moveis) {
+    for (const p of g.partes) {
+      if (p.id === m.asa || volumeComum(partes, m.chave, p.id) <= SEM_CONTATO) continue;
+      achadas.set(m.nome, (achadas.get(m.nome) ?? new Set()).add(p));
+    }
+  }
+  return [...achadas].map(([nome, ps]) => ({
+    mensagem: `${nome} invade ${nomes([...ps])}: a aeronave foi unida, mas os dois ocupam o mesmo espaço (conta duas vezes na massa). Mude o começo ou o fim da superfície, ou a posição das partes.`,
+    partes: [...ps].map((p) => p.id),
+  }));
+}
+
 const hashes = (s: Shape3D[]) => new Set(s.map((x) => x.hashCode));
 /** Partes que não estão na peça como saíram do motor delas (cortadas, filetadas, movidas, fundidas ou apagadas). */
 const mexidas = (partes: PartesDaReconstrucao, g: GrupoDaUniao, naPeca: Set<number>) =>
@@ -86,7 +137,8 @@ export function unirNaPeca(partes: PartesDaReconstrucao, g: GrupoDaUniao, peca: 
   try {
     const u = unir(partes, g), saem = hashes(g.partes.flatMap((p) => partes.solidosDe(p.id)));
     g.naArvore = true;
-    return { peca: juntar([u.solido, ...corpos.filter((s) => !saem.has(s.hashCode))]), avisos: u.avisos.map((m) => avisar(m)) };
+    const avisos = [...u.avisos.map((m) => avisar(m)), ...invasoes(partes, g).map((i) => avisar(i.mensagem, i.partes))];
+    return { peca: juntar([u.solido, ...corpos.filter((s) => !saem.has(s.hashCode))]), avisos };
   } catch (e) {
     if (!(e instanceof ErroUniao)) throw e;
     return { peca, avisos: [avisar(`${e.message} As partes continuam em corpos separados.`, e.partes)] };
@@ -122,9 +174,10 @@ export function corposParaSair(a: AeronavesDaPeca, peca: Shape3D): CorposDaPeca 
     try {
       const u = unir(partes, g);
       u.avisos.forEach((m) => avisar(m));
+      invasoes(partes, g).forEach((i) => avisar(i.mensagem, i.partes));
       unidas.push({ ...u, id: g.id });
       for (const s of meus) saem.add(s.hashCode);
-      for (const m of g.moveis) for (const s of partes.solidosDe(m)) daAeronave.set(s.hashCode, m);
+      for (const m of g.moveis) for (const s of partes.solidosDe(m.chave)) daAeronave.set(s.hashCode, m.chave);
     } catch (e) {
       if (!(e instanceof ErroUniao)) throw e;
       avisar(`${e.message} Os corpos saem separados, como na tela, e o material em comum conta duas vezes na massa.`, e.partes);

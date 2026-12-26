@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { carenagensQueFaltam } from "../src/aeronave/juncoes";
 import { partesDoModelo, trocarCauda, type Parte } from "../src/aeronave/modelos";
+import { asaCompleta } from "../src/kernel/asaCompleta";
 import { massa, volumeCentro } from "../src/kernel/avaliar";
 import { contagemPartes } from "../src/kernel/partes";
 import { exportar, exportarComAvisos, massaDaPeca, pecaAtual, regenerar } from "../src/kernel/regenerar";
@@ -157,11 +158,23 @@ if (GRUPO === "4") {
   Object.assign(asa, { superficies: [sup(1, "flap", asa, 0.2, 0.5, 20), sup(2, "aileron", asa, 0.55, 0.9, 10)], winglet: { forma: "inclinado", altura: corda * 0.6, inclinacao: 70, raio: corda * 0.25, enflechamento: 30, cordaPonta: corda * 0.5, torcao: 0, perfil: asa.estacoes[asa.estacoes.length - 1].perfil } });
   const [r, t] = cron(() => rodar(fs)), n = nMoveis(r);
   verdade("convencional com flap, aileron e winglet: quatro móveis", n === 4 && !dizer(r.erros), `${seg(t)}; ${dizer([...r.erros, ...r.avisos!])}`);
+  // a união trata o segundo sólido como a cópia (`espelhada`): provar na meia asa com `espelhar` e winglet
+  const [o, c, ...resto] = listarSolidos(asaCompleta({ ...JSON.parse(JSON.stringify(asa)), inteira: false, espelhar: true }).solido).map(volumeCentro);
+  verdade("  asa com espelhar e winglet: o segundo sólido é a cópia do primeiro", !resto.length && !!c && perto(o.volume, c.volume, 1e-6) && Math.abs(o.centro[2] + c.centro[2]) < 0.01 && Math.abs(o.centro[0] - c.centro[0]) < 0.01 && Math.abs(o.centro[1] - c.centro[1]) < 0.01 && Math.abs(o.centro[2]) > 1, `z ${o.centro[2].toFixed(1)} e ${c?.centro[2].toFixed(1)}`);
+  verdade("  medida normal: nenhuma móvel invade a aeronave", !r.avisos!.some((a) => /invade/.test(a.mensagem)));
   const m = await saida("flap, aileron e winglet", 1 + n);
   asa.superficies![0].deflexao = 35;
   rodar(fs);
   const [m2, t2] = cron(massaDaPeca);
   verdade("  mudar a deflexão não refaz a união, e o centro anda", contagemPartes().reaproveitadas.includes("g#uniao") && m2.centro.some((c, k) => Math.abs(c - m.centro[k]) > 1e-4), seg(t2));
+  // flap desde a raiz: entra na fuselagem e na carenagem; a união sai e o aviso vem uma vez (as duas cópias juntas)
+  asa.superficies![0].de = 10;
+  rodar(fs);
+  const inv = exportarComAvisos("step"), av = inv.avisos.filter((a) => /invade/.test(a.mensagem)), mi = massaDaPeca();
+  verdade("flap desde a raiz: um aviso com o nome da superfície e as partes, sem recusar a união", av.length === 1 && av[0].id === "g" && /^Flap 1 \(Asa\) invade .*Fuselagem/.test(av[0].mensagem) && av[0].partes!.length >= 1 && mi.aeronaveUnida && mi.avisos.filter((a) => /invade/.test(a.mensagem)).length === 1, dizer(inv.avisos));
+  (fs[0] as { unir: string }).unir = "sempre";
+  const ri = rodar(fs);
+  verdade("  com unir sempre: o mesmo aviso na árvore, uma vez", ri.avisos!.filter((a) => /invade/.test(a.mensagem)).length === 1, dizer(ri.avisos));
   // V com móveis
   const v = arvore(trocarCauda(conv(), "v").partes), cauda = v.find((f) => f.tipo === "asa" && f.papel === "v") as FeatureAsa;
   Object.assign(cauda, { superficies: [sup(1, "movelV", cauda, 0.35, 0.9, 10)] });
