@@ -241,6 +241,8 @@ function esquemaBase(f: Feature, d: DadosEsquema): Esquema<Feature> {
       return { titulo: "Aeronave", caixas: [] };
     case "fuselagem":
       return esquemaFuselagem(f, d.fuselagem ?? { escolherEsboco: () => {}, nomeDoEsboco: () => undefined }) as unknown as Esquema<Feature>;
+    case "carenagem": // painel na próxima etapa da A7
+      return { titulo: "Carenagem", caixas: [] };
     case "asa":
       return esquemaAsa(f, d.esbocosAntes, d.asaCalculada) as unknown as Esquema<Feature>;
     case "linhaParticao":

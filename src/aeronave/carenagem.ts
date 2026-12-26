@@ -427,6 +427,41 @@ function volumeDosRetalhos(retalhos: Retalho[], corte: number, dentro: number, l
   return lado * v + (Math.abs(area) * Math.abs(corte - dentro)) / 3;
 }
 
+// ---------- encosta ou não ----------
+
+/** Todo o perfil entra na fuselagem em algum Z, e a asa sai dela por um dos lados pelo menos. */
+function atravessa(asa: LeitorAsa, alvo: Alvo): boolean {
+  const pontos = (z: number, passo = 1) => { const s = asa.em(z); return [...s.ext, ...s.int].filter((_, i) => i % passo === 0); };
+  // fora do comprimento `valor` repete a ponta: ali conta como fora
+  const v = (p: Vec3) => { const x = alvo.x(p); return x <= alvo.x0 || x >= alvo.x1 ? Infinity : alvo.valor(p); };
+  if (![asa.zMin, asa.zMax].some((z) => pontos(z).every((p) => v(p) > 1))) return false;
+  const pior = (z: number, passo: number) => Math.max(...pontos(z, passo).map(alvo.valor));
+  const M = 100, h = (asa.zMax - asa.zMin) / M, salto = Math.max(1, asa.nos.length >> 2);
+  let z = asa.zMin, menor = Infinity;
+  for (let i = 0; i <= M; i++) { const q = asa.zMin + i * h, w = pior(q, salto); if (w < menor) [z, menor] = [q, w]; }
+  let a = Math.max(asa.zMin, z - h), b = Math.min(asa.zMax, z + h);
+  for (let i = 0; i < 16; i++) {
+    const [p, q] = [a + (b - a) / 3, b - (b - a) / 3];
+    if (pior(p, salto) < pior(q, salto)) b = q;
+    else a = p;
+  }
+  return [z, (a + b) / 2].some((q) => pontos(q).every((p) => v(p) < 1));
+}
+
+/**
+ * Teste leve, sem calcular a carenagem: a asa por tabela encosta na fuselagem de um jeito que o motor aceita? Conta as
+ * cópias de `espelhar`. Medida inválida, extrusão e asa suave de três ou mais estações = não.
+ */
+export function encosta(p: ParamAsa, f: FeatureFuselagem): boolean {
+  if (f.modo === "extrusao" || (p.transicao === "suave" && p.estacoes.length > 2)) return false;
+  try {
+    const s = superficieFuselagem(f), asa = leitorRegrado(p), pose = poseDaAsa(p);
+    return !!s && (p.espelhar || f.espelhar ? [f.pose, poseEspelhada(f.pose)] : [f.pose]).some((q) => atravessa(asa, alvoDe(s, pose, q)));
+  } catch {
+    return false; // a parte já mostra o próprio erro na árvore
+  }
+}
+
 // ---------- tudo ----------
 
 export interface CarenagemCalculada {

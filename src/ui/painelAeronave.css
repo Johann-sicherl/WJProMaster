@@ -1,0 +1,20 @@
+/* painel da Aeronave (os botões reaproveitam as classes do painel da Asa, em style.css) */
+.aer-parte { display: flex; gap: 4px; margin: 4px 0; }
+.aer-parte button { min-height: var(--toque); }
+.aer-parte .aer-nome { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; padding: 0 8px; }
+.aer-nome span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aer-nome svg, .aer-icone svg { width: 22px; height: 22px; flex: none; }
+.aer-icone { min-width: var(--toque); padding: 0; display: flex; align-items: center; justify-content: center; }
+.aer-parte.escolhida .aer-nome { background: var(--acento-suave); border-color: var(--acento); color: var(--acento); font-weight: 700; }
+.aer-parte.oculta .aer-nome { opacity: 0.55; }
+.aer-aviso { margin: 2px 0 6px; font-size: 13px; color: var(--erro); }
+.aer-vistas .campo-rotulo { display: block; margin-top: 4px; }
+.aer-vista { display: block; width: 100%; }
+.aer-desenho { cursor: pointer; }
+.aer-desenho polygon { fill: var(--linha); fill-opacity: 0.55; stroke: var(--texto-2); stroke-width: 0.8; stroke-linejoin: round; }
+.aer-desenho.escolhida polygon { fill: var(--acento); fill-opacity: 0.35; stroke: var(--acento); stroke-width: 1.6; }
+.aer-largo { width: 100%; }
+.aer-novos { flex-wrap: wrap; }
+.aer-novos button { flex: 1 0 auto; white-space: nowrap; }
+/* a regra geral de botão de src/comum/comum.css (36 px) encolhia o − e o + no tablet */
+#painel-comando:has(.aer-vistas) .num button { min-height: var(--toque); }
