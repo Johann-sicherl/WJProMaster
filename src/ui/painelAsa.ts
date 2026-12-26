@@ -70,7 +70,7 @@ function linhaDoPerfil(f: FeatureAsa, i: number, ctx: ContextoFormulario): HTMLE
   const b = botao(nome, `Trocar o perfil da estação ${i + 1}`, () => void (async () => {
     const { abrirSeletorPerfis } = await import("./seletorPerfis");
     const naca = /^NACA (\d{4,5})$/.exec(nome)?.[1];
-    const p = await abrirSeletorPerfis(naca ? { selecionado: `naca:${naca}` } : {});
+    const p = await abrirSeletorPerfis({ cordaEstacaoMm: f.estacoes[i].corda, ...(naca && { selecionado: `naca:${naca}` }) });
     if (!p || !f.estacoes[i]) return;
     usarPerfil(f, i, p);
     ctx.aoMudar(true);
