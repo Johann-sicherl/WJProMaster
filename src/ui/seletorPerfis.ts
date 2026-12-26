@@ -15,10 +15,17 @@ import { NCRIT_PADRAO } from "../aerofolios/polar";
 import { perfilNaca, type PerfilAero } from "../aerofolios/perfil";
 import { CONDICAO_PADRAO, numerosDeVoo, type CondicaoVoo } from "../aerofolios/voo";
 import type { PedidoPerfis, RespostaPerfis } from "../aerofolios/worker";
+import type { MedidasDaAsa } from "../aerofolios/asa";
+import { criarPainelMissao, type DadosMissao, type PainelMissao } from "./painelMissao";
 import { criarPainelPolares, type SeriePerfil } from "./polaresPerfis";
 
 export interface OpcoesSeletor {
-  /** o Corpo aerodinâmico abre travado em simétricos */
+  /** corda (mm) da estação da Asa que abriu a janela: "Usar este perfil" avisa se a missão pede corda bem diferente */
+  cordaEstacaoMm?: number;
+  /**
+   * o Corpo aerodinâmico abre travado em simétricos. Quem passa a opção, mesmo falsa (Corpo, fuselagem, perfil no
+   * esboço), não está escolhendo o perfil de uma asa: o botão "Pela missão" não aparece.
+   */
   somenteSimetricos?: boolean;
   /** id a deixar marcado ao abrir */
   selecionado?: string;
@@ -35,6 +42,7 @@ interface Guardado {
   voo: CondicaoVoo;
   unidadeVel: "ms" | "kmh";
   ncrit: number;
+  missao?: DadosMissao;
 }
 
 function lerGuardado(): Guardado {
@@ -127,13 +135,14 @@ function baixarDat(p: PerfilAero) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-let aberto: Promise<PerfilAero | null> | null = null;
+let aberto: ReturnType<typeof janela> | null = null;
 
-export function abrirSeletorPerfis(op: OpcoesSeletor = {}): Promise<PerfilAero | null> {
+/** `medidas` vem junto quando o perfil é escolhido pela missão: `asaRetangular` cria a asa com elas. */
+export function abrirSeletorPerfis(op: OpcoesSeletor = {}): Promise<(PerfilAero & { medidas?: MedidasDaAsa }) | null> {
   return (aberto ??= janela(op).finally(() => (aberto = null)));
 }
 
-function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
+function janela(op: OpcoesSeletor): Promise<(PerfilAero & { medidas?: MedidasDaAsa }) | null> {
   const guardado = lerGuardado();
   const favoritos = new Set(guardado.favoritos);
   let filtros: Filtros = { ...filtrosVazios(), soSimetricos: !!op.somenteSimetricos };
@@ -172,6 +181,9 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
         <strong id="pf-titulo">Perfis aerodinâmicos</strong>
         <span class="pf-contagem" aria-live="polite">Carregando…</span>
         <span class="pf-espaco"></span>
+        <button type="button" data-b="voltar-missao">‹ Voltar</button>
+        ${op.somenteSimetricos === undefined ? `<button type="button" data-b="missao">Pela missão</button>` : ""}
+        <button type="button" data-b="lista-completa">Lista completa</button>
         <button type="button" data-b="importar">Importar catálogo</button>
         <button type="button" data-b="fechar" aria-label="Fechar" title="Fechar">✕</button>
         <input type="file" data-arquivo multiple hidden accept=".zip,.dat,.txt"/>
@@ -222,6 +234,7 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
         </section>
         <section class="pf-detalhe" aria-label="Detalhe"></section>
       </div>
+      <div class="pf-alerta" role="alertdialog" hidden><p></p><button type="button" data-b="usar-assim" class="destaque">Usar mesmo assim</button><button type="button" data-b="nao-usar">Voltar</button></div>
     </div>`;
   document.body.append(fundo);
 
@@ -311,7 +324,7 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
       <div class="pf-desenho">${svgPerfis([{ p, cor: corDe(id) }], true)}</div>
       <p class="pf-legenda"><span class="corda">- - corda</span> <span class="media">— linha média</span></p>
       <div class="pf-acoes">
-        <button type="button" class="destaque" data-b="usar">Usar</button>
+        <button type="button" class="destaque" data-b="usar">${dlg.dataset.modo === "missao" ? "Usar este perfil" : "Usar"}</button>
         <button type="button" data-b="comparar" aria-pressed="${comparados.has(id)}" ${!comparados.has(id) && comparados.size >= 4 ? "disabled" : ""}>Comparar</button>
         <button type="button" data-b="favorito" aria-pressed="${favoritos.has(id)}">${favoritos.has(id) ? "★ Favorito" : "☆ Favoritar"}</button>
         <button type="button" data-b="dat">Exportar .dat</button>
@@ -334,17 +347,80 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
 
   // ---------- ações ----------
   return new Promise((resolver) => {
-    const fechar = (p: PerfilAero | null) => {
+    let missao: PainelMissao | null = null;
+    let carga: Promise<unknown> = Promise.resolve();
+    const fechar = (p: (PerfilAero & { medidas?: MedidasDaAsa }) | null) => {
+      missao?.encerrar();
       polares.encerrar();
       fundo.remove();
       resolver(p);
     };
 
+    let aConfirmar: (() => void) | null = null;
+    const entregar = (id: string, p: PerfilAero, medidas?: MedidasDaAsa | null) => {
+      guardado.recentes = comRecente(guardado.recentes, id);
+      gravarGuardado(guardado);
+      fechar(medidas ? { ...p, medidas } : p);
+    };
+    /** Pela missão numa estação da Asa só o perfil muda: corda muito diferente da calculada pede confirmação. */
+    const conferirCorda = (medidas: MedidasDaAsa | null | undefined, seguir: () => void) => {
+      const c = op.cordaEstacaoMm;
+      if (!medidas || !c || Math.abs(c - medidas.corda) <= 0.25 * medidas.corda) return seguir();
+      aConfirmar = seguir;
+      q(".pf-alerta p").textContent = `A corda desta estação (${txt(c)} mm) difere mais de 25 % da corda média da missão (${txt(medidas.corda)} mm): o Reynolds e a ordem dos perfis podem não valer. Só o perfil será trocado.`;
+      q<HTMLElement>(".pf-alerta").hidden = false;
+    };
     const usar = () => {
       if (!perfilAtual || !atual) return;
-      guardado.recentes = comRecente(guardado.recentes, atual);
-      gravarGuardado(guardado);
-      fechar(perfilAtual);
+      const id = atual, p = perfilAtual, medidas = dlg.dataset.modo === "missao" ? missao?.medidas() : null;
+      conferirCorda(medidas, () => entregar(id, p, medidas));
+    };
+
+    /** troca o conteúdo da mesma janela entre a lista e a escolha pela missão */
+    const modo = (m: "lista" | "missao") => {
+      dlg.dataset.modo = m;
+      delete dlg.dataset.sobre;
+      q("#pf-titulo").textContent = m === "missao" ? "Perfil pela missão · Pré-dimensionamento" : "Perfis aerodinâmicos";
+      if (m === "lista") {
+        sincronizarVoo();
+        atualizarLista(false);
+      } else if (missao) missao.redesenhar();
+      else {
+        missao = criarPainelMissao({
+          dados: (guardado.missao ??= {}),
+          voo: guardado.voo,
+          unidadeVel: () => guardado.unidadeVel,
+          mudarUnidade: (u) => {
+            guardado.unidadeVel = u;
+            gravarGuardado(guardado);
+          },
+          gravar: () => gravarGuardado(guardado),
+          itens: async () => (await carga, itens),
+          favoritos,
+          ver: (id) => {
+            // o desenho, as polares e o mm do detalhe passam a valer na condição e na corda da missão
+            const c = missao?.medidas()?.corda;
+            if (c) guardado.voo.cordaMm = c;
+            dlg.dataset.sobre = "detalhe";
+            perfilAtual = null;
+            detalhe.innerHTML = "";
+            void selecionar(id);
+          },
+          usar: (id, medidas) => conferirCorda(medidas, async () => {
+            const p = await perfilDoItem(id);
+            if (p) entregar(id, p, medidas);
+          }),
+        });
+        dlg.append(missao.el);
+      }
+    };
+    const sincronizarVoo = () => {
+      q<HTMLSelectElement>("#pf-unvel").value = guardado.unidadeVel;
+      q<HTMLInputElement>("#pf-corda").value = txt(guardado.voo.cordaMm);
+      q<HTMLInputElement>("#pf-vel").value = txt(veloc());
+      q<HTMLInputElement>("#pf-alt").value = txt(guardado.voo.altitude);
+      q<HTMLInputElement>("#pf-temp").value = txt(guardado.voo.temperatura);
+      atualizarRe();
     };
 
     const sincronizarCampos = () => {
@@ -456,6 +532,15 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
       }
       switch (b.dataset.b) {
         case "fechar": return fechar(null);
+        case "missao": return modo("missao");
+        case "lista-completa": return modo("lista");
+        case "voltar-missao":
+          delete dlg.dataset.sobre;
+          return missao?.redesenhar();
+        case "usar-assim":
+          q<HTMLElement>(".pf-alerta").hidden = true;
+          return aConfirmar?.();
+        case "nao-usar": return void (q<HTMLElement>(".pf-alerta").hidden = true);
         case "importar": return q<HTMLInputElement>("[data-arquivo]").click();
         case "fechar-relatorio": return void (q<HTMLElement>("[data-relatorio]").hidden = true);
         case "usar": return usar();
@@ -521,6 +606,10 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
     fundo.addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Escape") return fechar(null);
+      if (e.key === "Enter" && dlg.dataset.modo === "missao" && (e.target as HTMLElement).matches(".pm input")) {
+        e.preventDefault();
+        return missao?.calcular();
+      }
       if (e.target !== rolagem && !(e.target as HTMLElement).matches(".pf-linha")) return;
       if (e.key === "Enter") {
         e.preventDefault();
@@ -541,7 +630,7 @@ function janela(op: OpcoesSeletor): Promise<PerfilAero | null> {
     atualizarRe();
     desenharDetalhe();
     dlg.focus();
-    Promise.all([itensDeFabrica(), lerIndice().catch(() => {
+    carga = Promise.all([itensDeFabrica(), lerIndice().catch(() => {
       const r = q<HTMLElement>("[data-relatorio]");
       r.hidden = false;
       r.textContent = "Não foi possível ler o catálogo importado neste aparelho.";

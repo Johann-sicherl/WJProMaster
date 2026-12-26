@@ -1,7 +1,7 @@
 # Escolha do perfil pela missão (F6c)
 
-> Especificação levantada em 26/12/2026 sobre o `main` 6f9e27f. **F6c-1 (motor puro) entregue em 26/12/2026: como ficou no
-> §15.** Worker, guarda e tela ainda não. Complementa
+> Especificação levantada em 26/12/2026 sobre o `main` 6f9e27f. **Entregues em 26/12/2026: F6c-1 (motor puro, §15),
+> F6c-2 (Worker e guarda, §16) e F6c-3 (tela, §17).** Complementa
 > [aerofolios.md](aerofolios.md) §5 (seletor), §8 (polares) e §9 (assistente). Itens com **[F6a]** dependem do motor das
 > polares, em desenvolvimento no ramo `claude/aerofolios-f6a-polares` (lido no commit 820a9cd; os nomes podem mudar até
 > ele entrar no `main`). Só aeromodelo e drone. Rótulo fixo na tela: **"Pré-dimensionamento"**.
@@ -320,7 +320,7 @@ Só o que precisa nascer compartilhado; nada além disso na F6c.
 |---|---|---|---|---|
 | **F6c-1** ✅ | Motor puro: entradas e validação, §4, cortes, nota, frase, "nenhum passa", área; testes dos §9 | `src/aerofolios/missao.ts`, `scripts/teste-missao.ts`, `package.json` | Opus | F6a no `main` (tipos `CurvasPolar`/`ResumoPolar`) |
 | **F6c-2** ✅ | Varredura da missão no Worker em dois estágios, guarda no aparelho, progresso, cancelar, sem pesos; medida de tempo | `src/aerofolios/varreduraMissao.ts`, `guardaPolares.ts`, `polaresWorker.ts`, `polaresCliente.ts`, `armazenamento.ts`, `scripts/teste-varredura-missao.ts` | Opus | F6c-1 |
-| **F6c-3** | Tela, "Usar este perfil" e roteiro nos três aparelhos | `src/ui/painelMissao.ts` + `.css` (novos), `src/ui/seletorPerfis.ts`, `src/main.ts`, `scripts/roteiro-missao.cjs` | Sonnet | F6c-2 e a tela das polares (F6b) publicada |
+| **F6c-3** ✅ | Tela, "Usar este perfil" e roteiro nos três aparelhos | `src/ui/painelMissao.ts` + `.css` (novos), `src/ui/seletorPerfis.ts`, `src/main.ts`, `scripts/roteiro-missao.cjs` | Sonnet | F6c-2 e a tela das polares (F6b) publicada |
 
 Em paralelo: **F6c-1 pode andar junto com a F6b** (arquivos diferentes). F6c-2 e F6c-3 **não**: mexem no Worker e no
 seletor, os mesmos da F6b. Cada fatia atualiza este arquivo, a skill do mapa e, quando houver decisão, `regras/wjcad.md`.
@@ -398,3 +398,26 @@ const r = await motor.missao({ missao, limites, pesos, perfis }, { sinal, aoAnda
   pausa máxima da tela de 11 ms. Mudar os pesos: 0,1 s. Reabrir com a guarda: 0,2 s. Se o tablet for de 3 a 5 vezes mais
   lento, o catálogo inteiro leva de 1,5 a 2,5 min na primeira vez, acima da estimativa inicial. Saídas, se incomodar:
   triagem com ângulos de 2 em 2° (§13) ou filtrar a família antes.
+
+## 17. Como ficou a F6c-3 (26/12/2026)
+
+`src/ui/painelMissao.ts` + `.css`, dentro da janela do seletor (`seletorPerfis.ts`): botão **Pela missão**, campos com
+erro por campo, área calculada pelo estol ou pela envergadura, pesos editáveis, progresso com cancelar e continuar,
+lista parcial, "desatualizado", 10 linhas e "Ver mais 10", detalhe por cima da lista, sugestões quando nenhum perfil
+passa e "sem pesos" com "Tentar de novo".
+
+**Escolhas da sessão** (não são frase do Johann; mudam se ele pedir):
+
+- O botão **Pela missão** não aparece para quem abre o seletor com `somenteSimetricos` definido, ligado ou não: Corpo
+  aerodinâmico, fuselagem e perfil no esboço.
+- **Usar este perfil:** as medidas viajam junto no perfil devolvido e `asaRetangular` aplica envergadura, corda e
+  incidência.
+- Abrir o detalhe de um perfil põe a corda da missão na condição de voo do seletor (desenho, polares e mm).
+- Mudar um peso ou um limite depois de **Cancelar** retoma a conta.
+- A área marcada como "calculada" acompanha a massa e a Vs até ser digitada.
+- **Usar** numa lista desatualizada usa as medidas da missão que foi calculada, não as dos campos.
+- Aberto por uma estação da Asa: aviso antes de usar se a corda da estação diferir mais de 25 % da corda da missão.
+
+**Conferido** por `scripts/roteiro-missao.cjs` (`pnpm pesos`; `pnpm dev --port 5199`; `node scripts/roteiro-missao.cjs`):
+Chromium desta nuvem em tablet 1280×800 com toque, computador e celular; capturas em `docs/global/capturas/missao/`.
+**Não foi medido em tablet real** (tempo de cálculo e conforto do toque).
