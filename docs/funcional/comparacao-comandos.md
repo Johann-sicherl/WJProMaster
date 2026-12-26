@@ -3,7 +3,7 @@
 Pedido do Johann (03/12/2026): ele mandou a lista completa de menus e comandos do CAD de referência
 e pediu para analisar e comparar com os recursos do WJCAD. Este arquivo é só **documentação**.
 
-- **Como foi feito:** status de `docs/funcional/*.md`, `referencia-introducao.md`, `regras.md` §3, §4 e §6,
+- **Como foi feito:** status de `docs/funcional/*.md`, `referencia-introducao.md`, `regras.md` §3 e §4, `regras/wjcad.md` §6,
   `docs/global/cad.md`, e conferência pontual no código (`src/model.ts` com os tipos de recurso,
   `src/ui/esquemas.ts`, `cad/index.html`, `src/main.ts`, `src/esboco/`, `src/montagem/`, `src/desenho/`).
   Onde a especificação e o código discordam, vale o que o código mostra e a divergência está anotada.
@@ -23,7 +23,7 @@ Legenda: ✅ tem · 🟡 parcial · ❌ falta · ⛔ fora do escopo por decisão
 
 | Grupo | WJCAD | Observação |
 |---|---|---|
-| Superfícies (criar, espessar, corte com superfície, superfície a partir de malha, ressalto/corte por contorno) | ⛔ | `regras.md` §6; contorno em `features.md` §6 |
+| Superfícies (criar, espessar, corte com superfície, superfície a partir de malha, ressalto/corte por contorno) | ⛔ | `regras/wjcad.md` §6; contorno em `features.md` §6 |
 | Moldes (linha de partição de molde, núcleo/cavidade, rebaixo de molde) | ⛔ | |
 | Soldas e estrutura (weldments / structure system, símbolo de solda) | ⛔ | |
 | Simulação e Flow Simulation | ⛔ | o WJFlow é app separado (`docs/global/wjflow.md`) |
@@ -33,7 +33,7 @@ Legenda: ✅ tem · 🟡 parcial · ❌ falta · ⛔ fora do escopo por decisão
 | MBD e TolAnalyst | ⛔ | |
 | DriveWorks, Costing, Sustainability e Design Checker | ⛔ | |
 | Publicação eDrawings | ⛔ | |
-| Estados de exibição | ⛔ | pendente, não pedido (`regras.md` §6) |
+| Estados de exibição | ⛔ | pendente, não pedido (`regras/wjcad.md` §6) |
 | Vista em perspectiva | ⛔ | só ortográfica, decisão (`regras.md` §4); tabela §3 repete a linha |
 
 ## 1. Arquivo

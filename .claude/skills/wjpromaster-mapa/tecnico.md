@@ -1,6 +1,6 @@
 # WJProMaster — detalhes técnicos e decisões (movido do CLAUDE.md em 07/11/2026)
 
-> Lido sob demanda (skill `wjpromaster-mapa`). Regras e decisões vigentes: `docs/global/regras.md`.
+> Lido sob demanda (skill `wjpromaster-mapa`). Regras e decisões vigentes: `docs/global/regras.md` (núcleo) e `docs/global/regras/`.
 > Texto original do `CLAUDE.md`, sem cortes. Mudou algo técnico: atualizar aqui no mesmo PR.
 
 ## Objetivo

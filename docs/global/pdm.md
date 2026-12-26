@@ -17,7 +17,7 @@ Status de tudo: **G5** salvo indicação.
 
 Ao abrir qualquer app (05/11/2026), a sincronia mostra a **faixa "Cofre:"** com a situação do Google
 Drive, da pasta do dispositivo e do pendrive (✓ / ! precisa de toque / ✕ / — não configurado) e
-"Conectar agora" quando algo precisa de toque. Regras completas: `docs/global/regras.md` §5.
+"Conectar agora" quando algo precisa de toque. Regras completas: `docs/global/regras/cofre.md` §5.
 
 
 ✅ Todo arquivo dos apps vive no cofre (`src/comum/cofre.ts`). O **primeiro salvar** abre o

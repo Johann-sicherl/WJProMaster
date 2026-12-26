@@ -1,10 +1,11 @@
 # Fila da central (estado e prompts) — fonte durável; atualizar ao avançar
 
 
-CABEÇALHO (pôr antes de cada prompt):
+CABEÇALHO (pôr antes de cada prompt; **o prompt de cada filha indica quais arquivos de regras ler**: o núcleo
+`docs/global/regras.md` + os de `docs/global/regras/` das faces em que ela mexe):
 (Pedido enviado pela central do WJProMaster em nome do Johann, que não acompanha esta conversa ao vivo. Siga o CLAUDE.md até o fim: check/teste/build, PR, CI verde e MERGE. Dúvida de requisito: escolha a opção mais segura e simples, registre no PR e siga; só pare se for impossível continuar. Contexto: passou de ~180 mil tokens = push, resumo de passagem de até ~40 linhas à central e parar. Dúvida para o Johann: mande à central por send_message com as opções prontas, faça push e termine o turno; não use AskUserQuestion (ele não vê os pop-ups das filhas). Última mensagem: "PRONTO: PR #N mesclado, versão publicada" ou "BLOQUEADO: motivo".)
 
-**Estado (03/12/2026, Johann):** (1) perguntas das filhas passam pela central (opções prontas, push, fim do turno; a central mostra o pop-up e devolve a resposta; confere "blocked" a cada conferência); (2) toda central é Opus, sempre. Detalhes em `regras.md` §1.
+**Estado (03/12/2026, Johann):** (1) perguntas das filhas passam pela central (opções prontas, push, fim do turno; a central mostra o pop-up e devolve a resposta; confere "blocked" a cada conferência); (2) toda central é Opus, sempre. Detalhes em `regras/central.md` §1.
 **Lacunas do WJCAD aprovadas (Johann, 06/12/2026):** as 20 lacunas de `docs/funcional/comparacao-comandos.md` §18 foram aprovadas **na ordem da tabela** (1 Definir totalmente … 20 Esboço 3D). A **2 (Importar DXF, Sonnet) é a primeira a abrir**; a **1 (Definir totalmente, Opus)** vem depois do padrão de esboço (já entregue); as demais seguem a ordem da tabela.
 **WJSlicer3D — Fatiar só por pedido e suporte visível (06/12/2026, Opus):** relato do Johann; ramo `claude/slicer-fatiar-sob-pedido`.
 **Fila do WJSlicer3D aprovada pelo Johann (06/12/2026), EM SEQUÊNCIA, uma conversa por vez, depois do "Fatiar só por pedido":**
@@ -38,9 +39,9 @@ C1 — PRONTO PR #137 (21/11, Sonnet, ≈ US$ 1,2)
 **FILA RETOMADA (Johann, 25/11; semana 22 %, sessão 24 % ao retomar):** J9b, P1 e C3 em paralelo. Passou de 70 % (semana ou sessão) ou aviso de limite = parar todas (push imediato).
 **Fora da fila, em paralelo (Johann, 21/11): J9a (Opus) → J9b (Opus), em sequência** (só WJGoldDiamond, src/joia/; não cruza com C1/C2/C3). J9b só depois de "PRONTO" do J9a; parte do main com o J9a.
 L-série (26/11) — WJSlicer3D com o layout de fatiador completo: PLANEJADA em `docs/global/wjslicer3d-layout.md` (fatias L0–L3, M1–M4, S1–S2, X1–X2, O1–O2, T1–T6; nenhuma aberta; aguarda decisões §7 do Johann e o % do limite).
-**02/12/2026 — passagem para a nova central:** PR #170 (só o modelo + Régua na Avaliar) MESCLADO sem a "Verificar PR" (autorizado pelo Johann); T1 (#171) mesclada; X2 (#172) em fechamento. Fila do WJSlicer3D depois: **L3**, que só abre quando o Johann enviar o ZIP dos perfis. PLA "Generic PLA – 3D Lab" vale para P1S e Kobra 3; preço R$/kg informado por ele no cadastro. M3 congelada (PR #166 fechado, ramo guardado). Detalhes em `regras.md` §1.
+**02/12/2026 — passagem para a nova central:** PR #170 (só o modelo + Régua na Avaliar) MESCLADO sem a "Verificar PR" (autorizado pelo Johann); T1 (#171) mesclada; X2 (#172) em fechamento. Fila do WJSlicer3D depois: **L3**, que só abre quando o Johann enviar o ZIP dos perfis. PLA "Generic PLA – 3D Lab" vale para P1S e Kobra 3; preço R$/kg informado por ele no cadastro. M3 congelada (PR #166 fechado, ramo guardado). Detalhes em `regras/central.md` §1.
 **T1 — PRONTO (02/12/2026, Sonnet; ramo `claude/slicer-t1`; Node `teste-mesa.ts` + roteiro tablet/computador).**
-**ESCOPO REDUZIDO (Johann, 28/11/2026): só L2, L3, X2 e T1 (de 14 fatias para 4).** Congeladas: M4, S2, O1, O2, T2–T6; M3 pronta no ramo `claude/slicer-m3-acabamentos` (6322ef8), sem PR, parada. L1b — PRONTO PR #165 (Sonnet). Valores do PLA "Generic PLA – 3D Lab" vão na L3 (ver regras.md §1).
+**ESCOPO REDUZIDO (Johann, 28/11/2026): só L2, L3, X2 e T1 (de 14 fatias para 4).** Congeladas: M4, S2, O1, O2, T2–T6; M3 pronta no ramo `claude/slicer-m3-acabamentos` (6322ef8), sem PR, parada. L1b — PRONTO PR #165 (Sonnet). Valores do PLA "Generic PLA – 3D Lab" vão na L3 (ver regras/wjslicer3d.md §1).
 **Entregas de 27/11 (custo em % do limite: não medido em nenhuma):**
 L1a — PRONTO PR #159 (WJSlicer3D: casca nova, abas, barra lateral, perfis com selo ↺; Sonnet; não medido)
 M1 — PRONTO PR #160 (WJSlicer3D: paredes de largura variável, vãos, parede única no topo; Opus; não medido)
@@ -51,7 +52,7 @@ C6 — PRONTO PR #161 (WJCAD: cotas de diâmetro das engrenagens no modelo; não
 C7 — PRONTO PR #162 (WJCAD: cotas do esboço reorganizáveis; não medido)
 L1b — EM ANDAMENTO→PRONTO (28/11, Sonnet; painel gerado do esquema; PR no fim da conversa)
 M2 — EM ANDAMENTO (27/11, Opus, `src/slicer/*`: costura, ordem das paredes; em paralelo; PR ainda não aberto)
-**Modelos (PROVISÓRIO, 27/11):** ver `regras.md` §1 (Haiku só leitura; Sonnet interface/docs/testes de tablet; Opus motor, L3 e tempo/massa; máx. 2 Opus; M2–M4/S1/S2 só depois da M1; L1b/L3/T* depois da L1a; L3 depende dos perfis "Calibrado Letras"). Conversa acima de 180 mil tokens não recebe tarefa nova.
+**Modelos (PROVISÓRIO, 27/11):** ver `regras/central.md` §1 (Haiku só leitura; Sonnet interface/docs/testes de tablet; Opus motor, L3 e tempo/massa; máx. 2 Opus; M2–M4/S1/S2 só depois da M1; L1b/L3/T* depois da L1a; L3 depende dos perfis "Calibrado Letras"). Conversa acima de 180 mil tokens não recebe tarefa nova.
 J9a — PRONTO PR #139 (21/11, Opus, ≈ US$ 15,8; 2,97 g, 9 gemas, reconstrução ~22 s)
 J9b — PRONTO PR #150 (25/11; troca de conversa com resumo de passagem: parte 1 ≈ US$ 28,7, parte 2 ≈ 2,6; antes: sessão session_01MWdNyhFZCWjbWJb91ALqhi; ≈ US$ 16,8 até a pausa)
 Objetivo do J9: modelar no WJGoldDiamond, a partir de UMA foto, um anel igual ao da foto (ANEL AMOR, descrito no J9a), pronto para resina e fundição; tudo em parâmetros para o Johann ajustar olhando a foto no app (J9b). Inspiração só de FUNÇÃO nos CADs de joalheria; nenhum nome, ícone ou texto de terceiros na interface.
@@ -183,7 +184,7 @@ Quero:
 2. Com a escala ligada: zoom travado (roda/pinça avisam "Escala real ligada"); girar e arrastar (pan) livres, para ver qualquer detalhe de peça maior que a tela; F (enquadrar) centraliza o ponto tocado sem mudar a escala.
 3. Desligar volta ao zoom anterior. Lembrar o estado por janela.
 4. Aparelho sem calibração: pedir a calibração (a mesma tela do esboço) antes de ligar.
-Testes: Node (conta pixels por mm × zoom da câmera) e roteiro no tablet (cubo de 50 mm medido em px na tela com a calibração simulada; pan e giro com dedo/caneta/mouse). Atualizar docs/funcional/ e regras.md §6.
+Testes: Node (conta pixels por mm × zoom da câmera) e roteiro no tablet (cubo de 50 mm medido em px na tela com a calibração simulada; pan e giro com dedo/caneta/mouse). Atualizar docs/funcional/ e regras/wjcad.md §6.
 
 ## C2. WJCAD biblioteca de componentes: elementos de fixação (fila, depois do C1)
 Face/lugar: WJCAD › Peça e Montagem › "Biblioteca de componentes" (nome nosso; o nome da biblioteca do CAD de referência nunca aparece). Inspirada na biblioteca de componentes padrão do CAD de referência.
@@ -193,7 +194,7 @@ Quero:
 2. Escolher tipo + tamanho + comprimento (lista do padrão ou valor) → peça paramétrica gerada no kernel (rosca cosmética por padrão, rosca real opcional), salva no cofre na pasta "Biblioteca" com nome padronizado (ex.: "Parafuso ISO 4762 M6x20") e reutilizada se já existir.
 3. Na Montagem: arrastar para um furo encaixa (concêntrico + coincidente) e oferece "repetir em todos os furos iguais" do padrão; comprimento sugerido pela espessura atravessada.
 4. Propriedades (norma, material, massa, descrição) preenchidas para a lista de materiais.
-Testes: Node (volumes/massa de 5 itens contra a tabela da norma) e roteiro no tablet (inserir parafuso + porca + arruela em furo da montagem). Atualizar docs/funcional/ e regras.md §6.
+Testes: Node (volumes/massa de 5 itens contra a tabela da norma) e roteiro no tablet (inserir parafuso + porca + arruela em furo da montagem). Atualizar docs/funcional/ e regras/wjcad.md §6.
 
 ## C3. WJCAD gerador de engrenagens (fila, depois do C2)
 Face/lugar: WJCAD › Biblioteca de componentes › Engrenagens (mesmo painel do C2).

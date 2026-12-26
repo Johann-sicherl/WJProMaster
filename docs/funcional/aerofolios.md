@@ -443,7 +443,7 @@ Na **Montagem**, comando **Assistente de aeronave**. Primeira versão: **aeromod
 | **F8** | Interface do assistente na Montagem | Sonnet | F7 |
 
 As fatias mexem em `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts`: nunca em paralelo entre si.
-Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras.md`.
+Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras/wjcad.md`.
 
 ## 12. Fora do escopo
 
