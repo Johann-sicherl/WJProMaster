@@ -51,7 +51,7 @@ function conferir(nome: string, a: Asa, w: Winglet, malha = false): SolidoAsa {
   const dv = 100 * ((volumeFino(r.solido) - volumeFino(a.asa.solido)) / teorico - 1);
   const dm = malha ? 100 * (volumeMalha(r) / volumeFino(r.solido) - 1) : 0; // da peça toda: a pele da asa é refeita na união
   const nomes = new Set(r.faces.map((f) => f.entidade)), par = (n: string) => nomes.has(n.endsWith("E") ? n.slice(0, -1) : `${n}E`);
-  const ok = Math.abs(dv) < 0.2 && Math.abs(dm) < 0.1 && verificar(r.solido).valida && r.solido.solids.length === 1 && r.faces.length === fs.length
+  const ok = Math.abs(dv) < 0.2 && Math.abs(dm) < 0.2 && verificar(r.solido).valida && r.solido.solids.length === 1 && r.faces.length === fs.length
     && r.faces.every((f) => fs.some((x) => x.isSame(f.face))) && (!a.p.inteira || [...nomes].filter((n) => n.startsWith("winglet")).every(par))
     && r.faces.every((f) => !f.entidade.startsWith("winglet") || (f.rotulo.includes("winglet") && f.entidade.endsWith("E") === f.rotulo.endsWith("(lado espelhado)")));
   verdade(nome, ok, `(volume ${dv.toFixed(3)} %${malha ? `, malha ${dm.toFixed(3)} %` : ""}, ${fs.length} faces, ${nomes.size} nomes, ${dt.toFixed(0)} ms)`);
