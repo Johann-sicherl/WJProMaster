@@ -1,13 +1,83 @@
-# Passagem da central (02/12/2026)
+# Passagem da 26ª para a 27ª central (26/12/2026, 14:52 de Brasília)
 
-Conversa anterior parou por teto de 200 mil tokens (regra 12 do `CLAUDE.md`). Ramo de trabalho: `claude/central-escopo-slicer` (WIP já enviado).
+Arquivo temporário, só neste ramo (`claude/central-passagem-27`); não vai ao `main`. O estado envelhece: conferir ramos, PRs e
+conversas antes de agir.
 
-## Em andamento neste ramo (sem PR ainda; `pnpm check` verde, falta `pnpm teste` e `pnpm build`)
-1. **Régua e Escala 1:1 da peça na aba Avaliar** (comandos `regua` e `escala3d` em `src/comandos.ts` + `comandoAvaliar` em `src/main.ts`); a Régua saiu do grupo Escala 1:1 da aba Sketch. Testado no tablet (botões, pressionado, zoom 4,6541): ok.
-2. **Botão "Só o modelo"** (canto superior direito da vista, só com a Escala 1:1 da peça ligada): recolhe topo, comandos, abas, árvore, vistas e rodapé. Código em `sincronizarSoModelo` (`src/main.ts`), CSS `body.so-modelo` (`src/style.css`), ícones `maximizar`/`recolher` (`src/icones.ts`). **Falta testar no navegador (tablet) e atualizar mapa/docs.**
-3. **Slider "arrastar as features" mais fino no tablet**: NÃO identificado com certeza. A barra de retrocesso (`.barra-retrocesso`, `src/main.ts` ~3242) mede só 4 px no tablet. Pedir ao Johann uma captura do que está grosso antes de mexer.
+## Começar por aqui
+1. Ler `docs/global/regras.md` e `docs/global/regras/central.md`; `regras/wjcad.md` só ao escrever pedido que dependa dele.
+2. A 27ª precisa ser aberta PELO JOHANN (linhagem 1). Criada pela 26ª, ficaria no limite 8 e não poderia abrir filhas.
+3. Arquivar a 26ª (session_01MWdNygpjx3KhNwdcssJJVY), avisar às filhas o id novo, assinar o PR nº 225 se ainda aberto e recriar os
+   lembretes (os da 26ª morrem com ela): 14:58 conferir uso; 15:22 teto volta a 70 % e abrir as frentes em espera.
+4. Medir o próprio contexto a cada resposta pelo último `usage` do .jsonl em /root/.claude/projects/ (cache_read + cache_creation +
+   input): nasce com ~90 mil, passar adiante a ~170 mil. O get_session costuma dar 0 durante o turno.
 
-## Depois
-- Publicar: `pnpm check && pnpm teste && pnpm build` → PR para `main` → CI verde → merge (`gh api` REST) → deploy conferido. PR da régua (#169) e L2 (#168) já estão no ar.
-- Pendências do Johann: filamento PLA (P1S/Kobra 3/ambas; preço R$ 20 ou 120/kg), % da janela de 5 h e da semana, perfis "Calibrado Letras", permissões `create_trigger`/`delete_trigger`/`archive_session` (tarefa agendada antiga `trig_011jFrUZiHNAGXFKD3qUzgYv` e central antiga `session_01MWdNyiMAKKrWKZaykxQCXb` ainda abertas), L3 do WJSlicer3D.
-- Esta sessão (profundidade 8/8) não consegue criar conversas: abrir a nova pelo app.
+## Pedidos do Johann (textuais, 26/12)
+- "Pode seguir direto até a Aeronave aparecer na Toolbox"; "pode ir até o final de tudo sem parar"; "pode seguir até o final sem parar".
+- "pode subir": teto da janela de 5 h de 70 % para 90 %, só até as 15:20 de Brasília. Depois volta a 70 %.
+- Prazo já dito a ele: botão entre 17:00 e 18:00; Aeronave completa (A12) entre 20:00 e 23:00. Fora da conta: winglets especiais,
+  flaps com fenda, vórtices, WJFlow, OpenFOAM.
+- Merge de cada PR verde (regra 6 do CLAUDE.md). Parar só no teto, em decisão que só ele pode tomar ou em falta de permissão (não contornar).
+- Uso: última leitura dele ~14:20: 43 % da janela, 45 % da semana. Janela renova às 15:20; semana, às 23:00. allowed_warning = todas
+  fazem push e param, e avisar o Johann. Até 5 Opus nesta rodada, em arquivos separados (regra no PR 224, contido no 225).
+
+## Estado
+- PR nº 225 (ramo claude/aeronave-a6-carenagem, SHA facf7f17f87043be90b5c310315c5bcbc8ea3a7b): contém 219 a 224. "Verificar PR" em andamento
+  (execução 51984204633). Verde e sem conflito → um só merge com o SHA esperado; conferir se os outros fecharam como mesclados e a
+  publicação pelo registro do Actions (o site é bloqueado na sessão). Se falhar: mesclar os verdes na ordem 219, 220, 222, 223, 221, 224.
+- Base das etapas novas: 8d251f4 = nº 225 + fuselagem na árvore (A7a-1, f9f98c8). No 8d251f4 passaram check, teste-mapa, teste-aeronave
+  e teste-fuselagem-arvore; a lista inteira e o build não rodaram nele.
+
+| Filha | Conversa | Ramo | Arquivos só dela |
+|---|---|---|---|
+| A7a-2b tela da fuselagem no tablet (Sonnet) | session_01MWdNygCLCteu25tDaGTvop | claude/aeronave-a7a2-tela (ffba15a) | src/main.ts, src/ui/ |
+| A7a-3 malha, STEP e STL da fuselagem (Opus) | session_01MWdNydve5VVU7jDVu5BLj1 | claude/aeronave-a7a3-malha | src/kernel/partes.ts, fuselagem.ts |
+| A7b carenagem na árvore, modelo e kernel (Opus) | session_01MWdNydeQGmVtmgAoDN9EU3 | claude/aeronave-a7b-carenagem | src/model.ts, src/kernel/regenerar.ts |
+| F6c-3 tela da missão (Sonnet) | session_01MWdNye2hD2xo9xkVzGTpdy | claude/aerofolios-f6c3-tela | não mexe em main.ts: manda o trecho, que entra depois da A7a-2 |
+
+- Carenagem automática: escolha da central (não do Johann): recurso de verdade na árvore, criado por função pura que a tela chama ao
+  editar; excluir uma automática a suprime; abrir documento antigo não insere nada. Commit separado.
+- NÃO ARQUIVAR a A0 (session_01MWdNyfnvne2ZXU7UZdtqp5): os scripts de medição só existem no contêiner dela e só vão ao ramo
+  claude/aeronave-a0-medicoes com o OK do Johann na conversa dela. Já pedido; não contornar.
+
+## A seguir
+Juntar A7a-2, A7a-3 e A7b → tela da carenagem → A8 painel da Aeronave com o botão da Toolbox → A9 modelos prontos → A10 superfícies na Asa →
+A11 winglets na Asa → A12 união, massa, exportação. Em paralelo, sem tocar nos mesmos arquivos, a partir das 15:22: A4b (projeto na §6 de
+aeronave.md), A5b, tela da malha de vórtices (aerofolios.md §13), F5b-2, F7, F8, WJFlow A5, caso para OpenFOAM.
+
+### Para a A8 e a A9
+partesDoModelo(ponto, {envergadura, cordaRaiz?, cordaPonta?}) devolve partes sem id nem aeronave. trocarCauda(partes, tipo) → {partes, avisos}:
+mantém asa e fuselagens, e id/nome/perfil da cauda de mesmo papel. volumesDeCauda(partes); PONTOS_DE_PARTIDA e TIPOS_CAUDA dão os rótulos.
+Booms = fuselagem com espelhar. "espelhar" na Asa (cauda em V, derivas gêmeas) é da A9, em src/kernel/asa.ts. Os sólidos dos modelos nunca
+foram gerados. Fontes: volumes de cauda vistos só pelo resumo da busca (MIT 16.01); fórmula da cauda em V não conferida no texto. novaFeature
+da fuselagem nasce com aeronave "": quem cria preenche o grupo.
+
+### Para a A10
+solidoAsa com pose indefinida → cortarAsa(p, asa, guiada) → defletir(p, movel, lado) → aplicar a pose na asa e nas móveis juntas; lado = o da
+montagem (−1 só em curvas no lado negativo). cortarAsa não lança por superfície ruim: ler falhas e avisos. Cortar antes do winglet. Em
+partes: item "flap1", com os dados dele FORA dos dados da asa. Não testado: asa por curvas, winglet na mesma asa, STEP/STL das móveis, pose
+junto, movelV. Escolhas da A5a a dizer ao Johann quando aparecerem: chapa de 1,2 mm no bipartido e no freio; freio a 60 % da corda; faixas
+aileron ±30°, flap ±45°, profundor e leme ±35°, chapas 0 a 60°.
+
+### Para a A11 e a A12
+comWinglet entra antes de posicionar e exige ponta reta; usarPerfil (src/aerofolios/asa.ts) apaga o perfil do winglet; CAMPOS_WINGLET diz os
+campos de cada forma. Filete e casca sobre o winglet não testados. A união da A12 pode ser uma parte com depende de todas; antes de unir,
+tirarTrecho na asa com os trechos de todas as carenagens; unir numa operação só.
+A5b: reaproveitar TIPOS de superficies.ts; contato contra as faces da abertura; usar a curva (FINURA), não a polilinha.
+
+## Pendências
+- Kernel: cada malha gerada deixa ~2 MB por asa presos, mesmo com a forma apagada; corrigido só nas partes (BRepTools.Clean). O resto do app
+  pede tarefa própria com medição (limpar em tudo refaria a malha da peça importada).
+- Próximo ganho: com 12 partes sobram 0,43 s nomeando faces (pontoNaFace refeito 3 vezes por face).
+- F6c: 1.650 perfis em 30 s na nuvem; estimativa de 1,5 a 2,5 min no tablet, já dita ao Johann. Medir no aparelho; se demorar, triagem de 2 em 2°.
+- A1: STEP/STL de asa com pose não testado; ▲▼ pode pôr o grupo depois das partes. Nariz arredondado da fuselagem: perguntado, sem resposta.
+- F6b: polar importada não é guardada; não testada com arquivo real. V1: conferir valores de Bertin e Mason e a planta da Warren 12 (§13).
+- WJSlicer3D fatia 2 (session_01MWdNyi77imEojFPPzN5dCi) espera no Drive o fatiado de 7 h 44 da Kobra 3.
+
+## Lições
+- Conflitos: até aqui só linhas somadas em SKILL.md do mapa, aeronave.md e na lista "teste" do package.json. Somar os dois lados; na linha
+  "| Aeronave (grupo" do mapa, juntar os trechos; tirar linha repetida; rodar scripts/teste-mapa.ts. Empilhar ramos poupa verificações. Usar
+  git worktree no scratchpad.
+- Filhas: quase todas passam de 200 mil. Pedido com as linhas exatas a ler, sem arquivo de src/ inteiro, medir a cada poucos comandos, parar a
+  180 mil, push a cada passo, sem AskUserQuestion, sem merge. Fatias pequenas (tela e prova no tablet em conversas separadas).
+- Respostas ao Johann: português, curtas, sem jargão; ele usa tablet. Começar por "Pedido aprimorado" (regra 9). Merge no main cancela a
+  publicação em curso, e a nova leva tudo.
