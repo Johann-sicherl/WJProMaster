@@ -473,3 +473,45 @@ Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpr
 - Refazer o Loft com guias
 
 ---
+
+## 13. Malha de vórtices (V1, 26/12/2026): motor, sem tela
+
+Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/aerofolios/vortices.ts`, sem dependência nova, ainda **sem ligação com o app**. Teste: `scripts/teste-vortices.ts`.
+
+- **Método:** anéis de vórtice, frente a 1/4 do painel e ponto de controle a 3/4; esteira reta na direção do ar a partir da fuga; sistema linear próprio (LU). Anéis em vez de ferraduras: os lados acompanham torção, incidência e diedro. A linha média do perfil entra na inclinação da normal.
+- **Eixos:** os da peça (§7.1): x para a fuga, y para cima, z na envergadura, mm. Ângulo positivo = nariz para cima, ar em (cos α, sen α, 0). Cm positivo = nariz para cima.
+- **API:** `superficieDaAsa(asa, guiada?)` (estações, torção com eixo, incidência, deriva e linha média do recurso Asa) → `malhaVortices({ superficies, simetria, mach, referencia… })` → `resolverVortices(malha, alfa)`. A malha serve para todos os ângulos.
+- **Saídas:** CL, CDi (Trefftz) com conferência pela força nos painéis, Cm, CLα e Cmα por radiano, ponto neutro, fator de Oswald, valores por superfície, por faixa (cl, carga, ângulo induzido) e por painel (força, ΔCp).
+- **Várias superfícies** na mesma conta, cada uma com `origem` (asa + estabilizador). Com `simetria`, desenha-se só um lado de z = 0 e o resultado é o da aeronave inteira; a deriva no plano fica de fora (não recebe carga sem vento lateral).
+- **Malha de fábrica:** 6 na corda, 20 na envergadura; cosseno na envergadura, uniforme na corda. Limite de 3.000 painéis.
+- **Mach:** Prandtl-Glauert, até 0,7.
+
+**Validação** (erro medido):
+
+| Caso | Resultado |
+|---|---|
+| Asa elíptica, CDi = CL²/(π·AR) | +0,1 %; e = 0,999 |
+| Asa elíptica AR 8, CLα × Helmbold | −2,4 % |
+| Asa retangular, CLα × linha sustentadora (Glauert) | −8,4 % (AR 5), −4,2 % (10), −2,0 % (20), −0,8 % (50) |
+| Asa retangular, CLα × Helmbold | −7,1 % (AR 5), −6,1 % (10), −4,5 % (20), −2,6 % (50) |
+| Asa retangular, e × linha sustentadora | +2,7 % (AR 5) a +5,3 % (AR 50); não converge, a ponta não é linha |
+| Asa esbelta (Jones, NACA 835), CLα = π·AR/2 | −0,01 % (retangular), −1,4 % (delta) |
+| Bertin: 45°, AR 5, 1 × 4 painéis, CLα = 3,443/rad ¹ | +0,03 % |
+| Warren 12 (Mason, cap. 6), CLα = 2,743 e Cmα = −3,10 ¹ | +0,2 % e −0,05 % |
+| NACA 2412, ângulo de sustentação nula (perfil fino: −2,077°) | −2,078° pela fórmula da linha média; −2,114° pelos pontos do perfil |
+| Ponto neutro, asa reta AR 20 | 24,7 % da corda |
+| Deflexão muito atrás da asa elíptica, 2·CLα/(π·AR) | +1,5 % |
+| Força nos painéis × Trefftz, CL | até 0,1 % |
+| Força nos painéis × Trefftz, CDi | elíptica −1 %; flecha de 45° −12,6 % (4 × 16) e −4,6 % (16 × 64) |
+| Malha de fábrica × 16 × 80 (retangular AR 8) | 0,03 % |
+
+¹ Os livros não abriram na sessão: os valores foram confirmados só em fontes que os citam, e a planta da Warren 12 (raiz 1,5, ponta 0,5, meia envergadura √2, ataque a 53,54°) veio de memória, não da fonte. Conferir no original quando possível.
+
+**Tempo** no Node do computador de teste, um ângulo com derivadas e simetria: 200 painéis 18 ms, 500 ≈ 130 ms, 1.000 ≈ 0,7 s. Não medido no tablet; na tela, rodar em Worker.
+
+**Limites:**
+- Não vê separação, estol, espessura do perfil nem viscosidade: não há CL máximo nem arrasto de perfil (este depende das polares, F6a).
+- A esteira é reta: sem enrolamento. Sem fuselagem, flapes, vento lateral nem rotação.
+- Usar o CDi de Trefftz; o da força nos painéis converge devagar com flecha. O CDi por superfície só existe pela força.
+- Esteira que passa rente a outra superfície é amortecida por um núcleo de 1/4 da largura da faixa.
+- Asa elíptica: a última estação precisa de corda maior que 0.
