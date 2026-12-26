@@ -22,7 +22,7 @@ export type P2 = [number, number];
 export const agora = () => performance.now();
 export function tempo<T>(f: () => T): [T, number] { const t = agora(); const r = f(); return [r, agora() - t]; }
 export const s1 = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
-export const memoria = () => Math.round((oc.HEAPU8?.length ?? oc.HEAP8?.length ?? 0) / 1048576);
+export const memoria = () => Math.round(process.memoryUsage().rss / 1048576);
 
 export function valido(s: Shape3D): boolean {
   const an = new oc.BRepCheck_Analyzer(s.wrapped, true, false, false);
@@ -177,11 +177,12 @@ const ladoNaSecao = (s: SecaoFuselagem) => s.altura > 0 && s.largura > 0;
  * Tabela da fuselagem interna. `fina` = false: as mesmas seções com 2t a menos. `fina` = true: uma seção a cada
  * `passo` mm lida da própria pele, com t dividido pelo cosseno da inclinação de cada lado.
  */
-export function secoesInternas(secoes: SecaoFuselagem[], t: number, fina: boolean, ler: (x: number) => { altura: number; largura: number; centroY: number; canto: number }, passo = 12): SecaoFuselagem[] {
-  if (!fina) return secoes.map((s) => ({ ...s, altura: s.altura - 2 * t, largura: s.largura - 2 * t })).filter((s) => ladoNaSecao(s) && s.altura > 1 && s.largura > 1);
+export function secoesInternas(secoes: SecaoFuselagem[], esp: number | { t: (x: number) => number; xs: number[] }, fina: boolean, ler: (x: number) => { altura: number; largura: number; centroY: number; canto: number }, passo = 12): SecaoFuselagem[] {
+  if (typeof esp === "number" && !fina) return secoes.map((s) => ({ ...s, altura: s.altura - 2 * esp, largura: s.largura - 2 * esp })).filter((s) => ladoNaSecao(s) && s.altura > 1 && s.largura > 1);
   const a = secoes[0].x, b = secoes[secoes.length - 1].x, n = Math.ceil((b - a) / passo), out: SecaoFuselagem[] = [];
-  for (let i = 0; i <= n; i++) {
-    const x = a + ((b - a) * i) / n, h = 0.01, p = ler(Math.max(a, x - h)), q = ler(Math.min(b, x + h)), s = ler(x), d = Math.min(b, x + h) - Math.max(a, x - h);
+  const xs = typeof esp === "number" ? Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n) : esp.xs;
+  for (const [i, x] of xs.entries()) {
+    const t = typeof esp === "number" ? esp : esp.t(x), h = 0.01, p = ler(Math.max(a, x - h)), q = ler(Math.min(b, x + h)), s = ler(x), d = Math.min(b, x + h) - Math.max(a, x - h);
     const inc = (f: (v: typeof s) => number) => Math.hypot(1, (f(q) - f(p)) / d);
     const cima = t * inc((v) => v.centroY + v.altura / 2), baixo = t * inc((v) => v.centroY - v.altura / 2), lado = t * inc((v) => v.largura / 2);
     const altura = s.altura - cima - baixo, largura = s.largura - 2 * lado;
@@ -238,4 +239,25 @@ export function distanciaPele(p: Vec3, s: { x0: number; x1: number; ponto(x: num
     if (!melhor) { hx /= 2; ht /= 2; }
   }
   return m;
+}
+
+/** Sólido com cavidades fechadas, sem booleana: a casca de cada célula entra invertida no sólido de fora. As células precisam estar inteiras lá dentro. */
+export function comCavidades(fora: Shape3D, celulas: Shape3D[]): Shape3D {
+  const casca = (s: Shape3D) => { const e = new oc.TopExp_Explorer(s.wrapped, oc.TopAbs_ShapeEnum.TopAbs_SHELL, oc.TopAbs_ShapeEnum.TopAbs_SHAPE); return cast(e.Current()); };
+  const mk = new oc.BRepBuilderAPI_MakeSolid();
+  mk.Add(casca(fora).wrapped);
+  for (const c of celulas) mk.Add(cast((casca(c).wrapped as any).Reversed()).wrapped);
+  const r = cast(mk.Solid()) as Shape3D;
+  mk.delete();
+  return r;
+}
+
+/** Espessura da parede da fuselagem ao longo de X com uma caverna de altura `h` e alma `e` em cada posição, com rampa de 45° dos dois lados (imprime em pé sem suporte). */
+export function comCavernas(x0: number, x1: number, t: number, cavernas: number[], h: number, e: number, passo = 12) {
+  const f = (x: number) => { let m = 0; for (const c of cavernas) m = Math.max(m, Math.min(h, h - (Math.abs(x - c) - e / 2))); return t + m; };
+  const xs = new Set<number>();
+  for (const c of cavernas) for (const d of [e / 2, e / 2 + h]) { xs.add(c - d); xs.add(c + d); }
+  const q = [...xs], n = Math.ceil((x1 - x0) / passo);
+  for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; if (!cavernas.some((c) => Math.abs(x - c) < e / 2 + h + 1)) q.push(x); }
+  return { t: f, xs: q.filter((x) => x >= x0 && x <= x1).sort((a, b) => a - b) };
 }

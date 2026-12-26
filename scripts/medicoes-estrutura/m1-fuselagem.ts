@@ -5,19 +5,12 @@ import { secoesDoModelo, superficieFuselagem, type ModeloFuselagem } from "../..
 import type { FeatureFuselagem, SecaoFuselagem } from "../../src/aeronave/tipos";
 import { volumeFino } from "../../src/kernel/avaliar";
 import { booleana, distanciaPele, espessuraReal, fus, resumo, s1, secoesInternas, tempo } from "./comum";
+import { leitor } from "./leitor";
 const conv = (partesDoModelo("convencional").find((p) => p.nome === "Fuselagem") as ParteFuselagem).secoes;
 const casos: [string, SecaoFuselagem[]][] = [["convencional 1 m", conv], ...(["aeromodelo", "caixote", "planador", "boom"] as ModeloFuselagem[]).map((m): [string, SecaoFuselagem[]] => [m, secoesDoModelo(m)])];
 const [de, ate] = (process.argv[2] ?? "0-5").split("-").map(Number);
-/** Medidas da pele em x, lidas da superfície do motor (e, m são o canto; aqui só altura, largura e centro). */
-export function leitor(secoes: SecaoFuselagem[]) {
-  const s = superficieFuselagem({ modo: "secoes", secoes, pose: { x: 0, y: 0, z: 0, giro: 0 } } as unknown as FeatureFuselagem)!;
-  return (x: number) => {
-    const q = s.secaoEm(x), i = Math.max(1, secoes.findIndex((v) => v.x >= x)), a = secoes[i - 1], b = secoes[i];
-    return { altura: 2 * q.meiaAltura, largura: 2 * q.meiaLargura, centroY: q.centroY, canto: a.canto + ((b.canto - a.canto) * (x - a.x)) / (b.x - a.x) };
-  };
-}
 const tenta = (nome: string, f: () => void) => { try { f(); } catch (e) { console.log(`${nome.padEnd(46)} FALHOU: ${String((e as Error)?.message ?? e).slice(0, 150)}`); } };
-if (process.argv[1].includes("m1-fuselagem")) for (const [nome, sec] of casos.slice(de, ate)) {
+for (const [nome, sec] of casos.slice(de, ate)) {
   const [ext, te] = tempo(() => fus(sec));
   console.log(`\n# ${nome}: ${(volumeFino(ext) / 1000).toFixed(1)} cm³, ${s1(te)}`);
   const pele = superficieFuselagem({ modo: "secoes", secoes: sec } as unknown as FeatureFuselagem)!;
