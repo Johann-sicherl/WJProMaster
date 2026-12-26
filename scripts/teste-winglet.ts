@@ -202,7 +202,7 @@ const face = (r: SolidoAsa, e: string) => r.faces.find((f) => f.entidade === e)!
   recusa("campo vazio", { altura: NaN }, ["campo sem número"]);
   recusa("perfil apagado", { perfil: 777 }, ["perfil"]);
   recusa("120° muito alto encontra o outro lado", { inclinacao: 120, altura: 1300 }, ["encontra a do outro lado"]);
-  for (const forma of ["duplo", "placa", "pontaEnflechada", "pontaCurvada", "penas", "anel"] as FormaWinglet[]) recusa(forma, { forma }, ["ainda não está disponível"]);
+  for (const forma of ["duplo", "placa", "pontaCurvada", "penas", "anel"] as FormaWinglet[]) recusa(forma, { forma }, ["ainda não está disponível"]);
   recusa("ponta arredondada", {}, ["ponta reta"], { ...p, ponta: "arredondada" });
   const c = asaDe();
   Object.assign(c.p.estacoes[1], { altura: -700 });

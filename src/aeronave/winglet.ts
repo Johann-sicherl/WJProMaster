@@ -64,6 +64,8 @@ export interface LaminaWinglet {
 export interface MontagemWinglet {
   /** hoje uma só; duplo, penas e anel somam outras */
   laminas: LaminaWinglet[];
+  /** mm³ que cada lado ganha: Σ(lâmina − parte enterrada) */
+  volume: number;
   /** nós na direção do perfil */
   nos: number[];
   aberta: boolean;
@@ -80,7 +82,7 @@ export function inclinacaoFinal(w: Pick<Winglet, "forma" | "inclinacao">): numbe
 
 /** Confere os números e a forma; devolve o motivo em português ou null. */
 export function conferirWinglet(p: Pick<ParamAsa, "perfis" | "ponta">, w: Winglet): string | null {
-  if (!["vertical", "inclinado", "curvo", "paraBaixo"].includes(w.forma)) return `a forma "${NOME_FORMA[w.forma] ?? w.forma}" ainda não está disponível`;
+  if (!["vertical", "inclinado", "curvo", "paraBaixo", "pontaEnflechada"].includes(w.forma)) return `a forma "${NOME_FORMA[w.forma] ?? w.forma}" ainda não está disponível`;
   const usa = (c: keyof Winglet) => CAMPOS_WINGLET[w.forma].includes(c);
   if (![w.altura, w.cordaPonta, w.enflechamento, w.torcao, ...(usa("raio") ? [w.raio] : []), ...(usa("inclinacao") ? [w.inclinacao] : [])].every(Number.isFinite)) return "há um campo sem número";
   if (p.ponta !== "reta") return "ele precisa da ponta reta na asa; troque a ponta arredondada por reta";
@@ -212,8 +214,9 @@ export function montarWinglet(p: ParamAsa, w: Winglet, guiada?: AsaGuiada): Mont
     const area = (s: number) => Math.abs(areaComSinal(entre(a.contorno, b.contorno, s / L)));
     trechos.push({ nome: "lamina", grau: 1, nosV, extradorso: lado("polosExtradorso"), intradorso: lado("polosIntradorso"), volume: (reta * (area(L - reta) + 4 * area(L - reta / 2) + area(L))) / 6 });
   }
+  const volume = trechos.reduce((s, t) => s + t.volume, 0);
   return {
-    laminas: [{ nome: "winglet", trechos, volume: trechos.reduce((s, t) => s + t.volume, 0) }],
+    laminas: [{ nome: "winglet", trechos, volume }], volume,
     nos: plano.nos, aberta: plano.aberta, avisos: plano.avisos.filter((x) => !asa.avisos.includes(x)),
   };
 }
