@@ -245,7 +245,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A1** ✅ | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
 | **A2** | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
 | **A3** | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
-| **A4** | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
+| **A4** (A4a ✅, falta A4b) | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
 | **A5a** | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
 | **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
 | **A6** | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
@@ -258,19 +258,27 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 
 **Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: na Asa, `superficies` e `winglet` existem só no tipo e são ignorados sem aviso; STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
 
-**Projeto da A4 (26/12/2026; em andamento: só o desenho, nada codificado nem medido ainda).** Trocar por "Como ficou a A4" ao entregar.
-- **Referencial:** contas no plano da asa antes da incidência (x corda, y altura, z envergadura), levadas à peça com `naPeca` como em `montarAsa` (inclusive `lado` −1 e `vertical`); outro lado = espelho de `asaNaOrigem`.
-- **Seções:** `montarAsa({...p, incidencia: 0, vertical: false}, { estacoes: [...estações da asa, ponta do winglet], lado: 1, … })` já devolve seções no plano, com fuga mínima, polos e recusa de perfil cruzado. Se `aberta` mudar em relação à asa, recusar e pedir fuga mínima maior que 0.
-- **Caminho:** sai da ponta em +z, arco de raio R até a inclinação φ, depois reta. `altura` = ao longo da lâmina a partir do canto vivo (a 90° é a altura acima do plano da asa): reta = altura − R·tan(|φ|/2); negativa = recusa. |φ| < 1° = reto.
-- **Forma:** corda, 1/4 da corda (enflechamento), torção e perfil mudam em linha reta pelo comprimento do caminho. No trecho reto dá a superfície regrada da Asa; na curva, os polos são interpolados por spline cúbica C² em v, com tangentes exatas nas pontas e passo ≤ 7,5°. É uma superfície só, sem ThruSections suave.
-- **Volume teórico:** ∫(A − κ·M) ds na curva, M = ∫ n dA (Simpson é exato, grau 3), e prismatoide na reta.
-- **Raio mínimo:** o maior entre a meia espessura e o alcance do perfil para o lado de dentro da curva; a mensagem diz o mínimo. Usar `motivoPainel` para torção exagerada.
-- **Formas:** vertical (φ = 90) · inclinado · curvo (sem reta, R = altura/tan(|φ|/2), ignora `raio`) · para baixo (−|φ|) · ponta enflechada (φ = 0 vale) · **duplo**: o de cima mais uma lâmina reta que nasce dentro da ponta (corda 0,8, de 8 a 88 %), recusada se a raiz dela não couber na asa · **placa**: chapa plana encostada na ponta, contorno de 10 lados com margem; precisa de `espessura?` no contrato (só ela) · **penas**: três, corda 0,28 em 4, 36 e 68 %, em leque de `inclinacao` até `baixo.inclinacao` (ausente = 0) · **anel**: arco de 330°, R = altura/2, fecha em reta até dentro da asa, sem enflechamento · **ponta curvada fica de fora**, com recusa clara (não medida).
-- **Campos usados por forma:** exportar uma tabela, para a A11 esconder os outros.
-- **Kernel:** `Geom_BSplineSurface` por trecho e lado, tampas planas pelas `VIso`, costura; depois `BRepAlgoAPI_Fuse` com listas, numa operação, e nomes por `Modified`. Medir contra a costura direta no lugar da face `ponta` (como `arredondar`), que só serve onde não há volume enterrado.
+**Como ficou a A4a (26/12/2026):** lâmina única (vertical, inclinado, para baixo e curvo), de −90° a 120°, nos dois lados da asa. Só o motor: nada na tela até a A11.
+- **Uso:** `comWinglet(asa, p, w, guiada?)` em `src/kernel/winglet.ts` recebe o `SolidoAsa` antes da pose e devolve outro com as faces trocadas. Falhou: devolve a asa que entrou, com o aviso "A asa ficou sem o winglet: motivo". Falha fatal do kernel continua subindo.
+- **Medido** (Node, asa de 2 × 500 mm, 200 → 120): espessura perpendicular a ≤ 0,08 % da nominal; volume a ≤ 0,05 % do teórico pelo kernel e ≤ 0,12 % pela malha (tolerância 0,03 mm), sem aresta solta; 0,05 a 0,25 s com os dois lados. O volume de referência usa o contorno em retas entre os pontos do perfil, o que explica os 0,05 % (a Asa tem a mesma diferença).
+- **Costura em vez de fusão:** a lâmina nasce exatamente no contorno da ponta e entra no lugar da face reta, os dois lados numa costura só. Deu o mesmo volume e as mesmas 20 faces do `BRepAlgoAPI_Fuse` com listas, em 0,1 s contra 1,4 s. A fusão fica para a A4b, onde há volume enterrado (duplo, penas e anel).
+- **Caminho:** sai da ponta em +z, arco de raio R, depois reta. `altura` é medida ao longo da lâmina a partir do canto vivo: reta = altura − R·tan(|φ|/2). Abaixo de 1° segue reto. **Curvo:** só a curva, R = altura/tan(|φ|/2), ignora `raio`.
+- **Forma:** corda, 1/4 da corda, torção e perfil mudam em linha reta pelo comprimento do caminho. `torcao` é absoluta, como nas estações (não soma com a da ponta), em torno de 25 % da corda. Curva: spline cúbica C² em v, passo ≤ 7,5°, tangentes exatas nas pontas.
+- **Raio mínimo:** o maior entre a meia espessura e o alcance do perfil para dentro da curva; a mensagem diz o valor. Raio 0 (canto vivo) também é recusado.
+- **Outras recusas:** ponta arredondada, altura menor que a curva, perfil que saiu da asa, fuga fechada na asa e aberta no winglet, lâmina que volta e encosta na asa ou na do outro lado (vista de frente, a favor da segurança).
+- **Nomes:** `wingletCurvaExtradorso`, `wingletCurvaFuga`, `wingletCurvaIntradorso`, `wingletExtradorso`, `wingletFuga`, `wingletIntradorso`, `wingletPonta`, mais `E` no lado espelhado. Os da asa continuam; `ponta` e `pontaE` somem.
+- **Escolhas da central** (não são frase do Johann; mudam se ele pedir): altura a partir do canto vivo; `espessura?` no contrato, só para a placa; penas sempre três, em leque; lâmina de baixo reta com canto vivo; ponta curvada fora, com recusa.
+
+**Projeto da A4b (falta; hoje cada forma devolve "ainda não está disponível"):**
+- **Ponta enflechada:** a mesma lâmina, com φ = 0 valendo; basta liberar em `conferirWinglet` e testar.
+- **Duplo:** a lâmina de cima mais uma reta que nasce dentro da ponta (corda 0,8, de 8 a 88 %), recusada se a raiz dela não couber na asa. **Placa:** chapa plana encostada na ponta, contorno de 10 lados com margem, com `espessura`. **Penas:** três, corda 0,28 em 4, 36 e 68 %, em leque de `inclinacao` até `baixo.inclinacao` (ausente = 0). **Anel:** arco de 330°, R = altura/2, fecha em reta até dentro da asa, sem enflechamento.
+- **Kernel:** cada lâmina que tem raiz enterrada vira sólido próprio (faltam a tampa da raiz e somar em `laminas`); depois `BRepAlgoAPI_Fuse` com listas, numa operação, nomes por `Modified`.
 - **Conferência da união:** volume = asa + Σ(lâmina − parte enterrada), com a parte enterrada calculada no motor puro; mais sólido válido e corpo único.
-- **Falha:** devolve a asa intacta e o motivo como aviso (`ehFatal` continua subindo).
-- **Para a A11:** `usarPerfil` apaga de `perfis` o que nenhuma estação usa, inclusive o do winglet; o winglet exige a asa com `ponta: "reta"` e entra antes de `posicionar`.
+
+**Para a A11:**
+- `usarPerfil` (`src/aerofolios/asa.ts`) apaga de `perfis` o que nenhuma estação usa e apagaria o perfil do winglet.
+- O winglet exige a asa com `ponta: "reta"` e entra antes de `posicionar` (hoje `solidoAsa` já posiciona: chamar com a asa sem pose e posicionar depois).
+- `CAMPOS_WINGLET` (`src/aeronave/winglet.ts`) diz os campos que cada forma usa, para esconder os outros.
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.

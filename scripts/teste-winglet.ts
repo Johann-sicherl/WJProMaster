@@ -142,7 +142,7 @@ const face = (r: SolidoAsa, e: string) => r.faces.find((f) => f.entidade === e)!
   const c = conferir("curvo: uma curva só, sem trecho reto", asa, p, lamina(perfil, { forma: "curvo", raio: 0 }));
   verdade("curvo: faces da curva e altura certa", !c.faces.some((f) => f.entidade === "wingletExtradorso") && Math.abs(face(c, "wingletPonta").center.y - 80) < 1e-6);
   for (const inclinacao of [-90, -45, 30, 120]) conferir(`curvo a ${inclinacao}°`, asa, p, lamina(perfil, { forma: "curvo", inclinacao }));
-  for (const raio of [7.6, 8, 10, 60, 79.9, 80]) conferir(`raio ${raio}`, asa, p, lamina(perfil, { raio }), undefined, raio === 7.6);
+  for (const raio of [7.3, 7.6, 8, 10, 60, 79.9, 80]) conferir(`raio ${raio}`, asa, p, lamina(perfil, { raio }), undefined, raio === 7.6);
   conferir("alto, enflechado e com torção", asa, p, lamina(perfil, { altura: 250, inclinacao: 80, enflechamento: 40, cordaPonta: 30, torcao: -4 }), undefined, true);
   conferir("enflechado para a frente", asa, p, lamina(perfil, { enflechamento: -25 }));
 
