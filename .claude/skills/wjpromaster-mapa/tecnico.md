@@ -790,6 +790,13 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   - cada forma é medida a partir da **média dos vértices dela**: medidas de faces soltas não se somam. Cada grupo leva os contornos dos outros (mesmos vértices → mesmo ponto) e aí `GProp_GProps.Add` vale;
   - `BRepBuilderAPI_NurbsConvert` só aparece em comentário do `.d.ts`: **não está ligada** no kernel.
 
+## Aerofólios — polares (F6a, 26/12/2026)
+
+- **Pesos fora do git:** sem `public/polares/`, rodar `pnpm pesos`. No CI o cache é da pasta, e o SHA-256 é conferido mesmo quando vem dele.
+- **Contas em f64 com pesos f32**, como no original: por isso a paridade é de 10⁻⁸. O laço de `propagar` é onde a varredura gasta o tempo; medir antes de mexer.
+- **Não recortar pela confiança para achar o estol:** a confiança cai justamente ali. O `resumirPolar` parte do trecho reto.
+- **`roteiro-polares.cjs` com `pnpm dev` já aberto e módulo editado** dá falso erro em `PesosAusentes` (o Vite carrega a classe duas vezes): reiniciar o servidor.
+
 ## Aerofólios — F4: desfazer por passo dentro do comando (25/12/2026)
 
 - **`comando.passos`** (`src/main.ts`, hoje só na Asa): fotografia do documento a cada `aoMudar(true)` e a cada referência tocada (`adicionarAoCampo`). `desfazer`/`refazerPasso` andam nessa pilha e, esgotada, caem no histórico global. Mudança do painel por outro caminho precisa chamar `guardarPassoDoComando()`, senão um Ctrl+Z volta dois passos.
