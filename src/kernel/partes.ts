@@ -116,8 +116,8 @@ interface Guardada {
   nomes: NomeGuardado[];
   avisos: string[];
   extra: unknown;
-  /** fuselagem de pele curva: malha da tela mais aberta (`toleranciaDaTela`) */
-  malhaLeve: boolean;
+  /** `toleranciaDaTela` */
+  tolMinima: number;
   derivados?: Derivados;
 }
 
@@ -226,7 +226,7 @@ export class PartesDaReconstrucao {
         if (!e) throw new Error(`Parte ${d} fora de "depende".`);
         return ler(e.g.solido);
       });
-      g = { chave, solido: guardar(r.solido), ...this.nomear(p.recurso, r), avisos: r.avisos, extra: r.extra, malhaLeve: peleCurva(p.dados) };
+      g = { chave, solido: guardar(r.solido), ...this.nomear(p.recurso, r), avisos: r.avisos, extra: r.extra, tolMinima: toleranciaDaTela(p.dados) };
       for (const s of [r.solido, ...r.faces.map((f) => f.face)]) s.delete();
       this.contagem.refeitas.push(id);
     } else this.contagem.reaproveitadas.push(id);
@@ -303,7 +303,7 @@ export class PartesDaReconstrucao {
     let d = e.g.derivados;
     if (d?.tolerancia !== this.tolerancia) {
       d = e.g.derivados = {
-        tolerancia: this.tolerancia, malha: malhaDe(e.forma, e.g.malhaLeve ? toleranciaDaTela(e.solidos, this.tolerancia) : this.tolerancia), topo: calcularTopologia(e.forma).topo, medidas: e.solidos.map(volumeCentro),
+        tolerancia: this.tolerancia, malha: malhaDe(e.forma, Math.max(this.tolerancia, e.g.tolMinima)), topo: calcularTopologia(e.forma).topo, medidas: e.solidos.map(volumeCentro),
       };
       // a triangulação não sai da memória junto com a forma (≈ 2 MB por asa a cada vez): tirada agora, com a malha já copiada
       (getOC() as unknown as OC).BRepTools.Clean(e.forma.wrapped, true);
@@ -377,12 +377,6 @@ function somar(ms: Medida[]): Medida {
   return { volume, centro };
 }
 
-/** Fuselagem por seções ou revolução, pelos `dados` do pedido (`dadosDoRecurso` sozinho ou primeiro da lista). */
-function peleCurva(dados: unknown): boolean {
-  const f = (Array.isArray(dados) ? dados[0] : dados) as Partial<FeatureFuselagem> | null;
-  return f?.tipo === "fuselagem" && f.modo !== "extrusao";
-}
-
 /**
  * Numa superfície de grau 2 ou mais nas duas direções, o malhador do kernel refina com triângulos quase equiláteros: um
  * tubo reto de 900 mm em grau 3 dá 44 mil por lado, e em grau 1, 106. Mais nós, eixos trocados e limite de ângulo não
@@ -390,13 +384,13 @@ function peleCurva(dados: unknown): boolean {
  * perto de 40 mil em qualquer tamanho. Só na tela: o sólido, a massa e o STL exportado não mudam.
  */
 const FRACAO_TELA = 1 / 4500;
-function toleranciaDaTela(solidos: Shape3D[], pedida: number): number {
-  const b = solidos[0].boundingBox;
-  try {
-    return Math.max(pedida, Math.max(b.width, b.height, b.depth) * FRACAO_TELA);
-  } finally {
-    b.delete();
-  }
+/** Tolerância mínima da malha da tela: 0, menos na fuselagem de pele curva. `dados` = `dadosDoRecurso`, sozinho ou primeiro da
+ *  lista. As medidas saem da tabela: a caixa do kernel leva até 1,4 s nessa pele. */
+function toleranciaDaTela(dados: unknown): number {
+  const f = (Array.isArray(dados) ? dados[0] : dados) as FeatureFuselagem | null;
+  if (f?.tipo !== "fuselagem" || f.modo === "extrusao") return 0;
+  const medidas = f.modo === "revolucao" ? [f.comprimento, f.diametro] : [f.secoes[f.secoes.length - 1].x - f.secoes[0].x, ...f.secoes.flatMap((s) => [s.altura, s.largura])];
+  return Math.max(...medidas.map((m) => m ?? 0)) * FRACAO_TELA;
 }
 
 /** Malha para a tela: triângulos por face e segmentos por aresta. O ângulo do kernel é em RADIANOS: 15 = sem limite. */

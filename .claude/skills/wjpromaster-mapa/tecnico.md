@@ -806,3 +806,6 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   edita os campos, não o recurso, e `refazerCorpo` troca os recursos no mesmo lugar da árvore (ids de recurso fixos, ids de
   geometria novos a cada vez: o passo do ↶ se mede pelos campos). Erro do painel: `erroDoPainel`, também depois de reconstruir.
 - **Toque longo nos roteiros (Playwright sem tela):** o Chromium só converte o 1º toque longo por CDP em menu de contexto; nos seguintes, usar `dispatchEvent("contextmenu")` (`scripts/roteiro-aeronave.cjs`).
+- **Malha do kernel:** `angularTolerance` do replicad é em **radianos** (15 e 5, usados no app, = sem limite de ângulo); superfície de
+  grau ≥ 2 nas duas direções sai com triângulos quase equiláteros, então a fuselagem usa tolerância de tela própria
+  (`toleranciaDaTela` em `src/kernel/partes.ts`). `boundingBox` nessas peles custa até 1,4 s: usar as medidas da tabela.

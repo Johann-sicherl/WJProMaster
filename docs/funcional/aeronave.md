@@ -167,7 +167,7 @@ Fonte: `src/aeronave/tipos.ts`; o bloco abaixo é o resumo. **Ajustes feitos na 
 - **Pose é corpo rígido** (gira em X, depois desloca), aplicada à parte pronta em `src/kernel/pose.ts`, antes de nomear. Winglet e superfícies são calculados no sistema local da asa, sem pose. Giro 90 = a opção "vertical" da Asa; com pose, deixar `vertical` desligado.
 - **`espelhar` na Asa (campo novo):** girar 35° uma asa inteira só a inclina de lado. A cauda em V é meia asa com giro 35 repetida do outro lado; serve também para derivas gêmeas. Só o tipo existe: a geometria é da A9 (mexe em `src/kernel/asa.ts`).
 - **Supressão pelo grupo é derivada** (`estaSuprimida`): o `suprimida` de cada parte não muda, e reativar o grupo devolve cada uma como estava.
-- **Fuselagem e carenagem** ficam fora da união `Feature` até a A7.
+- **Carenagem** fica fora da união `Feature` até a A7; a fuselagem já entrou (A7a).
 
 ```ts
 /** Posição no sistema da aeronave: X para trás, Y para cima, Z envergadura. Aplicada antes de nomear as faces. */
@@ -258,7 +258,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A5a** ✅ | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
 | **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
 | **A6** ✅ | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
-| **A7** | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
+| **A7** (A7a: fuselagem no modelo e no kernel ✅; faltam painel e carenagem) | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
 | **A8** | Painel da Aeronave, arraste e coordenadas | `src/ui/painelAeronave.ts`, `src/viewport.ts`, `src/main.ts` | Opus | A7 |
 | **A9** | Caudas e pontos de partida | `src/aeronave/modelos.ts`, `src/ui/painelAeronave.ts`, `src/main.ts` | Sonnet | A8 |
 | **A10** | Ligação das superfícies na Asa | `src/ui/painelAsa.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | A5a, A8 (A5b entra depois) |
@@ -298,9 +298,31 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Medido no Node (os dois lados):** corte com 1 superfície 0,6–0,7 s, com 2, 1,1 s, com 3 na asa enflechada 2,7 s; mudar só a deflexão ≈ 1 ms. Volume asa + móveis + folga = asa inteira a menos de 0,02 %. **No tablet não foi medido.**
 - **Limites:** uma superfície é reta; por cima de uma quebra forte de diedro ou enflechamento ela é recusada e pede duas. Asa por curvas e winglet junto não foram testados.
 
-**Como ficou a A3 (26/12/2026):** só o motor, provado em Node (`scripts/teste-fuselagem.ts`); aparece no app na A7. Sete seções: 35 ms para gerar, na máquina de teste; não medido no tablet. **Malha pesada:** na tolerância do app (0,05 mm), 118 a 158 mil triângulos e 1,3 a 3 s nessa peça de 900 mm; a A7 precisa medir no tablet e, se preciso, usar tolerância maior na tela.
+**Como ficou a A3 (26/12/2026):** só o motor, provado em Node (`scripts/teste-fuselagem.ts`); aparece no app na A7. Sete seções: 35 ms para gerar, na máquina de teste; não medido no tablet. **Malha pesada:** na tolerância do app (0,05 mm), 118 a 158 mil triângulos e 1,3 a 3 s nessa peça de 900 mm; resolvido na A7a (abaixo).
 - **A6 chama** `superficieFuselagem(f)` (null na extrusão: ali o encontro com a asa sai do sólido): `ponto(x, t, lado)` e `secaoEm(x)` dão a pele, e `meiaLarguraEm(s, x, y)` diz a que |Z| a asa sai (null = fora da fuselagem). Tudo no sistema local; `aplicarPose` e `desfazerPose` levam para a aeronave e de volta. A cópia de `espelhar` é a mesma pele com Z trocado de sinal depois da pose.
 - **A7 chama** `solidoFuselagem(f, esboco?)`, que devolve `solidos` (um, ou dois com `espelhar`), `faces` com nome e rótulo, já na posição, e `avisos`; recusa é `Error` com o motivo. Na extrusão, a árvore acha o esboço e passa junto com o plano. `MODELOS_FUSELAGEM` e `secoesDoModelo(id)` preenchem a tabela: Aeromodelo, Caixote de treino, Planador e Boom.
+
+**Como ficou a A7a (modelo e kernel, 26/12/2026):** a fuselagem é um recurso da árvore (tipo `fuselagem` em `src/model.ts`), sem painel ligado ainda. Testes: `scripts/teste-fuselagem-arvore.ts`.
+- **Sempre corpo separado**, nunca mesclado, e pelas partes guardadas da A2. A chave são os campos da fuselagem mais os pontos, as geometrias e o plano do esboço da extrusão: mudar a asa não a refaz, e vice-versa.
+- **Espelhar** = dois corpos na mesma parte, juntados por **cópias** (`juntar`), porque `makeCompound` apaga as formas que recebe.
+- **Medida errada fica no documento:** a leitura só neutraliza campo de tipo inválido; quem recusa é o motor, dizendo a seção. As outras partes continuam.
+- **Corrigido em `traduzirErro`:** a regra `/fuse/` pegava qualquer erro com a palavra "fuselagem" e o trocava por "Falha na operação booleana".
+- **Malha da tela, causa:** numa superfície de grau 2 ou mais nas duas direções, o malhador do kernel refina com triângulos quase equiláteros. Prova: um tubo reto de 900 mm em grau 3 dá 44 mil triângulos por lado; a mesma forma em grau 1 em X, 106. Não vem do canto nem do número de seções, e não melhorou com mais nós, com os eixos trocados nem com limite de ângulo. O desvio real é o pedido, então não há malha errada, só cara.
+- **Malha da tela, solução:** tolerância de 1/4500 da maior medida (0,2 mm em 900 mm), nunca menor que a do app (0,05 mm, que vale até 225 mm), só na fuselagem por seções ou revolução. Sólido, volume, massa, STEP, STL e a malha da Asa não mudam. Tempos só da malha, em execução única na máquina de teste (**tablet não medido**):
+
+| Fuselagem de 900 mm | Antes (0,05 mm) | Depois (0,2 mm) | Desvio medido |
+|---|---|---|---|
+| Tabela do Aeromodelo | 180 mil triângulos, 3,8 s | 43 mil, 0,65 s | 0,200 mm |
+| Canto 0 | 167 mil, 2,8 s | 39 mil, 0,4 s | 0,200 mm |
+| Canto 60 | 140 mil, 2,5 s | 34 mil, 0,5 s | 0,199 mm |
+| Canto 100 | 124 mil, 2,2 s | 31 mil, 0,5 s | 0,197 mm |
+| Revolução | 164 mil, 2,7 s | 40 mil, 0,9 s | não medido (volume da malha −0,29 %) |
+
+- **Onde a malha leve não vale:** se um filete, corte ou união mexe na fuselagem, ela deixa de ser parte intacta e volta a 0,05 mm, com o peso antigo. A união da A12 vai cair nisso.
+- **"Estimar impressão 3D" manda a malha da tela** ao WJSlicer3D: a fuselagem grande chega lá com até 0,2 mm de desvio. Para imprimir, usar o STL exportado.
+- **STEP:** 15 a 66 kB (128 kB com `espelhar`), 0,1 a 0,2 s; reabre válido, na posição e com o mesmo volume (diferença < 1e-9), com pose, espelhada, canto 100 e revolução.
+- **STL (0,01 mm):** fechado nos mesmos casos, com até 2 triângulos sem área por corpo, na ponta do nariz. Pesado: 900 mm dão 900 mil triângulos, 45 MB e cerca de 30 s; revolução, 40 MB; espelhada, 90 MB e o dobro do tempo. O teste usa 72 mm; o tamanho real foi medido uma vez, à parte. O tamanho real espelhado, com canto 100 e em revolução teve as arestas contadas com os triângulos sem área dentro, sem repetir a conta sem eles.
+- **Caixa envolvente do kernel** (`boundingBox`) leva 0,1 a 1,4 s nessa pele (o pior é canto 100). A reconstrução a chama uma vez mesmo sem nada mudado (`caixa(ctx)` em `src/kernel/regenerar.ts`) e a nomeação, uma por face.
 
 **Como ficou a A6 (26/12/2026):** só o motor, provado em Node (`scripts/teste-carenagem.ts`); aparece no app na A7.
 - **Forma:** nasce tangente à asa num plano de envergadura constante, a 1,25 raio do ponto da asa mais longe da fuselagem; faz a curva do raio; entra na pele com 15° (até 45° se preciso) e fecha lá dentro. Nos últimos 35 % da corda o raio dá lugar à cauda.
