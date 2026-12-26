@@ -69,7 +69,7 @@ export interface Superficie {
   /** mm: Fowler e slat; ausente = calculado */
   avanco?: number;
   descida?: number;
-  /** asa inteira: o outro lado deflete igual (flap) ou ao contrário (aileron); freio e bipartido ao contrário = o outro lado fechado */
+  /** asa inteira ou com `espelhar`: o outro lado deflete igual (flap) ou ao contrário (aileron); freio e bipartido ao contrário = o outro lado fechado */
   ladoOposto: "igual" | "contrario";
 }
 

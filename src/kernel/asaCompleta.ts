@@ -51,22 +51,61 @@ const frase = (e: unknown, padrao: string) => (e instanceof Error ? e.message : 
 /** Os parâmetros que mudam o corpo da asa: a deflexão só entra quando faz o nariz da móvel crescer. */
 export const semDeflexao = <P extends { superficies?: ParamAsa["superficies"] }>(p: P): P => (p.superficies?.length ? { ...p, superficies: p.superficies.map(paraCorte) } : p);
 
+/** Asa cortada, antes da pose: em texto, fora da memória do kernel. */
+interface Cortada {
+  forma: string;
+  faces: MovelGuardada["faces"];
+  avisos: string[];
+  moveis: MovelGuardada[];
+}
+/** As últimas asas cortadas: mover ou espelhar a asa não repete o corte, que leva segundos. */
+const cortadas = new Map<string, Cortada>();
+const MAX_CORTADAS = 8;
+export const esquecerCortadas = () => cortadas.clear();
+
 /** Asa pronta e posicionada, com as aberturas e o winglet; as móveis vêm fechadas (`movelNaAsa` as põe no lugar). */
 export function asaCompleta(p: ParamAsa, guiada?: AsaGuiada): AsaCompleta {
   if (!p.superficies?.length && !p.winglet) return { ...solidoAsa(p, guiada), moveis: [], winglets: [] };
   if (p.espelhar && p.inteira) solidoAsa(p, guiada); // recusa antes do trabalho todo, com o motivo de lá
-  const corte = semDeflexao(p);
-  let asa = solidoAsa({ ...corte, pose: undefined, espelhar: false }, guiada), moveis: MovelGuardada[] = [];
+  const local = { ...semDeflexao(p), pose: undefined, espelhar: false };
+  const chave = JSON.stringify([{ ...local, id: 0, nome: 0, suprimida: 0, mesclar: 0, aeronave: 0, papel: 0 }, guiada]);
+  let asa: SolidoAsa, moveis: MovelGuardada[];
+  const g = cortadas.get(chave);
+  if (g) {
+    const solido = ler(g.forma) as Shape3D, doSolido = listarTopo(solido, "face");
+    moveis = g.moveis;
+    asa = { solido, avisos: g.avisos, faces: g.faces.map(({ entidade, rotulo, i }) => ({ entidade, rotulo, face: doSolido[i] })) };
+  } else {
+    ({ moveis, ...asa } = cortada(local, guiada));
+    const faces = indices(asa);
+    // a asa suave só com winglet traz faces soltas do sólido: não dá para guardar pela posição
+    if (faces.every((f) => f.i >= 0)) {
+      if (cortadas.size >= MAX_CORTADAS) cortadas.delete(cortadas.keys().next().value!);
+      cortadas.set(chave, { forma: escrever(asa.solido), faces, avisos: asa.avisos, moveis });
+    }
+  }
+  if (p.espelhar) moveis = moveis.flatMap((m) => [m, { ...m, copia: true, item: `${m.item}M` }]);
+  const posta = naAeronave(p, asa);
+  return { ...posta, moveis, winglets: moveis.length ? peles(posta.faces) : [] };
+}
+
+const indices = ({ solido, faces }: Pick<SolidoAsa, "solido" | "faces">): MovelGuardada["faces"] => {
+  const doSolido = listarTopo(solido, "face");
+  return faces.map(({ entidade, rotulo, face }) => ({ entidade, rotulo, i: doSolido.findIndex((x) => x.isSame(face)) }));
+};
+
+/** Aberturas e winglet na asa sem pose. */
+function cortada(corte: ParamAsa, guiada?: AsaGuiada): SolidoAsa & { moveis: MovelGuardada[] } {
+  let asa = solidoAsa(corte, guiada), moveis: MovelGuardada[] = [];
   let naPonta: SuperficiePronta | undefined;
 
   if (corte.superficies?.length) {
     const avisos = [...asa.avisos];
     try {
-      const c = cortarAsa(corte, asa, guiada), lado = montarAsa(p, guiada).lado;
+      const c = cortarAsa(corte, asa, guiada), lado = montarAsa(corte, guiada).lado;
       avisos.push(...c.falhas.map((f) => `${f.motivo} A asa ficou sem ele.`));
       naPonta = c.moveis.find((m) => m.geometria.naPonta)?.geometria;
-      const fechadas = c.moveis.map((m) => guardar(m, corte, lado));
-      moveis = p.espelhar ? fechadas.flatMap((m) => [m, { ...m, copia: true, item: `${m.item}M` }]) : fechadas;
+      moveis = c.moveis.map((m) => guardar(m, corte, lado));
       asa = { solido: c.solido, faces: c.faces, avisos };
     } catch (e) {
       if (ehFatal(e)) throw e;
@@ -74,20 +113,16 @@ export function asaCompleta(p: ParamAsa, guiada?: AsaGuiada): AsaCompleta {
     }
   }
 
-  if (p.winglet && naPonta) {
+  if (corte.winglet && naPonta) {
     // a lâmina é costurada no contorno da ponta, e a abertura o interrompe
     asa = { ...asa, avisos: [...asa.avisos, `A asa ficou sem o winglet: o ${naPonta.nome} vai até a ponta, onde ele se apoia. Termine a superfície antes de ${mm(naPonta.sup.ate)}.`] };
-  } else if (p.winglet) asa = comWinglet(asa, p, p.winglet, guiada);
-
-  const posta = naAeronave(p, asa);
-  return { ...posta, moveis, winglets: moveis.length ? peles(posta.faces) : [] };
+  } else if (corte.winglet) asa = comWinglet(asa, corte, corte.winglet, guiada);
+  return { ...asa, moveis };
 }
 
 function guardar(m: MovelFechada, p: ParamAsa, lado: 1 | -1): MovelGuardada {
-  const doSolido = listarTopo(m.solido, "face");
   return {
-    indice: p.superficies!.indexOf(m.geometria.sup), item: m.prefixo, espelhada: m.espelhada, copia: false, lado, geometria: m.geometria, forma: escrever(m.solido),
-    faces: m.faces.map(({ entidade, rotulo, face }) => ({ entidade, rotulo, i: doSolido.findIndex((x) => x.isSame(face)) })),
+    indice: p.superficies!.indexOf(m.geometria.sup), item: m.prefixo, espelhada: m.espelhada, copia: false, lado, geometria: m.geometria, forma: escrever(m.solido), faces: indices(m),
   };
 }
 

@@ -11,7 +11,7 @@ import { perfilNaca } from "../src/aerofolios/perfil";
 import type { FeatureCarenagem, FeatureFuselagem, Superficie, TipoSuperficie, Winglet } from "../src/aeronave/tipos";
 import { montarWinglet } from "../src/aeronave/winglet";
 import { corposDaAsa, solidoAsa, type SolidoAsa } from "../src/kernel/asa";
-import { asaCompleta, deflexaoDaMovel, movelNaAsa, semDeflexao, type AsaCompleta } from "../src/kernel/asaCompleta";
+import { asaCompleta, deflexaoDaMovel, esquecerCortadas, movelNaAsa, semDeflexao, type AsaCompleta } from "../src/kernel/asaCompleta";
 import { verificar, volumeCentro, volumeFino } from "../src/kernel/avaliar";
 import { solidoCarenagem, tirarTrecho } from "../src/kernel/carenagem";
 import { contagemPartes, esquecerPartes } from "../src/kernel/partes";
@@ -128,8 +128,19 @@ function arvore() {
   verdade("fechadas, as faces mantêm os nomes", nomes(rf).sort().join() === [...n0].sort().join());
   const r1 = medir("corda do flap", { superficies: [{ ...FLAP, corda: 28 }, AILERON] }, "asa1,flap1,flap1E,aileron2,aileron2E");
   esquecerPartes();
+  esquecerCortadas();
   const r2 = rodar(fs({ superficies: [{ ...FLAP, corda: 28 }, AILERON] }));
   verdade("pelas partes = tudo de novo: malha, nomes e volume", r1.volume === r2.volume && nomes(r1).join() === nomes(r2).join() && r1.malha!.vertices.length === r2.malha!.vertices.length && r1.malha!.vertices.every((v, i) => v === r2.malha!.vertices[i]));
+  const t0 = performance.now(), movida = asa({ pose: pose(0, 30, 0, 4), superficies: [FLAP, AILERON], winglet: W() });
+  asaCompleta(movida);
+  const t1 = performance.now(), b1 = asaCompleta({ ...movida, nome: "outro", pose: pose(9, 30, 0, 4) }), t2 = performance.now();
+  esquecerCortadas();
+  const b2 = asaCompleta({ ...movida, pose: pose(9, 30, 0, 4) });
+  verdade("mover não repete o corte, e dá a mesma asa", t2 - t1 < (t1 - t0) / 4 && perto(volumeFino(b1.solido), volumeFino(b2.solido), 1e-10) && b1.solido.boundingBox.bounds.flat().every((v, i) => Math.abs(v - b2.solido.boundingBox.bounds.flat()[i]) < 1e-6) && b1.faces.map((f) => f.entidade).join() === b2.faces.map((f) => f.entidade).join() && b1.faces.length === b1.solido.faces.length, `(${(t1 - t0).toFixed(0)} → ${(t2 - t1).toFixed(0)} ms; volume ${volumeFino(b1.solido) / volumeFino(b2.solido) - 1})`);
+  const tortas = { ...movida, winglet: W({ raio: 1 }) };
+  verdade("mover repete os avisos", asaCompleta(tortas).avisos.join() === asaCompleta({ ...tortas, pose: pose(1) }).avisos.join() && asaCompleta(tortas).avisos.length === 1);
+  medir("mover a asa leva as móveis", { pose: pose(0, 30), superficies: [{ ...FLAP, corda: 28 }, AILERON] }, "asa1,flap1,flap1E,aileron2,aileron2E");
+  medir("mover de novo, sem recortar", { pose: pose(5, 30), superficies: [{ ...FLAP, corda: 28 }, AILERON] }, "asa1,flap1,flap1E,aileron2,aileron2E");
   verdade("incluir superfícies mantém os nomes da asa", ["asa1:extradorso2", "asa1:intradorso2", "asa1:ponta", "asa1:extradorsoE2", "asa1:pontaE"].every((x) => nomes(r1).includes(x)));
   // fora de uma Aeronave (sem partes guardadas) dá o mesmo
   const rs = rodar([{ ...asa({ superficies: [{ ...FLAP, corda: 28 }, AILERON] }), aeronave: undefined }]);
