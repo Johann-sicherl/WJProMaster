@@ -11,6 +11,7 @@ import {
   daAsa, deflexaoOposta, envoltoria, FINURA, giro, paraContas, prefixoSuperficie, prepararSuperficies,
   type Envoltoria, type Falha, type Ferramenta, type Plano, type SuperficiePronta,
 } from "../aeronave/superficies";
+import type { PapelFenda } from "../aeronave/fenda";
 import type { FaceDaAsa, SolidoAsa } from "./asa";
 import { volumeFino } from "./avaliar";
 import { distancia, pontoNaFace } from "./facesRecurso";
@@ -55,18 +56,19 @@ interface FerramentaPronta {
   /** faces por papel: nariz, revestimento de fora, fim, face de dentro e os dois lados */
   faces: { papel: Papel; face: Face }[];
 }
-type Papel = "arco" | "atras1" | "atras2" | "atras3" | "inicio" | "fim" | "plano";
+type Papel = PapelFenda | "atras1" | "atras2" | "atras3" | "inicio" | "fim" | "plano";
 
-/** Sólido regrado entre dois contornos de mesmas arestas. */
-function regrado(contornos: [Vec3[], Vec3[]], arco: boolean): { solido: Shape3D; lados: Face[]; pontas: [Face, Face] } {
+/** Sólido regrado entre dois contornos de mesmas arestas; `arcos` = onde cada arco começa (início, meio e fim dele). */
+function regrado(contornos: [Vec3[], Vec3[]], arcos: number[]): { solido: Shape3D; lados: Face[]; pontas: [Face, Face] } {
   const b = new (kernel().BRepOffsetAPI_ThruSections)(true, true, 1e-6);
   try {
     b.CheckCompatibility(false);
-    // com arco: os 3 primeiros pontos são início, meio e fim dele
     const fios = contornos.map((c) => {
-      const n = c.length, k = arco ? 2 : 0;
-      const ar = arco ? [makeThreePointArc(c[0], c[1], c[2])] : [];
-      for (let i = k; i < n; i++) ar.push(makeLine(c[i], c[(i + 1) % n]));
+      const n = c.length, ar = [];
+      for (let i = 0; i < n; i++) {
+        if (arcos.includes(i)) ar.push(makeThreePointArc(c[i], c[i + 1], c[(i += 1) + 1]));
+        else ar.push(makeLine(c[i], c[(i + 1) % n]));
+      }
       return assembleWire(ar);
     });
     for (const f of fios) b.AddWire(f.wrapped);
@@ -85,10 +87,11 @@ function regrado(contornos: [Vec3[], Vec3[]], arco: boolean): { solido: Shape3D;
 function solidoFerramenta(p: SuperficiePronta, f: Ferramenta, m: Mapa): FerramentaPronta {
   const { origem, a, e1, e2 } = p.eixo;
   const em = (t: number, [x, y]: [number, number]): Vec3 => m(origem.map((v, i) => v + t * a[i] + x * e1[i] + y * e2[i]) as Vec3);
-  const [s0, s1] = f.secoes.map(({ raio, atras }, i) =>
-    ([[0, -raio], [-raio, 0], [0, raio], ...atras] as [number, number][]).map((q) => em(f.t[i], q)));
-  const r = regrado([s0, s1], true);
-  const papeis: Papel[] = ["arco", "atras1", "atras2", "atras3"];
+  const [s0, s1] = f.secoes.map(({ raio, atras, contorno }, i) =>
+    (contorno?.pontos ?? [[0, -raio], [-raio, 0], [0, raio], ...atras] as [number, number][]).map((q) => em(f.t[i], q)));
+  const trechos = f.secoes[0].contorno?.trechos;
+  const r = regrado([s0, s1], trechos ? trechos.filter((x) => x.papel.startsWith("arco")).map((x) => x.i) : [0]);
+  const papeis: Papel[] = trechos?.map((x) => x.papel) ?? ["arco", "atras1", "atras2", "atras3"];
   let pronta: FerramentaPronta = {
     solido: r.solido,
     faces: [...r.lados.map((face, i) => ({ papel: papeis[i], face })), { papel: "inicio", face: r.pontas[0] }, { papel: "fim", face: r.pontas[1] }],
@@ -110,7 +113,7 @@ function apararFerramenta(f: FerramentaPronta, { n, d }: Plano, L: number, m: Ma
   u = u.map((v) => v / lu) as Vec3;
   const w: Vec3 = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
   const quadro = (h: number) => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => m(c.map((v, i) => v + L * (x * u[i] + y * w[i]) - h * n[i]) as Vec3));
-  const meio = regrado([quadro(0), quadro(L)], false);
+  const meio = regrado([quadro(0), quadro(L)], []);
   const { solido, historia, op } = operar("BRepAlgoAPI_Cut", [f.solido], [meio.solido]);
   try {
     const faces = [...f.faces.flatMap(({ papel, face }) => historia(face).map((x) => ({ papel, face: x }))), ...historia(meio.pontas[0]).map((face) => ({ papel: "plano" as const, face }))];
@@ -235,14 +238,21 @@ function envoltoriaSuave(p: ParamAsa, m: ReturnType<typeof montarAsa>, asa: Soli
 
 // ---------- superfícies ----------
 
-const PAPEL_MOVEL: Record<Papel, [string, string]> = {
+const DE_FENDA: Record<Exclude<PapelFenda, "arco">, [string, string]> = {
+  teto: ["teto", "o teto da fenda"], degrau: ["labio", "a borda do lábio"], arcoFora: ["bercoFrente", "o berço da frente"], tetoFora: ["tetoFrente", "o teto da frente"], degrauFora: ["labioFrente", "a borda do lábio da frente"],
+  ar: ["fora", "a face de fora"],
+};
+type Nomes = Record<Papel, [string, string]>;
+const PAPEL_MOVEL = {
   arco: ["nariz", "o nariz"], atras1: ["dentro", "a face de dentro"], atras2: ["fim", "a face de trás"], atras3: ["dentro", "a face de dentro"],
   inicio: ["ladoRaiz", "o lado da raiz"], fim: ["ladoPonta", "o lado da ponta"], plano: ["lado", "o lado"],
-};
-const PAPEL_ASA: Record<Papel, [string, string]> = {
+  ...DE_FENDA,
+} as Nomes;
+const PAPEL_ASA = {
   arco: ["berco", "o berço"], atras1: ["teto", "o teto da abertura"], atras2: ["fundo", "o fundo da abertura"], atras3: ["teto", "o teto da abertura"],
   inicio: ["paredeRaiz", "a parede do lado da raiz"], fim: ["paredePonta", "a parede do lado da ponta"], plano: ["parede", "a parede"],
-};
+  ...DE_FENDA,
+} as Nomes;
 
 /** Faces da ferramenta que ficaram no resultado, com o nome da superfície. */
 function nomear(p: SuperficiePronta, f: FerramentaPronta, pl: Plano[], historia: (f: Face) => Face[], tabela: typeof PAPEL_ASA, esp: boolean): FaceDaAsa[] {
@@ -276,6 +286,7 @@ export function cortarAsa(p: ParamAsa, asa: SolidoAsa, guiada?: AsaGuiada): AsaC
   const tentar = (prontas: SuperficiePronta[]): Pick<AsaCortada, "solido" | "faces" | "moveis"> => {
     const moveis: MovelFechada[] = [];
     for (const s of prontas) {
+      if (s.fixa) continue;
       const f = solidoFerramenta(s, s.movel, lados[0].mapa), { solido, historia, op } = operar("BRepAlgoAPI_Common", [asa.solido], [f.solido]);
       const corpos = listarSolidos(solido);
       const na = s.sup.ate > env.s[env.s.length - 1] - 0.02 ? redonda : 0;
