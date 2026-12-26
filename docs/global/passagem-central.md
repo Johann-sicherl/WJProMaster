@@ -21,6 +21,7 @@ conversas antes de agir.
   fazem push e param, e avisar o Johann. Até 5 Opus nesta rodada, em arquivos separados (regra no PR 224, contido no 225).
 
 ## Estado
+- **14:57: nº 225 MESCLADO (main em b76658f); 219 a 224 fecharam como mesclados. Conferir a publicação 51986073283.** O item seguinte é histórico; não há PR a assinar.
 - PR nº 225 (ramo claude/aeronave-a6-carenagem, SHA facf7f17f87043be90b5c310315c5bcbc8ea3a7b): contém 219 a 224. "Verificar PR" em andamento
   (execução 51984204633). Verde e sem conflito → um só merge com o SHA esperado; conferir se os outros fecharam como mesclados e a
   publicação pelo registro do Actions (o site é bloqueado na sessão). Se falhar: mesclar os verdes na ordem 219, 220, 222, 223, 221, 224.
