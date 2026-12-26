@@ -149,6 +149,7 @@ Aeronave precisa entregar a cada um:
 - `delete` de `NCollection_Array1` não devolve a memória, e as referências de `Current()`, `Moved()` e `Located()` precisam ser apagadas à mão.
 - Unir tudo em **uma** operação (`BRepAlgoAPI_Fuse` com listas): uma parte de cada vez custa de 2 a 3 vezes mais.
 - **Volume e massa são integrados entre os nós da superfície** (A3): com um vão só na seção, o número sai errado e a forma está certa (a malha bate). Medido: 13 a 44 % com canto 60 a 100, e 0,47 % na elipse de duas seções. Com nós na seção, no máximo 0,002 %. Pôr nós não muda a forma.
+- **Booleana apagada continua na memória** (A12): ≈ 13 MB por união de fuselagem e asa. `mk.Clear()` antes do `delete` solta tudo.
 - **Parâmetro muito desigual faz o kernel perder o corte sem acusar** (A3): com canto acima de ~80, a cúbica percorria o topo até 700 vezes mais depressa que o lado. O corte por plano saía vazio, e meia fuselagem saiu com 127 % a mais de volume. A mesma curva com parâmetro mais uniforme (grau 6) corta e une certo em todos os cantos. Superfície nova: provar corte **e** união, não só "válido" e volume.
 
 ## 4. Proposta
@@ -432,6 +433,27 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
+
+**Como ficou a A12, motor (26/12/2026):** `src/kernel/uniao-aeronave.ts`, provado em Node (`scripts/teste-uniao-aeronave.ts`); falta ligar na árvore e na tela.
+- **Todos os modelos prontos unem** num sólido válido, em 1.000 e 250 mm: convencional, T, V, V invertido, cruciforme, H, sobre booms e dois booms. A asa voadora é uma parte só. Volume a menos de 0,05 % da conta por retas, sem booleana. Fora do teste, 51 variações sorteadas (200 a 3.000 mm; posição, incidência, canto, ponta e carenagem ao acaso): 42 uniram e 9 foram recusadas por falta de contato.
+- **Ordem:** tirar de cada asa os trechos das carenagens dela, aparar o par espelhado em Z = 0 e unir tudo numa operação. Se o par passa da linha de centro e aparar perderia material, a união é refeita sem aparar.
+- **Conferência:** além de válido e corpo único, a união é comparada com as partes por retas em duas direções (≈ 0,2 s, mais a malha). Pega a união errada que o kernel chama de válida e diz a que parte falta material.
+- **Recusa** é `ErroUniao`, com o motivo e `partes` (ids). As partes que entram não são alteradas.
+- **Tempos** (máquina de teste, execução única; tablet não medido): 4 a 8 s por aeronave, dos quais 3 a 7 s são a booleana e a validação.
+- **STL:** a pele da fuselagem é o que pesa. Proposta adotada no motor: tolerância = maior medida ÷ 20 000, nunca abaixo de 0,01 mm. Convencional de 1.000 mm sem superfícies:
+
+| Tolerância | Triângulos | Arquivo | Tempo |
+|---|---|---|---|
+| 0,01 mm (a do app) | 936 mil | 46,8 MB | 15,6 s |
+| 0,02 mm | 443 mil | 22,1 MB | 6,3 s |
+| **0,05 mm (÷ 20 000)** | 166 mil | 8,3 MB | 2,0 s |
+| 0,1 mm | 79 mil | 3,9 MB | 0,9 s |
+
+- **Simulação (§3.6):** `stlDeSimulacao` grava texto com uma região por parte; juntas, fecham o volume. Móvel com `unir: true` entra na união. **Com a folga aberta ela não encosta e é recusada.** O caminho que funcionou, medido numa cópia do código: `cortarAsa` com folga 0 (nariz e berço são cones do mesmo eixo, então se tocam em qualquer ângulo). Convencional com flap a 20° e aileron a 10° deu um sólido válido, STL fechado e STEP reaberto. **Falta:** `cortarAsa` aceitar folga 0 só para isso (hoje o mínimo é 0,1 mm). Bipartido, freio e V nessa versão não foram provados com a aeronave inteira, e nenhum arquivo foi aberto num programa de escoamento.
+- **Nomes:** `faces` traz a parte e o nome original de cada face. Sem os nomes na entrada (partes guardadas), o registro da árvore reconhece todas pela posição, com os mesmos nomes. Filete na ponta da asa continua no lugar depois de mover a asa.
+- **Massa** com uma densidade só para a aeronave toda, maciça; as móveis entram na conta.
+- **Ligação:** `partes.obter({ recurso: <grupo>, item: "uniao", dados, depende: [todas], calcular })`. `calcular` recebe as cópias por `forma(id)` e chama `unirAeronave`. A carenagem precisa guardar `trechos` no `extra` dela (hoje só `raio` e `cauda`). Devolver `faces: []`: os nomes das partes já estão no registro. Com a fuselagem primeiro em `dados`, a malha da tela fica leve (`toleranciaDaTela`).
+- **Memória:** `tirarTrecho` (A6) ainda prende ≈ 5 a 7 MB por corte (único crescimento que sobrou: ≈ 7 MB por união; sem o `Clear` da booleana seriam ≈ 45) e altera as tolerâncias da asa que recebe; a união lhe passa uma cópia. A correção é nele: `mk.Clear()` e `SetNonDestructive`.
 
 ## 7. Riscos
 
