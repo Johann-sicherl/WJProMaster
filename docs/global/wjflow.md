@@ -19,7 +19,7 @@ Legenda: ✅ existe · 🟡 parcial · **A0…A6** fase deste documento · ⏸ r
 | Pergunta | Resposta |
 |---|---|
 | Dá para simular no tablet? | **Sim, com fidelidade de engenharia preliminar:** padrão do escoamento, esteira, separação grosseira, zonas de pressão, comparação entre versões da peça, forças com erro típico de 10–30 %. |
-| O que não dá no tablet? | Coeficientes absolutos com precisão de túnel de vento (±2–5 %), camada limite resolvida, transição laminar–turbulenta, crise do arrasto, rotor girando com pás resolvidas. Isso fica para o **servidor** (A6). |
+| O que não dá no tablet? | Coeficientes absolutos com precisão de túnel de vento (±2–5 %), camada limite resolvida, transição laminar–turbulenta, crise do arrasto, rotor girando com pás resolvidas. Isso fica para o **OpenFOAM no computador** (fase A6) |
 | Método | **Lattice-Boltzmann (LBM) D3Q19** em **WebGPU** (compute shader). Malha cartesiana de voxels gerada da peça, sem malhador de CFD. Turbulência por **LES** (Smagorinsky; depois WALE/cumulante). |
 | Por que LBM e não volumes finitos (RANS)? | É explícito e local (cada célula só fala com as 18 vizinhas). Isso é perfeito para GPU. Também não precisa de malha ajustada ao corpo (a parte mais frágil e cara de um CFD clássico), aceita geometria "suja" e é transiente por natureza (mostra o escoamento evoluindo). |
 | Onde fica no ecossistema | **Face separada** (como WJPlan, WJPDM…). O WJCAD continua sem simulação (decisão do Johann). O WJFlow lê a peça do WJCAD/WJPDM. |
@@ -437,7 +437,24 @@ Memória × malha:
 | **A3** | EDF: disco atuador por célula (empuxo, curva do ventilador ou C_T/C_P), giro opcional, empuxo/vazão/V_e/potência | disco estático validado |
 | **A4** | Veículos e aeronaves: solo móvel, rodas girando, varredura de ângulo (polar), momentos, área frontal automática, correção de bloqueio | Ahmed e NACA 0012 validados |
 | **A5** | Qualidade: colisão cumulante/regularizada, WALE, lei de parede, Bouzidi, malha multinível, esquema *in-place*, linhas de corrente 3D, critério Q, Cp na superfície | degrau descendente validado |
-| **A6** | Servidor (junto com G5/G7): OpenFOAM (k-ω SST, snappyHexMesh) ou SU2 para números de projeto; o tablet configura e vê o resultado | caso do tablet × caso do servidor documentado |
+| **A6** | OpenFOAM **no computador do Johann** (decisão dele, 26/12/2026; antes, servidor): o app gera o caso pronto e lê o resultado; ver abaixo | mesmo caso no WJFlow × OpenFOAM documentado; asa de referência validada |
+
+**Aeronave completa (Johann, 26/12/2026):** "quero poder também simular a aeronave completa no melhor CFD"; onde rodar o
+OpenFOAM: "No meu computador". **Plano aprovado por ele ("Pode seguir com esse plano"): motores próprios no app, comandados e
+vistos no WJProMaster, e OpenFOAM só para conferência, nunca obrigatório** (não refazer o OpenFOAM do zero). Ordem: 1 → melhorias
+da A5 no WJFlow (malha fina junto à peça, contorno sem escada, lei de parede; arrasto a validar) → 3. Níveis:
+1. **Malha de vórtices + polares**, no app: sustentação, arrasto induzido e de perfil, momento, ponto neutro, superfícies
+   (depois da F6a, `docs/funcional/aerofolios.md`). Não vê separação nas junções nem o estol completo.
+2. **WJFlow**, no app: esteira, vórtices, pressão e comparação entre versões; o Cd absoluto não vale como número de projeto.
+3. **OpenFOAM**, no computador: k-ω SST, com modelo de transição na faixa de Reynolds de aeromodelo. O navegador não inicia
+   programa: o app entrega o caso, ele inicia com um duplo clique e o app abre o resultado. Exige a aeronave como volume único
+   fechado, com regiões por parte.
+   - **Notebook dele (26/12/2026):** i7-7600U (2 núcleos), 15,9 GB de RAM (13 GB em uso na captura), Intel HD Graphics 620
+     integrada (memória compartilhada; não acelera o OpenFOAM), SSD SATA de 256 GB com C: e G: (espaço livre não informado).
+   - **Consequência (estimativa da central, a medir):** cabem ~5 milhões de células com os programas fechados; meio avião com
+     lei de parede (2–3 milhões), de horas a um dia por ângulo. Camada limite resolvida (mais de 10 milhões) não cabe.
+   - **Uso (proposta da central):** no notebook só casos pequenos (seção de asa, winglet, junção com carenagem); o caso
+     gerado roda em qualquer máquina, e a do avião completo (outro computador ou alugado por hora) se decide depois, com custo medido.
 
 ## 10. Limites que o app sempre deixa visíveis
 
