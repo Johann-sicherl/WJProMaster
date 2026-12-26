@@ -1,0 +1,217 @@
+// Aerofólios — polares (puro): curvas do perfil no Reynolds pedido, valores derivados, avisos e a varredura de muitos
+// perfis em lotes. "Estimado": a referência da rede é o XFOIL. Serve à tela (F6b), à escolha do perfil (F6c) e à F7.
+
+import { ajustarKulfan, contornoSelig, type AjusteKulfan } from "./kulfan";
+import { avaliarRede, type Rede } from "./neuralfoil";
+import type { PerfilAero } from "./perfil";
+
+export const NCRIT_PADRAO = 9;
+/** abaixo disto o trecho é mostrado como pouco confiável */
+export const CONFIANCA_BAIXA = 0.9;
+export const RE_BAIXO = 50_000;
+export const MACH_MAXIMO = 0.3;
+/** −10° a 20°, de meio em meio grau */
+export const ALFAS_PADRAO: readonly number[] = Array.from({ length: 61 }, (_, i) => -10 + i / 2);
+/** −8° a 18°, de grau em grau: varredura de muitos perfis */
+export const ALFAS_VARREDURA: readonly number[] = Array.from({ length: 27 }, (_, i) => -8 + i);
+
+/** Uma lista por grandeza, na ordem de `alfa` (graus, crescente). null = o arquivo importado não traz. */
+export interface CurvasPolar {
+  alfa: number[];
+  cl: number[];
+  cd: number[];
+  /** no ¼ da corda; positivo = nariz para cima */
+  cm: number[] | null;
+  /** transição no extradorso e no intradorso, fração da corda */
+  xtrSup: number[] | null;
+  xtrInf: number[] | null;
+  /** 0–1; só nas calculadas */
+  confianca: number[] | null;
+}
+
+export interface Polar {
+  origem: "calculada" | "importada";
+  nome: string;
+  re: number | null;
+  ncrit: number | null;
+  mach: number | null;
+  curvas: CurvasPolar;
+  avisos: string[];
+}
+
+export interface CondicaoPolar {
+  re: number;
+  ncrit?: number;
+  /** só para o aviso: a rede é incompressível */
+  mach?: number;
+  alfas?: readonly number[];
+}
+
+export interface ResumoPolar {
+  /** Cl máximo (primeiro pico depois de Cl = 0). `noLimite`: o pico não apareceu na faixa de α; é só o maior valor lido. */
+  clMax: { cl: number; alfa: number; noLimite: boolean } | null;
+  /** graus; null se o estol não apareceu na faixa */
+  alfaEstol: number | null;
+  alfaClZero: number | null;
+  melhor: { eficiencia: number; alfa: number; cl: number; cd: number } | null;
+  /** por grau, no trecho reto acima de Cl = 0 */
+  dClDalfa: number | null;
+  /** Cm no ¼ da corda com Cl = 0 e no α de melhor Cl/Cd */
+  cmClZero: number | null;
+  cmMelhor: number | null;
+}
+
+/** Valor em `x` por interpolação linear; null fora da faixa. `xs` crescente. */
+export function interpolar(xs: readonly number[], ys: readonly number[], x: number): number | null {
+  const i = xs.findIndex((v) => v >= x);
+  if (i < 0 || (i === 0 && xs[0] !== x)) return null;
+  if (i === 0) return ys[0];
+  return ys[i - 1] + ((ys[i] - ys[i - 1]) * (x - xs[i - 1])) / (xs[i] - xs[i - 1]);
+}
+
+/** Pico da parábola por três pontos vizinhos (o próprio ponto se ele está na borda ou não é pico). */
+function pico(xs: readonly number[], ys: readonly number[], i: number): { x: number; y: number } {
+  const ponto = { x: xs[i], y: ys[i] };
+  if (i <= 0 || i >= xs.length - 1) return ponto;
+  const h1 = xs[i] - xs[i - 1], h2 = xs[i + 1] - xs[i];
+  const d1 = (ys[i] - ys[i - 1]) / h1, d2 = (ys[i + 1] - ys[i]) / h2;
+  const a = (d2 - d1) / (h1 + h2);
+  if (!(a < 0)) return ponto;
+  const b = (d1 * h2 + d2 * h1) / (h1 + h2);
+  const dx = Math.min(h2, Math.max(-h1, -b / (2 * a)));
+  return { x: ponto.x + dx, y: ponto.y + b * dx + a * dx * dx };
+}
+
+export function resumirPolar({ alfa, cl, cd, cm }: CurvasPolar): ResumoPolar {
+  const vazio: ResumoPolar = { clMax: null, alfaEstol: null, alfaClZero: null, melhor: null, dClDalfa: null, cmClZero: null, cmMelhor: null };
+  const n = alfa.length;
+  if (n < 3) return vazio;
+
+  // Cl = 0: subida mais perto de α = 0 (depois do estol negativo pode haver outra)
+  let alfaClZero: number | null = null;
+  for (let i = 0; i < n - 1; i++) {
+    if (!(cl[i] <= 0 && cl[i + 1] > 0)) continue;
+    const a = alfa[i] - (cl[i] * (alfa[i + 1] - alfa[i])) / (cl[i + 1] - cl[i]);
+    if (alfaClZero === null || Math.abs(a) < Math.abs(alfaClZero)) alfaClZero = a;
+  }
+  // sem Cl = 0 na faixa, os outros valores saem do começo da sustentação positiva
+  const inicio = alfaClZero === null ? cl.findIndex((v) => v > 0) : alfa.findIndex((a) => a >= alfaClZero);
+  if (inicio < 0) return { ...vazio, alfaClZero };
+
+  // estol: primeiro pico de Cl seguido de queda real (tremor da bolha laminar em Re baixo não conta)
+  let m = inicio, caiu = false;
+  for (let i = inicio + 1; i < n && !caiu; i++) {
+    if (cl[i] > cl[m]) m = i;
+    else caiu = cl[m] - cl[i] > Math.max(0.01, 0.015 * cl[m]);
+  }
+  const topo = caiu ? pico(alfa, cl, m) : { x: alfa[m], y: cl[m] };
+
+  // melhor Cl/Cd até o estol
+  const eficiencia = cl.map((v, i) => (cd[i] > 0 ? v / cd[i] : 0));
+  let e = inicio;
+  for (let i = inicio; i <= m; i++) if (eficiencia[i] > eficiencia[e]) e = i;
+  const p = pico(alfa, eficiencia, e);
+  const clE = interpolar(alfa, cl, p.x) ?? cl[e];
+  const melhor = p.y > 0 ? { eficiencia: p.y, alfa: p.x, cl: clE, cd: clE / p.y } : null;
+
+  // dCl/dα: reta por mínimos quadrados de Cl = 0 até 6° acima, sem chegar a 2° do estol
+  const a0 = alfaClZero ?? alfa[inicio];
+  const fim = Math.min(a0 + 6, topo.x - (caiu ? 2 : 0));
+  const reta = alfa.map((a, i) => i).filter((i) => alfa[i] >= a0 - 1e-9 && alfa[i] <= fim + 1e-9);
+  let dClDalfa: number | null = null;
+  if (reta.length >= 3) {
+    const ma = reta.reduce((t, i) => t + alfa[i], 0) / reta.length, mc = reta.reduce((t, i) => t + cl[i], 0) / reta.length;
+    dClDalfa = reta.reduce((t, i) => t + (alfa[i] - ma) * (cl[i] - mc), 0) / reta.reduce((t, i) => t + (alfa[i] - ma) ** 2, 0);
+  }
+  const cmEm = (a: number | null | undefined) => (cm && a != null ? interpolar(alfa, cm, a) : null);
+  return {
+    clMax: { cl: topo.y, alfa: topo.x, noLimite: !caiu },
+    alfaEstol: caiu ? topo.x : null,
+    alfaClZero,
+    melhor,
+    dClDalfa,
+    cmClZero: cmEm(alfaClZero),
+    cmMelhor: cmEm(melhor?.alfa),
+  };
+}
+
+/** Avisos de validade para mostrar junto da polar calculada. */
+export function avisosDaPolar(c: CurvasPolar, r: ResumoPolar, re: number, mach?: number): string[] {
+  const avisos: string[] = [];
+  if (re < RE_BAIXO) avisos.push(`Reynolds muito baixo (abaixo de ${RE_BAIXO.toLocaleString("pt-BR")}): o erro da estimativa cresce.`);
+  if (mach !== undefined && mach > MACH_MAXIMO) avisos.push("Mach acima de 0,3: a estimativa não considera a compressibilidade do ar.");
+  if (r.alfaEstol === null) avisos.push("O estol não apareceu na faixa de ângulos calculada.");
+  else avisos.push("Perto do estol a estimativa é menos precisa.");
+  // confiança só no trecho de uso: de Cl = 0 ao estol
+  const de = r.alfaClZero ?? c.alfa[0], ate = r.clMax?.alfa ?? c.alfa.at(-1)!;
+  if (c.confianca?.some((v, i) => v < CONFIANCA_BAIXA && c.alfa[i] >= de && c.alfa[i] <= ate)) avisos.push("Há trecho com confiança baixa entre Cl = 0 e o estol.");
+  return avisos;
+}
+
+function conferir({ re, ncrit = NCRIT_PADRAO, alfas = ALFAS_PADRAO }: CondicaoPolar) {
+  if (!(re >= 1000 && re <= 1e9)) throw new RangeError("Reynolds fora da faixa (1.000 a 1.000.000.000).");
+  if (!(ncrit >= 1 && ncrit <= 20)) throw new RangeError("Ncrit fora da faixa (1 a 20).");
+  if (!alfas.length || alfas.some((a, i) => !(Math.abs(a) <= 90) || (i > 0 && !(a > alfas[i - 1])))) throw new RangeError("Os ângulos de ataque precisam ser crescentes, entre −90° e 90°.");
+  return { re, ncrit, alfas };
+}
+
+const curvasDe = (rede: Rede, ajuste: AjusteKulfan, c: ReturnType<typeof conferir>): CurvasPolar => ({ alfa: [...c.alfas], ...avaliarRede(rede, ajuste, c.alfas, c) });
+
+export type LadosPerfil = Pick<PerfilAero, "extradorso" | "intradorso">;
+
+export interface PolarCalculada {
+  polar: Polar;
+  resumo: ResumoPolar;
+}
+
+/** Polar de um perfil. Lança `RangeError` (condição inválida) ou `ErroAerofolio` (contorno que não serve). */
+export function calcularPolar(rede: Rede, perfil: LadosPerfil & { nome: string }, condicao: CondicaoPolar): PolarCalculada {
+  const c = conferir(condicao);
+  const ajuste = ajustarKulfan(contornoSelig(perfil));
+  const curvas = curvasDe(rede, ajuste, c);
+  const resumo = resumirPolar(curvas);
+  const avisos = avisosDaPolar(curvas, resumo, c.re, condicao.mach);
+  if (ajuste.erro > 0.005) avisos.push(`A forma foi aproximada para o cálculo (desvio de até ${(100 * ajuste.erro).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} % da corda).`);
+  return { polar: { origem: "calculada", nome: perfil.nome, re: c.re, ncrit: c.ncrit, mach: condicao.mach ?? null, curvas, avisos }, resumo };
+}
+
+export interface ItemVarredura {
+  id: string;
+  /** coordenadas sob demanda; null = perfil não encontrado */
+  perfil: () => LadosPerfil | null | Promise<LadosPerfil | null>;
+}
+
+export type ResultadoVarredura = { id: string; resumo: ResumoPolar; curvas: CurvasPolar } | { id: string; erro: string };
+
+export interface OpcoesVarredura extends CondicaoPolar {
+  /** perfis por lote (padrão 25) */
+  lote?: number;
+  aoLote?: (resultados: ResultadoVarredura[], feitos: number, total: number) => void;
+  /** conferido antes de cada lote */
+  cancelado?: () => boolean;
+  /** devolve a vez entre lotes (no Worker, para as mensagens de cancelar e as polares avulsas entrarem) */
+  ceder?: () => Promise<void>;
+}
+
+/** Muitos perfis na mesma condição. Um perfil ruim vira `erro` e não para os outros. Devolve false se foi cancelada. */
+export async function varrerPerfis(rede: Rede, itens: readonly ItemVarredura[], opcoes: OpcoesVarredura): Promise<boolean> {
+  const c = conferir({ ...opcoes, alfas: opcoes.alfas ?? ALFAS_VARREDURA });
+  const lote = Math.max(1, Math.floor(opcoes.lote ?? 25));
+  for (let i = 0; i < itens.length; i += lote) {
+    if (opcoes.cancelado?.()) return false;
+    const resultados: ResultadoVarredura[] = [];
+    for (const { id, perfil } of itens.slice(i, i + lote)) {
+      try {
+        const lados = await perfil();
+        if (!lados) throw new Error("Perfil não encontrado.");
+        const curvas = curvasDe(rede, ajustarKulfan(contornoSelig(lados)), c);
+        resultados.push({ id, resumo: resumirPolar(curvas), curvas });
+      } catch (e) {
+        resultados.push({ id, erro: (e as Error)?.message ?? String(e) });
+      }
+    }
+    opcoes.aoLote?.(resultados, Math.min(i + lote, itens.length), itens.length);
+    await opcoes.ceder?.();
+  }
+  return !opcoes.cancelado?.();
+}
