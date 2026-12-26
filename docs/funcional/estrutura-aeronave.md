@@ -1,0 +1,285 @@
+# Disposição estrutural da Aeronave
+
+> **Proposta** (26/12/2026). O Johann ainda não aprovou nada daqui; as perguntas a ele estão no §9. Nada implementado.
+> Para aeromodelo e drone, impressão 3D primeiro. Nada de aeronave tripulada.
+> Base: `main` 6b2f48e e medições no kernel do projeto (§3). Forma da aeronave: [aeronave.md](aeronave.md).
+
+## 1. Pedido do Johann (26/12/2026, textual)
+
+> "Vou lhe dar um desafio, quando eu finalizar uma aeronave, quero fazer pelo software a disposição estrutural dele, ou seja, deixar ele completamente "OCO" e automaticamente o software fazer a disposição das cavernas, das treliças, das nervuras da asa e empenagens, tudodos reforços e dos encaixes. Existem vários tipos estruturais, quero escolher um deles e aplicar ao modelo."
+
+Construção: "Impressão 3D primeiro". Porte: "aeromodelo/drone". Ele não escolheu faixa de envergadura nem de peso: as duas são parâmetros.
+
+## 2. O que a proposta da central vira depois das medições
+
+| Proposta | Situação | Por quê |
+|---|---|---|
+| Oco pela casca do kernel | **Refutada** | Na asa, com 0,9 mm, devolveu o sólido **cheio** e disse "válido"; em outros casos falhou ou deu volume errado (§3.1) |
+| Oco por segunda forma deslocada e subtraída | **Confirmada** | Passou em todas as asas e fuselagens prontas medidas |
+| Gerar tudo com sólidos do kernel | **Refutada como caminho principal** | Unir 7 nervuras levou 54 s; 8 reforçadores saíram **inválidos** em 42 s. Por malha, de 0,4 a 1,6 s (§3.2 e §3.3) |
+| Três tipos: casca, semimonocoque, treliçada | **Os três são viáveis, por malha** | Asa e fuselagem completas de 1 m em 7 a 14 s por tipo, partes fechadas (§3.5) |
+| Treliça é a mais leve | **Refutada nas medidas testadas** | Casca de um filete: 385 g; treliça: 450 g, sem o filme (§3.5) |
+| Treliça de triângulos | **Refutada para imprimir em pé** | Até 122 cm² em balanço por parte. **Losangos** a ~42° baixam para 3 a 12 cm² |
+| Nervuras a 45° | **Confirmada**, também para cavernas | Nervura reta de asa em pé é um piso no ar; com rampa, o balanço caiu de 31 para 5 cm² |
+| Parede em múltiplos do filete | **Confirmada, com condição** | 0,45 mm só imprime certo com o gerador de paredes "largura variável" do WJSlicer3D (§3.6) |
+| Pinos no encaixe | **Dispensados na luva** | O contorno do perfil já orienta a peça. Pinos ficam para o encaixe de topo |
+
+## 3. Medições
+
+**Como:** Node 22, kernel do projeto (uma thread) e `manifold-3d` (já é dependência, usado no WJGoldDiamond), numa máquina na nuvem de 4 núcleos, com 2 a 5 medições ao mesmo tempo. Execução única: ordem de grandeza. **Tempo de tablet não foi medido** e não se deduz daqui.
+**Modelo:** ponto de partida Convencional de 1 m: asa NACA 2412, corda 200 → 120, meia envergadura 500, fuga 0,8 mm; fuselagem de 812 mm, 120 × 100 mm na maior seção; cauda NACA 0009.
+**Scripts:** `scripts/medicoes-estrutura/` (`m1` a `m7`; `gerar.ts` é o protótipo). Rodar com `npx tsx`.
+
+### 3.1 Oco
+
+"Volume" é o do kernel; entre parênteses, a diferença para o volume da malha, que é o segundo caminho. **"Válido" não quer dizer certo.**
+
+| Forma | Parede | Casca do kernel | Segunda forma e subtração |
+|---|---|---|---|
+| Asa reta | 0,45 | 0,59 s, "válida", volume errado (−27 %) | 0,46 s, certa (−0,1 %) |
+| Asa reta | 0,9 | "válida", mas **cheia** | 0,6 s, certa (−0,1 %) |
+| Asa afilada | 0,45 | 1,0 s, "válida", volume errado (−21 %) | 0,46 s (+1,8 %) |
+| Asa afilada | 0,9 e 1,35 | "válida", mas **cheia** | 0,5 s, certa (até +0,5 %) |
+| Asa com torção −3° | 0,9 | "válida", mas **cheia** | 0,6 s, certa |
+| Asa de 3 estações, torção e diedro | todas | **falhou** | 0,9 a 1,1 s, certa |
+| Asa enflechada 25°, torção | 0,9 | 2,2 s, "válida", mas **cheia** | 0,6 s, certa |
+| Casca fechada (sem boca) em asa | 0,9 | **falhou** em todas | — |
+| Fuselagem convencional | 0,9 | 0,5 s (−2 %) | 3,0 s, certa |
+| Aeromodelo · Planador | 0,9 | **falharam** | 1,8 s · **64,6 s** |
+| Caixote | 0,9 | "válida", volume errado (−37 %) | 9,7 s, certa |
+| Boom | 0,9 | 0,6 s, certa | 0,8 s, certa |
+
+- **Por que a casca engana:** nos casos de 0,9 e 1,35 a fuga tem 0,8 mm, menos que duas paredes, e o kernel devolveu o sólido original. O comando Casca de hoje usa a mesma chamada: **a mesma armadilha pode existir no WJCAD atual**. Não testado pela tela; vale uma tarefa à parte.
+- **Asa interna:** em cada estação, os pontos a pelo menos `t` do contorno (erosão), em conta pura. Não se cruza no nariz fino e acaba sozinha onde a fuga não comporta duas paredes.
+- **Fuselagem interna:** tabela de seções a cada ~12 mm, com a parede dividida pelo cosseno da inclinação e o canto resolvido. Só tirar 2t das medidas deu parede de 0,83 a 2,34 mm no Aeromodelo.
+- **Uma versão errada do canto também saiu "válida"**, com um sólido só e a parede entre 0,05 e 14 mm. Medir a parede é obrigatório.
+- **Cavidade sem booleana:** quando a interna fica inteira dentro, a casca dela entra invertida no sólido. O Planador caiu de 64,6 s para **0,23 s**, com as duas pontas fechadas por uma parede.
+- **Parede medida:** sólido, 0,9 pedido → 0,83 a 0,99 na asa. Malha, 0,45 pedido → **0,449 a 0,457** na asa e 0,431 a 0,469 na fuselagem (nos vértices). Os cantos do Caixote chegaram a 1,55 com 0,9 pedido: o protótipo aproxima o canto entre seções.
+
+### 3.2 Nervuras na asa (meia asa, parede e nervura de 0,9)
+
+| Caminho | 7 retas | 14 cruzadas a ±45° | Cruzadas, luva e furo do tubo |
+|---|---|---|---|
+| A. Sólido: unir as placas à casca | 54,1 s | passou de 90 s | — |
+| B. Sólido: tirar as células da asa cheia | passou de ~30 s | passou de 90 s | passou de 90 s |
+| C. Sólido: células como **cavidades**, sem a booleana cara | **1,6 s** | **4,0 s** | **4,3 s** |
+| D. **Malha** | **0,4 s** | **0,6 s** | **0,8 s** |
+
+- A e D dão o mesmo volume: 158,04 e 157,97 cm³.
+- D precisa da malha das formas: 3,3 s vindas do kernel, ou cerca de 0,1 s por **anéis calculados** direto das seções. O volume por anéis fica a 0,05 % (asa) e 0,1 % (fuselagem) do kernel.
+- C exige raiz e ponta fechadas por uma parede; o tubo é furado depois, em 0,3 s.
+- Miolo vazado (nervura só numa faixa junto da casca): 1,0 s por malha; em sólido passou de 90 s.
+
+### 3.3 Cavernas, reforçadores e treliça na fuselagem
+
+| Caso | Sólido | Malha |
+|---|---|---|
+| Casca + 9 cavernas | **1,3 s**, válido | 0,3 s |
+| Mais 8 reforçadores longitudinais | 42 s, **INVÁLIDO**, 184 arestas abertas | 1,6 s, fechada |
+| Treliça de triângulos, 41 janelas | 28 s, válida, 693 MB | 0,6 s |
+
+**As cavernas não precisam de booleana:** a fuselagem interna é uma superfície só, com a parede engrossando em rampa em cada caverna.
+
+### 3.4 Partes e encaixe
+
+- **Corte:** meia asa em 3 partes, fuselagem em 4, de até 232 mm com a luva. Mesas, dos perfis do WJSlicer3D: P1S 256 × 256 × 250 mm; Kobra 3 255 × 255 × 260 mm.
+- **Luva:** macho de 1,2 mm de parede e 12 mm de comprimento, com o contorno da própria peça. Folga pedida 0,20 → medida **0,191 na asa e 0,199 na fuselagem**; interferência 0 mm³.
+- **Casca e semimonocoque só.** Na treliça as partes foram cortadas, mas **sem encaixe**.
+- **Pedaços soltos aparecem de verdade:** lasca de nervura cortada pela folga; barras quando o corte cai no meio da janela; luva do tubo sem apoio entre nervuras vazadas (resolvida com uma alma no plano do tubo). O gerador precisa contar pedaços.
+- **Armadilha:** `Manifold.compose` perdeu as cavidades fechadas e a parte saiu maciça (204 em vez de 70 cm³). Subtrair os restos, não recompor.
+
+### 3.5 Aeronave de 1 m completa, por malha
+
+Todas as partes: STL gravado e relido com **0 arestas abertas** e um pedaço só. Meia asa com tubo Ø8. PLA a 1,26 g/cm³, sem contar as luvas entre partes. Tempo de meia asa + fuselagem, já dividida e conferida.
+
+| Tipo | Parede | Tempo | Meia asa | Fuselagem | 2 meias asas + fuselagem | Triângulos | Balanço por parte |
+|---|---|---|---|---|---|---|---|
+| Casca com nervuras cruzadas | 0,45 | 8,8 s | 129 g | 127 g | **385 g** | 166 mil | até 4,7 cm² |
+| Casca com nervuras cruzadas | 0,9 | 8,3 s | 236 g | 252 g | 724 g | 167 mil | até 5,0 cm² |
+| Semimonocoque | 0,45 | 14 s | 157 g | 274 g | 588 g | 175 mil | até 4,9 cm² |
+| Semimonocoque | 0,9 | 14,3 s | 249 g | 379 g | 877 g | 176 mil | até 4,8 cm² |
+| Treliça de losangos | barras de 3 mm | 7,7 s | 134 g | 182 g | 450 g, sem filme | 134 mil | até 12,4 cm² |
+
+- Balanço: área a mais de 47° da vertical, imprimindo em pé, fora a 1ª camada. É conta sobre a malha; **nada foi impresso**.
+- STL de meia asa + fuselagem: 6 a 8 MB. O processo de medição chegou a 684 MB, já com o kernel carregado.
+- **Cauda, casca de 0,45:** meio estabilizador 17 g, deriva 15 g; tubo Ø4 coube. Semimonocoque foi **recusado** na cauda: a ponta tem 6 mm de altura.
+- **Outras fuselagens por malha:** Aeromodelo, Caixote e Planador saíram inteiros na casca e no semimonocoque. Na treliça ficaram com 6 a 18 pedaços soltos; só a do Convencional está resolvida.
+
+### 3.6 Fatiamento no motor do WJSlicer3D (P1S, PLA, 2 paredes, sem suporte)
+
+| Parte | Gerador "clássico" (padrão) | "Largura variável" |
+|---|---|---|
+| Asa 1, casca 0,45 | 7,2 h e só **75 %** do material | **2,3 h**, 63 g, 101 % |
+| Fuselagem 3, casca 0,45 | 2,1 h e só **41 %** do material | **1,8 h**, 38 g, 100 % |
+| Asa 1, casca 0,9 | 3,2 h, 90 g, 86 % | não terminou no prazo da medição |
+| Fuselagem 2, casca 0,9 | 2,6 h, 86 g, 84 % | não terminou no prazo da medição |
+| Fuselagem 3, treliça | 3,6 h, 48 g, 105 % | igual |
+
+**Parede de um filete exige "largura variável".** A Aeronave precisa avisar ou já mandar a parte com esse ajuste.
+
+### 3.7 O que não foi medido
+
+- Tempo e memória no tablet; impressão real, resistência, rigidez e folga boa de cada impressora.
+- Asa com ailerons, flaps ou winglet; deriva e cauda em V já posicionadas.
+- Encontro da asa com a fuselagem e a carenagem, e o tubo atravessando a fuselagem.
+- Aberturas para servo, bateria, motor, tampa e fios.
+- Encaixe da treliça e as pontas das partes dela: na asa há nervura começando no ar.
+- Fuselagem por extrusão e por revolução; envergaduras diferentes de 1 m.
+
+## 4. Proposta
+
+### 4.1 Tipos
+
+| Tipo | O que gera | Para quê |
+|---|---|---|
+| **Casca com reforço** (padrão) | Parede de 1 ou 2 filetes; nervuras cruzadas a ±45° impressas junto; na fuselagem, só uma faixa junto da casca | O mais leve medido e sem suporte |
+| **Semimonocoque** | Casca, cavernas em rampa, reforçadores ao longo, alma no plano do tubo | Fuselagem com carga interna e miolo livre |
+| **Treliça para filme** | Fuselagem em losangos com quadro nas pontas; asa com nervuras cruzadas, bordo de ataque com casca e tira na fuga | Aparência clássica, coberta com filme |
+
+O tipo é escolhido para a aeronave inteira e pode ser trocado por parte. Onde não cabe, o app recusa com o motivo e oferece a casca. Laser e espuma ficam para depois.
+
+### 4.2 Motor
+
+1. **Conta pura** (`src/aeronave/estrutura/`): posições, seções internas, regras de proporção, cortes. Sem kernel.
+2. **Malha** (Manifold, 0,5 MB, no Worker): anéis → células → casca → tubo → partes → luva.
+3. **Conferência obrigatória em cada parte:** parede medida, volume maior que zero e menor que o da forma cheia, número de pedaços, arestas abertas, tamanho na mesa e balanço. Falhou: a parte não sai e o aviso diz qual e por quê.
+4. **STEP** fica para depois, só para casca com nervuras e casca com cavernas, pelo caminho de cavidades. Reforçadores e treliça não têm caminho em sólido que preste hoje.
+
+**Consequência para o usuário:** a estrutura é um corpo de malha. Não aceita filete nem corte da aba Features; furos e aberturas são campos dela.
+
+### 4.3 Contrato de tipos
+
+```ts
+type TipoEstrutura = "casca" | "semimonocoque" | "trelica";
+
+/** Um por Aeronave, na árvore depois das partes. Não muda a forma: lê as partes e gera corpos próprios. */
+interface FeatureEstrutura extends FeatureBase {
+  tipo: "estrutura";
+  aeronave: string;
+  tipoEstrutura: TipoEstrutura;
+  impressora: string;            // `id` do perfil do WJSlicer3D; dá mesa e altura
+  filete: number;                // largura do filete, mm (0,45)
+  paredes: 1 | 2 | 3;            // parede = paredes × filete
+  folga: number;                 // encaixe, mm por lado
+  massaTotal?: number;           // g; só para o aviso e a longarina
+  fatorCarga?: number;           // só para a longarina
+  partes: EstruturaDaParte[];
+}
+
+interface EstruturaDaParte {
+  parte: string;                 // `id` da asa ou fuselagem
+  tipoEstrutura?: TipoEstrutura; // ausente = o da aeronave
+  passo?: number;                // mm; ausente = pela regra
+  altura?: number;               // faixa da nervura, caverna e reforçador
+  itens: ItemEstrutura[];        // só o que foi mexido à mão
+  cortes: Marca[];               // vazio = automático
+  tubos: { id: number; diametro: number; folga: number; corda: number; ate: number }[]; // % da corda; alcance em % da meia envergadura
+  aberturas: { id: number; em: Marca; lado: "cima" | "baixo" | "esquerda" | "direita"; forma: "retangulo" | "circulo"; comprimento: number; largura: number; reforco: number }[];
+}
+
+/** Posição ao longo da parte. `fracao` acompanha a forma; `mm` fica no lugar. */
+type Marca = { id: number; modo: "fracao" | "mm"; valor: number };
+type ItemEstrutura = { id: string; em?: Marca; espessura?: number; suprimido?: boolean };
+```
+
+- **Automático não é gravado:** o documento guarda a regra e só as mudanças à mão. O `id` do item sai do tipo e da ordem ("caverna:3"); mudou a quantidade, a mudança órfã vira aviso e não some calada.
+- **Acompanha a forma:** mudou a asa, só a estrutura dela refaz. Chave guardada = a da parte + os campos da estrutura, como as partes guardadas da A2.
+- **Nunca refaz durante o arraste.** Com a forma mudada, a estrutura antiga some da vista e aparece "Estrutura desatualizada → Atualizar", até medir no tablet.
+- **Simetria:** calcula meia asa e espelha.
+
+### 4.4 Comando e fluxo no tablet
+
+1. **Toolbox → Estrutura**, com uma Aeronave no documento.
+2. **Escolher o tipo:** três cartões com desenho próprio, uma frase e a massa estimada.
+3. **Principais:** impressora, paredes (1 ou 2 filetes), envergadura e massa total (a primeira vem da asa), tubo (lista de diâmetros e valor livre). O resto em "Mais opções".
+4. **Gerar:** barra de progresso por parte, com Cancelar. A forma externa fica translúcida.
+5. **Resultado:** lista das partes com massa, tamanho e aviso; tocar numa parte a isola. Botões **Explodir** e **Corte**.
+6. **Editar:** tocar numa caverna, nervura ou corte mostra a posição com calculadora e "Suprimir"; caneta ou mouse arrastam ao longo do eixo; o dedo gira. **+ Abertura** pede a face e as medidas.
+7. **✓, ✕ e ↶** como nos outros painéis da Aeronave.
+8. **Enviar para o WJSlicer3D:** grava um STL por parte no cofre, já em pé e com nome ("Asa esquerda 2 de 3").
+
+Alvos de 44 px ou mais; painel à esquerda. Aviso fixo: **"Disposição por regras de proporção. Não é cálculo estrutural: ensaie antes de voar."**
+
+## 5. Regras de proporção
+
+**Nenhuma fonte externa foi conferida.** Os sites não abrem na rede desta sessão; li só trechos no resultado da busca, marcados "a conferir". O que saiu das medições ou de conta está dito.
+
+| Regra | Valor inicial | Origem |
+|---|---|---|
+| Parede | 1 filete (0,45 mm) com nervuras; 2 filetes (0,9) como opção | Larguras 0,42 e 0,45 dos perfis do app; massa do §3.5. Uso de 1 filete: **escolha nossa** |
+| Passo das nervuras cruzadas | 80 mm na envergadura | **Escolha nossa**. Perto dos 2½" a 3½" (64 a 89 mm) para nervuras de balsa, trecho de busca do [Model Aviation](https://library.modelaviation.com/article/structural-design-1), a conferir |
+| Ângulo na impressão | Até 45° da vertical; rampa com comprimento de 1,4 × a altura | 45°: usual, trecho do [guia da Universidade de Melbourne](https://ms-kb.msd.unimelb.edu.au/next-lab/3d-printing/design-guidelines), a conferir. 1,4: medido (com 45° justos, a pele que afina passa do limite) |
+| Posição do tubo | 30 % da corda | **Escolha nossa**, na faixa de 25 a 30 % de um [projeto universitário](https://uwarg-docs.atlassian.net/wiki/x/BgB9oQ), trecho de busca, a conferir |
+| Luva do tubo | 0,1 mm de folga e 1 filete de parede | **Escolha nossa**, a ensaiar |
+| Passo das cavernas | ~80 mm, afastadas dos cortes | **Escolha nossa** |
+| Caverna | 5 mm de altura; na asa, 3 % da corda da ponta | **Escolha nossa** |
+| Reforçadores | 8 de 1,2 mm na fuselagem | **Escolha nossa**. Encarecem muito a massa: testar com 4 |
+| Losangos | 40 × 36 mm, barra de 3 mm | **Escolha nossa**; ângulo pela regra dos 45° |
+| Folga da luva | 0,2 mm por lado | **Escolha nossa**; peça de teste antes. Guias falam em 0,4 a 0,5 mm entre peças, a conferir |
+| Comprimento da luva | 12 mm | **Escolha nossa** |
+| Tamanho da parte | 240 mm com a luva | Perfis do app, com 10 mm de margem na P1S |
+| Corte longe da raiz, articulação e caverna | Pelo menos luva + 5 mm | **Escolha nossa** |
+
+**Longarina, numa fatia posterior.** Com sustentação elíptica, o momento na raiz de cada meia asa é M = n·W/2 · 4/(3π) · b/2 (o fator 0,424 foi conferido por soma numérica). Tubo: σ = M·32·D / (π·(D⁴ − d⁴)). Conta de exemplo: 1 kg, 1 m e n = 5 dão 5,2 N·m; 306 MPa num tubo 6 × 4, 151 num 8 × 6 e 90 num 10 × 8. O limite do tubo é campo a preencher com o dado do fabricante; o app não inventa. A conta ignora o peso da asa e a torção.
+
+## 6. Critérios de aceite
+
+**Motor (Node, no `pnpm teste`)**
+1. Parede a ±0,05 mm da pedida, longe das pontas e da fuga, em asa reta, afilada, torcida e enflechada e nos quatro modelos de fuselagem.
+2. Asa e fuselagem de 1 m, nos três tipos: STL relido sem aresta aberta e cada parte num pedaço só.
+3. Volume por malha a < 0,5 % do caminho C em sólido, na casca com nervuras.
+4. Toda parte cabe na mesa escolhida; luva com folga a ±0,03 mm e interferência zero.
+5. Balanço de até 1 % da área na casca e no semimonocoque, e 3 % na treliça.
+6. Parede de 1 filete no motor do WJSlicer3D: material entre 95 e 105 % do volume.
+7. Mudar a asa refaz só a estrutura dela; a mudança à mão continua ou vira aviso.
+8. Falha forçada numa parte não derruba as outras. Casca "cheia" e pedaço solto são detectados.
+
+**Interface (tablet 1280×800, toque e caneta; computador)**
+9. Da aeronave pronta às partes no cofre sem teclado físico.
+10. Mover caverna e corte, abrir vão para servo e bateria, desfazer e refazer.
+11. Cancelar no meio não deixa nada na árvore. Aviso estrutural sempre à vista.
+12. Medir tempo e memória no **tablet real** e registrar no PR.
+13. **Antes de liberar para voo:** peça de teste da luva e uma parte de asa impressas pelo Johann.
+
+## 7. Fatias
+
+Começam depois da Aeronave completa (A12 de [aeronave.md](aeronave.md) §6). Cada uma até ~150 mil tokens. `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts` só em sequência.
+
+| Fatia | Conteúdo | Arquivos | Modelo | Depende de |
+|---|---|---|---|---|
+| **E1** | Contrato e conta pura: seção interna, regras, posições, cortes | `src/aeronave/estrutura/` (tipos, seção, regras), teste | Opus | perguntas do §9 |
+| **E2** | Motor de malha e asa nos três tipos, com tubo | `src/aeronave/estrutura/` (malha, asa), teste | Opus | E1 |
+| **E3** | Fuselagem nos três tipos e nos quatro modelos | `src/aeronave/estrutura/fuselagem.ts`, teste | Opus | E1; paralela à E2 depois de fixado o módulo de malha |
+| **E4** | Partes, luva, peça de teste, conferência, massa e centro | `src/aeronave/estrutura/partes.ts`, teste | Opus | E2, E3 |
+| **E5** | Encontro asa/fuselagem/carenagem, tubo atravessando, cauda, superfícies e winglet. **Medir antes** | `src/aeronave/estrutura/junta.ts`, teste | Opus | E4 |
+| **E6** | Ligação na árvore, Worker, partes guardadas, corpo de malha | `src/model.ts`, `src/kernel/regenerar.ts`, `src/kernel/partes.ts` | Opus | E4 |
+| **E7** | Painel, tipos, progresso, lista de partes e aviso | `src/ui/painelEstrutura.ts` e `.css`, `src/main.ts`, roteiro | Sonnet | E6 |
+| **E8** | STL por parte no cofre, com orientação e ajuste de paredes para o WJSlicer3D | `src/ui/painelEstrutura.ts`, `src/slicer/main.ts` | Sonnet | E7 |
+| **E9** | Edição na vista: mover, suprimir, aberturas | `src/viewport.ts`, `src/ui/painelEstrutura.ts`, motor das aberturas | Opus | E7, E5 |
+| **E10** | Longarina por peso, fator de carga e envergadura | `src/aeronave/estrutura/longarina.ts`, painel | Opus | E7 |
+
+**Primeira entrega útil:** E1 a E4, E6 a E8, só com a casca, na asa sem superfícies móveis e na fuselagem. As partes ainda não se montam entre si: isso é a E5.
+
+## 8. Riscos
+
+| Risco | O que fazer |
+|---|---|
+| Tomar a disposição automática por cálculo estrutural | Aviso fixo; nada de "aprovado"; longarina só na E10 |
+| Tablet bem mais lento e com menos memória | Medir na E6 antes do painel; por parte, meia asa e espelho, cancelável |
+| "Válido" e fechado, mas errado | Conferências do §4.2 em toda parte |
+| Encontro asa/fuselagem não medido | E5 começa por medição e pode mudar o plano |
+| Parede de um filete frágil ou empenada | Ensaio impresso antes de fixar o padrão; 2 filetes à mão |
+| Folga varia por impressora e filamento | Peça de teste da luva e folga guardada por impressora |
+| Corpo de malha limita edição e STEP | Dizer no painel; aberturas como campos; STEP parcial depois |
+| Parte alta e fina solta da mesa | Aviso com altura e apoio, e sugestão de borda |
+
+## 9. Perguntas ao Johann (a recomendada primeiro)
+
+1. **Qual tipo sai primeiro?** (a) Casca com nervuras cruzadas, a mais leve medida; (b) semimonocoque; (c) treliça; (d) os três juntos, mais tarde.
+2. **Parede de fábrica?** (a) 1 filete (0,45 mm; ~385 g em 1 m), com 2 como opção; (b) 2 filetes (0,9 mm; ~724 g); (c) 1 na asa e 2 na fuselagem.
+3. **A estrutura pode ser corpo de malha, pronta para STL?** (a) Sim, e STEP depois para os casos simples; (b) só sólido, sem reforçadores nem treliça.
+4. **Como as partes se juntam?** (a) Luva colada, com o tubo de carbono alinhando a asa; (b) topo com pinos; (c) desmontável, com parafuso.
+5. **A asa sai da fuselagem para transporte?** (a) Sim: duas meias asas no tubo, presas com parafuso; (b) asa inteira parafusada em cima ou embaixo; (c) tudo colado.
+6. **Quais tubos de carbono você usa ou acha com facilidade?** (a) Lista comum (4, 6, 8, 10 e 12 mm) e valor livre; (b) só os que você informar.
+7. **Pode imprimir uma peça de teste da luva e uma parte de asa antes de fixarmos folga e parede?** (a) Sim, P1S e Kobra 3; (b) só uma delas; (c) não, seguir com 0,2 mm.
+8. **Mudou a forma da aeronave, a estrutura refaz sozinha?** (a) Não: mostra "desatualizada" e um botão; (b) sim, sempre.
