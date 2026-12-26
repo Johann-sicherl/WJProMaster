@@ -258,6 +258,14 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 
 **Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: na Asa, `superficies` e `winglet` existem só no tipo e são ignorados sem aviso; STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
 
+**Parte pura da A9 (26/12/2026, `src/aeronave/modelos.ts`, sem tela e sem geometria):** `partesDoModelo(ponto, {envergadura, cordaRaiz, cordaPonta})`, `trocarCauda(partes, tipo)` → `{partes, avisos}` e `volumesDeCauda(partes)`. As partes saem sem `id` nem `aeronave` (quem liga dá).
+
+- **Cauda pelo volume:** Vh = Sh·lh/(S·c) = **0,50** e Vv = Sv·lv/(S·b) = **0,035**, dentro de Vh 0,30–0,60 e Vv 0,02–0,05 das notas *Basic Aircraft Design Rules* (MIT, Unified Engineering 16.01, para aeromodelos; [PDF](https://web.mit.edu/16.unified/www/SPRING/systems/Lab_Notes/desrules.pdf)). Os números foram conferidos só pelo resumo da busca: o PDF não abriu na sessão (rede bloqueada). Os braços vão do 1/4 da corda média da asa ao da cauda; a deriva conta desde a linha central.
+- **Cauda em V:** área Sh + Sv, mesmo braço, giro atan(√(Sv/Sh)) (teoria simplificada de Purser e Campbell, [NACA TR 823](https://ntrs.nasa.gov/citations/19930091901); a fórmula não foi conferida no texto do relatório).
+- **Escolhas nossas, sem fonte:** braço de 3 cordas médias; alongamento 4 e afilamento 0,7 no estabilizador, 1,5 e 0,6 na deriva (enflechada 30°); perfil 0009 na cauda, 2412 na asa e 23112 (reflexo, 25°, −3° na ponta) na asa voadora; booms a 20 % da envergadura de cada lado; fuselagem de 7 seções na proporção do modelo do §3, nariz uma corda à frente da asa. A estabilidade não é calculada.
+- **Troca de cauda:** asa e fuselagens não mudam; a cauda nova é dimensionada pela asa como está. Peça de mesmo papel mantém `id`, nome dado, perfil, ponta, transição e superfícies; a forma (cordas, envergadura, posição) é recalculada. Booms são a fuselagem repetida chamada "Booms": renomeada, a troca não a remove. Fuselagem curta demais para a cauda nova: aviso, sem alongar.
+- **H e dois booms não foram medidos no kernel** (§3); nenhuma das partes daqui foi gerada como sólido.
+
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
 
