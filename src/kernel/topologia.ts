@@ -3,7 +3,7 @@
 // quando a história permite, um NOME PERSISTENTE (src/kernel/nomes.ts). Na reconstrução a referência é
 // achada pelo nome; a assinatura fica de reserva (STEP importado, faces de filete…) e para desempatar.
 
-import { cast, downcast, getOC, HASH_CODE_MAX, measureArea, type Edge, type Face, type Shape3D } from "replicad";
+import { cast, getOC, HASH_CODE_MAX, measureArea, type Edge, type Face, type Shape3D } from "replicad";
 import type { AssinaturaAresta, AssinaturaFace, Referencia, Vec3 } from "../model";
 import { ligarFace, registroAtual, type RegistroNomes } from "./nomes";
 
@@ -75,32 +75,49 @@ export interface Topologia {
   arestasDaFace?: number[][];
 }
 
-const cache = new WeakMap<Shape3D, { faces: Face[]; arestas: Edge[]; topo: Topologia }>();
+export interface TopologiaComFormas {
+  faces: Face[];
+  arestas: Edge[];
+  topo: Topologia;
+}
+
+const cache = new WeakMap<Shape3D, TopologiaComFormas>();
+
+/** Monta a topologia com pedaços já calculados (src/kernel/partes.ts); null = calcular a peça inteira. */
+let montador: ((peca: Shape3D) => TopologiaComFormas | null) | null = null;
+export function definirMontador(m: typeof montador) {
+  montador = m;
+}
 
 /**
  * Faces (ou arestas) da forma, sem repetição, na mesma ordem de `forma.faces`/`forma.edges` do
  * replicad (primeira ocorrência no explorador), em tempo linear: o replicad compara cada item com
  * todos os já vistos (quadrático: 7 s para 4 mil arestas num sólido vindo de STL). Aqui só se
- * compara dentro do mesmo código de hash.
+ * compara dentro do mesmo código de hash. Cada `Current()` é uma referência à parte: sem apagar, ela prende a
+ * forma e a malha dela no kernel para sempre (≈ 3 MB por reconstrução de duas asas).
  */
 export function listarTopo(forma: { wrapped: unknown }, tipo: "face"): Face[];
 export function listarTopo(forma: { wrapped: unknown }, tipo: "aresta"): Edge[];
 export function listarTopo(forma: { wrapped: unknown }, tipo: "face" | "aresta"): (Face | Edge)[] {
   const oc = getOC() as never as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const exp = new oc.TopExp_Explorer(forma.wrapped, oc.TopAbs_ShapeEnum[tipo === "face" ? "TopAbs_FACE" : "TopAbs_EDGE"], oc.TopAbs_ShapeEnum.TopAbs_SHAPE);
-  const vistos = new Map<number, { IsSame(x: unknown): boolean }[]>();
+  const vistos = new Map<number, { IsSame(x: unknown): boolean; delete(): void }[]>();
   const out: (Face | Edge)[] = [];
   try {
     for (; exp.More(); exp.Next()) {
       const item = exp.Current();
       const h = oc.ReplicadShapeHasher.HashCode(item, HASH_CODE_MAX) as number;
       const l = vistos.get(h);
-      if (l?.some((x) => x.IsSame(item))) continue;
+      if (l?.some((x) => x.IsSame(item))) {
+        item.delete();
+        continue;
+      }
       if (l) l.push(item);
       else vistos.set(h, [item]);
-      out.push(cast(downcast(item)) as unknown as Face | Edge);
+      out.push(cast(item) as unknown as Face | Edge);
     }
   } finally {
+    for (const l of vistos.values()) for (const x of l) x.delete();
     exp.delete();
   }
   return out;
@@ -112,7 +129,11 @@ export function listarSolidos(forma: { wrapped: unknown }): Shape3D[] {
   const exp = new oc.TopExp_Explorer(forma.wrapped, oc.TopAbs_ShapeEnum.TopAbs_SOLID, oc.TopAbs_ShapeEnum.TopAbs_SHAPE);
   const out: Shape3D[] = [];
   try {
-    for (; exp.More(); exp.Next()) out.push(cast(downcast(exp.Current())) as unknown as Shape3D);
+    for (; exp.More(); exp.Next()) {
+      const item = exp.Current();
+      out.push(cast(item) as unknown as Shape3D);
+      item.delete();
+    }
   } finally {
     exp.delete();
   }
@@ -139,12 +160,14 @@ export function indicesDasFaces(todas: Face[], parte: Face[]): number[] {
   return out;
 }
 
-export function topologia(peca: Shape3D) {
+export function topologia(peca: Shape3D): TopologiaComFormas {
   let t = cache.get(peca);
-  if (t) return t;
-  const faces = listarTopo(peca, "face");
-  const arestas = listarTopo(peca, "aresta");
-  // vértices sem repetição (grade de 1e-6: só compara com os da mesma célula e das vizinhas)
+  if (!t) cache.set(peca, (t = montador?.(peca) ?? calcularTopologia(peca)));
+  return t;
+}
+
+/** Pontos sem repetição (grade de 1e-6: só compara com os da mesma célula e das vizinhas). */
+export function semRepetirPontos(pontos: Vec3[]): Vec3[] {
   const vs: Vec3[] = [];
   const grade = new Map<string, number[]>();
   const cel = (x: number) => Math.round(x / 1e-6);
@@ -160,11 +183,16 @@ export function topologia(peca: Shape3D) {
     else grade.set(chave, [vs.length]);
     vs.push(p);
   };
+  pontos.forEach(add);
+  return vs;
+}
+
+/** Topologia calculada da forma inteira, sem guardar. */
+export function calcularTopologia(peca: Shape3D): TopologiaComFormas {
+  const faces = listarTopo(peca, "face");
+  const arestas = listarTopo(peca, "aresta");
   const assA = arestas.map(assinaturaAresta);
-  for (const a of assA) {
-    add(a.a);
-    add(a.b);
-  }
+  const vertices = semRepetirPontos(assA.flatMap((a) => [a.a, a.b]));
   // arestas de cada face (para converter a face inteira no esboço): busca pelo hash do OCC
   const porHash = new Map<number, number[]>();
   arestas.forEach((e, i) => {
@@ -173,15 +201,15 @@ export function topologia(peca: Shape3D) {
   });
   const arestasDaFace = faces.map((f) => {
     const r: number[] = [];
-    for (const e of f.edges) {
+    for (const e of listarTopo(f, "aresta")) {
       const i = (porHash.get(e.hashCode) ?? []).find((k) => arestas[k].isSame(e));
       if (i !== undefined && !r.includes(i)) r.push(i);
+      e.delete();
     }
     return r;
   });
-  t = { faces, arestas, topo: { faces: faces.map(assinaturaFace), arestas: assA, vertices: vs, arestasDaFace } };
+  const t = { faces, arestas, topo: { faces: faces.map(assinaturaFace), arestas: assA, vertices, arestasDaFace } };
   t.topo.faces.forEach((a, i) => ligarFace(a, faces[i]));
-  cache.set(peca, t);
   return t;
 }
 
