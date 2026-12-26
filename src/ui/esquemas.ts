@@ -238,6 +238,8 @@ function esquemaBase(f: Feature, d: DadosEsquema): Esquema<Feature> {
       return { titulo: "Aeronave", caixas: [] };
     case "fuselagem": // painel próprio (src/ui/painelFuselagem.ts), ligado na A7a-2
       return { titulo: "Fuselagem", caixas: [] };
+    case "carenagem": // painel na próxima etapa da A7
+      return { titulo: "Carenagem", caixas: [] };
     case "asa":
       return esquemaAsa(f, d.esbocosAntes, d.asaCalculada) as unknown as Esquema<Feature>;
     case "linhaParticao":

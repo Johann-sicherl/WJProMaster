@@ -10,7 +10,7 @@ export const NOME_PLANO: Record<Plano, string> = { XY: "Frontal", XZ: "Superior"
 
 import { lerPose } from "./aeronave/grupo";
 import { secoesDoModelo } from "./aeronave/fuselagem";
-import type { AsaNaAeronave, FeatureAeronave, FeatureFuselagem } from "./aeronave/tipos";
+import type { AsaNaAeronave, FeatureAeronave, FeatureCarenagem, FeatureFuselagem } from "./aeronave/tipos";
 import { contarTriangulosStl, LIMITE_TRIANGULOS_SOLIDO } from "./kernel/stl";
 import type { Configuracao } from "./configuracoes";
 import { EIXO_TORCAO, paramAsaPadrao } from "./aerofolios/asa";
@@ -1046,7 +1046,7 @@ export type Feature =
   | FeatureFecharCanto | FeatureAlivioCanto | FeatureQuebrarCanto | FeatureDesdobrar | FeatureDobrar | FeatureConverterChapa
   | FeatureImportado | FeatureMoverFace | FeatureExcluirFace | FeatureSubstituirFace
   | FeaturePontoRef | FeatureSistemaCoord | FeatureEscala | FeatureDomo | FeatureMoverCorpo
-  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa | FeatureAeronave | FeatureFuselagem;
+  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa | FeatureAeronave | FeatureFuselagem | FeatureCarenagem;
 
 /**
  * Corpo importado de um arquivo neutro (STEP ou STL, de qualquer CAD): o sólido entra na árvore
@@ -1191,6 +1191,9 @@ export function novoEsboco(indice: number, suporte: SuporteEsboco): FeatureEsboc
 const COND_PADRAO = (dist: number): Condicao => ({ tipo: "cego", dist });
 const FINO_PADRAO = (): RecursoFino => ({ ativo: false, tipo: "uma", t1: 2, t2: 2, inverter: false });
 
+/** Tamanho pela corda; raio e cauda são os da corda de 200 mm, para quem desligar a automática. */
+const CARENAGEM_NEUTRA = { raio: 16, cauda: 30, automatica: true };
+
 export function novaFeature(tipo: Exclude<Feature["tipo"], "esboco" | "importado">, indice: number): Feature {
   const base = { id: novoId(), suprimida: false };
   switch (tipo) {
@@ -1250,6 +1253,8 @@ export function novaFeature(tipo: Exclude<Feature["tipo"], "esboco" | "importado
       return { ...base, tipo, nome: `Aeronave${indice}`, carenagemAutomatica: true, unir: "aoExportar" };
     case "fuselagem": // quem cria põe o grupo em `aeronave`
       return { ...base, tipo, nome: `Fuselagem${indice}`, aeronave: "", pose: lerPose({}), espelhar: false, modo: "secoes", secoes: secoesDoModelo("aeromodelo") };
+    case "carenagem": // quem cria põe o grupo, a asa e a fuselagem
+      return { ...base, tipo, nome: `Carenagem${indice}`, aeronave: "", asa: "", fuselagem: "", ...CARENAGEM_NEUTRA };
     case "inserirPeca":
       return { ...base, tipo, nome: `Peça${indice}`, arquivo: "", nomeArquivo: "", features: [], espelhar: false, planoEspelho: "YZ", dx: 0, dy: 0, dz: 0, mesclar: false };
     case "moverCorpo":
@@ -1402,6 +1407,7 @@ export const ROTULO_TIPO: Record<Feature["tipo"], string> = {
   asa: "Asa",
   aeronave: "Aeronave",
   fuselagem: "Fuselagem",
+  carenagem: "Carenagem",
   linhaParticao: "Linha de partição",
   inserirPeca: "Peça inserida",
 };
@@ -1469,6 +1475,11 @@ export function validarDocumento(dados: unknown): Documento {
         if (!Number.isFinite(s.id) || usados.has(s.id)) s.id = ++id;
         usados.add(s.id);
       }
+    }
+    if (f.tipo === "carenagem") {
+      for (const k of ["aeronave", "asa", "fuselagem"] as const) if (typeof f[k] !== "string") f[k] = "";
+      for (const k of ["raio", "cauda"] as const) if (typeof f[k] !== "number") f[k] = CARENAGEM_NEUTRA[k];
+      if (typeof f.automatica !== "boolean") f.automatica = CARENAGEM_NEUTRA.automatica;
     }
     if (f.tipo === "extrusao" || f.tipo === "revolucao" || f.tipo === "varredura" || f.tipo === "loft") f.mesclar ??= true;
     if (f.tipo === "extrusao") {

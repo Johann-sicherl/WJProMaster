@@ -47,9 +47,11 @@ import { RastreadorFaces } from "./facesRecurso";
 import { asaPorCurvas, PASSO_ELIPSE, pontosDosTrechos, ROTULO_CURVA, type CurvasDaAsa, type NomeCurva } from "../aerofolios/asaCurvas";
 import type { AsaCalculada } from "../aerofolios/asa";
 import type { FeatureAsa } from "../model";
+import type { FeatureCarenagem, FeatureFuselagem } from "../aeronave/tipos";
 import { avisoSemAeronave, estaSuprimida, idDaAeronave } from "../aeronave/grupo";
-import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDaReconstrucao, type ContagemPartes } from "./partes";
+import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDaReconstrucao, type ContagemPartes, type ParteCalculada } from "./partes";
 import { solidoFuselagem } from "./fuselagem";
+import { solidoCarenagem } from "./carenagem";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
 import {
   areaContorno, circuloAlivio, comprimentoReto, desenhoDoPoligono, local3, ModeloChapa, normalExterna, recortarPoligono, recuo, retanguloDesenho,
@@ -154,6 +156,8 @@ export interface ResultadoRegeneracao {
   regioes?: RegiaoDividirInfo[];
   /** asas guiadas por curvas: estações geradas (valores calculados do painel) */
   asas?: Record<string, AsaCalculada>;
+  /** carenagens geradas: raio e cauda usados (com `automatica`, os calculados) */
+  carenagens?: Record<string, TamanhoCarenagem>;
   /** referências do documento que a reconstrução atualizou (a interface grava no documento) */
   atualizacoes?: AtualizacaoRef[];
   /** as referências do modelo dos esboços já foram atualizadas e resolvidas no kernel */
@@ -161,6 +165,10 @@ export interface ResultadoRegeneracao {
   /** partes da Aeronave refeitas e aproveitadas (só quando há partes) */
   partes?: ContagemPartes;
 }
+
+export interface TamanhoCarenagem { raio: number; cauda: number }
+interface AsaPronta { asa: FeatureAsa; curvas: CurvasDaAsa | null }
+interface FuselagemPronta { fuselagem: FeatureFuselagem }
 
 /** Região do Dividir para o painel: assinatura, se vira corpo separado e a malha para o destaque. */
 export interface RegiaoDividirInfo extends RegiaoDividir {
@@ -234,11 +242,15 @@ interface Ctx {
   suportes: Record<string, SuporteEsboco>;
   /** cores das faces vindas dos arquivos importados (STEP AP214) */
   coresArquivo: CorDeFace[];
+  carenagens?: Record<string, TamanhoCarenagem>;
+  /** lista em reconstrução, e as asas e fuselagens dela que deram certo, para as carenagens */
+  features: Feature[];
+  prontas: Map<string, AsaPronta | FuselagemPronta>;
   /** partes guardadas da Aeronave; numa peça inserida não há (a peça dela já é guardada inteira) */
   partes?: PartesDaReconstrucao;
 }
 
-function novoCtx(): Ctx {
+function novoCtx(features: Feature[]): Ctx {
   const planos = new Map<string, Referencial>();
   for (const p of ["XY", "XZ", "YZ"] as Plano[]) planos.set(p, referencial({ tipo: "plano", plano: p, deslocamento: 0 }));
   const eixos = new Map<string, { origem: Vec3; dir: Vec3 }>([
@@ -246,7 +258,7 @@ function novoCtx(): Ctx {
     ["Y", { origem: [0, 0, 0], dir: [0, 1, 0] }],
     ["Z", { origem: [0, 0, 0], dir: [0, 0, 1] }],
   ]);
-  return { peca: null, esbocos: new Map(), ferramentas: new Map(), planos, eixos, curvas: new Map(), chapa: null, corpoAntesChapa: null, opsAposChapa: [], suportes: {}, refsSaida: [], malhas: [], pontos: new Map(), sistemas: new Map(), coresArquivo: [] };
+  return { features, prontas: new Map(), peca: null, esbocos: new Map(), ferramentas: new Map(), planos, eixos, curvas: new Map(), chapa: null, corpoAntesChapa: null, opsAposChapa: [], suportes: {}, refsSaida: [], malhas: [], pontos: new Map(), sistemas: new Map(), coresArquivo: [] };
 }
 
 function exigirPeca(ctx: Ctx, oque = "Este recurso"): Shape3D {
@@ -449,6 +461,44 @@ function esbocoDe(id: string | undefined, ctx: Ctx): FeatureEsboco {
   const e = id ? ctx.esbocos.get(id) : undefined;
   if (!e) throw new Error("Escolha um esboço (ele precisa vir antes deste recurso e não estar suprimido).");
   return e;
+}
+
+/** Por que a asa ou a fuselagem da carenagem não serve agora; null = pronta nesta reconstrução. */
+function faltaNaCarenagem(f: FeatureCarenagem, tipo: "asa" | "fuselagem", ctx: Ctx): string | null {
+  if (!f[tipo]) return `Carenagem: escolha a ${tipo}.`;
+  const x = ctx.features.find((q) => q.id === f[tipo] && q.tipo === tipo);
+  if (!x) return `Carenagem: a ${tipo} dela não foi encontrada (excluída ou depois da barra de retrocesso). Escolha outra ou exclua a carenagem.`;
+  if (!f.aeronave || idDaAeronave(x) !== f.aeronave) return `Carenagem: ${x.nome} não é da mesma aeronave que ela.`;
+  if (estaSuprimida(x, ctx.features)) return `Carenagem: ${x.nome} está suprimida. A carenagem volta junto com ela.`;
+  if (ctx.features.indexOf(x) > ctx.features.indexOf(f)) return `Carenagem: ${x.nome} está depois dela na árvore. Ponha a carenagem depois da asa e da fuselagem.`;
+  return ctx.prontas.has(x.id) ? null : `Carenagem: ${x.nome} está com erro. A carenagem volta quando ela for corrigida.`;
+}
+
+/** Corpo separado, por cima do encontro da asa com a fuselagem. O que impede a carenagem é aviso: o resto da aeronave continua (§4.1). */
+function carenagem(f: FeatureCarenagem, ctx: Ctx) {
+  const avisar = (mensagem: string) => (ctx.avisos ??= []).push({ id: f.id, mensagem });
+  const falta = faltaNaCarenagem(f, "asa", ctx) ?? faltaNaCarenagem(f, "fuselagem", ctx);
+  if (falta) return void avisar(falta);
+  const { asa, curvas } = ctx.prontas.get(f.asa) as AsaPronta, { fuselagem } = ctx.prontas.get(f.fuselagem) as FuselagemPronta;
+  let r: ParteCalculada<TamanhoCarenagem>;
+  try {
+    const calcular = () => {
+      const { solidos, faces, avisos, raio, cauda } = solidoCarenagem(f, asa, fuselagem, curvas ? asaPorCurvas(asa, curvas) : undefined);
+      const solido = juntarCorpos(solidos);
+      if (solidos.length > 1) for (const s of solidos) s.delete();
+      return { solido, faces, avisos, extra: { raio, cauda } };
+    };
+    // a chave da asa já traz as curvas dela; numa peça inserida não há partes guardadas
+    r = ctx.partes ? { ...ctx.partes.obter({ recurso: f.id, dados: dadosDoRecurso(f), depende: [f.asa, f.fuselagem], calcular }), faces: [] } : calcular();
+  } catch (e) {
+    if (ehFatal(e)) throw e;
+    return void avisar(traduzirErro(e, f.tipo));
+  }
+  (ctx.carenagens ??= {})[f.id] = r.extra!;
+  r.avisos.forEach(avisar);
+  const reg = registroAtual();
+  for (const x of reg ? r.faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
+  aplicar(ctx, f.id, [{ tool: r.solido, op: "adicionar" }], false);
 }
 
 /** Curvas da Asa em pontos; a que sumiu vira aviso com o nome dela, e a asa segue com a tabela no lugar. null = nenhuma. */
@@ -2345,7 +2395,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const erros: ErroFeature[] = [];
   const avisos: ErroFeature[] = [];
   const tempos: { id: string; ms: number }[] = [];
-  const ctx = novoCtx();
+  const ctx = novoCtx(features);
   ctx.previa = opcoes.previa;
   const reg = novoRegistro(features);
   const partes = (ctx.partes = new PartesDaReconstrucao(tolerancia, reg));
@@ -2430,7 +2480,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
     // só corpos de malha: exibidos sem faces/arestas selecionáveis
     const malha = ctx.malhas.length ? juntarMalhas(null, ctx.malhas) : null;
     const volume = ctx.malhas.length && ctx.malhas.every((m) => m.volume !== null) ? ctx.malhas.reduce((s, m) => s + m.volume!, 0) : null;
-    return { malha, erros, avisos, volume, topologia: null, referencias: ctx.refsSaida, tempos, facesPorRecurso: {}, suportes: ctx.suportes, corpos: corposDaMalha(ctx, 0), regioes: ctx.regioes, asas: ctx.asas, atualizacoes, externasNoKernel };
+    return { malha, erros, avisos, volume, topologia: null, referencias: ctx.refsSaida, tempos, facesPorRecurso: {}, suportes: ctx.suportes, corpos: corposDaMalha(ctx, 0), regioes: ctx.regioes, asas: ctx.asas, carenagens: ctx.carenagens, atualizacoes, externasNoKernel };
   }
 
   const tMalha = performance.now();
@@ -2466,6 +2516,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
     suportes: ctx.suportes,
     regioes: ctx.regioes,
     asas: ctx.asas,
+    carenagens: ctx.carenagens,
     atualizacoes,
     externasNoKernel,
     partes: partes.usadas ? partes.contagem : undefined,
@@ -3058,7 +3109,7 @@ function pecaInserida(f: FeatureInserirPeca): Shape3D {
   const chave = `${texto.length}:${h >>> 0}`;
   let base = pecasInseridas.get(chave);
   if (!base) {
-    const sub = novoCtx();
+    const sub = novoCtx(f.features);
     for (const g of f.features) {
       if (estaSuprimida(g, f.features)) continue;
       try {
@@ -3630,7 +3681,9 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       for (const m of avisos) (ctx.avisos ??= []).push({ id: f.id, mensagem: m });
       const reg = registroAtual();
       for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
-      return aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], f.mesclar);
+      aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], f.mesclar);
+      ctx.prontas.set(f.id, { asa: f, curvas });
+      return;
     }
     case "fuselagem": {
       const esboco = f.modo === "extrusao" && f.esboco ? esbocoDe(f.esboco, ctx) : undefined;
@@ -3647,8 +3700,12 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       for (const m of avisos) (ctx.avisos ??= []).push({ id: f.id, mensagem: m });
       const reg = registroAtual();
       for (const x of reg ? faces : []) reg!.registrarFace(`${f.id}:${x.entidade}`, x.face, x.rotulo);
-      return aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], false);
+      aplicar(ctx, f.id, [{ tool: solido, op: "adicionar" }], false);
+      ctx.prontas.set(f.id, { fuselagem: f });
+      return;
     }
+    case "carenagem":
+      return carenagem(f, ctx);
     case "inserirPeca":
       return aplicar(ctx, f.id, [{ tool: pecaInserida(f), op: "adicionar" }], f.mesclar);
     case "combinar":
@@ -3709,6 +3766,7 @@ const DICA_FALHA: Partial<Record<Feature["tipo"], string>> = {
   furo: "Não foi possível fazer o furo: confira se os pontos estão sobre a face e a profundidade.",
   varredura: "Não foi possível varrer: o perfil não pode ser maior que a curvatura da trajetória nem se cruzar.",
   fuselagem: "Não foi possível gerar a fuselagem: confira as medidas das seções, o perfil ou o esboço.",
+  carenagem: "Não foi possível gerar a carenagem: mude o raio, a cauda ou a posição da asa.",
   asa: "Não foi possível gerar a asa: confira as cordas, as posições e a torção das estações.",
   loft: "Não foi possível fazer o loft: confira a ordem dos perfis e se eles não se cruzam.",
   padraoLinear: "Não foi possível repetir: as cópias precisam encostar na peça (ou mude o espaçamento).",
