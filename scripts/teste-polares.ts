@@ -66,7 +66,7 @@ for (const d of ["0012", "4415", "6409", "23012"]) {
   perto("α de Cl = 0", r.alfaClZero, -2, 1e-9);
   perto("Cl máximo (parábola)", r.clMax?.cl, 1.35, 1e-9);
   perto("α de estol", r.alfaEstol, 13, 1e-9);
-  perto("dCl/dα", r.dClDalfa, 0.1, 1e-9);
+  perto("dCl/dα", r.dClDalfa, 0.1, 0.002);
   perto("melhor Cl/Cd", r.melhor?.eficiencia, 50, 0.1);
   perto("α do melhor Cl/Cd", r.melhor?.alfa, 8, 0.3);
   perto("Cm com Cl = 0", r.cmClZero, -0.05, 1e-9);
@@ -75,6 +75,11 @@ for (const d of ["0012", "4415", "6409", "23012"]) {
   verdade("estol fora da faixa: Clmáx marcado como limite", sem.alfaEstol === null && sem.clMax?.noLimite === true && sem.cmClZero === null);
   const tremor = resumirPolar({ ...c, cl: cl.map((v, i) => (Math.abs(alfa[i] - 5) < 0.3 ? cl[i - 1] - 0.005 : v)) });
   perto("tremor pequeno em Re baixo não vira estol", tremor.alfaEstol, 13, 1e-9);
+  // perfil muito arqueado: degrau no estol negativo (com queda de Cl depois de Cl = 0) não é o estol
+  const degrau = alfa.map((a, i) => (a < -5 ? [-0.1, -0.05, 0.02, 0.08, 0.04, 0.03, 0.05][i] : cl[i] + 0.4));
+  const rd = resumirPolar({ ...c, cl: degrau });
+  perto("degrau no estol negativo não vira o estol", rd.alfaEstol, 13, 1e-9);
+  verdade("curva que só desce: sem estol nem Cl/Cd inventado", ((q) => q.clMax === null && q.melhor === null && q.dClDalfa === null)(resumirPolar({ ...c, cl: alfa.map((a) => -a) })));
   verdade("interpolar fora da faixa = null", interpolar([0, 1], [0, 1], 2) === null && interpolar([0, 1], [0, 1], 0) === 0 && interpolar([0, 1], [0, 2], 0.25) === 0.5);
 }
 
@@ -141,7 +146,7 @@ if (!existsSync(caminho)) {
   perto("0012: dCl/dα perto do perfil fino (0,11/°)", p12.resumo.dClDalfa, 0.11, 0.01);
   perto("0012: Clmáx em Re 1 milhão", p12.resumo.clMax?.cl, 1.4, 0.15);
   perto("0012: Cm com Cl = 0", p12.resumo.cmClZero, 0, 1e-6);
-  verdade("0012: polar simétrica", p12.polar.curvas.alfa.every((a, i) => a < -10 || a > 10 || Math.abs(p12.polar.curvas.cl[i] + interpolar(p12.polar.curvas.alfa, p12.polar.curvas.cl, -a)!) < 1e-9));
+  verdade("0012: polar simétrica", p12.polar.curvas.alfa.every((a, i) => Math.abs(a) > 12 || Math.abs(p12.polar.curvas.cl[i] + interpolar(p12.polar.curvas.alfa, p12.polar.curvas.cl, -a)!) < 1e-9));
   const p24 = calcularPolar(rede, perfilNaca("2412"), { re: 1e6 }), p64 = calcularPolar(rede, perfilNaca("6409"), { re: 1e6 });
   perto("2412: α de Cl = 0 perto da teoria (−2,1°)", p24.resumo.alfaClZero, -2.1, 0.3);
   verdade("arqueamento maior: α de Cl = 0 menor e Cm mais negativo", p64.resumo.alfaClZero! < p24.resumo.alfaClZero! && p64.resumo.cmClZero! < p24.resumo.cmClZero! && p24.resumo.cmClZero! < 0);

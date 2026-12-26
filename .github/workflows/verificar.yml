@@ -26,6 +26,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4 # pesos da rede das polares (fora do git); o script confere o SHA-256
+        with:
+          path: public/polares
+          key: polares-${{ hashFiles('src/aerofolios/pesosPolares.ts') }}
+          restore-keys: polares-
+      - run: pnpm pesos
       - run: pnpm check
       - run: pnpm teste
       - run: pnpm build

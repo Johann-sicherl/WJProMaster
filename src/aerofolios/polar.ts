@@ -10,10 +10,10 @@ export const NCRIT_PADRAO = 9;
 export const CONFIANCA_BAIXA = 0.9;
 export const RE_BAIXO = 50_000;
 export const MACH_MAXIMO = 0.3;
-/** −10° a 20°, de meio em meio grau */
-export const ALFAS_PADRAO: readonly number[] = Array.from({ length: 61 }, (_, i) => -10 + i / 2);
-/** −8° a 18°, de grau em grau: varredura de muitos perfis */
-export const ALFAS_VARREDURA: readonly number[] = Array.from({ length: 27 }, (_, i) => -8 + i);
+/** −12° a 22°, de meio em meio grau */
+export const ALFAS_PADRAO: readonly number[] = Array.from({ length: 69 }, (_, i) => -12 + i / 2);
+/** −12° a 22°, de grau em grau: varredura de muitos perfis */
+export const ALFAS_VARREDURA: readonly number[] = Array.from({ length: 35 }, (_, i) => -12 + i);
 
 /** Uma lista por grandeza, na ordem de `alfa` (graus, crescente). null = o arquivo importado não traz. */
 export interface CurvasPolar {
@@ -48,13 +48,13 @@ export interface CondicaoPolar {
 }
 
 export interface ResumoPolar {
-  /** Cl máximo (primeiro pico depois de Cl = 0). `noLimite`: o pico não apareceu na faixa de α; é só o maior valor lido. */
+  /** Cl máximo (primeiro pico depois do trecho reto). `noLimite`: o pico não apareceu na faixa de α; é só o maior valor lido. */
   clMax: { cl: number; alfa: number; noLimite: boolean } | null;
   /** graus; null se o estol não apareceu na faixa */
   alfaEstol: number | null;
   alfaClZero: number | null;
   melhor: { eficiencia: number; alfa: number; cl: number; cd: number } | null;
-  /** por grau, no trecho reto acima de Cl = 0 */
+  /** por grau, no trecho reto da curva */
   dClDalfa: number | null;
   /** Cm no ¼ da corda com Cl = 0 e no α de melhor Cl/Cd */
   cmClZero: number | null;
@@ -82,31 +82,52 @@ function pico(xs: readonly number[], ys: readonly number[], i: number): { x: num
   return { x: ponto.x + dx, y: ponto.y + b * dx + a * dx * dx };
 }
 
+/** Janela de cerca de 4° com a maior subida média de Cl, em |α| ≤ 10° (na faixa toda se ela não alcançar isso). */
+function trechoReto(alfa: readonly number[], cl: readonly number[]): { inicio: number; fim: number; subida: number } {
+  const n = alfa.length;
+  let melhor = { inicio: 0, fim: n - 1, subida: -Infinity };
+  for (const limite of [10, Infinity]) {
+    for (let i = 0, j = 1; i < n - 1; i++) {
+      while (j < n - 1 && alfa[j] - alfa[i] < 4 - 1e-9) j++;
+      if (j <= i) j = i + 1;
+      if (Math.abs(alfa[i]) > limite || Math.abs(alfa[j]) > limite || alfa[j] - alfa[i] < Math.min(3, (alfa[n - 1] - alfa[0]) / 2)) continue;
+      const subida = (cl[j] - cl[i]) / (alfa[j] - alfa[i]);
+      if (subida > melhor.subida) melhor = { inicio: i, fim: j, subida };
+    }
+    if (melhor.subida > -Infinity) break;
+  }
+  return melhor;
+}
+
 export function resumirPolar({ alfa, cl, cd, cm }: CurvasPolar): ResumoPolar {
   const vazio: ResumoPolar = { clMax: null, alfaEstol: null, alfaClZero: null, melhor: null, dClDalfa: null, cmClZero: null, cmMelhor: null };
   const n = alfa.length;
   if (n < 3) return vazio;
 
-  // Cl = 0: subida mais perto de α = 0 (depois do estol negativo pode haver outra)
+  // Trecho reto (escoamento colado): os 4° de maior subida, com |α| até 10°. Tudo parte dele, não de Cl = 0: em
+  // perfil muito arqueado o Cl = 0 cai no estol negativo, onde a curva tem degraus que não são o estol de verdade.
+  const { inicio: r0, fim: r1, subida } = trechoReto(alfa, cl);
+
+  // Cl = 0: cruzamento subindo mais perto do trecho reto
   let alfaClZero: number | null = null;
+  const meio = (alfa[r0] + alfa[r1]) / 2;
   for (let i = 0; i < n - 1; i++) {
     if (!(cl[i] <= 0 && cl[i + 1] > 0)) continue;
     const a = alfa[i] - (cl[i] * (alfa[i + 1] - alfa[i])) / (cl[i + 1] - cl[i]);
-    if (alfaClZero === null || Math.abs(a) < Math.abs(alfaClZero)) alfaClZero = a;
+    if (alfaClZero === null || Math.abs(a - meio) < Math.abs(alfaClZero - meio)) alfaClZero = a;
   }
-  // sem Cl = 0 na faixa, os outros valores saem do começo da sustentação positiva
-  const inicio = alfaClZero === null ? cl.findIndex((v) => v > 0) : alfa.findIndex((a) => a >= alfaClZero);
-  if (inicio < 0) return { ...vazio, alfaClZero };
+  if (!(subida > 0)) return { ...vazio, alfaClZero };
 
   // estol: primeiro pico de Cl seguido de queda real (tremor da bolha laminar em Re baixo não conta)
-  let m = inicio, caiu = false;
-  for (let i = inicio + 1; i < n && !caiu; i++) {
+  let m = r1, caiu = false;
+  for (let i = r1 + 1; i < n && !caiu; i++) {
     if (cl[i] > cl[m]) m = i;
     else caiu = cl[m] - cl[i] > Math.max(0.01, 0.015 * cl[m]);
   }
   const topo = caiu ? pico(alfa, cl, m) : { x: alfa[m], y: cl[m] };
 
-  // melhor Cl/Cd até o estol
+  // melhor Cl/Cd de Cl = 0 (ou do começo do trecho reto) até o estol
+  const inicio = alfaClZero === null ? r0 : alfa.findIndex((a) => a >= alfaClZero);
   const eficiencia = cl.map((v, i) => (cd[i] > 0 ? v / cd[i] : 0));
   let e = inicio;
   for (let i = inicio; i <= m; i++) if (eficiencia[i] > eficiencia[e]) e = i;
@@ -114,15 +135,21 @@ export function resumirPolar({ alfa, cl, cd, cm }: CurvasPolar): ResumoPolar {
   const clE = interpolar(alfa, cl, p.x) ?? cl[e];
   const melhor = p.y > 0 ? { eficiencia: p.y, alfa: p.x, cl: clE, cd: clE / p.y } : null;
 
-  // dCl/dα: reta por mínimos quadrados de Cl = 0 até 6° acima, sem chegar a 2° do estol
-  const a0 = alfaClZero ?? alfa[inicio];
-  const fim = Math.min(a0 + 6, topo.x - (caiu ? 2 : 0));
-  const reta = alfa.map((a, i) => i).filter((i) => alfa[i] >= a0 - 1e-9 && alfa[i] <= fim + 1e-9);
-  let dClDalfa: number | null = null;
-  if (reta.length >= 3) {
-    const ma = reta.reduce((t, i) => t + alfa[i], 0) / reta.length, mc = reta.reduce((t, i) => t + cl[i], 0) / reta.length;
-    dClDalfa = reta.reduce((t, i) => t + (alfa[i] - ma) * (cl[i] - mc), 0) / reta.reduce((t, i) => t + (alfa[i] - ma) ** 2, 0);
+  // dCl/dα: mínimos quadrados no trecho reto, alargado enquanto a subida local não cai abaixo de 80 % da dele
+  const local = (i: number, j: number) => (cl[j] - cl[i]) / (alfa[j] - alfa[i]);
+  let de = r0, ate = r1;
+  while (de > 0 && local(de - 1, Math.min(de + 1, n - 1)) >= 0.8 * subida) de--;
+  while (ate < m && local(Math.max(ate - 1, 0), ate + 1) >= 0.8 * subida) ate++;
+  let sa = 0, sc = 0, sac = 0, saa = 0;
+  const k = ate - de + 1;
+  for (let i = de; i <= ate; i++) {
+    const x = alfa[i] - meio;
+    sa += x;
+    sc += cl[i];
+    sac += x * cl[i];
+    saa += x * x;
   }
+  const dClDalfa = (k * sac - sa * sc) / (k * saa - sa * sa);
   const cmEm = (a: number | null | undefined) => (cm && a != null ? interpolar(alfa, cm, a) : null);
   return {
     clMax: { cl: topo.y, alfa: topo.x, noLimite: !caiu },
@@ -142,9 +169,9 @@ export function avisosDaPolar(c: CurvasPolar, r: ResumoPolar, re: number, mach?:
   if (mach !== undefined && mach > MACH_MAXIMO) avisos.push("Mach acima de 0,3: a estimativa não considera a compressibilidade do ar.");
   if (r.alfaEstol === null) avisos.push("O estol não apareceu na faixa de ângulos calculada.");
   else avisos.push("Perto do estol a estimativa é menos precisa.");
-  // confiança só no trecho de uso: de Cl = 0 ao estol
-  const de = r.alfaClZero ?? c.alfa[0], ate = r.clMax?.alfa ?? c.alfa.at(-1)!;
-  if (c.confianca?.some((v, i) => v < CONFIANCA_BAIXA && c.alfa[i] >= de && c.alfa[i] <= ate)) avisos.push("Há trecho com confiança baixa entre Cl = 0 e o estol.");
+  // confiança só no trecho de uso: de Cl = 0 a 2° antes do estol (o estol já tem aviso próprio)
+  const de = r.alfaClZero ?? c.alfa[0], ate = (r.clMax?.alfa ?? c.alfa.at(-1)!) - (r.alfaEstol === null ? 0 : 2);
+  if (c.confianca?.some((v, i) => v < CONFIANCA_BAIXA && c.alfa[i] >= de && c.alfa[i] <= ate)) avisos.push("Há trecho com confiança baixa na faixa de uso.");
   return avisos;
 }
 
