@@ -86,11 +86,10 @@ const redesenhar = (ctx: ContextoFormulario) => (ctx.redesenhar ? ctx.redesenhar
 
 const svgProprio = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONE_CAUDA = svgProprio(`<path d="M5 19h14M8 19l5-14h3l-1 14M3 16h7"/>`);
-const ICONE_CARENAGEM = svgProprio(`<path d="M3 17c5 0 6-9 11-9h7M3 20h18"/>`);
 const ICONE_POSICAO = svgProprio(`<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>`);
 
 const iconeDaParte = (p: ParteDoGrupo) =>
-  p.tipo === "fuselagem" ? ICONES.corpoAero : p.tipo === "carenagem" ? ICONE_CARENAGEM : ehCauda(p) ? ICONE_CAUDA : ICONES.aerofolio;
+  p.tipo === "fuselagem" ? ICONES.corpoAero : p.tipo === "carenagem" ? ICONES.carenagem : ehCauda(p) ? ICONE_CAUDA : ICONES.aerofolio;
 
 // ---------- elementos ----------
 

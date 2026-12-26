@@ -33,7 +33,7 @@ const ESPESSURA_MINIMA = 1;
 /** trechos a menos disto (mm) contam como encostados um no outro, na raiz ou na ponta */
 const ENCOSTO = 0.01;
 
-interface TipoMovel {
+export interface TipoMovel {
   nome: string;
   genero: "o" | "a";
   /** articulada = o perfil inteiro atrás do eixo; chapa = só o revestimento de baixo (−1) ou de cima (1) */
@@ -48,7 +48,7 @@ interface TipoMovel {
 }
 
 /** Tipos desta fatia. Com fenda, Fowler, slot e slat entram aqui na A5b, com a forma deles. */
-const TIPOS: Partial<Record<TipoSuperficie, TipoMovel>> = {
+export const TIPOS: Partial<Record<TipoSuperficie, TipoMovel>> = {
   aileron: { nome: "aileron", genero: "o", forma: "articulada", faixa: [-30, 30], limite: [-60, 60], corda: [5, 60] },
   flap: { nome: "flap", genero: "o", forma: "articulada", faixa: [-45, 45], limite: [-60, 60], corda: [5, 60] },
   profundor: { nome: "profundor", genero: "o", forma: "articulada", faixa: [-35, 35], limite: [-60, 60], corda: [5, 60] },

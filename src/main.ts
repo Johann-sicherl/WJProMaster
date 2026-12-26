@@ -69,7 +69,7 @@ import { asaRetangular, type AsaCalculada } from "./aerofolios/asa";
 import { alturaCorpo, corpoPadrao, diametroCorpo, erroCorpo, montarCorpo, type ParamCorpo } from "./aerofolios/corpo";
 import { esquemaCorpo } from "./ui/painelCorpo";
 import { motivoMetade } from "./esboco/aerofolio";
-import { preencherValoresAsa } from "./ui/painelAsa";
+import { atualizarPainelAsa, caixasRecolhidasDaAsa } from "./ui/painelAsa";
 import { preencherVistasFuselagem, type AvisoFuselagem } from "./ui/painelFuselagem";
 import { esquemaAeronave, formAeronave, preencherVistasAeronave, type OpcoesAeronave } from "./ui/painelAeronave";
 import { esquemaCarenagem } from "./ui/painelCarenagem";
@@ -1490,7 +1490,7 @@ function abrirComando(f: Feature, novo: boolean, modo?: "chapa" | "corpo", comPa
   // ele (cancelar não deixa recurso com erro na árvore; o esboço volta a ficar solto)
   const fotografia = corpo ? corpo.snapshot : novo ? JSON.stringify({ ...doc, features: doc.features.filter((x) => x !== f) }) : JSON.stringify(doc);
   comando = {
-    f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? ["Atalhos de planta", "Distribuir torção"] : []),
+    f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? caixasRecolhidasDaAsa(f) : []),
     aba: f.tipo === "furo" ? "Tipo" : undefined, modo,
     // Asa e Fuselagem: cada mudança do painel é um passo, para o ↶ (Ctrl+Z) desfazer só ela, sem fechar o painel
     passos: f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
@@ -1618,6 +1618,7 @@ function renderizarComando() {
   const painel = $("painel-comando"), lateral = painel.parentElement!; // quem rola é a lateral
   const rolagem = painel.dataset.de === c.f.id ? lateral.scrollTop : c.rolagem ?? 0;
   renderizarFormulario(painel, (aer ?? corpo ?? c.f) as Feature, esq, ctx);
+  atualizarValoresAsa();
   painel.dataset.de = c.f.id;
   lateral.scrollTop = rolagem;
   const apareceu = renderizarCaixaFlutuante(esq, ctx);
@@ -1713,10 +1714,10 @@ function voltarAoGrupo(pai: ComandoAtivo) {
 let asasCalculadas: Record<string, AsaCalculada> = {};
 /** Valores calculados do painel da Asa, sem redesenhar os campos (a cada tecla e a cada reconstrução). */
 function atualizarValoresAsa() {
-  const f = comando?.f, box = $("painel-comando").querySelector<HTMLElement>(".asa-valores");
-  if (f?.tipo !== "asa" || !box) return;
+  const f = comando?.f;
+  if (f?.tipo !== "asa") return;
   const antes = dadosEsquema(f).esbocosAntes;
-  preencherValoresAsa(box, f, asasCalculadas[f.id], (r) => r?.tipo === "esboco" && antes.some(([id]) => id === r.id));
+  atualizarPainelAsa($("painel-comando"), f, asasCalculadas[f.id], (r) => r?.tipo === "esboco" && antes.some(([id]) => id === r.id));
 }
 
 /** Cotas de diâmetro da engrenagem em edição (caixas "Cotas no modelo" do painel): só a vista, sem regenerar. */
