@@ -49,9 +49,9 @@ function conferir(nome: string, a: Asa, w: Winglet, malha = false): SolidoAsa {
   if (novos.length) return verdade(nome, false, novos.join(" | ")), r;
   const teorico = montarWinglet(a.p, w).volume * (a.p.inteira ? 2 : 1), fs = r.solido.faces;
   const dv = 100 * ((volumeFino(r.solido) - volumeFino(a.asa.solido)) / teorico - 1);
-  const dm = malha ? 100 * ((volumeMalha(r) - volumeMalha(a.asa)) / teorico - 1) : 0;
+  const dm = malha ? 100 * (volumeMalha(r) / volumeFino(r.solido) - 1) : 0; // da peça toda: a pele da asa é refeita na união
   const nomes = new Set(r.faces.map((f) => f.entidade)), par = (n: string) => nomes.has(n.endsWith("E") ? n.slice(0, -1) : `${n}E`);
-  const ok = Math.abs(dv) < 0.2 && Math.abs(dm) < 0.4 && verificar(r.solido).valida && r.solido.solids.length === 1 && r.faces.length === fs.length
+  const ok = Math.abs(dv) < 0.2 && Math.abs(dm) < 0.1 && verificar(r.solido).valida && r.solido.solids.length === 1 && r.faces.length === fs.length
     && r.faces.every((f) => fs.some((x) => x.isSame(f.face))) && (!a.p.inteira || [...nomes].filter((n) => n.startsWith("winglet")).every(par))
     && r.faces.every((f) => !f.entidade.startsWith("winglet") || (f.rotulo.includes("winglet") && f.entidade.endsWith("E") === f.rotulo.endsWith("(lado espelhado)")));
   verdade(nome, ok, `(volume ${dv.toFixed(3)} %${malha ? `, malha ${dm.toFixed(3)} %` : ""}, ${fs.length} faces, ${nomes.size} nomes, ${dt.toFixed(0)} ms)`);
@@ -67,6 +67,27 @@ const reta = asaDe(), torta = asaDe({ incidencia: 3 }, "2412", { altura: 40, tor
 // ---------- ponta enflechada ----------
 for (const inclinacao of [0, 10]) conferir(`ponta enflechada a ${inclinacao}°`, reta, forma(reta, { forma: "pontaEnflechada", inclinacao, enflechamento: 60, cordaPonta: 30 }), !inclinacao);
 conferir("ponta enflechada na asa arqueada", torta, forma(torta, { forma: "pontaEnflechada", inclinacao: 0, enflechamento: 50 }));
+
+// ---------- duplo, placa, penas e anel ----------
+const duplo = (a: Asa, inclinacao: number, w: Partial<Winglet> = {}) => forma(a, { forma: "duplo", baixo: { altura: 40, inclinacao }, ...w });
+for (const g of [90, 60, 30]) conferir(`duplo, de baixo a ${g}°`, reta, duplo(reta, g), g === 60);
+conferir("duplo na asa arqueada", torta, duplo(torta, 75));
+conferir("placa", reta, forma(reta, { forma: "placa", espessura: 1.5 }), true);
+conferir("placa na asa arqueada, espessura vazia", torta, forma(torta, { forma: "placa" }));
+conferir("penas de 60° a 0°", reta, forma(reta, { forma: "penas", inclinacao: 60 }), true);
+conferir("penas de 40° a −20° na asa arqueada", torta, forma(torta, { forma: "penas", inclinacao: 40, baixo: { altura: 0, inclinacao: -20 } }));
+conferir("anel", reta, forma(reta, { forma: "anel" }), true);
+conferir("anel maior na asa arqueada", torta, forma(torta, { forma: "anel", altura: 120, cordaPonta: 40 }));
+
+recusa("duplo sem a lâmina de baixo", reta, forma(reta, { forma: "duplo" }), ["lâmina de baixo", "maior que 0"]);
+recusa("placa baixa", reta, forma(reta, { forma: "placa", altura: 10 }), ["altura mínima aqui é"]);
+recusa("placa sem espessura", reta, forma(reta, { forma: "placa", espessura: 0 }), ["maior que 0"]);
+recusa("anel pequeno", reta, forma(reta, { forma: "anel", altura: 12 }), ["o mínimo aqui é"]);
+recusa("anel com corda grande", reta, forma(reta, { forma: "anel", cordaPonta: 140 }), ["corda da ponta até"]);
+{
+  const fina = asaDe({}, "0012", { espessura: 30 });
+  recusa("raiz grossa demais para a ponta", fina, forma(fina, { forma: "penas" }), ["da pena 3 não cabe", "faltam"]);
+}
 
 console.log(`\n${falhas ? `${falhas} FALHA(S)` : "Winglet, formas da A4b: tudo certo"} em ${((performance.now() - t0) / 1000).toFixed(1)} s`);
 process.exit(falhas ? 1 : 0);
