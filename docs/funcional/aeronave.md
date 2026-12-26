@@ -255,7 +255,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A4** | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
 | **A5a** | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
 | **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
-| **A6** | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
+| **A6** ✅ | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
 | **A7** | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
 | **A8** | Painel da Aeronave, arraste e coordenadas | `src/ui/painelAeronave.ts`, `src/viewport.ts`, `src/main.ts` | Opus | A7 |
 | **A9** | Caudas e pontos de partida | `src/aeronave/modelos.ts`, `src/ui/painelAeronave.ts`, `src/main.ts` | Sonnet | A8 |
@@ -268,6 +268,21 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 **Como ficou a A3 (26/12/2026):** só o motor, provado em Node (`scripts/teste-fuselagem.ts`); aparece no app na A7. Sete seções: 35 ms para gerar, na máquina de teste; não medido no tablet. **Malha pesada:** na tolerância do app (0,05 mm), 118 a 158 mil triângulos e 1,3 a 3 s nessa peça de 900 mm; a A7 precisa medir no tablet e, se preciso, usar tolerância maior na tela.
 - **A6 chama** `superficieFuselagem(f)` (null na extrusão: ali o encontro com a asa sai do sólido): `ponto(x, t, lado)` e `secaoEm(x)` dão a pele, e `meiaLarguraEm(s, x, y)` diz a que |Z| a asa sai (null = fora da fuselagem). Tudo no sistema local; `aplicarPose` e `desfazerPose` levam para a aeronave e de volta. A cópia de `espelhar` é a mesma pele com Z trocado de sinal depois da pose.
 - **A7 chama** `solidoFuselagem(f, esboco?)`, que devolve `solidos` (um, ou dois com `espelhar`), `faces` com nome e rótulo, já na posição, e `avisos`; recusa é `Error` com o motivo. Na extrusão, a árvore acha o esboço e passa junto com o plano. `MODELOS_FUSELAGEM` e `secoesDoModelo(id)` preenchem a tabela: Aeromodelo, Caixote de treino, Planador e Boom.
+
+**Como ficou a A6 (26/12/2026):** só o motor, provado em Node (`scripts/teste-carenagem.ts`); aparece no app na A7.
+- **Forma:** nasce tangente à asa num plano de envergadura constante, a 1,25 raio do ponto da asa mais longe da fuselagem; faz a curva do raio; entra na pele com 15° (até 45° se preciso) e fecha lá dentro. Nos últimos 35 % da corda o raio dá lugar à cauda.
+- **Provado:** asa no centro, a ±25 % e a ±40 %; deriva, V, V invertido, cruciforme e T; canto 100; revolução; quebra de planta dentro da carenagem com torção, incidência e fuga fechada. Tudo válido, um corpo, tangente à asa a 0,00° (limite 1°). A união bate a menos de 2 % da própria carenagem com uma conta por retas, sem booleana.
+- **Tempos na máquina de teste** (não medidos no tablet): 0,2 a 0,5 s por asa para gerar e conferir; 2 a 5 s para unir fuselagem, asa e carenagem, 8 a 9 s no cruciforme.
+- **Encolhe onde não cabe, com aviso:** canto vivo, ponta da fuselagem ou meio dela. Com a asa a +40 % e perfil de 150 mm, a aba de cima cai a 10 % do raio de 12 mm, porque o perfil chega a 0,2 mm do topo. A automática (raio de 8 % e cauda de 15 % da corda) diminui o tamanho todo até caber.
+- **Armadilha nova:** com a asa alta, as duas carenagens se cruzavam no topo, e o kernel devolvia 10,7 % a menos de volume como válido. Por isso cada uma para antes do meio da fuselagem.
+- **Volume do kernel depois da união** erra até 0,02 % do total na face recortada da fuselagem (deriva para baixo: +905 mm³), com a forma certa pela malha. Para a massa não pesa; para medir a carenagem por diferença, usar a malha.
+- **Recusa com motivo:** perfil fora da altura ou da ponta da fuselagem, raiz que não encosta, asa curta para o raio, raio maior que a curva do perfil.
+- **Pendências:** fuselagem por extrusão (não tem pele calculada: o encontro teria de sair do sólido) e asa de transição suave com três ou mais estações; as duas são recusadas. Junção asa com asa (estabilizador no alto da deriva em T) não tem carenagem. Com `espelhar` na asa, a carenagem já sai dos dois lados; tirar o trecho da cópia só dá para testar quando a A9 fizer a geometria dela.
+- **A7 chama** (`src/kernel/carenagem.ts`):
+  - `solidoCarenagem(c, asa, f, guiada?)`: `c` = `FeatureCarenagem` (usa `raio`, `cauda` e `automatica`), `asa` = parâmetros da Asa com a pose, `f` = `FeatureFuselagem`, `guiada` = a mesma `AsaGuiada` passada a `solidoAsa`. Devolve `solidos` (um por lado em que a asa sai da fuselagem), `faces` com nome e rótulo já na posição, `trechos`, `raio` e `cauda` usados e `avisos`; recusa é `Error`.
+  - `tirarTrecho(solido, faces, trechos)`: a asa pronta sem o que a carenagem substitui, com os nomes das faces que sobram. **Usar antes de unir**: unir por cima da asa inteira dá sólido errado. Enquanto as partes ficam separadas, a carenagem cobre a asa e não é preciso tirar nada. Asa com mais de uma carenagem: juntar os `trechos` de todas.
+  - Unir tudo numa operação só: fuselagem como argumento, asas sem o trecho e carenagens como ferramentas.
+  - **Nomes:** `cima`, `baixo`, `fuga` (só com fuga aberta), `encosto` (plano comum com a asa) e `dentro`, `dentroCima`, `dentroBaixo`, `dentroFuga` (dentro da fuselagem, somem na união). Sufixos nesta ordem: `E` = lado −Z da asa, `2` = segunda fuselagem, `M` = asa espelhada.
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.

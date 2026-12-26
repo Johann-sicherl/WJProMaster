@@ -155,14 +155,18 @@ function naPele(a: Alvo, p: Vec3): Vec3 {
 /** Curva máxima (graus) que a carenagem acompanha na pele: um canto vivo da fuselagem encurta ela ali. */
 const CURVA_MAXIMA = 40;
 
-/** Anda `passo` mm na pele a partir de `b`, na direção de `d`; para antes num canto ou na ponta da fuselagem. */
-function andarNaPele(a: Alvo, b: Vec3, d: Vec3, comprimento: number, folga: number): { q: Vec3; dir: Vec3; andou: number } {
-  const n0 = a.normal(b), N = 12, h = comprimento / N, minimo = Math.cos((CURVA_MAXIMA * Math.PI) / 180);
+/**
+ * Anda `comprimento` mm na pele a partir de `b`, na direção de `d`. Para antes num canto, na ponta da fuselagem ou ao
+ * chegar no meio dela (`sobra` mm até lá): com a asa alta, as duas carenagens se cruzariam no topo e o kernel erra a
+ * união sem acusar.
+ */
+function andarNaPele(a: Alvo, b: Vec3, d: Vec3, comprimento: number, folga: number, sobra: (p: Vec3) => number): { q: Vec3; dir: Vec3; andou: number } {
+  const n0 = a.normal(b), N = 30, h = comprimento / N, minimo = Math.cos((CURVA_MAXIMA * Math.PI) / 180);
   const tangente = (v: Vec3, n: Vec3) => unir(soma(v, n, -esc(v, n)));
   let q = b, dir = tangente(d, n0), andou = 0;
   for (let i = 0; i < N; i++) {
     const r = naPele(a, soma(q, dir, h)), n = a.normal(r), x = a.x(r);
-    if (esc(n, n0) < minimo || x < a.x0 + folga || x > a.x1 - folga) break;
+    if (esc(n, n0) < minimo || x < a.x0 + folga || x > a.x1 - folga || sobra(r) < 0.4 * (andou + h)) break;
     dir = tangente(dir, n);
     q = r;
     andou += h;
@@ -179,6 +183,8 @@ export const medidasAutomaticas = (corda: number) => ({ raio: Math.max(1, 0.08 *
 const TRECHO_CAUDA = 0.35;
 /** Bézier que imita o arco de 90°. */
 const K = 0.5523;
+/** Menor aba (mm) da carenagem na pele da fuselagem. */
+const MINIMO = 0.3;
 /** Nós em V: reta da asa, arco, entrada na fuselagem. */
 const V = [0, 0.4, 1.4, 1.6];
 /** Afastamento do corte, em raios, além do ponto da asa mais longe da fuselagem. */
@@ -199,9 +205,8 @@ function juncao(asa: LeitorAsa, alvo: Alvo, lado: 1 | -1, raio: number, cauda: n
   const centro = (z: number) => { const s = asa.em(z); return entre(s.ext[n >> 1], s.int[n >> 1], 0.5); };
   let zc = vs.reduce((a, z) => { const v = alvo.valor(centro(z)); return v < a[1] - 1e-12 ? [z, v] : a; }, [outro, Infinity])[0];
   {
-    let a = zc - Math.abs(fim - outro) / M, b = zc + Math.abs(fim - outro) / M;
-    a = Math.max(a, asa.zMin);
-    b = Math.min(b, asa.zMax);
+    const passo = Math.abs(fim - outro) / M;
+    let a = Math.max(zc - passo, asa.zMin), b = Math.min(zc + passo, asa.zMax);
     for (let i = 0; i < 40; i++) {
       const [p, q] = [a + (b - a) / 3, b - (b - a) / 3];
       if (alvo.valor(centro(p)) < alvo.valor(centro(q))) b = q;
@@ -215,14 +220,11 @@ function juncao(asa: LeitorAsa, alvo: Alvo, lado: 1 | -1, raio: number, cauda: n
   /** painel em que a carenagem encosta; para dentro ele segue reto até a fuselagem */
   const saidas = (base: SecaoDaAsa): { z: number[]; meio: number[] } => {
     const P = pontos(base), D = derivs(base), z: number[] = [], meio: number[] = [];
-    const vao = Math.abs(fim - zc);
+    const janela = Math.min(200, Math.abs(fim - zc) / 2);
     P.forEach((p, i) => {
       const em = (w: number) => alvo.valor(soma(p, D[i], w - base.z));
       // ponto da reta mais perto do eixo
-      let a = zc - vao * 0.5, b = zc + vao * 0.5;
-      const perto = 200;
-      a = Math.max(a, zc - perto);
-      b = Math.min(b, zc + perto);
+      let a = zc - janela, b = zc + janela;
       for (let k = 0; k < 60; k++) {
         const [q, r] = [a + (b - a) / 3, b - (b - a) / 3];
         if (em(q) < em(r)) b = r;
@@ -304,8 +306,8 @@ function juncao(asa: LeitorAsa, alvo: Alvo, lado: 1 | -1, raio: number, cauda: n
   });
 
   const B = P.map((p, i) => soma(p, G[i], sai.z[i] - corte));
-  const folga = 0.5;
-  const pele = afasta.map((d, i) => andarNaPele(alvo, B[i], d, Math.hypot(...d), folga));
+  const folga = 0.5, sobra = (i: number) => (p: Vec3) => lado * (p[2] - sai.meio[i]);
+  const pele = afasta.map((d, i) => andarNaPele(alvo, B[i], d, Math.hypot(...d), folga, sobra(i)));
   // onde não coube tudo, encolhe também a vizinhança, para a borda continuar lisa
   const razao = pele.map((q, i) => q.andou / Math.hypot(...afasta[i])), coube = Math.min(...razao);
   let fator = razao.map(() => 1);
@@ -316,8 +318,8 @@ function juncao(asa: LeitorAsa, alvo: Alvo, lado: 1 | -1, raio: number, cauda: n
       return r + (1 - r) * t * t * (3 - 2 * t);
     })));
   }
-  if (coube < 0.15) throw new Error(`Carenagem: não há espaço na pele da fuselagem para o ${nomeRaio} nesta posição (cabem ${mm(coube * raio)}). Diminua o raio ou aproxime a asa do centro.`);
-  const pe = fator.map((f, i) => (f < 1 ? andarNaPele(alvo, B[i], afasta[i], f * Math.hypot(...afasta[i]), 0) : pele[i]));
+  if (coube * raio < MINIMO) throw new Error(`Carenagem: não há espaço na pele da fuselagem para o ${nomeRaio} nesta posição (cabem ${mm(coube * raio)}). Diminua o raio ou aproxime a asa do centro.`);
+  const pe = fator.map((f, i) => (f < 1 ? andarNaPele(alvo, B[i], afasta[i], f * Math.hypot(...afasta[i]), 0, sobra(i)) : pele[i]));
 
   // o plano de dentro fica entre o eixo e o ponto em que a asa sai primeiro
   const meio = lado * Math.max(...sai.meio.map((z) => lado * z));
@@ -472,6 +474,6 @@ export function calcularCarenagem(
   const avisos: string[] = [], minima = 0.1 * c.raio, cauda = Math.max(minima, c.cauda);
   if (c.cauda < minima) avisos.push(`A cauda da carenagem ficou com ${mm(minima)}, o mínimo para este raio.`);
   const juncoes = dois(c.raio, cauda), coube = Math.min(...juncoes.map((j) => j.coube));
-  if (coube < 0.99) avisos.push(`A carenagem encolheu até ${Math.round(100 * coube)} % do tamanho pedido onde a fuselagem faz canto ou termina.`);
+  if (coube < 0.99) avisos.push(`A carenagem encolheu até ${Math.round(100 * coube)} % do tamanho pedido onde a fuselagem faz canto, termina ou chega ao meio dela.`);
   return { juncoes, raio: c.raio, cauda, avisos };
 }
