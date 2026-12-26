@@ -146,6 +146,8 @@ Aeronave precisa entregar a cada um:
 - "Válido" não basta: o loft suave (ThruSections) deu volume absurdo ou negativo e passou como válido. Conferir sempre o volume.
 - `makeCompound` do replicad apaga as formas de entrada: passar clones.
 - Unir tudo em **uma** operação (`BRepAlgoAPI_Fuse` com listas): uma parte de cada vez custa de 2 a 3 vezes mais.
+- **Volume e massa são integrados entre os nós da superfície** (A3): com um vão só na seção, o número sai errado e a forma está certa (a malha bate). Medido: 13 a 44 % com canto 60 a 100, e 0,47 % na elipse de duas seções. Com nós na seção, no máximo 0,002 %. Pôr nós não muda a forma.
+- **Parâmetro muito desigual faz o kernel perder o corte sem acusar** (A3): com canto acima de ~80, a cúbica percorria o topo até 700 vezes mais depressa que o lado. O corte por plano saía vazio, e meia fuselagem saiu com 127 % a mais de volume. A mesma curva com parâmetro mais uniforme (grau 6) corta e une certo em todos os cantos. Superfície nova: provar corte **e** união, não só "válido" e volume.
 
 ## 4. Proposta
 
@@ -192,6 +194,11 @@ interface FeatureCarenagem extends FeatureBase { tipo: "carenagem"; aeronave: st
 - **Nomes de faces** nascem na parte, já posicionada (`asa:extradorso2`, `flap1:nariz`, `carenagem:cima`), sem Mover corpo.
 - **Partes guardadas:** o Worker guarda sólido, malha e topologia pela chave "parâmetros + partes de que depende". Mudou a asa: refaz a asa e as carenagens dela. A memória é liberada quando a parte sai do documento.
 - **Seções da fuselagem:** cada lado é uma superfície só, lisa do nariz à cauda, calculada em `src/aeronave/`. A carenagem usa a mesma conta para saber onde a asa sai da fuselagem.
+  - **Lados** partidos em Z = 0: "esquerda" = +Z, "direita" = −Z. Meia seção é uma cúbica racional: canto 0 = elipse exata, canto 100 = 98,8 % da área do retângulo.
+  - **Ao longo de X** as medidas passam por cúbicas monótonas: a seção é exata no X da tabela e nada passa das medidas dela. A tangente é contínua; a curvatura pode mudar em cada seção.
+  - **Revolução:** só perfil simétrico, nariz na origem. **Extrusão:** um contorno só, `comprimento` na perpendicular do esboço: esboço no plano YZ sai para trás; nos outros planos, metade para cada lado.
+  - **Faces:** seções = `esquerda`, `direita`, `nariz`, `cauda` (as duas últimas só com a ponta aberta); revolução = `casco`, `cauda`; extrusão = `inicio`, `fim` e o id da entidade do esboço. A cópia de `espelhar` leva `E` no fim.
+  - **Limite:** o nariz em ponto (altura e largura 0) sai pontudo, porque o contrato não tem campo de arredondamento. Contorno: somar seções pequenas perto do nariz.
 
 ### 4.3 Opções
 
@@ -244,7 +251,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 |---|---|---|---|---|
 | **A1** ✅ | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
 | **A2** | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
-| **A3** | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
+| **A3** ✅ | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
 | **A4** (A4a ✅, falta A4b) | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
 | **A5a** | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
 | **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
@@ -257,6 +264,10 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A12** | União, massa, exportação (com a de simulação, §3.6) e roteiro final | `src/kernel/partes.ts`, `src/kernel/regenerar.ts`, roteiro no tablet | Opus | A9, A11 |
 
 **Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: na Asa, `superficies` e `winglet` existem só no tipo e são ignorados sem aviso; STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
+
+**Como ficou a A3 (26/12/2026):** só o motor, provado em Node (`scripts/teste-fuselagem.ts`); aparece no app na A7. Sete seções: 35 ms para gerar, na máquina de teste; não medido no tablet. **Malha pesada:** na tolerância do app (0,05 mm), 118 a 158 mil triângulos e 1,3 a 3 s nessa peça de 900 mm; a A7 precisa medir no tablet e, se preciso, usar tolerância maior na tela.
+- **A6 chama** `superficieFuselagem(f)` (null na extrusão: ali o encontro com a asa sai do sólido): `ponto(x, t, lado)` e `secaoEm(x)` dão a pele, e `meiaLarguraEm(s, x, y)` diz a que |Z| a asa sai (null = fora da fuselagem). Tudo no sistema local; `aplicarPose` e `desfazerPose` levam para a aeronave e de volta. A cópia de `espelhar` é a mesma pele com Z trocado de sinal depois da pose.
+- **A7 chama** `solidoFuselagem(f, esboco?)`, que devolve `solidos` (um, ou dois com `espelhar`), `faces` com nome e rótulo, já na posição, e `avisos`; recusa é `Error` com o motivo. Na extrusão, a árvore acha o esboço e passa junto com o plano. `MODELOS_FUSELAGEM` e `secoesDoModelo(id)` preenchem a tabela: Aeromodelo, Caixote de treino, Planador e Boom.
 
 **Como ficou a A4a (26/12/2026):** lâmina única (vertical, inclinado, para baixo e curvo), de −90° a 120°, nos dois lados da asa. Só o motor: nada na tela até a A11.
 - **Uso:** `comWinglet(asa, p, w, guiada?)` em `src/kernel/winglet.ts` recebe o `SolidoAsa` antes da pose e devolve outro com as faces trocadas. Falhou: devolve a asa que entrou, com o aviso "A asa ficou sem o winglet: motivo". Falha fatal do kernel continua subindo.
