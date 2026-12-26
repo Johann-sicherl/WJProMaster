@@ -794,3 +794,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 
 - **`comando.passos`** (`src/main.ts`, hoje só na Asa): fotografia do documento a cada `aoMudar(true)` e a cada referência tocada (`adicionarAoCampo`). `desfazer`/`refazerPasso` andam nessa pilha e, esgotada, caem no histórico global. Mudança do painel por outro caminho precisa chamar `guardarPassoDoComando()`, senão um Ctrl+Z volta dois passos.
 - **Recolher/abrir caixa** usa `ContextoFormulario.redesenhar` (`src/ui/formulario.ts`): antes o título chamava `aoMudar(false)`, que não redesenha, e nenhuma caixa de comando abria nem fechava no toque.
+
+- **Corpo aerodinâmico (modo "corpo" do comando, F5b-1):** `ComandoAtivo.corpo` guarda os campos (`ParamCorpo`); o painel
+  edita os campos, não o recurso, e `refazerCorpo` troca os recursos no mesmo lugar da árvore (ids de recurso fixos, ids de
+  geometria novos a cada vez: o passo do ↶ se mede pelos campos). Erro do painel: `erroDoPainel`, também depois de reconstruir.
