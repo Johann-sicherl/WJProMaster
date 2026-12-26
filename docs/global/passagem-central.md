@@ -33,7 +33,7 @@ conversas antes de agir.
 | A7a-2b tela da fuselagem no tablet (Sonnet) | session_01MWdNygCLCteu25tDaGTvop | claude/aeronave-a7a2-tela (ffba15a) | src/main.ts, src/ui/ |
 | A7a-3 malha, STEP e STL da fuselagem (Opus) | session_01MWdNydve5VVU7jDVu5BLj1 | claude/aeronave-a7a3-malha | src/kernel/partes.ts, fuselagem.ts |
 | A7b-2 PAROU no teto (183 mil): ARQUIVAR e abrir a A7b-3 | session_01MWdNyeA6TgREfwZRyyRXp2 | claude/aeronave-a7b-carenagem (4a8c236) | ver "A7b-3" abaixo |
-| F6c-3b fecha a tela da missão: mapa, nota, testes (Sonnet) | session_01MWdNyhHY1fLfobNDkZpGiP | claude/aerofolios-f6c3-tela (8fc4fa0) | só docs e a junção do nº 225; tela pronta, roteiro do tablet passou, não precisou de main.ts |
+| F6c-3b TERMINOU: arquivar. PR nº 226 aberto (SHA ab30ec5c38480221e6de61022c3b4b70466b37f1): merge quando "verificar" ficar verde | session_01MWdNyhHY1fLfobNDkZpGiP | claude/aerofolios-f6c3-tela | 67/67 testes, build e roteiro do tablet passaram |
 
 - **A 26ª pediu às filhas que não mandem o resultado a ela: ler a última mensagem de cada uma (list_events, limit pequeno) ou o ramo.**
 - **A7b-3, primeira a abrir (curta, Opus, ramo claude/aeronave-a7b-carenagem):** (1) teste da carenagem com asa guiada por curvas em
