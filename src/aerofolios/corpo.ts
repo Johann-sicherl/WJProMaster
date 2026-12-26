@@ -1,34 +1,46 @@
-// Corpo aerodinâmico (docs/funcional/aerofolios.md §7.2): dos campos do painel saem recursos comuns, o esboço com a
-// metade do perfil simétrico, a Revolução em torno da corda e, com furo traseiro, outro esboço e o corte em revolução.
+// Corpo aerodinâmico (docs/funcional/aerofolios.md §7.2): dos campos do painel saem recursos comuns, em uma de duas formas.
+// Revolução: esboço com a metade do perfil simétrico, Revolução em torno da corda e, com furo traseiro, outro esboço e o
+// corte em revolução. Extrusão plano médio: esboço com o perfil inteiro, visto de lado, e Extrusão simétrica na largura.
 // A cauda fica na origem e o nariz em −X: mudar a corda no esboço depois não tira o furo da cauda. Sem DOM nem kernel.
 
-import { avaliarBSpline, contornoAerofolio, criarAerofolio, motivoMetade, type GeoAerofolio } from "../esboco/aerofolio";
+import { avaliarBSpline, contornoAerofolio, criarAerofolio, FUGA_PADRAO, motivoMetade, type GeoAerofolio } from "../esboco/aerofolio";
 import { restringir } from "../esboco/operacoes";
-import { novaFeature, novoEsboco, novoId, type Feature, type FeatureEsboco, type FeatureRevolucao, type PerfilEsboco } from "../model";
+import { novaFeature, novoEsboco, novoId, type Feature, type FeatureEsboco, type FeatureExtrusao, type FeatureRevolucao, type PerfilEsboco } from "../model";
 import { ErroAerofolio } from "./curva";
 
+export type FormaCorpo = "revolucao" | "extrusao";
+
 export interface ParamCorpo {
+  forma: FormaCorpo;
   /** perfil do catálogo, sem escala */
   perfil: PerfilEsboco;
   comprimento: number;
-  /** diâmetro na proporção do perfil; senão vale `diametro` e a espessura guardada na peça é escalada */
+  /** diâmetro (ou altura) na proporção do perfil; senão vale o valor digitado e o y do perfil guardado é escalado */
   travado: boolean;
   diametro: number;
+  /** extrusão: altura total do contorno (yMáx − yMín), largura total (metade para cada lado) e fuga mínima */
+  altura: number;
+  largura: number;
+  fuga: number;
   angulo: number;
   furo: { ativo: boolean; diametro: number; profundidade: number };
   /** expressões ("=…") dos campos que têm onde ficar depois: comprimento (cota da corda) */
   expr: Record<string, string>;
   /** ids fixos dos recursos, para o painel refazer sem trocar referências */
-  ids: { esboco: string; revolucao: string; esbocoFuro: string; corte: string };
+  ids: { esboco: string; solido: string; esbocoFuro: string; corte: string };
 }
 
 export function corpoPadrao(perfil: PerfilEsboco): ParamCorpo {
   const p: ParamCorpo = {
+    forma: motivoMetade(perfil) ? "extrusao" : "revolucao",
     perfil: { nome: perfil.nome, extradorso: perfil.extradorso, intradorso: perfil.intradorso },
-    comprimento: 200, travado: true, diametro: 0, angulo: 360, furo: { ativo: false, diametro: 6, profundidade: 20 }, expr: {},
-    ids: { esboco: novoId(), revolucao: novoId(), esbocoFuro: novoId(), corte: novoId() },
+    comprimento: 200, travado: true, diametro: 0, altura: 0, largura: 0, fuga: FUGA_PADRAO, angulo: 360,
+    furo: { ativo: false, diametro: 6, profundidade: 20 }, expr: {},
+    ids: { esboco: novoId(), solido: novoId(), esbocoFuro: novoId(), corte: novoId() },
   };
   p.diametro = diametroCorpo(p);
+  p.altura = alturaCorpo(p);
+  p.largura = Math.max(1, Math.round(p.altura));
   return p;
 }
 
@@ -46,15 +58,40 @@ export const proporcaoCorpo = (perfil: PerfilEsboco) => 2 * Math.max(...raios(pe
 
 export const diametroCorpo = (p: ParamCorpo) => (p.travado ? proporcaoCorpo(p.perfil) * p.comprimento : p.diametro);
 
-/** Perfil que vai para a peça: no diâmetro livre, com y escalado e o nome dizendo isso. */
-export function perfilDoCorpo(p: ParamCorpo): PerfilEsboco {
-  const k = p.travado ? 1 : p.diametro / (proporcaoCorpo(p.perfil) * p.comprimento);
-  if (Math.abs(k - 1) < 1e-9) return p.perfil;
+function escalarY(perfil: PerfilEsboco, k: number): PerfilEsboco {
   const lado = (l: [number, number][]) => l.map(([x, y]): [number, number] => [x, y * k]);
-  return {
-    nome: `${p.perfil.nome} (espessura escalada para ${mm((100 * p.diametro) / p.comprimento)} %)`,
-    extradorso: lado(p.perfil.extradorso), intradorso: lado(p.perfil.intradorso),
-  };
+  return { nome: perfil.nome, extradorso: lado(perfil.extradorso), intradorso: lado(perfil.intradorso) };
+}
+
+/** Altura total do contorno (yMáx − yMín) do perfil inteiro na corda `corda`, já com a fuga mínima aberta. */
+export function alturaContorno(perfil: PerfilEsboco, corda: number, fuga: number): number {
+  const g: GeoAerofolio = { id: "", tipo: "aerofolio", ba: "", bf: "", perfil, fugaMinima: fuga };
+  const ys = contornoAerofolio(g, { x: 0, y: 0 }, { x: corda, y: 0 }, false)
+    .flatMap(({ trecho: t }) => (t.tipo === "linha" ? [t.a, t.b] : avaliarBSpline(t, 16))).map((q) => q.y);
+  return Math.max(...ys) - Math.min(...ys);
+}
+
+export const alturaCorpo = (p: ParamCorpo) => (p.travado && p.comprimento > 0 ? alturaContorno(p.perfil, p.comprimento, p.fuga) : p.altura);
+
+/** Fator de y para o contorno ter a altura pedida (secante: a fuga aberta não escala junto com o perfil). */
+function fatorAltura(p: ParamCorpo): number {
+  const h = (k: number) => alturaContorno(escalarY(p.perfil, k), p.comprimento, p.fuga) - p.altura;
+  let k0 = 1, h0 = h(1), k1 = p.altura / (h0 + p.altura);
+  for (let i = 0; i < 20 && Math.abs(k1 - k0) > 1e-12; i++) {
+    const h1 = h(k1);
+    if (Math.abs(h1) < 1e-7 || h1 === h0) break;
+    [k0, h0, k1] = [k1, h1, Math.max(1e-6, k1 - (h1 * (k1 - k0)) / (h1 - h0))];
+  }
+  return k1;
+}
+
+/** Perfil que vai para a peça: no diâmetro ou altura livre, com y escalado e o nome dizendo isso. */
+export function perfilDoCorpo(p: ParamCorpo): PerfilEsboco {
+  const extr = p.forma === "extrusao";
+  const k = p.travado ? 1 : extr ? fatorAltura(p) : p.diametro / (proporcaoCorpo(p.perfil) * p.comprimento);
+  if (Math.abs(k - 1) < 1e-6) return p.perfil;
+  const q = escalarY(p.perfil, k), pct = mm((100 * (extr ? p.altura : p.diametro)) / p.comprimento);
+  return { ...q, nome: `${p.perfil.nome} (${extr ? "altura" : "espessura"} escalada para ${pct} %)` };
 }
 
 /** Distância da cauda até a boca do furo: onde o corpo fica mais fino que o furo, o corte leva a ponta. */
@@ -69,8 +106,15 @@ export function recuoDoFuro(p: ParamCorpo): number {
 
 /** Motivo para não montar o corpo; null = pode. */
 export function erroCorpo(p: ParamCorpo): string | null {
+  if (p.forma === "extrusao") {
+    if (!(p.comprimento > 0)) return "O comprimento precisa ser maior que zero.";
+    if (!(p.largura > 0)) return "A largura precisa ser maior que zero.";
+    if (!(p.fuga >= 0)) return "O bordo de fuga não pode ser negativo (0 = original).";
+    if (!p.travado && !(p.altura > 0 && p.altura > p.fuga)) return `A altura precisa ser maior que zero e que o bordo de fuga (${mm(p.fuga)} mm).`;
+    return null;
+  }
   const arqueado = motivoMetade(p.perfil);
-  if (arqueado) return `O corpo aerodinâmico gira meio perfil em torno da corda. ${arqueado}`;
+  if (arqueado) return `A Revolução gira meio perfil em torno da corda e só vale para perfil simétrico, e "${p.perfil.nome}" é arqueado. Troque o perfil ou use a Forma Extrusão plano médio.`;
   if (!(p.comprimento > 0)) return "O comprimento precisa ser maior que zero.";
   if (!p.travado && !(p.diametro > 0)) return "O diâmetro máximo precisa ser maior que zero.";
   if (!(p.angulo > 0 && p.angulo <= 360)) return "O ângulo vai de mais de 0° até 360°.";
@@ -93,16 +137,23 @@ export function montarCorpo(p: ParamCorpo): Feature[] {
     ({ ...(novaFeature("revolucao", 1) as FeatureRevolucao), id, nome, esboco: e.id, ...x });
   const L = p.comprimento;
   const e = esb(p.ids.esboco, "Perfil do corpo");
-  // fuga original: a mínima de 0,8 mm é para a borda fina da asa e mudaria o diâmetro pedido
-  const n = criarAerofolio({ x: -L, y: 0 }, { x: 0, y: 0 }, perfilDoCorpo(p), novoId, { metade: true, fugaMinima: 0 });
+  // Revolução: fuga original, porque os 0,8 mm da borda fina da asa mudariam o diâmetro pedido
+  const extr = p.forma === "extrusao";
+  const n = criarAerofolio({ x: -L, y: 0 }, { x: 0, y: 0 }, perfilDoCorpo(p), novoId, { metade: !extr, fugaMinima: extr ? p.fuga : 0 });
   e.pontos.push(...n.pontos);
   e.geos.push(...n.geos);
   const [ba, bf] = n.pontos;
   restringir(e, { tipo: "coincidente", a: bf.id, b: "origem" });
   restringir(e, { tipo: "horizontal", a: n.geos[0].id });
   restringir(e, { tipo: "distancia", a: ba.id, b: bf.id, valor: L, ...(p.expr.comprimento && { expr: p.expr.comprimento }) });
+  if (extr) {
+    return [e, {
+      ...(novaFeature("extrusao", 1) as FeatureExtrusao), id: p.ids.solido, nome: "Corpo aerodinâmico", esboco: e.id,
+      operacao: "adicionar", profundidade: p.largura, condicao: { tipo: "planoMedio", dist: 0 },
+    }];
+  }
   // sem `eixo`: a Revolução usa a linha de construção do esboço, que é a corda
-  const fs: Feature[] = [e, rev(p.ids.revolucao, "Corpo aerodinâmico", e, { operacao: "adicionar", angulo: p.angulo })];
+  const fs: Feature[] = [e, rev(p.ids.solido, "Corpo aerodinâmico", e, { operacao: "adicionar", angulo: p.angulo })];
   if (!p.furo.ativo) return fs;
 
   const f = esb(p.ids.esbocoFuro, "Perfil do furo traseiro");

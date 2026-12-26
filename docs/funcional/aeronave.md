@@ -1,6 +1,6 @@
 # Aeronave no WJCAD (função-mãe do Toolbox)
 
-> Especificação da fatia **A0** (26/12/2026). Nada aqui está implementado. Base: `main` 6f9e27f e medições no kernel do projeto (§3).
+> Especificação da fatia **A0** (26/12/2026). Entregue: A1 (contrato, grupo e pose). Base: `main` 6f9e27f e medições no kernel do projeto (§3).
 > Só a forma, para aeromodelo, drone e estudo. Nada de aeronave tripulada, estrutura ou desempenho nesta etapa.
 > Asa, perfis e Corpo aerodinâmico: [aerofolios.md](aerofolios.md).
 
@@ -159,6 +159,12 @@ Aeronave precisa entregar a cada um:
 
 ### 4.2 Modelo de dados (contrato da A1)
 
+Fonte: `src/aeronave/tipos.ts`; o bloco abaixo é o resumo. **Ajustes feitos na A1 sobre o código real:**
+- **Pose é corpo rígido** (gira em X, depois desloca), aplicada à parte pronta em `src/kernel/pose.ts`, antes de nomear. Winglet e superfícies são calculados no sistema local da asa, sem pose. Giro 90 = a opção "vertical" da Asa; com pose, deixar `vertical` desligado.
+- **`espelhar` na Asa (campo novo):** girar 35° uma asa inteira só a inclina de lado. A cauda em V é meia asa com giro 35 repetida do outro lado; serve também para derivas gêmeas. Só o tipo existe: a geometria é da A9 (mexe em `src/kernel/asa.ts`).
+- **Supressão pelo grupo é derivada** (`estaSuprimida`): o `suprimida` de cada parte não muda, e reativar o grupo devolve cada uma como estava.
+- **Fuselagem e carenagem** ficam fora da união `Feature` até a A7.
+
 ```ts
 /** Posição no sistema da aeronave: X para trás, Y para cima, Z envergadura. Aplicada antes de nomear as faces. */
 interface Pose { x: number; y: number; z: number; giro: number } // giro em torno de X: 90 = deriva, 35 = cauda em V
@@ -175,7 +181,7 @@ interface FeatureFuselagem extends FeatureBase {
 
 // ParamAsa ganha campos opcionais: sem eles, a asa sai igual à de hoje
 interface ParamAsa {
-  aeronave?: string; papel?: "asa" | "estabilizador" | "deriva" | "v"; pose?: Pose;
+  aeronave?: string; papel?: "asa" | "estabilizador" | "deriva" | "v"; pose?: Pose; espelhar?: boolean; // com meia asa: repete do outro lado de Z = 0
   winglet?: { forma: FormaWinglet; altura: number; inclinacao: number; raio: number; enflechamento: number; cordaPonta: number; torcao: number; perfil: number; baixo?: { altura: number; inclinacao: number } };
   superficies?: { id: number; tipo: TipoSuperficie; de: number; ate: number; corda: number; folga: number; deflexao: number; avanco?: number; descida?: number; ladoOposto: "igual" | "contrario" }[];
 }
@@ -236,7 +242,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 
 | Fatia | Conteúdo | Arquivos | Modelo | Depende de |
 |---|---|---|---|---|
-| **A1** | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
+| **A1** ✅ | Contrato de tipos, grupo na árvore, pose na Asa, leitura de arquivo antigo | `src/aeronave/tipos.ts`, `src/model.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | decisões do §8 (tomadas) |
 | **A2** | Partes guardadas (sólido, malha e topologia) | `src/kernel/partes.ts`, `src/kernel/regenerar.ts` | Opus | A1 |
 | **A3** | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
 | **A4** | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
@@ -249,6 +255,8 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A10** | Ligação das superfícies na Asa | `src/ui/painelAsa.ts`, `src/kernel/asa.ts`, `src/kernel/regenerar.ts` | Opus | A5a, A8 (A5b entra depois) |
 | **A11** | Ligação dos winglets na Asa | os mesmos da A10 | Opus | A4, A10 |
 | **A12** | União, massa, exportação (com a de simulação, §3.6) e roteiro final | `src/kernel/partes.ts`, `src/kernel/regenerar.ts`, roteiro no tablet | Opus | A9, A11 |
+
+**Como ficou a A1 (26/12/2026):** árvore conferida no tablet simulado (`scripts/roteiro-aeronave.cjs`): partes só dentro do grupo, recolher e abrir, suprimir, reativar, excluir (leva as partes, com confirmação), desfazer e refazer. Ainda não há comando para criar a Aeronave (vem na A8). Limites conhecidos: na Asa, `superficies` e `winglet` existem só no tipo e são ignorados sem aviso; STEP/STL de asa com pose não testado; as setas ▲▼ podem pôr o grupo depois das partes, e com a barra de retrocesso no meio aparece o aviso de grupo sumido.
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.

@@ -9,6 +9,7 @@ import { assembleWire, cast, getOC, isShape3D, makeFace, makeLine, makeThreePoin
 import type { ParamAsa, Vec3 } from "../model";
 import { montarAsa, motivoPainel, nomePainel, nomeTrecho, pontaRedonda, volumePainel, type AsaGuiada, type MontagemAsa, type PontaRedonda, type SecaoAsa } from "../aerofolios/asa";
 import { volumeFino } from "./avaliar";
+import { posicionar } from "./pose";
 import { listarSolidos } from "./topologia";
 
 export interface FaceDaAsa {
@@ -170,7 +171,13 @@ const erroPainel = (i: number, motivo: string | null, guiada?: MontagemAsa) =>
 
 const AVISO_PONTA = "Não foi possível arredondar a ponta com este perfil: ela saiu reta.";
 
+/** Asa pronta, já na posição dela na aeronave (`pose`); as curvas da asa guiada valem antes da pose. */
 export function solidoAsa(p: ParamAsa, guiada?: AsaGuiada): SolidoAsa {
+  const a = asaNaOrigem(p, guiada);
+  return { ...posicionar(a.solido, a.faces, p.pose), avisos: a.avisos };
+}
+
+function asaNaOrigem(p: ParamAsa, guiada?: AsaGuiada): SolidoAsa {
   const m = montarAsa(p, guiada);
   const avisos = [...m.avisos];
   const { secoes } = m;

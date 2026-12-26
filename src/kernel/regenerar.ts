@@ -47,6 +47,7 @@ import { RastreadorFaces } from "./facesRecurso";
 import { asaPorCurvas, PASSO_ELIPSE, pontosDosTrechos, ROTULO_CURVA, type CurvasDaAsa, type NomeCurva } from "../aerofolios/asaCurvas";
 import type { AsaCalculada } from "../aerofolios/asa";
 import type { FeatureAsa } from "../model";
+import { avisoSemAeronave, estaSuprimida } from "../aeronave/grupo";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
 import {
   areaContorno, circuloAlivio, comprimentoReto, desenhoDoPoligono, local3, ModeloChapa, normalExterna, recortarPoligono, recuo, retanguloDesenho,
@@ -2347,7 +2348,9 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const tIni = performance.now();
 
   for (const f of features) {
-    if (f.suprimida) continue;
+    if (estaSuprimida(f, features)) continue;
+    const semGrupo = avisoSemAeronave(f, features);
+    if (semGrupo) avisos.push({ id: f.id, mensagem: semGrupo });
     const t0 = performance.now();
     try {
       const antes = ctx.peca;
@@ -3052,7 +3055,7 @@ function pecaInserida(f: FeatureInserirPeca): Shape3D {
   if (!base) {
     const sub = novoCtx();
     for (const g of f.features) {
-      if (g.suprimida) continue;
+      if (estaSuprimida(g, f.features)) continue;
       try {
         regenerarFeature(g, sub);
       } catch (e) {
@@ -3607,6 +3610,8 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
       return linhaParticao(f, ctx);
     case "engrenagem":
       return aplicar(ctx, f.id, [{ tool: solidoEngrenagem(f), op: "adicionar" }]);
+    case "aeronave": // só agrupa: a geometria é das partes
+      return;
     case "asa": {
       const curvas = f.guiada ? curvasDaAsa(f, ctx) : null;
       const guiada = curvas ? asaPorCurvas(f, curvas) : undefined;

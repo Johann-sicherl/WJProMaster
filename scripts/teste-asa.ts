@@ -7,8 +7,8 @@ import { createRequire } from "node:module";
 import { areaComSinal } from "../src/aerofolios/curva";
 import { contornoNaca, interpretarNaca, pontoNaca } from "../src/aerofolios/naca";
 import { perfilDeTexto, perfilNaca } from "../src/aerofolios/perfil";
-import { conferirTabela, idEstacao, montarAsa, paramAsaPadrao, planta, usarPerfil, valoresAsa } from "../src/aerofolios/asa";
-import { novaFeature, novoEsboco, validarDocumento, type AssinaturaAresta, type AssinaturaFace, type EstacaoAsa, type Feature, type FeatureAsa, type FeatureExtrusao, type FeatureFilete, type ParamAsa, type Vec3 } from "../src/model";
+import { conferirTabela, converterModo, estacaoNova, idEstacao, montarAsa, paramAsaPadrao, planta, usarPerfil, valoresAsa } from "../src/aerofolios/asa";
+import { documentoVazio, novaFeature, novoEsboco, validarDocumento, type AssinaturaAresta, type AssinaturaFace, type EstacaoAsa, type Feature, type FeatureAsa, type FeatureExtrusao, type FeatureFilete, type ParamAsa, type Vec3 } from "../src/model";
 import * as op from "../src/esboco/operacoes";
 import { exportar, pecaAtual, regenerar } from "../src/kernel/regenerar";
 import { massa, verificar } from "../src/kernel/avaliar";
@@ -255,6 +255,40 @@ const A2412 = areaNaca("2412");
   perto("30° no 1/4 da corda: recuo = 50 + 400·tan 30° − 25", pt.x, 25 + 400 * Math.tan(Math.PI / 6), 1e-9);
   perto("diedro de 5°: altura = 400·tan 5°", pt.y, 400 * Math.tan((5 * Math.PI) / 180), 1e-9);
   perto("enflechamento calculado = 30°", valoresAsa(ang).enflechamento, 30, 1e-9);
+}
+
+// ---------- diedro: altura × ângulo desde a raiz × ângulo do painel ----------
+{
+  const f = asa([{ corda: 200, posicao: 0 }, { corda: 160, posicao: 300, altura: 20 }, { corda: 120, posicao: 600, altura: 90 }]);
+  const antes = planta(f), igual = () => planta(f).every((q, i) => Math.abs(q.x - antes[i].x) < 1e-3 && Math.abs(q.y - antes[i].y) < 1e-3 && Math.abs(q.z - antes[i].z) < 1e-9);
+  converterModo(f, "modoDiedro", "anguloRaiz");
+  perto("ângulo desde a raiz da ponta = atan(90/600)", f.estacoes[2].diedro, (Math.atan(90 / 600) * 180) / Math.PI, 1e-3);
+  verdade("altura → ângulo desde a raiz: mesma planta", f.modoDiedro === "anguloRaiz" && igual() && !conferirTabela(f));
+  converterModo(f, "modoDiedro", "angulo");
+  perto("ângulo do 2º painel = atan(70/300)", f.estacoes[2].diedro, (Math.atan(70 / 300) * 180) / Math.PI, 1e-3);
+  verdade("ângulo desde a raiz → ângulo do painel: mesma planta", igual());
+  converterModo(f, "modoDiedro", "anguloRaiz");
+  verdade("ângulo do painel → ângulo desde a raiz: mesma planta", igual());
+  converterModo(f, "modoDiedro", "altura");
+  verdade("ângulo desde a raiz → altura: mesma planta", f.modoDiedro === "altura" && igual());
+  converterModo(f, "modoDiedro", "anguloRaiz");
+  f.estacoes[1].diedro = -5;
+  f.estacoes[2].diedro = -5;
+  perto("anedro de 5° desde a raiz: ponta para baixo", planta(f)[2].y, -600 * Math.tan((5 * Math.PI) / 180), 1e-9);
+  // estação nova no meio e além da ponta: a asa não muda de forma
+  const reta = () => planta(f).every((q) => Math.abs(q.y + q.z * Math.tan((5 * Math.PI) / 180)) < 0.02);
+  f.estacoes.splice(2, 0, estacaoNova(f, 1));
+  verdade("estação nova no meio (anedro desde a raiz) fica na reta", f.estacoes.length === 4 && reta(), JSON.stringify(planta(f).map((q) => q.y)));
+  f.estacoes.push(estacaoNova(f, 3));
+  verdade("estação nova além da ponta continua a reta", f.estacoes.length === 5 && f.estacoes[4].posicao === 675 && reta(), JSON.stringify(planta(f).map((q) => q.y)));
+  const solido = montarAsa(f);
+  verdade("asa com anedro gera o sólido", !!solido);
+  // arquivo antigo (altura / ângulo do painel) abre igual
+  for (const modoDiedro of ["altura", "angulo"] as const) {
+    const g = asa([{ corda: 200, posicao: 0 }, { corda: 100, posicao: 400, altura: 30, diedro: 5 }], { modoDiedro });
+    const volta = validarDocumento(JSON.parse(JSON.stringify({ ...documentoVazio(), features: [g] }))).features[0] as FeatureAsa;
+    verdade(`arquivo com "${modoDiedro}" abre igual`, volta.modoDiedro === modoDiedro && JSON.stringify(planta(volta)) === JSON.stringify(planta(g)));
+  }
 }
 
 // ---------- recusas ----------

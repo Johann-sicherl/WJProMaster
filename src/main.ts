@@ -1,4 +1,5 @@
 import { tornarFaixaRolavel } from "./comum/faixaRolavel";
+import { aeronaveDe, estaSuprimida, partesDe } from "./aeronave/grupo";
 import { atualizarExternas } from "./esboco/externas";
 import { abrirCalibracao, lerPxPorMm, pxPorMmAutomatico } from "./esboco/escalaReal";
 import { alternarRegua, reguaAberta } from "./ui/regua";
@@ -60,7 +61,7 @@ import { desenharCota, textoComprimentoSelecao, textoCota } from "./esboco/cotas
 import { textoDistanciaSelecao } from "./distanciaFaces";
 import { CotasNoModelo, type RotuloModelo } from "./ui/cotasModelo";
 import { asaRetangular, type AsaCalculada } from "./aerofolios/asa";
-import { corpoPadrao, diametroCorpo, erroCorpo, montarCorpo, type ParamCorpo } from "./aerofolios/corpo";
+import { alturaCorpo, corpoPadrao, diametroCorpo, erroCorpo, montarCorpo, type ParamCorpo } from "./aerofolios/corpo";
 import { esquemaCorpo } from "./ui/painelCorpo";
 import { motivoMetade } from "./esboco/aerofolio";
 import { preencherValoresAsa } from "./ui/painelAsa";
@@ -601,11 +602,14 @@ function restaurar(json: string) {
 function guardarPassoDoComando() {
   const p = comando?.passos;
   if (!p) return;
-  const foto = fotografar(doc), corpo = comando!.corpo;
+  let foto = fotografar(doc);
+  const corpo = comando!.corpo;
   if (corpo) {
     // o corpo é refeito com ids novos: passo igual se mede pelos campos, não pelo documento
     const campos = JSON.stringify(corpo.p);
     if (corpo.fotos.get(p.feitos[p.feitos.length - 1]) === campos) return;
+    // campos inválidos não mudam o documento: o espaço (ignorado pelo JSON) separa os passos com a mesma peça
+    while (corpo.fotos.has(foto) && corpo.fotos.get(foto) !== campos) foto += " ";
     corpo.fotos.set(foto, campos);
   }
   if (p.feitos[p.feitos.length - 1] === foto) return;
@@ -794,24 +798,24 @@ async function abrirPerfisAero() {
   });
 }
 
-/** Perfil simétrico do catálogo; o arqueado é recusado com o motivo. */
-async function escolherSimetrico(): Promise<ParamCorpo["perfil"] | null> {
+/** Perfil do catálogo para o Corpo aerodinâmico; na Revolução o seletor trava em simétricos e o arqueado é recusado. */
+async function escolherPerfilCorpo(somenteSimetricos: boolean): Promise<ParamCorpo["perfil"] | null> {
   const { abrirSeletorPerfis } = await import("./ui/seletorPerfis");
-  const p = await abrirSeletorPerfis({ somenteSimetricos: true });
-  const motivo = p && motivoMetade(p);
+  const p = await abrirSeletorPerfis({ somenteSimetricos });
+  const motivo = somenteSimetricos && p && motivoMetade(p);
   if (motivo) avisar(motivo, 8000);
   return motivo ? null : p;
 }
 
-/** Corpo aerodinâmico: esboço com a metade do perfil + Revolução (+ furo), refeitos a cada mudança do painel. */
+/** Corpo aerodinâmico: os recursos da forma escolhida (Revolução ou Extrusão), refeitos a cada mudança do painel. */
 async function criarCorpoAero() {
-  const perfil = await escolherSimetrico();
+  const perfil = await escolherPerfilCorpo(false);
   if (!perfil) return;
   prepararComandoDeRecurso();
   limparSelPeca();
   const p = corpoPadrao(perfil), snapshot = JSON.stringify(doc);
   montarCorpo(p).forEach(inserirFeature);
-  abrirComando(doc.features.find((f) => f.id === p.ids.revolucao)!, true, "corpo", [], { p, snapshot });
+  abrirComando(doc.features.find((f) => f.id === p.ids.solido)!, true, "corpo", [], { p, snapshot });
 }
 
 /** Refaz os recursos do corpo no mesmo lugar da árvore. Campos inválidos: fica o último corpo bom, e o ✓ espera. */
@@ -820,6 +824,7 @@ function refazerCorpo(c: ComandoAtivo) {
   if (p.expr.comprimento) p.comprimento = avaliarExpressao(p.expr.comprimento, resolverVariaveis(doc.variaveis).valores);
   p.diametro = diametroCorpo(p);
   if (erroCorpo(p)) return;
+  if (p.forma === "extrusao") p.altura = alturaCorpo(p);
   const ids = new Set(Object.values(p.ids)), nomes = new Map(doc.features.map((f) => [f.id, f.nome]));
   const pos = doc.features.findIndex((f) => ids.has(f.id)), antes = doc.features.length;
   const resto = doc.features.filter((f) => !ids.has(f.id));
@@ -1366,8 +1371,8 @@ function dadosEsquema(f: Feature): DadosEsquema {
 function esquemaComando(c: { f: Feature; modo?: "chapa" | "corpo" }): Esquema<Feature> {
   if (c.modo === "corpo") {
     const corpo = (c as ComandoAtivo).corpo!;
-    return esquemaCorpo({
-      trocarPerfil: () => void escolherSimetrico().then((perfil) => {
+    return esquemaCorpo(corpo.p, {
+      trocarPerfil: () => void escolherPerfilCorpo(corpo.p.forma === "revolucao").then((perfil) => {
         if (!perfil || comando?.corpo !== corpo) return;
         corpo.p.perfil = { nome: perfil.nome, extradorso: perfil.extradorso, intradorso: perfil.intradorso };
         aoMudarComando(true);
@@ -1603,6 +1608,8 @@ function confirmarComando() {
   const f = comando.f;
   const erroDoCorpo = comando.corpo && erroCorpo(comando.corpo.p);
   if (erroDoCorpo) return avisar(erroDoCorpo, 6000);
+  // a expressão do ângulo era da Revolução: na Extrusão não sobra
+  if (comando.corpo?.p.forma === "extrusao") delete doc.equacoes?.[`${f.id}.angulo`];
   // como nos CADs profissionais, o OK só vale com a seleção obrigatória feita
   if ((f.tipo === "flangeBase" || f.tipo === "abaChapa" || f.tipo === "corteChapa" || f.tipo === "dobraEsboco" || f.tipo === "junta") && !f.esboco) {
     return avisar(`${ROTULO_TIPO[f.tipo]}: escolha o esboço (ou ✕ e desenhe um numa face da chapa).`);
@@ -2530,7 +2537,7 @@ function acoesDoModelo(): AcaoContexto[] {
 function acoesDaFeature(f: Feature): AcaoContexto[] {
   const out: AcaoContexto[] = [];
   if (f.tipo === "esboco") out.push({ rotulo: "Editar esboço", icone: "esboco", acao: () => void editarEsboco(f) });
-  else out.push({ rotulo: "Editar recurso", icone: iconeFeature(f), acao: () => abrirComando(f, false) });
+  else if (f.tipo !== "aeronave") out.push({ rotulo: "Editar recurso", icone: iconeFeature(f), acao: () => abrirComando(f, false) });
   for (const id of esbocosAbsorvidos(f)) {
     const e = doc.features.find((x): x is FeatureEsboco => x.id === id && x.tipo === "esboco");
     if (e) out.push({ rotulo: `Editar ${e.nome}`, icone: "esboco", acao: () => void editarEsboco(e) });
@@ -3081,7 +3088,8 @@ function semAlcas() {
 /** Setas nas pontas da extrusão (direção 1 e 2), em cego ou plano médio. */
 function atualizarAlcas() {
   const f = comando?.f;
-  if (!f || f.tipo !== "extrusao" || !f.esboco) return semAlcas();
+  // Corpo aerodinâmico: a largura é do painel dele, que refaz a Extrusão
+  if (!f || f.tipo !== "extrusao" || !f.esboco || comando!.corpo) return semAlcas();
   const esb = doc.features.find((x): x is FeatureEsboco => x.id === f.esboco && x.tipo === "esboco");
   if (!esb) return semAlcas();
   let ref, lacos;
@@ -3256,6 +3264,8 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
   // esboços consumidos aparecem dentro do recurso que os usa
   const filhos = new Set<string>();
   for (const f of doc.features) for (const e of esbocosAbsorvidos(f)) filhos.add(e);
+  // partes da aeronave aparecem dentro do grupo
+  for (const f of doc.features) if (aeronaveDe(f, doc.features)) filhos.add(f.id);
   const limite = doc.retrocesso ?? doc.features.length;
 
   const itemFeature = (f: Feature, i: number, nivel: number, seta: boolean | null) => {
@@ -3266,7 +3276,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
     li.style.setProperty("--nivel", String(nivel));
     li.classList.toggle("ativo", selArvore().some((s) => s.tipo === "feature" && s.id === f.id) || f.id === comando?.f.id
       || (!!comando && "recursos" in comando.f && comando.f.recursos.includes(f.id)));
-    li.classList.toggle("suprimida", f.suprimida);
+    li.classList.toggle("suprimida", estaSuprimida(f, doc.features));
     li.classList.toggle("retrocedida", i >= limite);
     li.classList.toggle("com-erro", errosPorFeature.has(f.id));
     li.classList.toggle("com-aviso", !errosPorFeature.has(f.id) && avisosPorFeature.has(f.id));
@@ -3311,6 +3321,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       limparSelPeca();
       definirSel({ tipo: "feature", id: f.id });
       renderizarTudo();
+      if (f.tipo === "aeronave") return; // sem painel nem cotas por enquanto
       if (f.tipo === "asa" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
     };
     li.oncontextmenu = (ev) => {
@@ -3322,6 +3333,14 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
 
   /** Recurso na árvore, com seta para mostrar os elementos usados para criá-lo. */
   const adicionar = (f: Feature, i: number, nivel: number) => {
+    if (f.tipo === "aeronave") {
+      const partes = partesDe(f.id, doc.features);
+      // o grupo nasce aberto: aqui `expandidos` guarda o que foi recolhido
+      const aberto = !expandidos.has(f.id) || partes.some((p) => p.id === idSelecionado());
+      lista.appendChild(itemFeature(f, i, nivel, partes.length ? aberto : null));
+      if (aberto) for (const p of partes) adicionar(p, doc.features.indexOf(p), nivel + 1);
+      return;
+    }
     const u = elementosUsados(f);
     const tem = u.esbocos.length + u.recursos.length + u.refs.length > 0;
     // esboço filho selecionado ou em edição: abre o pai para ele ficar visível
@@ -3401,7 +3420,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
 
   doc.features.forEach((f, i) => {
     if (i === limite) lista.appendChild(barraRetrocesso());
-    if (f.tipo === "esboco" && filhos.has(f.id)) return; // aparece dentro do recurso
+    if (filhos.has(f.id) && (f.tipo === "esboco" || aeronaveDe(f, doc.features))) return; // aparece dentro do recurso ou do grupo
     if (f === base && !mini) {
       lista.appendChild(itemFixo("chapa", "Chapa metálica", `t ${fmt(f.espessura)} · R ${fmt(f.raio)} · K ${fmt(f.fatorK)}`, () => [
         { rotulo: "Editar parâmetros", icone: "chapa", acao: editarChapa },

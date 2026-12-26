@@ -79,6 +79,36 @@ const ok = (nome, cond, extra = "") => {
   const largos = await painel.evaluate((e) => [...e.querySelectorAll("*")].filter((x) => x.getBoundingClientRect().right > e.getBoundingClientRect().left + e.clientWidth + 0.5).map((x) => `${x.tagName}.${x.className}`));
   ok("painel sem rolagem para o lado", !largos.filter((x) => !x.includes("pc-cabecalho")).length, `${sobra} px ${largos.slice(0, 5)}`);
   await foto("asa-1-usar");
+  // diedro nos três modos, no alto do painel, antes das estações
+  const titulos = await painel.locator(".pc-caixa-titulo").allInnerTexts();
+  const secao = titulos.findIndex((t) => t.includes("Diedro e enflechamento"));
+  ok("seção “Diedro e enflechamento” no alto, antes das estações", secao === 0 && titulos.findIndex((t) => t.includes("Estação 1")) > secao, titulos.slice(0, 3).join(" | "));
+  const diedroEm = painel.locator("label.campo", { hasText: "Diedro em" }).locator("select");
+  const opcoes = await diedroEm.locator("option").allInnerTexts();
+  ok("três medidas de diedro", opcoes.length === 3 && /Altura desde a raiz/.test(opcoes[0]) && /Ângulo desde a raiz/.test(opcoes[1]) && /Ângulo do painel/.test(opcoes[2]), opcoes.join(" | "));
+  ok("selects do diedro com 44 px ou mais", (await diedroEm.boundingBox()).height >= 43.5);
+  await digitar(campo(2, "Altura desde a raiz"), 40);
+  for (const [modo, rot] of [["anguloRaiz", "Ângulo desde a raiz"], ["angulo", "Ângulo do painel"]]) {
+    await diedroEm.selectOption(modo);
+    await pronto();
+    a = await asa();
+    ok(`${rot}: converte sem mudar a asa (atan 40/500 = 4,5739°)`, a.modoDiedro === modo && Math.abs(a.estacoes[1].diedro - 4.5739) < 1e-3 && (await campo(2, rot).count()) === 1, `${a.modoDiedro} ${a.estacoes[1].diedro}`);
+  }
+  await diedroEm.selectOption("anguloRaiz");
+  await pronto();
+  await digitar(campo(2, "Ângulo desde a raiz"), "-5");
+  await painel.locator(".pc-caixa", { hasText: "Estação 1" }).locator(".asa-botoes button", { hasText: "+ Estação" }).tap();
+  await pronto();
+  a = await asa();
+  ok("anedro + estação no meio: segue o mesmo ângulo desde a raiz", a.estacoes.length === 3 && Math.abs(a.estacoes[1].diedro + 5) < 0.01 && !(await painel.locator(".prop-erro").count()), a.estacoes.map((e) => e.diedro).join());
+  await foto("asa-1b-diedro");
+  await painel.locator(".pc-caixa", { hasText: "Estação 2" }).locator(".asa-botoes button", { hasText: "Remover" }).tap();
+  await pronto();
+  await diedroEm.selectOption("altura");
+  await pronto();
+  a = await asa();
+  ok("volta para altura: −43,74 mm (500 · tan −5°)", Math.abs(a.estacoes[1].altura + 43.7443) < 0.01, `${a.estacoes[1].altura}`);
+  await digitar(campo(2, "Altura desde a raiz"), 0);
   await okPainel();
   ok("asa na árvore, sem aviso", (await naArvore("Asa1").count()) === 1 && !(await comErro()).length);
 

@@ -805,3 +805,4 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **Corpo aerodinâmico (modo "corpo" do comando, F5b-1):** `ComandoAtivo.corpo` guarda os campos (`ParamCorpo`); o painel
   edita os campos, não o recurso, e `refazerCorpo` troca os recursos no mesmo lugar da árvore (ids de recurso fixos, ids de
   geometria novos a cada vez: o passo do ↶ se mede pelos campos). Erro do painel: `erroDoPainel`, também depois de reconstruir.
+- **Toque longo nos roteiros (Playwright sem tela):** o Chromium só converte o 1º toque longo por CDP em menu de contexto; nos seguintes, usar `dispatchEvent("contextmenu")` (`scripts/roteiro-aeronave.cjs`).
