@@ -231,7 +231,7 @@ export interface SecaoAsa {
 export const nosDaSecao = (n: number) => Array.from({ length: n }, (_, i) => cosseno(i, n));
 
 /** Derivadas da spline C² natural pelos valores `v` nos parâmetros `s`. */
-function derivadas(s: number[], v: number[]): number[] {
+export function derivadas(s: number[], v: number[]): number[] {
   const n = s.length - 1;
   const h = (i: number) => s[i + 1] - s[i];
   const inc = (i: number) => (v[i + 1] - v[i]) / h(i);
@@ -253,7 +253,7 @@ function derivadas(s: number[], v: number[]): number[] {
 }
 
 /** Polos da B-spline cúbica C² com nós `u` (pontas com multiplicidade 4), dados valores e derivadas nos nós. */
-function polosCubica(u: number[], v: number[], m: number[]): number[] {
+export function polosCubica(u: number[], v: number[], m: number[]): number[] {
   const n = u.length;
   const lim = (k: number) => u[Math.min(n - 1, Math.max(0, k))];
   return Array.from({ length: n + 2 }, (_, j) => {
