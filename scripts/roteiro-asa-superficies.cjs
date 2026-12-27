@@ -274,6 +274,12 @@ async function fendas(b, perfil) {
   a = await asa();
   ok(`${perfil}: o + parte do calculado`, Math.abs(a.superficies[0].avanco - calculado - 1) < 0.1, `${calculado} → ${a.superficies[0].avanco}`);
   await digitar(entrada(t, "avanco"), "");
+  // o aviso só aparece com a ponta afilada: corda 120 e recuo 20 (a asa de fábrica é reta)
+  const daPonta = (rot) => caixa("Estação 2 \\(ponta\\)").locator("label.campo", { hasText: new RegExp(`^\\s*${rot}`) }).locator("input");
+  await s.abrirCaixa("Estação 2 \\(ponta\\)");
+  await digitar(daPonta("Corda"), 120);
+  await digitar(daPonta("Recuo do bordo de ataque"), 20);
+  await s.abrirCaixa(t);
   await digitar(entrada(t, "de"), 260);
   await digitar(entrada(t, "ate"), 500);
   const avisos = await caixa(t).locator("[data-sup] .prop-aviso").allInnerTexts();
