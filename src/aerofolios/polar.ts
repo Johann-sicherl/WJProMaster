@@ -10,6 +10,13 @@ export const NCRIT_PADRAO = 9;
 export const CONFIANCA_BAIXA = 0.9;
 export const RE_BAIXO = 50_000;
 export const MACH_MAXIMO = 0.3;
+/** patamar: a subida do Cl nos `JANELA_PATAMAR` graus seguintes cai abaixo desta fração da reta da curva */
+export const FRACAO_PATAMAR = 0.2;
+const JANELA_PATAMAR = 2;
+/** comprimento da reta da curva a partir de Cl = 0, graus */
+const RETA = 6;
+/** curva sem pico (em Re baixo, escoamento já descolado): não se conta com sustentação acima deste ângulo */
+export const ALFA_SEM_ESTOL = 12;
 /** −12° a 22°, de meio em meio grau */
 export const ALFAS_PADRAO: readonly number[] = Array.from({ length: 69 }, (_, i) => -12 + i / 2);
 /** −12° a 22°, de grau em grau: varredura de muitos perfis */
@@ -48,9 +55,12 @@ export interface CondicaoPolar {
 }
 
 export interface ResumoPolar {
-  /** Cl máximo (primeiro pico depois do trecho reto). `noLimite`: o pico não apareceu na faixa de α; é só o maior valor lido. */
-  clMax: { cl: number; alfa: number; noLimite: boolean } | null;
-  /** graus; null se o estol não apareceu na faixa */
+  /**
+   * Cl máximo utilizável: o primeiro pico depois do trecho reto. `noLimite`: não houve pico na faixa de α, e o valor é
+   * uma estimativa do lado seguro — o começo do patamar (`patamar`) ou, sem patamar até `ALFA_SEM_ESTOL`, o Cl ali.
+   */
+  clMax: { cl: number; alfa: number; noLimite: boolean; patamar?: boolean } | null;
+  /** graus: o pico ou o começo do patamar; null se nenhum dos dois apareceu na faixa */
   alfaEstol: number | null;
   alfaClZero: number | null;
   melhor: { eficiencia: number; alfa: number; cl: number; cd: number } | null;
@@ -124,17 +134,6 @@ export function resumirPolar({ alfa, cl, cd, cm }: CurvasPolar): ResumoPolar {
     if (cl[i] > cl[m]) m = i;
     else caiu = cl[m] - cl[i] > Math.max(0.01, 0.015 * cl[m]);
   }
-  const topo = caiu ? pico(alfa, cl, m) : { x: alfa[m], y: cl[m] };
-
-  // melhor Cl/Cd de Cl = 0 (ou do começo do trecho reto) até o estol
-  const inicio = alfaClZero === null ? r0 : alfa.findIndex((a) => a >= alfaClZero);
-  const eficiencia = cl.map((v, i) => (cd[i] > 0 ? v / cd[i] : 0));
-  let e = inicio;
-  for (let i = inicio; i <= m; i++) if (eficiencia[i] > eficiencia[e]) e = i;
-  const p = pico(alfa, eficiencia, e);
-  const clE = interpolar(alfa, cl, p.x) ?? cl[e];
-  const melhor = p.y > 0 ? { eficiencia: p.y, alfa: p.x, cl: clE, cd: clE / p.y } : null;
-
   // dCl/dα: mínimos quadrados no trecho reto, alargado enquanto a subida local não cai abaixo de 80 % da dele
   const local = (i: number, j: number) => (cl[j] - cl[i]) / (alfa[j] - alfa[i]);
   let de = r0, ate = r1;
@@ -150,10 +149,34 @@ export function resumirPolar({ alfa, cl, cd, cm }: CurvasPolar): ResumoPolar {
     saa += x * x;
   }
   const dClDalfa = (k * sac - sa * sc) / (k * saa - sa * sa);
+  // sem queda: em Re baixo o Cl segue subindo devagar com o escoamento já descolado, e o maior valor lido não é
+  // sustentação com que se conte. Vale o começo do patamar, passada a reta; sem patamar até ALFA_SEM_ESTOL, o Cl ali.
+  let patamar = false;
+  if (!caiu) {
+    const minima = FRACAO_PATAMAR * (dClDalfa > 0 ? dClDalfa : subida) * JANELA_PATAMAR;
+    const fimDaReta = Math.max(alfa[r1], (alfaClZero ?? alfa[r0]) + RETA);
+    const achata = (i: number) => {
+      const depois = alfa[i] < fimDaReta ? null : interpolar(alfa, cl, alfa[i] + JANELA_PATAMAR);
+      return depois !== null && depois - cl[i] < minima;
+    };
+    m = r1;
+    while (!(patamar = achata(m)) && m < n - 1 && alfa[m + 1] <= ALFA_SEM_ESTOL) m++;
+  }
+  const topo = caiu ? pico(alfa, cl, m) : { x: alfa[m], y: cl[m] };
+
+  // melhor Cl/Cd de Cl = 0 (ou do começo do trecho reto) até o estol
+  const inicio = alfaClZero === null ? r0 : alfa.findIndex((a) => a >= alfaClZero);
+  const eficiencia = cl.map((v, i) => (cd[i] > 0 ? v / cd[i] : 0));
+  let e = inicio;
+  for (let i = inicio; i <= m; i++) if (eficiencia[i] > eficiencia[e]) e = i;
+  const p = pico(alfa, eficiencia, e);
+  const clE = interpolar(alfa, cl, p.x) ?? cl[e];
+  const melhor = p.y > 0 ? { eficiencia: p.y, alfa: p.x, cl: clE, cd: clE / p.y } : null;
+
   const cmEm = (a: number | null | undefined) => (cm && a != null ? interpolar(alfa, cm, a) : null);
   return {
-    clMax: { cl: topo.y, alfa: topo.x, noLimite: !caiu },
-    alfaEstol: caiu ? topo.x : null,
+    clMax: { cl: topo.y, alfa: topo.x, noLimite: !caiu, ...(patamar && { patamar }) },
+    alfaEstol: caiu || patamar ? topo.x : null,
     alfaClZero,
     melhor,
     dClDalfa,
@@ -162,12 +185,16 @@ export function resumirPolar({ alfa, cl, cd, cm }: CurvasPolar): ResumoPolar {
   };
 }
 
+const umaCasa = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
 /** Avisos de validade para mostrar junto da polar calculada. */
 export function avisosDaPolar(c: CurvasPolar, r: ResumoPolar, re: number, mach?: number): string[] {
   const avisos: string[] = [];
   if (re < RE_BAIXO) avisos.push(`Reynolds muito baixo (abaixo de ${RE_BAIXO.toLocaleString("pt-BR")}): o erro da estimativa cresce.`);
   if (mach !== undefined && mach > MACH_MAXIMO) avisos.push("Mach acima de 0,3: a estimativa não considera a compressibilidade do ar.");
-  if (r.alfaEstol === null) avisos.push("O estol não apareceu na faixa de ângulos calculada.");
+  if (r.clMax?.patamar) avisos.push(`A curva não tem pico de estol: achata perto de ${umaCasa(r.clMax.alfa)}°. O Cl máximo é o desse ponto; não conte com mais que isso.`);
+  else if (r.alfaEstol === null && r.clMax && c.alfa.at(-1)! > r.clMax.alfa) avisos.push(`O estol não apareceu na faixa de ângulos calculada: o ar provavelmente já está descolado. O Cl máximo é o lido a ${umaCasa(r.clMax.alfa)}°; o real pode ser menor.`);
+  else if (r.alfaEstol === null) avisos.push("O estol não apareceu na faixa de ângulos calculada.");
   else avisos.push("Perto do estol a estimativa é menos precisa.");
   // confiança só no trecho de uso: de Cl = 0 a 2° antes do estol (o estol já tem aviso próprio)
   const de = r.alfaClZero ?? c.alfa[0], ate = (r.clMax?.alfa ?? c.alfa.at(-1)!) - (r.alfaEstol === null ? 0 : 2);

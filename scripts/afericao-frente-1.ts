@@ -46,8 +46,6 @@ const REPROVADOS = new Set<string>([
   "X 0012 Re 50000 dCl/dα [1/°]",
   "X 0012 Re 200000 dCl/dα [1/°]",
   "X 2412 Re 200000 dCl/dα [1/°]",
-  "X 4415 Re 50000 Cl máximo",
-  "X 4415 Re 50000 α de estol [°]",
   "X 4415 Re 50000 dCl/dα [1/°]",
   "X 4415 Re 200000 dCl/dα [1/°]",
   "X 6409 Re 50000 dCl/dα [1/°]",

@@ -412,7 +412,13 @@ Se a decisão 2 for aprovada:
   - `polar(perfil, { re, ncrit?, mach?, alfas? })` → `{ polar, resumo }`;
   - `varrer(ids do catálogo, condição, { aoLote, sinal, lote? })` → `true` completa, `false` cancelada;
   - `PesosAusentes` traz a mensagem pronta para a tela. `lerPolarTexto(texto, arquivo)` lê a polar importada, no mesmo formato.
-- **Valores (`resumo`):** saem do **trecho reto** (4° de maior subida de Cl), não de Cl = 0: em perfil muito arqueado o Cl = 0 cai no estol negativo. Estol = primeiro pico seguido de queda real; se não aparecer até 22°, `noLimite` e estol vazio. Perfil sem trecho reto subindo (60 % de espessura) volta vazio, sem inventar.
+- **Valores (`resumo`):** saem do **trecho reto** (4° de maior subida de Cl), não de Cl = 0: em perfil muito arqueado o Cl = 0 cai no estol negativo. Estol = primeiro pico seguido de queda real; sem pico até 22°, vale a regra do item seguinte. Perfil sem trecho reto subindo (60 % de espessura) volta vazio, sem inventar.
+- **Cl máximo sem pico (27/12/2026):** em Re baixo o Cl de muitos perfis nunca cai: segue subindo devagar com o ar já descolado (o XFOIL faz o mesmo). O maior valor lido **não** é usado. Critério, do lado seguro (`noLimite`):
+  1. **patamar** (`patamar`): primeiro ângulo, a partir de α de Cl = 0 + 6°, em que o Cl sobe nos 2° seguintes menos de **20 %** do que a reta da curva subiria; ele também vale como α de estol;
+  2. sem patamar até **12°**: o Cl em 12° e estol vazio. Sem pico, nunca se conta com Cl acima de 12°.
+  - NACA 4415 em Re 50 mil: era "≥ 1,06 a 22°", passou a "≈ 0,77 a 10,5° (patamar)"; o XFOIL dá 0,82 a 10,5° e 0,87 a 14°. A missão, a Aeronave e o assistente usam o mesmo valor. O aviso do assistente agora diz que a área **pode faltar**.
+  - Custo: em perfil muito espesso (21 % ou mais) com Re de 200 mil a 1 milhão, de topo chato, o valor sai até cerca de 10 % abaixo do XFOIL.
+  - Aeronave já criada guarda o Cl máximo do dia em que foi dimensionada; recalcular pelo assistente traz o novo.
 - **α é medido da corda do app** (a da Asa). Polar publicada costuma usar o eixo do arquivo, que pode estar girado (AG36: 1,4°): ao sobrepor uma importada, a F6b deve considerar `perfil.transformacao.angulo`.
 - **Confiança baixa** = abaixo de 0,9; **Reynolds muito baixo** = abaixo de 50.000 (escolhas da sessão, constantes em `src/aerofolios/polar.ts`).
 - **Critério 12, medido:** 9 contornos × 6 condições × 7 ângulos (378 casos) contra o Python original: erro máximo **5 × 10⁻⁸** no Cl e 5 × 10⁻⁹ nos demais (é o arredondamento da tabela). Tabela em `scripts/referencia-polares.json`, gerada por `scripts/gerar-referencia-polares.py`.

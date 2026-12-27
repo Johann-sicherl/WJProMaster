@@ -366,7 +366,7 @@ export function dimensionar(e: EntradasAssistente, polar: PolarDoEstol): Dimensi
 
   const avisos = [...r.avisos];
   if (p.alongamento < v.alongamento * 0.98) avisos.push(`A envergadura máxima limitou a asa: alongamento ${br(p.alongamento, 1)} em vez de ${br(v.alongamento, 1)}.`);
-  if (clMax.noLimite) avisos.push("O estol do perfil não apareceu na polar: o Cl máximo é no mínimo o usado, e a área pode estar sobrando.");
+  if (clMax.noLimite) avisos.push("O estol do perfil não apareceu na polar: o Cl máximo é uma estimativa, e a área pode faltar. Escolha outro perfil ou uma velocidade de estol menor, que dá mais área.");
   const re = polar.polar?.re;
   if (re && Math.abs(re / r.numeros.reEstol - 1) > 0.1) avisos.push(`A polar é de Reynolds ${br(re, 0)} e a asa estola a ${br(r.numeros.reEstol, 0)}: recalcule a polar.`);
   avisos.push(...(polar.polar?.avisos ?? []).filter((a) => !avisos.includes(a)));

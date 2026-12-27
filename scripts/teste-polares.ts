@@ -9,7 +9,7 @@ import { ajustarKulfan, contornoSelig } from "../src/aerofolios/kulfan";
 import { avaliarRede, lerPesos } from "../src/aerofolios/neuralfoil";
 import { perfilDeTexto, perfilNaca } from "../src/aerofolios/perfil";
 import { ORIGEM_PESOS } from "../src/aerofolios/pesosPolares";
-import { ALFAS_PADRAO, ALFAS_VARREDURA, calcularPolar, interpolar, resumirPolar, varrerPerfis, type CurvasPolar, type ResultadoVarredura } from "../src/aerofolios/polar";
+import { ALFAS_PADRAO, ALFAS_VARREDURA, avisosDaPolar, calcularPolar, interpolar, resumirPolar, varrerPerfis, type CurvasPolar, type ResultadoVarredura } from "../src/aerofolios/polar";
 import { lerPolarTexto } from "../src/aerofolios/polarTexto";
 
 let falhas = 0;
@@ -74,6 +74,12 @@ for (const d of ["0012", "4415", "6409", "23012"]) {
   const corte = alfa.findIndex((a) => a > 9);
   const sem = resumirPolar({ ...c, alfa: alfa.slice(0, corte), cl: cl.slice(0, corte), cd: cd.slice(0, corte), cm: null });
   verdade("estol fora da faixa: Clmáx marcado como limite", sem.alfaEstol === null && sem.clMax?.noLimite === true && sem.cmClZero === null);
+  // sem pico: reta 0,1/° até 6°, depois sobe devagar até o fim da faixa
+  const semPico = (depois: number) => ({ ...c, cl: alfa.map((a) => (a < 6 ? 0.1 * (a + 2) : 0.8 + depois * (a - 6))) });
+  const pat = resumirPolar(semPico(0.015)), sobe = resumirPolar(semPico(0.03));
+  verdade("sem queda, achatou: Clmáx e estol no começo do patamar, não no fim da faixa", pat.clMax!.noLimite && pat.clMax!.patamar === true && Math.abs(pat.clMax!.alfa - 6) < 0.8 && pat.clMax!.cl < 0.83 && pat.alfaEstol === pat.clMax!.alfa, JSON.stringify(pat.clMax));
+  verdade("sem queda nem patamar: Clmáx é o Cl até 12°, sem estol inventado", sobe.clMax!.noLimite && !sobe.clMax!.patamar && sobe.clMax!.alfa <= 12 && sobe.clMax!.alfa > 11 && sobe.clMax!.cl < 0.99 && sobe.alfaEstol === null, JSON.stringify(sobe.clMax));
+  verdade("os dois avisam sem sugerir folga", avisosDaPolar(semPico(0.015), pat, 1e5).some((a) => a.includes("achata perto de")) && avisosDaPolar(semPico(0.03), sobe, 1e5).some((a) => a.includes("o real pode ser menor")));
   const tremor = resumirPolar({ ...c, cl: cl.map((v, i) => (Math.abs(alfa[i] - 5) < 0.3 ? cl[i - 1] - 0.005 : v)) });
   perto("tremor pequeno em Re baixo não vira estol", tremor.alfaEstol, 13, 1e-9);
   // perfil muito arqueado: degrau no estol negativo (com queda de Cl depois de Cl = 0) não é o estol
@@ -154,6 +160,11 @@ if (!existsSync(caminho)) {
   const baixo = calcularPolar(rede, perfilNaca("2412"), { re: 4e4, mach: 0.4 });
   verdade("Reynolds menor: Clmáx e Cl/Cd menores", baixo.resumo.clMax!.cl < p24.resumo.clMax!.cl && baixo.resumo.melhor!.eficiencia < p24.resumo.melhor!.eficiencia);
   verdade("avisos de Reynolds baixo e de Mach", baixo.polar.avisos.some((a) => a.includes("Reynolds")) && baixo.polar.avisos.some((a) => a.includes("Mach")) && !p24.polar.avisos.some((a) => /Reynolds|Mach/.test(a)));
+  // XFOIL: 0,82 a 10,5° e 0,87 a 14°, depois cai; a rede segue subindo até 1,06 a 22° (docs/global/afericao/frente-1.md)
+  for (const alfas of [undefined, ALFAS_VARREDURA]) {
+    const { clMax } = calcularPolar(rede, perfilNaca("4415"), { re: 5e4, alfas }).resumo;
+    verdade(`4415 em Re 50 mil${alfas ? ", malha da missão" : ""}: Clmáx no patamar, não acima do XFOIL`, clMax!.cl > 0.72 && clMax!.cl <= 0.87 && clMax!.alfa >= 9 && clMax!.alfa <= 14, JSON.stringify(clMax));
+  }
   const turbulento = calcularPolar(rede, perfilNaca("2412"), { re: 1e6, ncrit: 4 });
   verdade("Ncrit menor adianta a transição", interpolar(turbulento.polar.curvas.alfa, turbulento.polar.curvas.xtrSup!, 2)! < interpolar(p24.polar.curvas.alfa, p24.polar.curvas.xtrSup!, 2)!);
   recusa("Reynolds zero", () => calcularPolar(rede, perfilNaca("2412"), { re: 0 }), "Reynolds");
