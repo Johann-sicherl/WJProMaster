@@ -26,6 +26,7 @@ export const ICONES = {
   fuselagem: svg(`<path d="M2.5 13c.3-2.6 2.6-4.5 6-4.5 3.8 0 8.5 1.6 13 3.3v1.4c-4.5 1-9 3.3-13 3.3-3.5 0-6.2-1.2-6-3.5z" stroke-linejoin="round"/><ellipse cx="9" cy="12.5" rx="1.7" ry="4" stroke="${C}"/><path d="M5 11.2h.01"/>`),
   aeronave: svg(`<path d="M12 2.5c1 0 1.5 1.4 1.5 3V9l8 4.5v2l-8-2.2v4.2l2.5 2v1.5L12 20l-4 1v-1.5l2.5-2v-4.2l-8 2.2v-2L10.5 9V5.5c0-1.600.5-3 1.5-3z" stroke-linejoin="round"/>`),
   carenagem: svg(`<path d="M3 17c5 0 6-9 11-9h7M3 20h18" stroke-linejoin="round"/>`),
+  sustentacao: svg(`<path d="M2.5 17.5c1-3 4.5-4.3 8.5-3.9 4 .4 7.5 2 10 3.9-4 .7-7.5 1.1-10.5 1.1-4 0-7-.2-8-1.1z" stroke-linejoin="round"/><path d="M12 11V3.5M8.8 6.7 12 3.5l3.2 3.2" stroke="${C}" stroke-linecap="round" stroke-linejoin="round"/>`),
   aerofolio: svg(`<path d="M2.5 13.5c1-4 5-6 9-5.2 4 .8 7.5 3 10 5.2-4 .8-7.5 1.4-10.5 1.4-4 0-7.5-.4-8.5-1.4z" stroke-linejoin="round"/><path d="M2.5 13.5h19" stroke="${C}" stroke-dasharray="3 2"/>`),
   engrenagem: svg(`<circle cx="12" cy="12" r="3" stroke="${C}"/><path d="M10.3 3h3.4l.5 2.4 1.7.9 2.3-.9 1.7 2.9-1.8 1.6v2.2l1.8 1.6-1.7 2.9-2.3-.9-1.7.9-.5 2.4h-3.4l-.5-2.4-1.7-.9-2.3.9-1.7-2.9 1.8-1.6v-2.2L3.9 8.3l1.7-2.9 2.3.9 1.7-.9z"/>`),
   mouse: svg(`<rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 3v6M6.5 9h11"/><path d="M12 5.2v1.6" stroke="${C}" stroke-width="2.4"/>`),

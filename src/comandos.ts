@@ -310,6 +310,7 @@ export const ABAS: Aba[] = [
       { id: "asa", rotulo: "Asa", icone: "aerofolio", dica: "Asa, empenagem ou deriva: perfil da raiz à ponta por tabela de estações ou guiada por curvas do esboço", grupo: 1 },
       { id: "aeronave", rotulo: "Aeronave", icone: "aeronave", dica: "Avião ou aeromodelo inteiro: ponto de partida, fuselagem, asa, cauda e carenagem da junção, num grupo só", grupo: 1 },
       { id: "corpo-aero", rotulo: "Corpo aerodinâmico", icone: "corpoAero", dica: "Corpo de revolução com perfil simétrico: fuselagem, nacele, carenagem, bico ou lastro, com furo traseiro opcional", grupo: 1 },
+      { id: "sustentacao", rotulo: "Sustentação e arrasto…", icone: "sustentacao", dica: "Sustentação, arrasto induzido, momento e ponto neutro das asas da peça (pré-dimensionamento)", grupo: 1 },
       { id: "perfis-aero", rotulo: "Perfis aerodinâmicos", icone: "aerofolio", dica: "Catálogo de perfis: NACA e importados, filtros, comparação e exportação .dat. Usar cria uma asa retangular com o perfil", grupo: 1 },
     ],
   },

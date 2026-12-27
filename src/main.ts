@@ -816,6 +816,7 @@ function executarComando(c: Comando, aba: IdAba, botao: HTMLElement) {
   esconderBarraContexto();
   if (c.id === "perfis-aero") return void abrirPerfisAero();
   if (c.id === "corpo-aero") return void criarCorpoAero();
+  if (c.id === "sustentacao") return void abrirSustentacao(selecao?.tipo === "feature" ? selecao.id : undefined);
   if (aba === "sketch") return void comandoEsboco(c, botao);
   if (aba === "avaliar") return comandoAvaliar(c.id);
   if (aba === "chapa" && ["planificar", "dxf", "material"].includes(c.id)) return comandoChapa(c.id);
@@ -833,6 +834,13 @@ async function abrirPerfisAero() {
   criarRecurso("asa", (f) => {
     if (f.tipo === "asa") asaRetangular(f, p);
   });
+}
+
+/** Janela de sustentação e arrasto (malha de vórtices) com as asas da peça; carregada só quando pedida. */
+async function abrirSustentacao(selecionada?: string) {
+  const [{ asasDaPeca }, { abrirMalhaVortices }] = await Promise.all([import("./aerofolios/asasDaPeca"), import("./ui/malhaVortices")]);
+  const { asas, guiadas } = asasDaPeca(ativas(), doc.features);
+  await abrirMalhaVortices(asas, { selecionada, guiadas });
 }
 
 /** Perfil do catálogo para o Corpo aerodinâmico; na Revolução o seletor trava em simétricos e o arqueado é recusado. */
@@ -1383,6 +1391,7 @@ function dadosEsquema(f: Feature): DadosEsquema {
       });
     },
     asaCalculada: asasCalculadas[f.id],
+    sustentacao: () => void abrirSustentacao(f.id),
     fuselagem: f.tipo !== "fuselagem" ? undefined : {
       avisos: mensagensDaFuselagem(f.id),
       escolherEsboco: () => escolherEsbocoDaFuselagem(f),

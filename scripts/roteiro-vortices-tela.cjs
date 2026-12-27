@@ -1,6 +1,6 @@
 // Roteiro de interface da malha de vórtices: janela "Sustentação e arrasto" no tablet 1280×800 (toque), no celular e
-// no computador. O botão do app ainda não existe: a janela é aberta pela função de entrada, no servidor de
-// desenvolvimento. Uso: pnpm dev --port 5199 e depois  node scripts/roteiro-vortices-tela.cjs
+// no computador. A janela é aberta pela função de entrada, no servidor de desenvolvimento (o botão do app é
+// conferido em scripts/roteiro-vortices-botao.cjs). Uso: pnpm dev --port 5199 e depois  node scripts/roteiro-vortices-tela.cjs
 // Capturas na pasta temporária do sistema (CAPTURAS=outra/pasta muda).
 const { chromium } = require("playwright");
 const fs = require("node:fs");
