@@ -310,11 +310,12 @@ export const ABAS: Aba[] = [
       { id: "biblioteca", rotulo: "Biblioteca de componentes", icone: "biblioteca", dica: "Parafusos, porcas, arruelas, rebites e pinos ISO/DIN: insere e encaixa nos furos (só na Montagem)", grupo: 0, soMontagem: true },
       { id: "engrenagem", rotulo: "Engrenagem", icone: "engrenagem", dica: "Engrenagem de perfil evolvente: retas, helicoidais, cremalheira, cônicas, sem-fim e coroa, internas", grupo: 0 },
       {
-        id: "grupo-aeronave", rotulo: "Aeronave", icone: "aeronave", dica: "Aeronave, asa e corpo aerodinâmico", grupo: 1, fixo: true,
+        id: "grupo-aeronave", rotulo: "Aeronave", icone: "aeronave", dica: "Aeronave, asa, corpo aerodinâmico e estrutura para impressão", grupo: 1, fixo: true,
         itens: [
           { id: "aeronave", rotulo: "Aeronave", icone: "aeronave", dica: "Avião ou aeromodelo inteiro: ponto de partida, fuselagem, asa, cauda e carenagem da junção, num grupo só", grupo: 1 },
           { id: "asa", rotulo: "Asa", icone: "aerofolio", dica: "Asa, empenagem ou deriva: perfil da raiz à ponta por tabela de estações ou guiada por curvas do esboço", grupo: 1 },
           { id: "corpo-aero", rotulo: "Corpo aerodinâmico", icone: "corpoAero", dica: "Corpo de revolução com perfil simétrico: fuselagem, nacele, carenagem, bico ou lastro, com furo traseiro opcional", grupo: 1 },
+          { id: "estrutura", rotulo: "Estrutura para impressão", icone: "estrutura", dica: "Casca com nervuras de uma Aeronave da peça, cortada em partes que cabem na impressora 3D", grupo: 1 },
         ],
       },
       { id: "sustentacao", rotulo: "Sustentação e arrasto…", icone: "sustentacao", dica: "Sustentação, arrasto induzido, momento e ponto neutro das asas da peça (pré-dimensionamento)", grupo: 1 },
