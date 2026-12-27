@@ -10,6 +10,7 @@ import type { PedidoKernel, RespostaKernel } from "./worker";
 import type { ArquivoExportado, InfoReferencia, MassaDaPeca, ResultadoRegeneracao } from "./regenerar";
 import type { Corte, Projecao } from "./projecao";
 import type { Camera, Orientacao } from "../desenho/modelo";
+import type { ProgressoEstrutura } from "./estrutura";
 import type { ResumoPlanificado } from "./dxf";
 import type { PropriedadesSecao, ResultadoMedida, ResultadoVerificacao } from "./avaliar";
 
@@ -28,6 +29,9 @@ export class ClienteKernel {
   private worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   private seq = 0;
   private ultimaRegeneracao = 0;
+  /** sobe quando a guarda de estruturas do kernel pode ter mudado: o mesmo documento passa a ter outro resultado */
+  private geracao = 0;
+  private progressos = new Map<number, (p: ProgressoEstrutura) => void>();
   private pendentes = new Map<number, { ok: (v: unknown) => void; falha: (e: Error) => void; pedido: PedidoKernel }>();
   /** conteúdos importados grandes que o kernel já recebeu (vão só pela assinatura) */
   private enviados = new Set<string>();
@@ -77,6 +81,9 @@ export class ClienteKernel {
               marcar("previa:aplicada");
             }
             break;
+          case "progressoEstrutura":
+            this.progressos.get(r.seq)?.(r.progresso);
+            break;
           case "resposta":
             this.pendentes.get(r.seq)?.ok(r.dados);
             this.pendentes.delete(r.seq);
@@ -110,7 +117,7 @@ export class ClienteKernel {
    */
   regenerar(features: Feature[], planificar = false, previa?: string) {
     const seq = ++this.seq;
-    const chave = chaveDoEstado(features, planificar);
+    const chave = `${this.geracao}|${chaveDoEstado(features, planificar)}`;
     this.ultimaRegeneracao = seq;
     const pedido: PedidoKernel = (this.ultimoRegenerar = { tipo: "regenerar", seq, features, planificar, previa });
     if (!previa) {
@@ -208,6 +215,31 @@ export class ClienteKernel {
   /** Regenera a peça de um componente (montagem/desenho); o sólido fica guardado no kernel pela chave. */
   componente(chave: string, features: Feature[], planificar = false) {
     return this.pedir<ResultadoComponente>({ tipo: "componente", chave, features, ...(planificar ? { planificar } : {}) });
+  }
+
+  /**
+   * Gera as malhas da estrutura `id` que faltam ou mudaram, conforme a última reconstrução mandada. Depois (também no
+   * cancelado e no erro) é preciso `regenerar` para ver. `sinal` cancela, inclusive antes de o pedido chegar ao kernel.
+   */
+  async gerarEstrutura(id: string, o: { aoProgredir?: (p: ProgressoEstrutura) => void; sinal?: AbortSignal } = {}) {
+    if (o.sinal?.aborted) return { cancelado: true, refeitas: [] as string[] };
+    const volta = this.pedir<{ cancelado: boolean; refeitas: string[] }>({ tipo: "gerarEstrutura", id }), seq = this.seq;
+    if (o.aoProgredir) this.progressos.set(seq, o.aoProgredir);
+    // direto ao worker, fora da fila
+    const cancelar = () => this.worker.postMessage({ tipo: "cancelarEstrutura", seq } satisfies PedidoKernel);
+    o.sinal?.addEventListener("abort", cancelar, { once: true });
+    try {
+      return await volta;
+    } finally {
+      this.geracao++;
+      this.progressos.delete(seq);
+      o.sinal?.removeEventListener("abort", cancelar);
+    }
+  }
+  /** Troca de documento: solta as malhas das estruturas e cancela a geração em curso. Chamar antes do `regenerar` do novo. */
+  async esquecerEstruturas() {
+    this.geracao++;
+    await this.pedir<null>({ tipo: "esquecerEstruturas" });
   }
 
   /** Montagem STEP: corpos (STEP de cada peça) e instâncias posicionadas. Os bytes vão transferidos. */

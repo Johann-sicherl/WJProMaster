@@ -9,7 +9,9 @@ import { posicionar, projetar, type Corte } from "./projecao";
 import type { Camera, Orientacao } from "../desenho/modelo";
 import { calcularPreviaAdiada, definirSolverEsboco, descartarPreviaAdiada, ehFatal, esquecerSolidosImportados, exportarComAvisos, exportarDxf, massaDaPeca, pecaAtual, regenerar, regenerarComRecuperacao, temDadosDe, temPreviaAdiada, type MalhaSimples } from "./regenerar";
 import wasmPlaneGcs from "@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url";
+import manifoldUrl from "manifold-3d/manifold.wasm?url";
 import { comumSolidos } from "./booleanas";
+import { EstruturasGuardadas, type ProgressoEstrutura } from "./estrutura";
 import { SolverEsboco } from "../esboco/solver";
 
 /** Resposta do kernel: "mande o conteúdo importado de novo" (a interface reenvia sozinha). */
@@ -39,6 +41,12 @@ export type PedidoKernel =
   | { tipo: "simplificarStl"; seq: number; bytes: Uint8Array; alvo: number }
   /** Montagem STEP: separa os sólidos (peças e instâncias posicionadas). */
   | { tipo: "montagemStep"; seq: number; bytes: Uint8Array }
+  /** Calcula as malhas da estrutura que mudaram, com `progressoEstrutura`; a peça só as mostra na reconstrução seguinte. */
+  | { tipo: "gerarEstrutura"; seq: number; id: string }
+  /** Cancela o `gerarEstrutura` de número `seq`, mesmo que ele ainda não tenha chegado. Sem resposta própria. */
+  | { tipo: "cancelarEstrutura"; seq: number }
+  /** Troca de documento: solta as malhas guardadas e cancela o cálculo em curso. */
+  | { tipo: "esquecerEstruturas"; seq: number }
   | { tipo: "projetar"; seq: number; itens: { chave: string; t: { pos: Vec3; rot: [number, number, number, number] } }[]; orientacao: Orientacao | Camera; tol: number; corte?: Corte };
 
 export type RespostaKernel =
@@ -47,6 +55,7 @@ export type RespostaKernel =
   | { tipo: "regenerado"; seq: number; resultado: ReturnType<typeof regenerar>; ms: number }
   /** Material removido da prévia, mandado depois da peça (null: nada removido ou prévia descartada). */
   | { tipo: "previa"; seq: number; malha: MalhaSimples | null; ms: number }
+  | { tipo: "progressoEstrutura"; seq: number; progresso: ProgressoEstrutura }
   | { tipo: "resposta"; seq: number; dados: unknown }
   | { tipo: "erro"; seq: number; mensagem: string };
 
@@ -114,9 +123,17 @@ inicializado
 
 /** seq da reconstrução mais nova que chegou (a prévia de uma antiga não é calculada). */
 let ultimaRegeneracao = 0;
+/** `gerarEstrutura` até este seq estão cancelados (cada um já cancela o anterior, então basta o maior). */
+let estruturaCanceladaAte = 0;
+const estruturas = new EstruturasGuardadas(manifoldUrl);
 
 self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
   if (ev.data.tipo === "regenerar") ultimaRegeneracao = ev.data.seq;
+  // antes do `await`: vale mesmo com o kernel carregando ou com o pedido ainda na fila da interface
+  if (ev.data.tipo === "cancelarEstrutura") {
+    estruturaCanceladaAte = Math.max(estruturaCanceladaAte, ev.data.seq);
+    return;
+  }
   await inicializado;
   const p = ev.data;
   // conteúdo importado mandado só pela assinatura e que o kernel não tem mais: pede de novo
@@ -130,7 +147,7 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
         const t0 = performance.now();
         // a peça vai primeiro; o material removido da prévia (uma booleana a mais, metade do tempo de um
         // filete) sai numa segunda mensagem — e nem é calculado se outro toque já chegou
-        const resultado = await regenerarComRecuperacao(p.features, 0.05, { planificar: p.planificar, previa: p.previa, previaDepois: !!p.previa }, carregarKernel);
+        const resultado = await regenerarComRecuperacao(p.features, 0.05, { planificar: p.planificar, previa: p.previa, previaDepois: !!p.previa, estruturas }, carregarKernel);
         const ms = performance.now() - t0;
         const m = resultado.malha;
         enviar(
@@ -148,6 +165,22 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
         enviar({ tipo: "previa", seq: p.seq, malha: pr, ms: performance.now() - t1 }, pr ? [pr.vertices.buffer, pr.normais.buffer, pr.triangulos.buffer, pr.arestas.buffer] : []);
         break;
       }
+      case "gerarEstrutura":
+        // `try` próprio: a falha é do motor de malhas, e o OpenCascade não precisa ser recarregado
+        try {
+          const dados = await estruturas.gerar(p.id, {
+            aoProgredir: (progresso) => enviar({ tipo: "progressoEstrutura", seq: p.seq, progresso }),
+            cancelado: () => p.seq <= estruturaCanceladaAte,
+          });
+          enviar({ tipo: "resposta", seq: p.seq, dados });
+        } catch (e) {
+          enviar({ tipo: "erro", seq: p.seq, mensagem: e instanceof Error ? e.message : String(e) });
+        }
+        break;
+      case "esquecerEstruturas":
+        estruturas.esvaziar();
+        enviar({ tipo: "resposta", seq: p.seq, dados: null });
+        break;
       case "exportar":
         enviar({ tipo: "resposta", seq: p.seq, dados: exportarComAvisos(p.formato) });
         break;
