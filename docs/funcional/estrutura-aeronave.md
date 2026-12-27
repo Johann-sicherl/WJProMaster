@@ -336,3 +336,20 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 - **STL:** `paraStl(m)`, `lerStl(buf)` (solda, não conserta). Conferir o arquivo que sai: `conferir(lerStl(paraStl(m)), …)`; o `malhaDoStl` do kernel reorienta a malha e esconderia o defeito.
 - **Memória:** cada `M` é de quem chamou. `k.escopo((g) => { const a = g(k.placa(…)); return a.subtract(g(…)); })` libera tudo o que passou por `g`, menos o devolvido (sozinho, em lista ou em objeto). Conta encadeada precisa de `g` em cada passo.
 - **Erros:** `ErroMalha`, com a frase pronta. Contas são adiadas: o tempo aparece em `conferir`, `paraStl` ou `volume()`.
+
+### 10.5 Como ficou a E2a: meia asa em casca (`src/aeronave/estrutura/asa.ts`)
+
+`malhaDaAsa(k, plano)` → `M`: a meia asa inteira, sem cortes (E4), no sistema local da forma, antes de `naPeca`. `peleDaAsa` e `ocoDaAsa(k, forma, ocos, { em, quebras })` servem à E2b e à luva da E4. Só aceita `tipo` "casca".
+
+| Medida no STL relido (10 asas de 500 mm, com parede de 0,45 ou 0,9) | Resultado |
+|---|---|
+| Arestas abertas e pedaços | 0 e 1 em todas |
+| Parede, por raios a partir da pele de `montarAsa`, longe da fuga | 0,45 → 0,450 a 0,457; 0,9 → 0,895 a 0,907 |
+| Volume contra a integração em fatias, sem malha | até 0,03 % |
+| Balanço | até 0,02 % da área; 0,23 % com ponta arredondada |
+| Tempo no computador (gerar, exportar, reler e conferir) e tamanho | 0,5 a 0,9 s; 31 a 42 mil triângulos |
+
+- Asas do teste: reta, afilada, torcida −6°, enflechada 30° e 45°, 3 estações com diedro e torção, ponta arredondada e ponta fina.
+- Mutações, cada uma derrubando o teste: nervura girada para o lado errado, parede 0,08 mm maior, boca da raiz fechada, luva fina demais e anéis só nas estações.
+- **Escolhas da sessão:** célula de menos de 1 mm³ (lasca entre nervura, luva e pele) sai cheia; tubo que acaba no meio da asa tem a luva fechada, com o fundo da espessura da parede; com a ponta arredondada, o oco acaba na última estação e a cúpula sai maciça.
+- **Não medido:** o volume contra o caminho C em sólido (critério 3, como está escrito) e o tempo no tablet.
