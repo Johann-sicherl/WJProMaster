@@ -248,7 +248,8 @@ async function tablet(b) {
 
   // no Corpo aerodinâmico o botão não aparece
   await tocar(p.getByRole("tab", { name: "Toolbox" }));
-  await tocar(p.locator("#faixa-comandos button", { hasText: "Corpo aerodinâmico" }));
+  await tocar(p.locator('#faixa-comandos button[aria-label="Aeronave: outras opções"]'));
+  await tocar(p.locator(".popover button", { hasText: "Corpo aerodinâmico" }));
   await p.locator(".dialogo-perfis").waitFor();
   conferir(!(await p.locator('[data-b="missao"]').count()), "Corpo aerodinâmico sem o botão Pela missão");
   await ctx.close();

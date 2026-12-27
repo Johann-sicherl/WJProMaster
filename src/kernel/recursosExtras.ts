@@ -5,6 +5,7 @@
 import { assembleWire, basicFaceExtrusion, cast, genericSweep, getOC, makeCompound, makeCylinder, makeHelix, makeLine, makeSphere, measureShapeVolumeProperties, Vector, type Face, type Shape3D } from "replicad";
 import type { Vec3 } from "../model";
 import { listarTopo } from "./topologia";
+import { comumSolidos, soltar } from "./booleanas";
 
 const esc = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -62,7 +63,7 @@ export function domo(face: Face, normalFora: Vec3, h: number, concavo: boolean):
   // calota = esfera ∩ cilindro largo que sai do plano da face (h de altura): exata em face circular
   const esfera = makeSphere(rho).translate(centroEsfera) as unknown as Shape3D;
   const cilindro = makeCylinder(R * 1.5, h * 1.01, c, mul(n, s)) as unknown as Shape3D;
-  let tool = esfera.intersect(cilindro) as Shape3D;
+  let tool = comumSolidos(esfera, cilindro);
   // contorno não circular: recorta pelo prisma da face (a calota só fica sobre a face)
   const circular = pts.every((p) => {
     const v = sub(p, c);
@@ -73,7 +74,7 @@ export function domo(face: Face, normalFora: Vec3, h: number, concavo: boolean):
     if (measureShapeVolumeProperties(prisma).volume < 0) {
       prisma = basicFaceExtrusion(cast((face as unknown as { wrapped: { Reversed(): unknown } }).wrapped.Reversed() as never) as unknown as Face, new Vector(mul(n, s * h * 1.02))) as unknown as Shape3D;
     }
-    tool = tool.intersect(prisma) as Shape3D;
+    tool = comumSolidos(tool, prisma);
   }
   if (!(measureShapeVolumeProperties(tool).volume > 1e-9)) throw new Error("Domo: não foi possível gerar a calota nessa face.");
   return { tool, op: concavo ? "cortar" : "adicionar" };
@@ -198,6 +199,6 @@ export function dividirFaces(peca: Shape3D, arestas: { wrapped: unknown }[]): Sh
     if (!sp.IsDone()) throw new Error("Linha de partição: o kernel não conseguiu dividir as faces.");
     return cast(sp.Shape()) as unknown as Shape3D;
   } finally {
-    for (const x of [sp, args, tools]) x.delete();
+    soltar(sp, args, tools);
   }
 }

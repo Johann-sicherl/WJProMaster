@@ -13,6 +13,7 @@ import {
 } from "replicad";
 import type { ParamEngrenagem } from "../model";
 import { chavetaDIN6885, contornoTransversal, geometria, perfilCremalheira, type Geometria, type P2, type Trecho } from "../biblioteca/engrenagens";
+import { comumSolidos, cortarSolido, unirSolidos } from "./booleanas";
 
 type V3 = [number, number, number];
 /** ponto do plano transversal (x, z) em y */
@@ -103,7 +104,7 @@ function corpoDentado(p: ParamEngrenagem, g: Geometria): Shape3D {
       const perfil = perfilCremalheira(g, p.altura, -L / 2 - folga, L / 2 + folga);
       const face = makePolygon(perfil.map((q) => em(q)));
       const bruto = basicFaceExtrusion(face, new Vector([cis, b, 0])) as Shape3D;
-      return bruto.intersect(makeBox([-L / 2, -1, g.mn - p.altura - 1], [L / 2, b + 1, g.mn + 1])) as Shape3D;
+      return comumSolidos(bruto, makeBox([-L / 2, -1, g.mn - p.altura - 1], [L / 2, b + 1, g.mn + 1]));
     }
     case "semFim":
       // seção (espirais de Arquimedes) extrudada com torção de 2π por avanço: helicoide exato
@@ -119,17 +120,17 @@ export function solidoEngrenagem(p: ParamEngrenagem): Shape3D {
   const lc = comCubo && p.cuboDiametro > 0 && p.cuboComprimento > 0 ? p.cuboComprimento : 0;
   if (lc) {
     if (p.cuboDiametro / 2 >= g.ra) throw new Error("O Ø do cubo passa do diâmetro externo.");
-    s = s.fuse(makeCylinder(p.cuboDiametro / 2, lc + 1e-3, [0, -lc, 0], [0, 1, 0])) as Shape3D;
+    s = unirSolidos(s, makeCylinder(p.cuboDiametro / 2, lc + 1e-3, [0, -lc, 0], [0, 1, 0]));
   }
   if (p.furo > 0 && g.tipo !== "interna" && g.tipo !== "cremalheira") {
     const rLim = g.tipo === "semFim" ? g.rf : lc ? Math.min(g.rf, p.cuboDiametro / 2) : g.tipo === "conica" ? g.rf * (1 - p.largura / g.Re!) : g.rf;
     if (p.furo / 2 >= rLim) throw new Error(`O furo Ø${p.furo} não cabe (raiz ou cubo Ø${Math.round(2 * rLim * 100) / 100}).`);
     const y0 = -lc - 1, h = p.largura + lc + 2;
-    s = s.cut(makeCylinder(p.furo / 2, h, [0, y0, 0], [0, 1, 0])) as Shape3D;
+    s = cortarSolido(s, makeCylinder(p.furo / 2, h, [0, y0, 0], [0, 1, 0]));
     const ch = p.chaveta ? chavetaDIN6885(p.furo) : null;
     if (ch) {
       if (p.furo / 2 + ch.t2 >= rLim) throw new Error("O rasgo de chaveta passa da raiz dos dentes.");
-      s = s.cut(makeBox([-ch.b / 2, y0, 0], [ch.b / 2, y0 + h, p.furo / 2 + ch.t2])) as Shape3D;
+      s = cortarSolido(s, makeBox([-ch.b / 2, y0, 0], [ch.b / 2, y0 + h, p.furo / 2 + ch.t2]));
     }
   }
   return s;

@@ -378,8 +378,11 @@ Abas: **Tipo** · **Posições**
 - Sem faces selecionadas = **casca fechada**: peça oca por dentro, parede de espessura constante
   (ver com Vista de seção) ✅. Para fora: a parede cresce para fora e o volume original vira o vazio ✅.
 - **Parede que não cabe** ✅ (26/12/2026): o kernel às vezes devolve a peça cheia, válida e sem erro; quando o volume
-  não muda, o recurso dá erro com o motivo provável e a peça fica como estava. Não pega casca feita com volume errado
-  (ex.: cilindro de raio 10 com parede de 11 ainda sai com um oco falso).
+  não muda, o recurso dá erro com o motivo provável e a peça fica como estava.
+- **Conferência do resultado** ✅ (27/12/2026, `src/kernel/casca.ts`): além do volume, confere a validade e mede a parede
+  em até 48 pontos (folga de 1 %, mínimo 0,002 mm); fora disso o recurso dá erro com o motivo (e o raio, se ele não passa da
+  parede). Filete encostado na face removida (plana): a boca é refeita a partir do oco fechado. **Vários corpos**: com
+  faces, só o corpo delas; sem faces, todos, cada um continua separado. Raio menor ou igual à parede: recusado (o kernel não faz).
 **Configurações de múltiplas espessuras**: espessura por face (lista de faces + valor)
 
 ## 11. Nervura (Rib) — ✅

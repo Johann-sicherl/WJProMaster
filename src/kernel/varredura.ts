@@ -4,14 +4,14 @@
 // escaladas para tocar as guias, ligadas por loft (como os CADs fazem por dentro).
 // Campos e comportamento: docs/funcional/features.md §4.
 
-import { avaliarBSpline, contornoAerofolio } from "../esboco/aerofolio";
 import {
   assembleWire, drawCircle, genericSweep, loft, makeBezierCurve, makeBSplineApproximation, makeCircle, makeLine,
   makeThreePointArc, type Drawing, type Edge, type Face, type Shape3D, type Wire,
 } from "replicad";
-import type { FeatureEsboco, FeatureVarredura, Vec3 } from "../model";
-import { amostrar, controleParabola, mapaPontos, parabolaDe, paramParabola, polar, splineBeziers, angulosArco } from "../esboco/geometria";
-import { cruz, normalizar, paraMundo, type Referencial } from "../esboco/referencial";
+import type { FeatureVarredura, Vec3 } from "../model";
+import { cruz, normalizar, type Referencial } from "../esboco/referencial";
+import { encadear, trechosDoEsboco, type Trecho } from "../esboco/trechos";
+import { cortarSolido, unirSolidos } from "./booleanas";
 
 // ---------- vetores ----------
 
@@ -22,27 +22,9 @@ const esc = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const vec = (p: { x: number; y: number; z: number }): Vec3 => [p.x, p.y, p.z];
 
-// ---------- trechos de curva (trajetória e guias) ----------
+// ---------- trechos de curva (trajetória e guias): src/esboco/trechos.ts ----------
 
-/** Trecho orientado de curva 3D; pode ser invertido antes de virar aresta. */
-export type Trecho =
-  | { tipo: "linha"; a: Vec3; b: Vec3 }
-  | { tipo: "arco"; a: Vec3; m: Vec3; b: Vec3 }
-  | { tipo: "circulo"; c: Vec3; r: number; n: Vec3; inicio: Vec3 }
-  | { tipo: "bezier"; pts: Vec3[] }
-  | { tipo: "pontos"; pts: Vec3[] };
-
-const inicioDe = (t: Trecho): Vec3 =>
-  t.tipo === "linha" || t.tipo === "arco" ? t.a : t.tipo === "circulo" ? t.inicio : t.pts[0];
-const fimDe = (t: Trecho): Vec3 =>
-  t.tipo === "linha" || t.tipo === "arco" ? t.b : t.tipo === "circulo" ? t.inicio : t.pts[t.pts.length - 1];
-
-function inverter(t: Trecho): Trecho {
-  if (t.tipo === "linha") return { tipo: "linha", a: t.b, b: t.a };
-  if (t.tipo === "arco") return { tipo: "arco", a: t.b, m: t.m, b: t.a };
-  if (t.tipo === "circulo") return { ...t, n: mul(t.n, -1) };
-  return { ...t, pts: [...t.pts].reverse() };
-}
+export { encadear, trechosDoEsboco, type Trecho };
 
 export function arestaDe(t: Trecho): Edge {
   switch (t.tipo) {
@@ -52,41 +34,6 @@ export function arestaDe(t: Trecho): Edge {
     case "bezier": return makeBezierCurve(t.pts);
     case "pontos": return makeBSplineApproximation(t.pts);
   }
-}
-
-/** Trechos da geometria (não de construção) de um esboço, no espaço. Elipse sai em pontos a cada `passoElipse` (rad). */
-export function trechosDoEsboco(esb: FeatureEsboco, r: Referencial, passoElipse = Math.PI / 48): Trecho[] {
-  const pts = mapaPontos(esb);
-  const P = (id: string) => pts.get(id)!;
-  const M = (p: { x: number; y: number }) => paraMundo(r, p.x, p.y);
-  const out: Trecho[] = [];
-  for (const g of esb.geos) {
-    if (g.construcao) continue; // construção (inclusive referências do modelo) não é trajetória
-    if (g.tipo === "linha") out.push({ tipo: "linha", a: M(P(g.p1)), b: M(P(g.p2)) });
-    else if (g.tipo === "arco") {
-      const c = P(g.c);
-      const [a0, a1] = angulosArco(c, P(g.ini), P(g.fim));
-      out.push({ tipo: "arco", a: M(P(g.ini)), m: M(polar(c, g.r, (a0 + a1) / 2)), b: M(P(g.fim)) });
-    } else if (g.tipo === "circulo") {
-      out.push({ tipo: "circulo", c: M(P(g.c)), r: g.r, n: r.normal, inicio: M(polar(P(g.c), g.r, 0)) });
-    } else if (g.tipo === "spline") {
-      for (const [a, c1, c2, b] of splineBeziers(g.pontos.map(P))) out.push({ tipo: "bezier", pts: [M(a), M(c1), M(c2), M(b)] });
-    } else if (g.tipo === "parabola") {
-      // arco de parábola = Bézier quadrática exata
-      const pb = parabolaDe(g, pts);
-      const a = P(g.ini), b = P(g.fim);
-      out.push({ tipo: "bezier", pts: [M(a), M(controleParabola(pb, paramParabola(pb, a), paramParabola(pb, b))), M(b)] });
-    } else if (g.tipo === "elipse" || g.tipo === "arcoElipse") {
-      const am = amostrar(g, pts, passoElipse).map(M);
-      if (g.tipo === "elipse") am[am.length - 1] = am[0];
-      out.push({ tipo: "pontos", pts: am });
-    } else if (g.tipo === "aerofolio") {
-      for (const { trecho: t } of contornoAerofolio(g, P(g.ba), P(g.bf))) {
-        out.push(t.tipo === "linha" ? { tipo: "linha", a: M(t.a), b: M(t.b) } : { tipo: "pontos", pts: avaliarBSpline(t, 1).map(M) });
-      }
-    }
-  }
-  return out;
 }
 
 /** Trecho a partir de uma aresta do modelo (reta, arco/círculo ou curva amostrada). */
@@ -100,39 +47,6 @@ export function trechoDaAresta(e: Edge): Trecho {
   return { tipo: "pontos", pts };
 }
 
-/**
- * Encadeia os trechos numa sequência orientada. Começa na ponta livre mais próxima de
- * `perto` (o perfil). Erro se os trechos não formam uma cadeia única sem ramificações.
- */
-export function encadear(trechos: Trecho[], perto: Vec3 | null): { trechos: Trecho[]; fechada: boolean } {
-  if (!trechos.length) throw new Error("Escolha a trajetória (esboço ou arestas).");
-  if (trechos.length === 1 && trechos[0].tipo === "circulo") return { trechos, fechada: true };
-  const tol = 1e-4;
-  const nos: Vec3[] = [];
-  const no = (p: Vec3) => {
-    let i = nos.findIndex((q) => dist(q, p) < tol);
-    if (i < 0) i = nos.push(p) - 1;
-    return i;
-  };
-  const arestas = trechos.map((t) => ({ t, a: no(inicioDe(t)), b: no(fimDe(t)), usado: false }));
-  const grau = nos.map((_, i) => arestas.filter((e) => e.a === i).length + arestas.filter((e) => e.b === i).length);
-  if (grau.some((g) => g > 2)) throw new Error("A trajetória ramifica: use uma cadeia única de linhas/arcos.");
-  const pontas = grau.flatMap((g, i) => (g === 1 ? [i] : []));
-  const fechada = pontas.length === 0;
-  const candidatos = fechada ? nos.map((_, i) => i) : pontas;
-  let atual = candidatos[0];
-  if (perto) for (const i of candidatos) if (dist(nos[i], perto) < dist(nos[atual], perto)) atual = i;
-  const out: Trecho[] = [];
-  for (;;) {
-    const e = arestas.find((x) => !x.usado && (x.a === atual || x.b === atual));
-    if (!e) break;
-    e.usado = true;
-    out.push(e.a === atual ? e.t : inverter(e.t));
-    atual = e.a === atual ? e.b : e.a;
-  }
-  if (arestas.some((e) => !e.usado)) throw new Error("A trajetória tem partes soltas: os trechos devem se ligar pelas pontas.");
-  return { trechos: out, fechada };
-}
 
 export function fioDe(trechos: Trecho[]): Wire {
   return assembleWire(trechos.map(arestaDe));
@@ -283,8 +197,8 @@ export function varrer(ent: EntradaVarredura): Shape3D {
   let res: Shape3D | null = null;
   for (const c of contornos) {
     let s = solidoDo(c.fora);
-    for (const w of c.dentro) s = s.cut(solidoDo(w));
-    res = res ? res.fuse(s) : s;
+    for (const w of c.dentro) s = cortarSolido(s, solidoDo(w));
+    res = res ? unirSolidos(res, s) : s;
   }
   if (!res) throw new Error("Não foi possível varrer o perfil.");
   return res;
@@ -334,7 +248,7 @@ function secoesComGuias(ent: EntradaVarredura, trechos: Trecho[]) {
       const unicos = ids.filter((i, j) => j === 0 || dist(est[i].p, est[ids[j - 1]].p) > 1e-9);
       if (unicos.length < 2) continue;
       const parte = loft(unicos.map(secao), { ruled: false });
-      res = res ? res.fuse(parte) : parte;
+      res = res ? unirSolidos(res, parte) : parte;
     }
     if (!res) throw new Error("Trajetória curta demais para a varredura.");
     return res;

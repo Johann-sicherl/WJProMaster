@@ -15,6 +15,7 @@
 import { mudancaDeCauda, novaAsa, novaFuselagem, ehCauda, textoVolumes, vistasDaAeronave, type MudancaDeCauda, type P2, type ParteDoGrupo, type Vista } from "../aeronave/painel";
 import { partesDoModelo, PONTOS_DE_PARTIDA, TIPOS_CAUDA, type Parte, type PontoDePartida, type TipoCauda } from "../aeronave/modelos";
 import type { FeatureAeronave } from "../aeronave/tipos";
+import { semPrefixo } from "../aeronave/painelCarenagem";
 import { ICONES } from "../icones";
 import type { Campo, ContextoFormulario, Esquema } from "./formulario";
 import "./painelAeronave.css";
@@ -145,7 +146,7 @@ function lista(f: FormAeronave, o: OpcoesAeronave, ctx: ContextoFormulario): HTM
     );
     box.append(linha);
     const motivo = o.aviso?.(p.id) ?? (falhas[p.id] && `Sem desenho: ${falhas[p.id]}`);
-    if (motivo) box.append(paragrafo("aer-aviso", `⚠ ${p.nome}: ${motivo}`));
+    if (motivo) box.append(paragrafo("aer-aviso", `⚠ ${p.nome}: ${semPrefixo(motivo)}`));
   }
   const novos = document.createElement("div");
   novos.className = "asa-botoes aer-novos";

@@ -4,7 +4,8 @@
 // filete…); faces só recortadas por ele continuam do recurso que as criou. No fim, cada face da
 // peça final é atribuída aos recursos cujas faces próprias a contêm.
 
-import { DistanceQuery, makeCompound, makeVertex, type Face, type Shape3D } from "replicad";
+import { makeCompound, makeVertex, type Face, type Shape3D } from "replicad";
+import { ConsultaDistancia } from "./consulta";
 import type { Vec3 } from "../model";
 import { listarTopo } from "./topologia";
 
@@ -12,7 +13,7 @@ const TOL = 1e-4;
 
 type Caixa = { min: Vec3; max: Vec3 };
 
-type FacePropria = { face: Face; caixa?: Caixa | null; consulta: DistanceQuery | null };
+type FacePropria = { face: Face; caixa?: Caixa | null; consulta: ConsultaDistancia | null };
 
 interface FacesProprias {
   id: string;
@@ -46,7 +47,7 @@ function caixaDe(f: Face): Caixa | null {
 const dentro = (p: Vec3, c: Caixa | null, folga: number) =>
   !c || [0, 1, 2].every((i) => p[i] >= c.min[i] - folga && p[i] <= c.max[i] + folga);
 
-export function distancia(consulta: DistanceQuery, p: Vec3): number {
+export function distancia(consulta: Pick<ConsultaDistancia, "distanceTo">, p: Vec3): number {
   const v = makeVertex(p);
   try {
     return consulta.distanceTo(v);
@@ -111,7 +112,7 @@ const pontoDoPlano = (pl: { n: Vec3; d: number }): Vec3 => [pl.n[0] * pl.d, pl.n
 
 /** Um ponto que está de fato na face (o centro paramétrico pode cair num furo). */
 export function pontoNaFace(f: Face): Vec3 | null {
-  const q = new DistanceQuery(f);
+  const q = new ConsultaDistancia(f);
   try {
     for (const [u, v] of [[0.5, 0.5], [0.3, 0.3], [0.7, 0.7], [0.3, 0.7], [0.7, 0.3], [0.5, 0.15], [0.15, 0.5], [0.5, 0.85], [0.85, 0.5], [0.1, 0.1], [0.9, 0.9]]) {
       const p = f.pointOnSurface(u, v);
@@ -141,9 +142,9 @@ export class RastreadorFaces {
       }
       // a consulta à peça anterior inteira é cara em peças com milhares de faces (sólido vindo de
       // STL): só é criada se uma face nova NÃO plana precisar dela
-      let consultaAntes: DistanceQuery | null = null;
+      let consultaAntes: ConsultaDistancia | null = null;
       let cascaAntes: { delete(): void } | null = null;
-      type PlanoAntigo = { n: Vec3; d: number; face: Face; caixa?: Caixa | null; q?: DistanceQuery };
+      type PlanoAntigo = { n: Vec3; d: number; face: Face; caixa?: Caixa | null; q?: ConsultaDistancia };
       let planosAntes: PlanoAntigo[] | null = null;
       let indiceAntes: IndicePlanos<PlanoAntigo> | null = null;
       const planosDaPeca = () => {
@@ -159,7 +160,7 @@ export class RastreadorFaces {
           for (const g of planosDaPeca().doPlano(plano.n, p)) {
             if (g.caixa === undefined) g.caixa = caixaDe(g.face);
             if (!dentro(p, g.caixa, 1e-3)) continue;
-            g.q ??= new DistanceQuery(g.face);
+            g.q ??= new ConsultaDistancia(g.face);
             if (distancia(g.q, p) < TOL) return true;
           }
           return false;
@@ -170,7 +171,7 @@ export class RastreadorFaces {
         if (!consultaAntes) {
           const casca = makeCompound(velhas.map((g) => g.clone()));
           cascaAntes = casca;
-          consultaAntes = new DistanceQuery(casca);
+          consultaAntes = new ConsultaDistancia(casca);
         }
         return distancia(consultaAntes, p) < TOL;
       };
@@ -190,7 +191,7 @@ export class RastreadorFaces {
           faces.push({ face: f, consulta: null });
         }
       } finally {
-        (consultaAntes as DistanceQuery | null)?.delete();
+        (consultaAntes as ConsultaDistancia | null)?.delete();
         (cascaAntes as { delete(): void } | null)?.delete();
         for (const g of (planosAntes as PlanoAntigo[] | null) ?? []) g.q?.delete();
       }
@@ -270,7 +271,7 @@ export class RastreadorFaces {
             if (!p) break;
             if (pr.caixa === undefined) pr.caixa = caixaDe(pr.face);
             if (!dentro(p, pr.caixa, 1e-3)) continue;
-            pr.consulta ??= new DistanceQuery(pr.face);
+            pr.consulta ??= new ConsultaDistancia(pr.face);
             if (distancia(pr.consulta, p) < TOL) {
               achou = true;
               break;

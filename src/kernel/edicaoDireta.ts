@@ -10,6 +10,7 @@
 import { basicFaceExtrusion, draw, makeCylinder, Plane, Vector, type Face, type Shape3D } from "replicad";
 import type { AssinaturaFace, Vec3 } from "../model";
 import { assinaturaFace, listarTopo } from "./topologia";
+import { cortarSolido } from "./booleanas";
 
 export type FerramentaDireta = { tool: Shape3D; op: "adicionar" | "cortar" };
 
@@ -123,7 +124,7 @@ export function moverCilindro(peca: Shape3D, face: Face, d: number): FerramentaD
   const novo = c.furo ? c.raio - d : c.raio + d;
   if (novo <= 0.001) throw new Error(`Mover face: o raio novo ficaria ${novo.toFixed(3)} mm (zero ou negativo).`);
   const maior = Math.max(novo, c.raio), menor = Math.min(novo, c.raio);
-  const tubo = cilindro(c, maior).cut(cilindro(c, menor)) as Shape3D;
+  const tubo = cortarSolido(cilindro(c, maior), cilindro(c, menor));
   // material cresce (d > 0): tubo entra; diminui: tubo sai
   return { tool: tubo, op: d > 0 ? "adicionar" : "cortar" };
 }

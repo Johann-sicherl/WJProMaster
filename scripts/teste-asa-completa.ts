@@ -164,7 +164,7 @@ function extremos() {
   const r = rodar([grupo, asa({ superficies: [{ ...FLAP, ate: 700 }, AILERON], winglet: W({ raio: 1 }) })]), t = textos(r.avisos);
   verdade("flap fora da asa e winglet de raio pequeno: a asa e o aileron saem", !r.erros.length && r.corpos?.length === 3 && r.avisos.length === 2 && /Flap 1: .*700 mm.*A asa ficou sem ele/.test(t) && /sem o winglet: o raio/.test(t), t);
   const q = rodar([grupo, asa({ superficies: [{ ...FLAP, deflexao: 80 }, sup(3, "flapFowler", 300, 400)] })]), tq = textos(q.avisos);
-  verdade("deflexão fora do limite e tipo da A5b: recusadas com o motivo", q.corpos?.length === 1 && q.avisos.length === 2 && /−60° a 60°/.test(tq) && /Fowler ainda não/.test(tq) && !q.superficies, tq);
+  verdade("deflexão fora do limite recusada com o motivo; o Fowler ao lado sai", !q.erros.length && q.corpos?.length === 3 && q.avisos.length === 1 && /−60° a 60°/.test(tq), `${q.corpos?.length} corpos; ${tq}`);
   const n = rodar([grupo, asa({ superficies: [{ ...FLAP, de: null as never }, { ...AILERON, corda: "x" as never }] })]);
   verdade("medida que não é número: recusadas", n.corpos?.length === 1 && n.avisos.length === 2 && n.avisos.every((x) => /não é número/.test(x.mensagem)), textos(n.avisos));
 }

@@ -11,6 +11,7 @@ import { montarAsa, motivoPainel, nomePainel, nomeTrecho, pontaRedonda, volumePa
 import { volumeFino } from "./avaliar";
 import { espelharEmZ, posicionar } from "./pose";
 import { listarSolidos } from "./topologia";
+import { unirSolidos } from "./booleanas";
 
 export interface FaceDaAsa {
   /** nome persistente: extradorso2 = painel que termina na estação de id 2; E = lado espelhado; M no fim = cópia de `espelhar` */
@@ -286,7 +287,7 @@ function asaNaOrigem(p: ParamAsa, guiada?: AsaGuiada): SolidoAsa {
   }
   const e = metade(espelho);
   nomear(e.faces[0], ultima, true);
-  const solido = terminar(l.solido, [[l.fim, false]]).clone().fuse(terminar(e.solido, [[e.fim, true]]).clone()) as Shape3D;
+  const solido = unirSolidos(terminar(l.solido, [[l.fim, false]]), terminar(e.solido, [[e.fim, true]]));
   if (listarSolidos(solido).length !== 1) throw new Error("Não foi possível unir as duas metades da asa na raiz.");
   return { solido, faces, avisos };
 }
