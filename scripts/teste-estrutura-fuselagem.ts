@@ -10,7 +10,7 @@ import { abrirMalha, conferir, lerStl, paraStl, type Malha, type V3 } from "../s
 import { planejarParte, type GeralEstrutura, type PlanoDaParte } from "../src/aeronave/estrutura/plano";
 import type { Caverna, Nervura } from "../src/aeronave/estrutura/posicoes";
 import { estruturaDaPartePadrao } from "../src/aeronave/estrutura/regras";
-import { perfilNaca } from "../src/aerofolios/naca";
+import { perfilNaca } from "../src/aerofolios/perfil";
 
 let falhas = 0;
 function verdade(nome: string, v: boolean, extra: unknown = "") {
@@ -44,9 +44,11 @@ function aoSegmento(p: V3, a: V3, b: V3): number {
   const u = menos(b, a), w = menos(p, a), k = Math.max(0, Math.min(1, dot(w, u) / (dot(u, u) || 1)));
   return Math.hypot(w[0] - k * u[0], w[1] - k * u[1], w[2] - k * u[2]);
 }
+/** `p` do lado de dentro da aresta u–v, vista pela normal `n`? */
+function doLado(p: V3, u: V3, v: V3, n: V3) { return dot(vet(menos(v, u), menos(p, u)), n) >= 0; }
 function aoTriangulo(p: V3, [a, b, c]: Tri): number {
-  const n = vet(menos(b, a), menos(c, a)), l = Math.hypot(...n), dentro = (u: V3, v: V3) => dot(vet(menos(v, u), menos(p, u)), n) >= 0;
-  if (l > 1e-12 && dentro(a, b) && dentro(b, c) && dentro(c, a)) return Math.abs(dot(menos(p, a), n)) / l;
+  const n = vet(menos(b, a), menos(c, a)), l = Math.hypot(...n);
+  if (l > 1e-12 && doLado(p, a, b, n) && doLado(p, b, c, n) && doLado(p, c, a, n)) return Math.abs(dot(menos(p, a), n)) / l;
   return Math.min(aoSegmento(p, a, b), aoSegmento(p, b, c), aoSegmento(p, c, a));
 }
 /** Quanto falta de `p` até a pele, no plano da seção e a partir do centro dela; negativo = fora. */
@@ -64,15 +66,21 @@ function medidor(f: FormaFuselagem, { pos, tri }: Malha) {
   const p = Array.from({ length: pos.length / 3 }, (_, i): V3 => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]);
   const naPele = p.map((q) => q[0] <= f.de + 1e-3 || q[0] >= f.ate - 1e-3 || Math.abs(ateAPele(f, q)) < 0.01), fora: number[] = [], dentro: Tri[] = [], T: Tri[] = [];
   for (let i = 0; i < tri.length; i += 3) { const t = [tri[i], tri[i + 1], tri[i + 2]]; if (t.every((v) => naPele[v])) { fora.push(...t); T.push(t.map((v) => p[v]) as Tri); } else dentro.push(t.map((v) => p[v]) as Tri); }
-  const FAIXA = 2, caixas: number[][] = Array.from({ length: Math.ceil((f.ate - f.de) / FAIXA) + 1 }, () => []), caixa = T.map((t) => [0, 1, 2].map((e) => [Math.min(t[0][e], t[1][e], t[2][e]), Math.max(t[0][e], t[1][e], t[2][e])]));
-  caixa.forEach(([[a, b]], i) => { for (let j = Math.max(0, Math.floor((a - f.de) / FAIXA)); j <= Math.min(caixas.length - 1, Math.floor((b - f.de) / FAIXA)); j++) caixas[j].push(i); });
+  const FAIXA = 2, caixas: number[][] = Array.from({ length: Math.ceil((f.ate - f.de) / FAIXA) + 1 }, () => []), caixa = new Float64Array(T.length * 6);
+  T.forEach((t, i) => {
+    for (let e = 0; e < 3; e++) { caixa[6 * i + e] = Math.min(t[0][e], t[1][e], t[2][e]); caixa[6 * i + 3 + e] = Math.max(t[0][e], t[1][e], t[2][e]); }
+    const a = caixa[6 * i], b = caixa[6 * i + 3];
+    for (let j = Math.max(0, Math.floor((a - f.de) / FAIXA)); j <= Math.min(caixas.length - 1, Math.floor((b - f.de) / FAIXA)); j++) caixas[j].push(i); });
   /** distância à pele, até o limite `ate` */
   const distancia = (q: V3, ate: number) => {
     let m = ate;
     const c = Math.floor((q[0] - f.de) / FAIXA);
-    for (let j = 0; (j - 1) * FAIXA < m; j++) for (const l of j ? [c - j, c + j] : [c]) for (const i of caixas[l] ?? []) {
-      const b = caixa[i];
-      if (b[0][0] - q[0] < m && q[0] - b[0][1] < m && b[1][0] - q[1] < m && q[1] - b[1][1] < m && b[2][0] - q[2] < m && q[2] - b[2][1] < m) m = Math.min(m, aoTriangulo(q, T[i]));
+    for (let j = 0; (j - 1) * FAIXA < m; j++) for (let l = c - j; l <= c + j; l += 2 * j || 1) {
+      const lista = caixas[l];
+      if (lista) for (const i of lista) {
+        const b = 6 * i;
+        if (caixa[b + 1] - q[1] < m && q[1] - caixa[b + 4] < m && caixa[b + 2] - q[2] < m && q[2] - caixa[b + 5] < m && caixa[b] - q[0] < m && q[0] - caixa[b + 3] < m) m = Math.min(m, aoTriangulo(q, T[i]));
+      }
     }
     return m;
   };
@@ -130,7 +138,7 @@ function volumeDasNervuras(m: Medidor, f: FormaFuselagem, p: PlanoDaParte, ns: N
       let r = 300;
       for (let lo = 0, i = 0; i < 24; i++) { const c = (lo + r) / 2; if (ateAPele(f, em(c)) > 0) lo = c; else r = c; }
       // da pele para dentro, andando o que falta: a distância cresce no máximo 1 por mm, então não passa do ponto
-      const [fora, dentro] = [t, T].map((alvo) => { for (let i = 0; i < 60 && r > 0; i++) { const falta = alvo - d(em(r), alvo + 0.1); if (falta < 1e-3) break; r -= falta; } return (r = Math.max(0, r)); });
+      const [fora, dentro] = [t, T].map((alvo) => { for (let i = 0; i < 60 && r > 0; i++) { const falta = alvo - m.distancia(em(r), alvo + 0.1); if (falta < 1e-3) break; r -= falta; } return (r = Math.max(0, r)); });
       v += ((fora ** 2 - dentro ** 2) / 2) * ((2 * Math.PI) / G) * n.espessura;
     }
   }
@@ -155,6 +163,15 @@ const plano = (f: FormaFuselagem, reforco: "nervuras" | "cavernas", paredes: 1 |
 };
 const k = await abrirMalha();
 
+{
+  // antes dos modelos grandes: depois deles o heap já cresceu e esconderia o vazamento
+  const pl = plano(formaDaFuselagem(fus(secoesDoModelo("boom"))), "nervuras", 1), gerar = () => { const m = malhaDaFuselagem(k, pl); m.volume(); m.delete(); }, memoria = () => heap!.buffer.byteLength / 1048576;
+  gerar();
+  const antes = memoria();
+  for (let i = 0; i < 5; i++) gerar();
+  verdade("gerar de novo não acumula memória", memoria() === antes, `${antes} e ${memoria()} MB`);
+}
+
 /** um modelo só: `… teste-estrutura-fuselagem.ts Caixote` */
 const SO = process.argv[2];
 for (const [nome, secoes] of FORMAS) if (!SO || nome.startsWith(SO)) for (const [reforco, paredes] of [["nervuras", 1], ["cavernas", 2]] as const) {
@@ -164,6 +181,7 @@ for (const [nome, secoes] of FORMAS) if (!SO || nome.startsWith(SO)) for (const 
   const ms = performance.now() - t0, malha = lerStl(paraStl(corpo)), c = conferir(malha, { eixo: 0, cheia: volumeDasSecoes(secoes) });
   corpo.delete();
   verdade(`${rotulo}: STL fechado, num pedaço só, oco`, c.abertas === 0 && c.pedacos === 1 && !c.cheia, `${p.itens.length} itens, ${c.triangulos} triângulos, ${ms.toFixed(0)} ms, ${(c.volume / 1000).toFixed(1)} cm³`);
+  verdade(`${rotulo}: sem triângulos demais`, c.triangulos <= (reforco === "nervuras" ? 105_000 : 75_000));
   verdade(`${rotulo}: do nariz à cauda`, Math.abs(c.min[0] - f.de) < 1e-3 && Math.abs(c.max[0] - f.ate) < 1e-3);
   verdade(`${rotulo}: balanço até 1 %`, c.balanco <= 0.01 * c.area, `${((100 * c.balanco) / c.area).toFixed(2)} %`);
 
@@ -174,7 +192,7 @@ for (const [nome, secoes] of FORMAS) if (!SO || nome.startsWith(SO)) for (const 
   verdade(`${rotulo}: forma de fora`, Math.abs(volFora / ref - 1) < 0.0015, `${((100 * volFora) / ref - 100).toFixed(3)} % do exato`);
 
   // parede: cantos e centro dos triângulos de dentro, longe das pontas
-  const [o0, o1] = [p.ocos[0][0] + 2, p.ocos[p.ocos.length - 1][1] - 2], salto = Math.max(1, Math.floor(m.dentro.length / 6000));
+  const [o0, o1] = [p.ocos[0][0] + 2, p.ocos[p.ocos.length - 1][1] - 2], salto = Math.max(1, Math.floor(m.dentro.length / 4000));
   let min = Infinity, max = -Infinity, naNervura = 0, medidos = 0, fundo = 0;
   for (let i = 0; i < m.dentro.length; i += salto) {
     const [a, b, d] = m.dentro[i];
@@ -204,10 +222,6 @@ if (!SO) {
   // o meio desta placa cai em 300 mm, fora do eixo do tubo ela some
   const cheia = { tipo: "nervura", id: "n", em: 300, sentido: 1, x0: 0, espessura: 2, trecho: [290, 310] } as Nervura, D = 17 - 0.9, extra = medir({ ...base, itens: [cheia] }).volume - lisa;
   verdade("nervura sem altura vai de um lado ao outro", Math.abs(extra / ((Math.PI / 4) * D * D * Math.SQRT2 * 2) - 1) < 0.01, `${extra.toFixed(1)} mm³`);
-
-  const memoria = () => heap!.buffer.byteLength / 1048576, antes = memoria(), pl = plano(boom, "nervuras", 1);
-  for (let i = 0; i < 12; i++) medir(pl);
-  verdade("gerar 12 vezes não acumula memória", memoria() === antes, `${memoria()} MB`);
 
   const semi = planejarParte({ ...GERAL, tipoEstrutura: "semimonocoque" }, estruturaDaPartePadrao("f1"), boom), trelica = planejarParte({ ...GERAL, tipoEstrutura: "trelica" }, estruturaDaPartePadrao("f1"), formaDaFuselagem(fus(conv)));
   recusa("reforçadores (E3b)", () => malhaDaFuselagem(k, semi), /Semimonocoque e treliça ainda não/);

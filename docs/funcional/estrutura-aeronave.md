@@ -1,6 +1,6 @@
 # Disposição estrutural da Aeronave
 
-> **Especificação aprovada pelo Johann em 26/12/2026** ("Usar as recomendadas", resposta dada à central sobre as 8 opções do §9). **Entregue: E1, a conta pura (§10)**; nada na tela ainda.
+> **Especificação aprovada pelo Johann em 26/12/2026** ("Usar as recomendadas", resposta dada à central sobre as 8 opções do §9). **Entregue: E1, a conta pura (§10), e E3a, a malha da fuselagem em casca (§10.5)**; nada na tela ainda.
 > A aprovação vale para as opções do §9. As regras do §5 marcadas "escolha nossa" ou "a conferir" continuam assim.
 > A implementação só começa depois da aeronave completa (A12 de [aeronave.md](aeronave.md) §6).
 > Para aeromodelo e drone, impressão 3D primeiro. Nada de aeronave tripulada.
@@ -336,3 +336,23 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 - **STL:** `paraStl(m)`, `lerStl(buf)` (solda, não conserta). Conferir o arquivo que sai: `conferir(lerStl(paraStl(m)), …)`; o `malhaDoStl` do kernel reorienta a malha e esconderia o defeito.
 - **Memória:** cada `M` é de quem chamou. `k.escopo((g) => { const a = g(k.placa(…)); return a.subtract(g(…)); })` libera tudo o que passou por `g`, menos o devolvido (sozinho, em lista ou em objeto). Conta encadeada precisa de `g` em cada passo.
 - **Erros:** `ErroMalha`, com a frase pronta. Contas são adiadas: o tempo aparece em `conferir`, `paraStl` ou `volume()`.
+
+### 10.5 Como ficou a E3a: fuselagem em casca (27/12/2026, `src/aeronave/estrutura/fuselagem.ts`)
+
+- **API:** `malhaDaFuselagem(k, plano)` → a fuselagem inteira, ainda sem cortes. Para a luva da E4: `peleDaFuselagem(k, forma)` e `ocoDaFuselagem(k, forma, trechos, t(x), quebras)`.
+- **O que gera:** as **nervuras** a ±45°, só na faixa junto da casca (é o que o plano da casca traz, §4.1), e as **cavernas** em rampa, sem booleana. Caverna hoje só existe no plano do semimonocoque; o teste a usa sem os reforçadores. Semimonocoque completo e treliça são recusados, com oferta da casca: ficam para a E3b.
+- **Anéis:** até 10 mm, dividindo ao meio enquanto a reta fugir mais de 0,01 mm da curva. Substitui o passo fixo de 3 mm do §10.1.
+- **Contorno novo, `contornoDaFuselagem` (`secao.ts`):** os raios de ângulo igual de `anelInterno` cortavam as quinas do Caixote, com erro de −0,30 a +0,77 mm na parede. O novo passa pela quina exata e junta pontos onde a forma vira. `anelInterno` segue valendo para saber se o oco cabe.
+
+| STL relido, 5 fuselagens | Nervuras, parede de 0,45 | Cavernas, parede de 0,9 |
+|---|---|---|
+| Tempo, no Node | 0,7 a 1,8 s | 0,15 a 0,5 s |
+| Triângulos | 41 a 99 mil | 29 a 66 mil |
+| Arestas abertas / pedaços | 0 / 1 | 0 / 1 |
+| Parede contra a pedida, a mais de 2 mm das pontas do oco | −0,015 a +0,050 mm | −0,036 a +0,023 mm |
+| Balanço | até 0,30 % | até 0,34 % |
+| Volume contra a conta independente | até 0,06 % | até 0,19 % |
+
+- **Volume independente:** área × parede menos o que as quinas repetem, mais a faixa medida em cada placa. Não passa pelas seções do motor. O balanço é o da fuselagem inteira, do nariz para a cauda; por parte, é da E4.
+- **Mutações que o teste derruba:** quina sem pontos, parede sem compensar a inclinação, nervura virada, faixa 10 % menor, cavernas sem as quebras (só pelo número de triângulos: a malha se corrige com anéis demais) e memória não liberada.
+- **Não medido:** tempo no tablet, fatiamento e impressão.
