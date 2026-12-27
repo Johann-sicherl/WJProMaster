@@ -36,7 +36,7 @@ export const temEditorDeFuros = (c: Categoria): boolean => c === "braco" || c ==
 
 export const USOS: Partial<Record<Categoria, { uso: Uso; rotulo: string }[]>> = {
   braco: [{ uso: "acionamento", rotulo: "Furo da haste" }, { uso: "eixo", rotulo: "Furo central (estria)" }],
-  horn: [{ uso: "acionamento", rotulo: "Furo da haste" }, { uso: "fixacao", rotulo: "Furo de fixação na base" }],
+  horn: [{ uso: "acionamento", rotulo: "Furo da haste" }, { uso: "fixacao", rotulo: "Furo de fixação" }],
 };
 
 export const ONDE_MEDIR: Partial<Record<Categoria, string>> = {
@@ -133,7 +133,7 @@ const igual = (a: Furo, b: Furo) => a.x === b.x && a.y === b.y && a.z === b.z &&
 
 /**
  * A lista é um valor só, com uma origem: sem mudança, fica como veio; só com furos tirados, mantém a origem; com furo
- * digitado, vira "medido" pela fonte `idMedida`, e a nota diz quantos vieram da ficha copiada.
+ * digitado, vira "medido" pela fonte `idMedida`, e a nota diz de onde veio o que não mudou.
  */
 export function furosDaFicha(base: Registro | undefined, lidos: FuroLido[], idMedida: number): { furos?: Valor<Furo[]>; digitado: boolean } {
   const antes = base?.furos, v = lidos.flatMap((x) => (x.furo ? [x.furo] : []));
@@ -142,7 +142,7 @@ export function furosDaFicha(base: Registro | undefined, lidos: FuroLido[], idMe
   const mantidos = lidos.filter((x) => x.intacto).length;
   if (antes && mantidos === v.length) return { furos: { v, f: antes.f, t: antes.t, ...(antes.nota ? { nota: antes.nota } : {}) }, digitado: false };
   const fonte = base?.fontes.find((f) => f.id === antes?.f)?.titulo;
-  const nota = mantidos && fonte ? `${mantidos} de ${v.length} furos vêm sem mudança de: ${fonte}` : undefined;
+  const nota = mantidos && fonte ? `Parte da lista vem sem mudança de: ${fonte}` : undefined;
   return { furos: { v, f: idMedida, t: "medido", ...(nota ? { nota } : {}) }, digitado: true };
 }
 

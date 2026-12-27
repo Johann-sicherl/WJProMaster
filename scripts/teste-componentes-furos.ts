@@ -57,7 +57,7 @@ const sem = furosDaFicha(base, lerFuros("braco", false, { ...copia, linhas: [cop
 assert.deepEqual([sem.furos!.t, sem.furos!.f, sem.furos!.v.length, sem.digitado], ["catalogo", 1, 1, false]);
 const mais = furosDaFicha(base, lerFuros("braco", false, { ...copia, linhas: [...copia.linhas, linha("acionamento", { x: "-10", z: "0", d: "1,6" })] }), 2);
 assert.deepEqual([mais.furos!.t, mais.furos!.f, mais.digitado], ["medido", 2, true]);
-assert.match(mais.furos!.nota!, /2 de 3 .*régua FICTÍCIA/);
+assert.match(mais.furos!.nota!, /sem mudança de: régua FICTÍCIA/);
 assert.equal(furosDaFicha(base, [], 2).furos, undefined);
 // mudar a altura da placa muda todos os furos da haste
 const alta = lerFuros("braco", false, { ...copia, placa: "4" });
