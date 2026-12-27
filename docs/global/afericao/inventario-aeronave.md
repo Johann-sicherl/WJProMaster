@@ -104,3 +104,24 @@ móveis ficam fora. Janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`)
 | G2.5 cl local na envergadura | envergadura (mm) × cl | idem |
 | G2.6 Desenho da asa em planta no painel | mm × mm | `painelAsa.ts` `desenhoDaAsa`: — |
 
+## Situação deste inventário (parado no teto de contexto, 27/12/2026)
+
+**Feitas:** frentes 1 e 2. **Faltam:** frentes 3 (arrasto total), 4 (velocidades, missão, assistente, massa e CG),
+5 (geometria e massa) e 6 (WJFlow); e o fecho (total por frente, grandezas sem teste e as 10 de maior risco).
+
+Total até aqui: frente 1 = 25 grandezas + 6 gráficos; frente 2 = 28 grandezas + 6 gráficos.
+
+**Sem nenhum teste (frentes 1 e 2):** 1.7 centroide do perfil; 2.6 CL/CDi; 2.12 ponto neutro em % de c̄; G1.6 desenho
+do perfil; G2.6 desenho da asa em planta.
+
+**Suspeitas a conferir (nada foi mexido):**
+1. `src/aerofolios/contaVortices.ts:150` `conferirVoo`: ρ usa T = 20 °C fixo em qualquer altitude (a tela escreve
+   "Ar a 20 °C"); em altitude a densidade difere da atmosfera padrão, e com ela as forças em N. O mesmo vale para
+   `src/comum/ar.ts:20`, em que a temperatura não depende da altitude (afeta Re e Mach).
+2. 1.12–1.14: as polares nunca foram comparadas com XFOIL ou ensaio, só o porte contra o NeuralFoil original; e sem
+   `pnpm pesos` essa parte do teste é pulada.
+
+**Pistas para a continuação:** `src/aeronave/assistente.ts` (F7) está no `main`; `src/aerofolios/missao.ts`,
+`src/ui/painelMissao.ts`, `src/ui/painelAeronave.ts`; `src/kernel/avaliar.ts`, `src/analises.ts`,
+`src/kernel/uniao-aeronave.ts` (massa e CG), `src/aeronave/estrutura/`; `src/flow/` (`estudo.ts`, `lbm.ts`,
+`main.ts`; `scripts/teste-flow.ts`).
