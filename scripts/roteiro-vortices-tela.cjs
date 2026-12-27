@@ -170,9 +170,23 @@ const ASA = { id: "a1", nome: "Asa" };
     await captura(p, "tablet-asa-invalida");
     await tap(p.locator('.dialogo-vortices [data-b="fechar"]'));
 
-    await janela(p, [{ id: "v", nome: "Cauda em V", inteira: false, espelhar: true, pose: { x: 0, y: 0, z: 30, giro: 35 } }]);
+    const emV = { id: "v", nome: "Cauda em V", aeronave: "av", papel: "v", inteira: false, espelhar: true, pose: { x: 600, y: 40, z: 0, giro: 35 } };
+    await janela(p, [{ ...ASA, aeronave: "av" }, emV], { selecionada: "a1" });
+    await pronta(p);
+    const comV = await p.locator('[data-v="superficies"]').textContent();
+    conferir((await p.locator(".mv-erro").textContent()) === "" && comV.includes("Cauda em V"), "tablet: cauda em V entra na conta, com a linha dela na tabela");
+    const xNeutro = async () => Number((await tela(p)).pn.b.replace(/[^\d,−-]/g, "").replace("−", "-").replace(",", "."));
+    const pnV = await xNeutro();
+    await captura(p, "tablet-cauda-v");
+    await tap(p.locator('.dialogo-vortices [data-b="fechar"]'));
+    await janela(p, [ASA]);
+    await pronta(p);
+    conferir(pnV > (await xNeutro()) + 10, `tablet: a cauda em V recua o ponto neutro (${await xNeutro()} → ${pnV} mm)`);
+    await tap(p.locator('.dialogo-vortices [data-b="fechar"]'));
+
+    await janela(p, [{ ...emV, nome: "V torto", inteira: true, espelhar: false }]);
     await p.waitForFunction(() => document.querySelector(".mv-erro").textContent.includes("35°"));
-    conferir(true, "tablet: cauda em V com o motivo");
+    conferir(true, "tablet: asa inteira girada recusada com o motivo");
     await tap(p.locator('.dialogo-vortices [data-b="fechar"]'));
 
     await janela(p, []);

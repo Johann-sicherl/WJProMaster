@@ -81,7 +81,22 @@ console.log("\n# Várias superfícies e posição");
   perto("a soma das superfícies é o total", p.superficies[0].CL + p.superficies[1].CL, p.CL, 1e-9);
   const g90 = montarConfig([asa("Asa"), asa("Deriva", { inteira: false, pose: { x: 600, y: 0, z: 100, giro: 90 } })], true, 0, "normal");
   verdade("pose com giro de 90° vira deriva", g90.superficies[1].vertical);
-  recusa("cauda em V (giro 35°)", () => montarConfig([asa("Cauda", { inteira: false, pose: { x: 0, y: 0, z: 0, giro: 35 } })], true, 0, "normal"), "girada 35°");
+  const emV = (giro: number, mais: Partial<ParamAsa> = {}) => asa("Cauda em V", { inteira: false, espelhar: true, incidencia: -2, papel: "v", pose: { x: 600, y: 40, z: 0, giro }, ...mais });
+  const v = rodar(entrada({ asas: [asa("Asa"), emV(35)] })).p, mach = 15 / propriedadesAr(20, 0).som;
+  const direto = resolverVortices(malhaVortices({ superficies: [superficieDaAsa(paramAsaPadrao()), { ...superficieDaAsa(emV(35).param), giro: 35, origem: [600, 40, 0] }], simetria: true, mach }), 3);
+  for (const k of ["CL", "CDi", "Cm", "pontoNeutro"] as const) perto(`asa e cauda em V = motor: ${k}`, v[k]!, direto[k]!, 1e-9);
+  const deitada = rodar(entrada({ asas: [asa("Asa"), emV(0)] })).p;
+  verdade("a cauda em V recua o ponto neutro menos que deitada", v.pontoNeutro! > so.pontoNeutro! + 10 && v.pontoNeutro! < deitada.pontoNeutro!, `${so.pontoNeutro!.toFixed(1)} < ${v.pontoNeutro!.toFixed(1)} < ${deitada.pontoNeutro!.toFixed(1)} mm`);
+  verdade("não é tratada como deriva, e a posição na envergadura é a distância ao plano", !v.superficies[1].vertical && v.faixas.filter((f) => f.superficie === 1).every((f) => f.pos > 0 && f.pos < 500 * Math.cos((35 * Math.PI) / 180)));
+  verdade("V invertido (giro −35°) também entra", rodar(entrada({ asas: [asa("Asa"), emV(-35)] })).p.superficies[1].CL !== v.superficies[1].CL);
+  const sozinha = rodar(entrada({ asas: [emV(35)] })).p, ge = graficosDaEnvergadura(sozinha), el = eliptica(sozinha);
+  const soma = (q: [number, number][]) => q.slice(1).reduce((t, a, i) => t + ((a[1] + q[i][1]) / 2) * (a[0] - q[i][0]), 0);
+  perto("V como principal: envergadura de ponta a ponta", sozinha.envergadura, 1000 * Math.cos((35 * Math.PI) / 180), 0.5);
+  perto("V como principal: elíptica de mesma sustentação", soma(el as [number, number][]) / ((sozinha.CL * sozinha.area) / (2 * sozinha.corda)), 1, 0.003);
+  verdade("V como principal: gráficos com a elíptica", ge[0].series.length === 2);
+  verdade("meia cauda em V sem espelho: pergunta pelo outro lado", ehMeiaAsa(emV(35, { espelhar: false }).param) && !ehMeiaAsa(emV(35).param) && !ehMeiaAsa(emV(90, { espelhar: false }).param));
+  recusa("asa inteira girada", () => montarConfig([asa("Asa"), emV(35, { inteira: true, espelhar: false })], true, 0, "normal"), "asa inteira girada 35°");
+  recusa("os dois lados do V como partes separadas", () => rodar(entrada({ asas: [asa("Asa"), emV(35, { espelhar: false }), emV(145, { espelhar: false, incidencia: 2 })] })), "deixe só um deles");
   recusa("deriva como principal, no plano", () => montarConfig([deriva], true, 0, "normal"), "não recebe carga sem vento lateral");
 }
 

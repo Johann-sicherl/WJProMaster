@@ -571,8 +571,33 @@ Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/ae
 - **Entradas:** asa principal (referência) e as outras marcadas (as da mesma aeronave já vêm marcadas); ângulo de ataque **ou** CL desejado (o ângulo é calculado); velocidade (m/s, com km/h ao lado), altitude, ar a 20 °C; malha Normal (6 × 20) ou Fina (12 × 40). Meia asa na peça: "Somar o outro lado" (marcada).
 - **Saídas:** CL, sustentação em N e kgf, CDi e arrasto induzido em N, Cm (e N·m, em torno de 1/4 da corda média), Oswald, ponto neutro (mm e % da corda média), CL e Cm por grau, CL e Cm por superfície; carga (cl·c/c̄, com a elíptica de mesma sustentação) e cl ao longo da envergadura; CL × α, CL × CDi e Cm × α. Toque lê os gráficos.
 - **Conta:** no Worker (`src/aerofolios/vorticesWorker.ts`); o ponto pedido aparece primeiro, depois a curva de −4° a 12° de 2 em 2 (**de 4 em 4 acima de 800 painéis**). Mudar uma entrada ou tocar em Cancelar encerra o Worker.
-- **Posição na aeronave:** vale o deslocamento da pose; giro 90° = deriva. **Outro giro (cauda em V) é recusado com o motivo**: o motor só tem "deitada" ou "vertical". Deriva no plano de simetria fica de fora, com aviso.
+- **Posição na aeronave:** vale o deslocamento da pose; giro 90° = deriva; os outros giros (cauda em V) entram desde 27/12/2026 (§13.2). Deriva no plano de simetria fica de fora, com aviso.
 - **Não entram (com aviso na tela):** winglet e deflexão das superfícies de comando. Asa guiada por curvas precisa de `guiadas[id]` (`asaPorCurvas`); sem isso é recusada.
 - **Aviso fixo** com os limites do método em linguagem simples.
 - **Tempo** no Chromium do computador de teste (não medido no tablet): asa de fábrica, ponto e 9 ângulos, 0,1 a 0,2 s; três superfícies em malha fina (1.440 painéis), modo CL, 21 s.
 - **Testes:** `scripts/teste-tela-vortices.ts` (contra o motor direto) e `scripts/roteiro-vortices-tela.cjs` (tablet, celular, computador).
+
+### 13.2 Giro em torno do eixo da fuselagem: cauda em V (27/12/2026)
+
+- **Motor:** `giro` em `SuperficieVortices`, com o sinal da `Pose` da Aeronave (`aplicarPose`): +z sobe para +y; 35 = meia cauda em V, −35 = V invertido, 90 = deriva (soma com `vertical`). Gira em torno do eixo x da peça e só depois soma `origem`. Múltiplos de 90° são exatos.
+- **Sem giro nada mudou:** 7 configurações em 2 ângulos (malha e todos os resultados) saíram idênticas às do motor anterior, dígito por dígito; 5 valores ficaram guardados no teste.
+- **Raiz no plano de simetria:** incidência e torção tirariam a raiz inclinada do plano (fresta ou cruzamento entre as metades). Ela é levada até o plano pela própria superfície. A fuselagem continua fora da conta.
+- **Referência** quando o V é a superfície principal: área e corda da própria superfície (sem projetar), envergadura de ponta a ponta em z. Na tela, a posição na envergadura é a distância ao plano de simetria.
+- **Recusados com o motivo:** asa inteira girada (um lado sobe, o outro desce) e os dois lados do V como partes separadas (a simetria somaria em dobro).
+
+| Prova exata (a menos do arredondamento) | |
+|---|---|
+| Giro 0 e 360 = deitada; giro 90 = deriva; deriva com −90 = deitada | igual |
+| Pontos e normais = `aplicarPose` da Aeronave; normal da placa = (0, cos θ, −sen θ) | 1e-9 mm; 1e-12 |
+| V de placa a 20°, 35° e 50° = asa com diedro igual, que o motor já calculava | 1e-9 |
+| V invertido com ângulo ou incidência trocados: CL trocado | 1e-9; 1e-12 |
+| θ de um lado e −θ do outro em voo reto: força lateral total zero | 1e-9 da de cada metade |
+| **Uma** superfície inclinada, sem a outra metade: CLα = cos² θ × a deitada (α perto de 0) | 0,001 % |
+
+| Só tendência ou aproximação | Medido |
+|---|---|
+| **V isolado**, CLα ÷ (cos² θ × a deitada), em 20° / 35° / 50° | alongamento 4: +1,9 / +6,4 / +16,2 %; 10: +0,9 / +3,1 / +7,8 %; 40: +0,2 / +0,6 / +1,6 % |
+| θ e −θ como duas superfícies × a metade com simetria (núcleo entre superfícies diferentes, a 20 mm do plano) | CL até 0,01 %, CDi 0,1 % |
+| Incidência i no V × ângulo de ataque i/cos θ (35°, 3°) | +1,8 % |
+
+No V as duas metades se influenciam: cos² sozinho subestima a sustentação, mais em cauda curta e muito inclinada. Não há comparação com ensaio de cauda em V. Mutações que o teste derruba: sinal do giro trocado e raiz sem o ajuste ao plano.

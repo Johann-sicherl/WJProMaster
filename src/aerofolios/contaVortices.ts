@@ -7,7 +7,7 @@ import { propriedadesAr } from "../comum/ar";
 import type { AsaGuiada } from "./asa";
 import { ErroAerofolio } from "./curva";
 import {
-  MACH_MAXIMO, malhaVortices, resolverVortices, superficieDaAsa,
+  giroTotal, MACH_MAXIMO, malhaVortices, resolverVortices, superficieDaAsa,
   type ConfigVortices, type MalhaVortices, type ResultadoVortices, type SuperficieVortices,
 } from "./vortices";
 
@@ -60,25 +60,18 @@ export interface Montagem {
 
 const graus = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
-/** Meia asa deitada, sem espelho: a tela pergunta se soma o outro lado. */
-export const ehMeiaAsa = (p: ParamAsa) => {
-  const vertical = p.vertical || ((((p.pose?.giro ?? 0) % 360) + 360) % 360) === 90;
-  return !vertical && !p.inteira && !p.espelhar;
-};
+const giroDa = (p: ParamAsa) => giroTotal({ vertical: p.vertical, giro: p.pose?.giro });
+
+/** Meia asa deitada ou inclinada, sem espelho: a tela pergunta se soma o outro lado. */
+export const ehMeiaAsa = (p: ParamAsa) => giroDa(p) % 180 !== 90 && !p.inteira && !p.espelhar;
 
 function superficie(a: AsaParaConta): { s: SuperficieVortices; origem: Vec3; vertical: boolean } {
   const p = a.param;
   if (p.guiada && !a.guiada) throw new ErroAerofolio(`${a.nome}: a asa guiada por curvas ainda não entra na conta por aqui.`);
-  const giro = (((p.pose?.giro ?? 0) % 360) + 360) % 360;
-  let vertical = p.vertical;
-  // giro de 90° em torno de X é a mesma transformação da deriva do recurso Asa
-  if (giro > 1e-9 && giro < 360 - 1e-9) {
-    if (Math.abs(giro - 90) < 1e-9 && !p.vertical) vertical = true;
-    else throw new ErroAerofolio(`${a.nome}: a peça está girada ${graus(giro)}° em torno do eixo X (cauda em V, por exemplo). A malha de vórtices ainda não calcula superfícies inclinadas pela posição: tire-a da conta.`);
-  }
-  const s = superficieDaAsa({ ...p, vertical }, a.guiada);
+  const giro = giroDa(p), vertical = giro % 180 === 90;
+  if (p.inteira && giro % 90) throw new ErroAerofolio(`${a.nome}: é uma asa inteira girada ${graus(p.pose?.giro ?? 0)}°, com um lado para cima e o outro para baixo, e a conta só vale com os dois lados iguais. Para a cauda em V, desligue Asa inteira e ligue Espelhar.`);
   const origem: Vec3 = [p.pose?.x ?? 0, p.pose?.y ?? 0, p.pose?.z ?? 0];
-  return { s: { ...s, nome: a.nome, origem }, origem, vertical };
+  return { s: { ...superficieDaAsa(p, a.guiada), giro: p.pose?.giro ?? 0, nome: a.nome, origem }, origem, vertical };
 }
 
 /** Asas escolhidas → configuração do motor. Lança `ErroAerofolio` com o motivo em português. */
