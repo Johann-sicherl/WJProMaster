@@ -7,13 +7,13 @@
 
 import { cilindrosDosTubos, malhaDaAsa, ocoDaAsa } from "./asa";
 import type { ParteImpressa } from "./cortes";
+import { malhaDaFuselagem, ocoDaFuselagem, tunelDaLuva } from "./fuselagem";
 import { secaoDaAsa, type FormaAsa } from "./forma";
 import { ErroMalha, paraMalha, type M, type Malha, type OficinaMalha, type V3 } from "./malha";
 import type { PlanoDaParte } from "./plano";
 import { ErroEstrutura, mm, REGRAS } from "./regras";
-import { cabeOco } from "./secao";
+import { cabeOco, inclinacaoDaPele } from "./secao";
 
-const { comprimento: LUVA, espessura: ESPESSURA } = REGRAS.luva;
 /** Quanto a luva entra na parede, para fundir com ela (mm). */
 const FUNDIR = 0.05;
 /** Quanto o que corta passa do que é cortado (mm). */
@@ -39,12 +39,22 @@ export interface EntradaDoCorte {
   cabe(s: number, parede: number): boolean;
   /** o que atravessa o corte e a luva contorna: os furos e as luvas dos tubos, engrossadas em `mais` */
   tubos?(mais: number): { furos: M[]; luvas: M[] };
+  /** Só na fuselagem, que se monta andando reto no eixo; sem ele, a luva segue a pele. */
+  reto?: {
+    /** por onde a luva entra pela boca `c`, de `a` a `b`, recuado `mais` */
+    tunel(c: number, a: number, b: number, mais: number): M;
+    /** o que sai da parte da frente: os reforços até `fim`, voltando em rampa a partir da parede */
+    limpar(c: number, fim: number): M;
+    /** por que a luva não serve no corte `c`; null = serve */
+    recusa(c: number): string | null;
+  };
 }
 
 export type ParteCortada = { numero: number; corpo: M; erro?: undefined } | { numero: number; corpo?: undefined; erro: string };
 
 /** Corta o corpo. A parte que falha sai com `erro` e as outras saem inteiras; cada `corpo` é de quem chamou. */
 export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada[] {
+  const { comprimento: LUVA, base: BASE, espessura: ESPESSURA } = REGRAS.luva;
   const { parede: P, folga } = e, dentro = P + folga + ESPESSURA, rampa = REGRAS.rampa * (folga + ESPESSURA);
   const fatia = (a: number, b: number): M => {
     const centro: V3 = [0, 0, 0], tamanho: V3 = [4000, 4000, 4000];
@@ -57,18 +67,21 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
   const antes = (m: M, c: number): M => m.trimByPlane(para(-1), -c);
   const constante = (t: number): ParedePedida => ({ em: () => t, quebras: [] });
   const conferirCorte = (c: number) => {
-    for (let s = c - LUVA - rampa - SOBRA; s < c + LUVA + folga + SOBRA; s += 1) {
-      if (!e.cabe(s, dentro + folga)) throw new ErroEstrutura(`Não cabe luva no corte a ${mm(c - e.partes[0].de)}: a seção é fina demais para ${mm(dentro + folga)} de cada lado. Mude o corte de lugar.`);
+    const nome = `Não cabe luva no corte a ${mm(c - e.partes[0].de)}`, motivo = e.reto?.recusa(c);
+    if (motivo) throw new ErroEstrutura(`${nome}: ${motivo}. Mude o corte de lugar.`);
+    for (let s = c - BASE - rampa - SOBRA; s < c + LUVA + folga + SOBRA; s += 1) {
+      if (!e.cabe(s, dentro + folga)) throw new ErroEstrutura(`${nome}: a seção é fina demais para ${mm(dentro + folga)} de cada lado. Mude o corte de lugar.`);
     }
   };
 
   /** O que a parte de trás ganha: a luva, colada na parede antes do corte e solta depois dele. */
   const macho = (c: number): M => k.escopo((g) => {
-    const a = c - LUVA - rampa, t = e.tubos?.(folga), furos = (t?.furos ?? []).map(g), luvas = (t?.luvas ?? []).map(g);
+    const a = c - BASE - rampa, t = e.tubos?.(folga), furos = (t?.furos ?? []).map(g), luvas = (t?.luvas ?? []).map(g);
     const subindo: ParedePedida = { em: (s) => P + (dentro - P) * Math.min(1, Math.max(0, (s - a) / rampa)), quebras: [a, a + rampa] };
     // a malha guarda os anéis em 32 bits: acabar em `c` por eles passava até 0,00001 mm do corte e entrava na outra parte
     const cola = g(antes(g(g(e.oco(a, c + SOBRA, constante(P - FUNDIR))).subtract(g(e.oco(a - SOBRA, c + 2 * SOBRA, subindo)))), c));
-    let lingua = g(g(e.oco(c - SOBRA, c + LUVA, constante(P + folga))).subtract(g(e.oco(c - 2 * SOBRA, c + LUVA + SOBRA, constante(dentro)))));
+    const cano = (x: number, y: number, mais: number) => g(e.reto ? e.reto.tunel(c, x, y, mais) : e.oco(x, y, constante(P + mais)));
+    let lingua = g(cano(c - SOBRA, c + LUVA, folga).subtract(cano(c - 2 * SOBRA, c + LUVA + SOBRA, folga + ESPESSURA)));
     if (luvas.length) lingua = g(lingua.subtract(g(g(k.unir(luvas)).intersect(g(fatia(c, c + 2 * LUVA))))));
     const m = g(k.unir([cola, lingua]));
     return furos.length ? m.subtract(g(k.unir(furos))) : m;
@@ -79,6 +92,15 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
     const t = e.tubos?.(0), fica = [e.oco(c - 2 * SOBRA, c + LUVA + folga + SOBRA, constante(dentro + folga)), ...(t?.luvas ?? [])].map(g);
     t?.furos.forEach(g);
     return g(e.vao.intersect(g(fatia(c - SOBRA, c + LUVA + folga)))).subtract(g(k.unir(fica)));
+  });
+
+  /** Parte da frente com o lugar da luva: `m` já cortado em `c`. */
+  const femea = (m: M, c: number): M => k.escopo((g) => {
+    if (!e.reto) return m.subtract(g(alivio(c)));
+    // onde a pele engorda depois da boca, a parede engrossa até o túnel reto: a luva entra e a folga fica igual
+    const fim = c + LUVA + folga, limpa = g(m.subtract(g(e.reto.limpar(c, fim))));
+    const calco = g(g(g(e.oco(c - SOBRA, fim, constante(P - FUNDIR))).subtract(g(e.reto.tunel(c, c - 2 * SOBRA, fim + SOBRA, 0)))).trimByPlane(para(1), c));
+    return k.unir([limpa, calco]);
   });
 
   /** Tira a apara de nervura que ficou solta no lugar da luva; pedaço solto em outro lugar é erro. */
@@ -94,7 +116,7 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
   return e.partes.map((p, i): ParteCortada => {
     try {
       const primeira = i === 0, ultima = i === e.partes.length - 1, zonas: [number, number][] = [];
-      const pede = (primeira ? 0 : LUVA + folga) + (ultima ? 0 : LUVA + rampa);
+      const pede = (primeira ? 0 : LUVA + folga) + (ultima ? 0 : BASE + rampa);
       if (p.ate - p.de < pede) throw new ErroEstrutura(`A parte tem ${mm(p.ate - p.de)} e as luvas pedem ${mm(pede)}. Afaste os cortes.`);
       if (!primeira) conferirCorte(p.de);
       if (!ultima) conferirCorte(p.ate);
@@ -102,7 +124,7 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
         // um plano só por corte, o mesmo dos dois lados
         let m = primeira ? e.corpo : g(e.corpo.trimByPlane(para(1), p.de));
         if (!ultima) m = g(antes(m, p.ate));
-        if (!primeira) { m = g(m.subtract(g(alivio(p.de)))); zonas.push([p.de, p.de + LUVA + folga]); }
+        if (!primeira) { m = g(femea(m, p.de)); zonas.push([p.de, p.de + LUVA + folga]); }
         if (!ultima) { m = g(k.unir([m, g(macho(p.ate))])); zonas.push([p.ate, p.ate + LUVA]); }
         const s = m.status();
         if (s !== "NoError") throw new ErroMalha(`o corte não fechou um sólido, ${s}`);
@@ -133,6 +155,46 @@ function entradaDaAsa(k: OficinaMalha, p: PlanoDaParte, corpo: M): EntradaDoCort
 export function partesDaAsa(k: OficinaMalha, p: PlanoDaParte, corpo?: M): ParteCortada[] {
   return k.escopo((g) => {
     const e = entradaDaAsa(k, p, corpo ?? g(malhaDaAsa(k, p)));
+    g(e.vao);
+    return cortarEmPartes(k, e);
+  });
+}
+
+/** Tudo o que o corte precisa saber da fuselagem; o vão é de quem chamou. */
+function entradaDaFuselagem(k: OficinaMalha, p: PlanoDaParte, corpo: M): EntradaDoCorte {
+  const f = p.forma;
+  if (f.tipo !== "fuselagem") throw new ErroEstrutura("Este corte só vale para fuselagem.");
+  const P = p.parede, oco = (a: number, b: number, t: ParedePedida) => ocoDaFuselagem(k, f, [[a, b]], t.em, t.quebras)!;
+  const cabe = (s: number, t: number) => s >= f.de && s <= f.ate && cabeOco(f, s, t);
+  return {
+    corpo, eixo: 0, partes: p.partes, parede: P, folga: p.folga, oco, cabe,
+    vao: ocoDaFuselagem(k, f, p.ocos, () => P)!,
+    reto: {
+      tunel: (c, a, b, mais) => tunelDaLuva(k, f, c, a, b, P, mais),
+      limpar: (c, fim) => {
+        // a faixa das nervuras, ou o que couber dela onde a seção é pequena
+        let h = Math.max(1, ...p.itens.map((i) => (i.tipo === "nervura" ? i.altura ?? 0 : 0)));
+        const serve = () => { for (let u = 0; u <= 1; u += 0.1) if (!cabe(fim + SOBRA + u * REGRAS.rampa * h, P + u * h)) return false; return true; };
+        while (h > 0.5 && !serve()) h -= 0.5;
+        const topo = fim + REGRAS.rampa * h;
+        // raspa meia `FUNDIR` da parede, que o calço repõe: assim não sobra película de nervura colada nela
+        return oco(c - SOBRA, topo, { em: (x) => (x > fim ? P + (h * (x - fim)) / (topo - fim) : P - (FUNDIR / 2) * Math.min(1, (fim - x) / 0.2)), quebras: [fim - 0.2, fim] });
+      },
+      recusa: (c) => {
+        const { comprimento, base, inclinacao } = REGRAS.luva;
+        let maior = 0;
+        for (let s = Math.max(f.de, c - base); s <= Math.min(f.ate, c + comprimento); s += 1) maior = Math.max(maior, ...inclinacaoDaPele(f, s).map(Math.abs));
+        const graus = (v: number) => `${((Math.atan(v) * 180) / Math.PI).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}°`;
+        return maior > inclinacao ? `ali a pele inclina ${graus(maior)}, e a luva aceita até ${graus(inclinacao)}` : null;
+      },
+    },
+  };
+}
+
+/** Fuselagem em casca nas partes do plano, ao longo de X. `corpo` = `malhaDaFuselagem` já feita, que continua de quem chamou. */
+export function partesDaFuselagem(k: OficinaMalha, p: PlanoDaParte, corpo?: M): ParteCortada[] {
+  return k.escopo((g) => {
+    const e = entradaDaFuselagem(k, p, corpo ?? g(malhaDaFuselagem(k, p)));
     g(e.vao);
     return cortarEmPartes(k, e);
   });
