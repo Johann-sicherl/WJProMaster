@@ -186,6 +186,17 @@ Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; 
 - **`id`:** a categoria entra minúscula (`motoreletrico:…`); sem revisão conhecida do produto, a última parte é `1`.
 - **Busca:** quem não tem o dado de um filtro sai da lista e é contado em `semDado`; na ordem, vai para o fim. Torque numa tensão que a fonte não mediu não é interpolado.
 
+### 1.6 Escolhas da B6 (tela, 27/12/2026)
+
+`src/ui/painelComponentes.ts`, ainda sem ligação ao app (B7a). Todas são **[escolha]**:
+
+- **Ligação:** `abrirComponentes(hospedeiro, { fichas, gravarFichas, usados, aoPor, aoFechar })`; o painel não grava nada sozinho e, sem `aoPor`, não mostra "Pôr na aeronave". Atalhos de teclado do CAD com o foco no painel ficam para a B7a.
+- **Unidades na tela:** torque em kgf·cm e empuxo em gf, na lista, nos filtros, na ficha e na edição; a unidade da base aparece no detalhe do valor. As demais ficam na do campo.
+- **Filtros à vista:** servo com massa, torque (com a tensão), largura (a "espessura" do servo) e "Funciona em X V"; as outras categorias têm quatro próprios, na tabela `A_VISTA`.
+- **Ficha:** sem dado aparece no lugar só nas medidas exigidas para forma e apoio; as demais ficam recolhidas em "Sem dado (N)".
+- **Ficha própria:** edita só números (textos, sim/não e furos vêm da cópia); o digitado vira "medido" com uma fonte de medição ("como mediu"), o resto mantém a fonte. Ficha nova sai com `forma: "padrao"`: a B2 precisa aceitar isso ou a tela perguntar a variante. Braço sem furos não pode ser completado aqui.
+- **Fora da B6:** CSV e JSON (B7b) e guardar no cofre (B7a/B7b).
+
 ## 2. Geradores
 
 ### 2.1 Uma receita, duas saídas
