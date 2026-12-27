@@ -1227,3 +1227,7 @@ Já faça o vículo com AERONAVE
 - **Resistência:** não prometer. Regras geométricas de reforço com fonte; conta de carga (empuxo, torque, peso com fator de carga) como estimativa à parte, dizendo as hipóteses.
 - **Conflito a resolver na especificação:** a decisão 10 da estrutura recusa por enquanto asa com superfícies móveis ou winglet, mas servo de aileron pede justamente essa asa. A E5 (superfícies na estrutura) passa a ser pré-requisito do berço de servo na asa e sobe na fila.
 - **Ordem sugerida:** E6a e E6b (estrutura no documento) → componentes na Aeronave → amparo na fuselagem (motor, bateria, ESC, receptor, servos da cauda) → E5 → amparo na asa (servos, motores na asa).
+
+## Autorização de gravação no Drive (27/12/2026)
+
+À pergunta da central "Posso gravar os modelos dos componentes na pasta WJPDM_ENTRADA do seu Drive, só nela e só para isso?", o Johann respondeu: "Gravar em WJPDM_ENTRADA". Vale só para criar os modelos deste pedido nessa pasta; não apagar nem alterar o que já está lá, nem mexer em outra pasta.
