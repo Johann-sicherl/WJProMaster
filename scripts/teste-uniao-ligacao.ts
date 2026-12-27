@@ -61,6 +61,20 @@ async function lerStl(b: Blob) {
   }
   return { n, volume, abertas: [...arestas.values()].filter((x) => x !== 1001).length };
 }
+/**
+ * Volume convergido (1e-7), para comparar poucos mm³. A medida do app integra com 1e-3 a B-spline sem pesos, o que só é
+ * exato na face inteira: nas faces da carenagem aparadas pela fuselagem ela erra ≈ −0,01 % da aeronave, e o erro muda
+ * quando a asa ganha frestas, sem faltar material nenhum.
+ */
+function volumeConvergido(solidos: Shape3D[]): number {
+  return solidos.reduce((v, s) => {
+    const g = new oc.GProp_GProps();
+    const erro = oc.BRepGProp.VolumeProperties(s.wrapped, g, 1e-7, false, false) as number, m = g.Mass() as number;
+    g.delete();
+    if (!(erro <= 1e-7)) throw new Error(`volume não convergiu: ${erro}`);
+    return v + m;
+  }, 0);
+}
 /** Os dois arquivos e a massa da última reconstrução contam a mesma história: `n` sólidos válidos, um volume só. */
 /** Tempo da primeira conta de massa da última `saida` (a que une), para comparar na mesma máquina e carga. */
 let tUniao = 0;
@@ -69,7 +83,7 @@ async function saida(nome: string, n: number) {
   verdade(`${nome}: STEP com ${n} sólido(s) válido(s), STL fechado, massa e centro iguais`, listarSolidos(lida).length === n && valido(lida) && !stl.abertas && !step.avisos.length && !m.avisos.length && m.aeronaveUnida
     && perto(v.volume, m.volume, 1e-5) && perto(stl.volume, m.volume, 3e-3) && m.centro.every((c, k) => Math.abs(c - v.centro[k]) < 0.01), `${listarSolidos(lida).length} sólidos, ${stl.abertas} abertas, ${(m.volume / 1000).toFixed(2)} cm³, 1ª conta ${seg(tm)} ${dizer(m.avisos)}`);
   tUniao = tm;
-  return m;
+  return { ...m, solidos: listarSolidos(lida) };
 }
 
 if (GRUPO === "1") {
@@ -190,14 +204,18 @@ if (GRUPO === "7" || GRUPO === "8") {
   // superfícies com fenda: a asa cortada entra na união, a móvel fica à parte; o slot é fixo e não dá móvel
   const fs = arvore(conv(1000)), asa = chamada(fs, "Asa"), [traseira, dianteira] = GRUPO === "7" ? ["flapFowler", "slat"] : ["flapFenda", "slot"], movel = dianteira === "slat";
   const par = (de: number) => [{ ...sup(1, traseira, asa, de, 0.5, 20), corda: 30 }, { ...sup(2, dianteira, asa, de, 0.9, movel ? 20 : 0), corda: 15 }], nome = `${traseira} e ${dianteira}`;
-  const volumeDaAsa = () => { const a = asaCompleta(JSON.parse(JSON.stringify(asa))); return [a.solido, ...a.moveis.map((m) => movelNaAsa(asa, m, []).solido)].reduce((v, x) => v + volumeCentro(x).volume, 0); };
+  const volumeDaAsa = () => { const a = asaCompleta(JSON.parse(JSON.stringify(asa))); return volumeConvergido([a.solido, ...a.moveis.map((m) => movelNaAsa(asa, m, []).solido)].flatMap(listarSolidos)); };
   rodar(fs);
-  const lisa = massaDaPeca().volume, asaLisa = volumeDaAsa();
+  const lisa = volumeConvergido(listarSolidos((await importSTEP(exportar("step"))) as Shape3D)), asaLisa = volumeDaAsa();
   Object.assign(asa, { superficies: par(0.3) });
   const n = movel ? 4 : 2, r = rodar(fs), m = await saida(`${nome}, longe da raiz`, 1 + n);
-  verdade(`${nome}, longe da raiz: ${n} móveis à parte, sem erro nem aviso`, !r.erros.length && !r.avisos?.length && corpos().length >= n, dizer([...r.erros, ...(r.avisos ?? [])]));
-  const falta = lisa - m.volume, vao = asaLisa - volumeDaAsa();
-  verdade("  a aeronave perde só o vão das frestas, igual ao que a asa sozinha perde", vao > 0 && Math.abs(falta - vao) < 2e-5 * lisa, `(${falta.toFixed(0)} e ${vao.toFixed(0)} mm³ de ${lisa.toFixed(0)})`);
+  // o único aviso é o da cauda curta da carenagem do estabilizador, que é do modelo e não das superfícies
+  const est = chamada(fs, "Estabilizador").id, daCauda = fs.find((f) => f.tipo === "carenagem" && f.asa === est)!.id;
+  const esperado = `${daCauda}: A carenagem ficou com raio de 7,7 mm e cauda de 0,8 mm, porque a fuselagem acaba logo atrás da asa. Alongue a fuselagem para ela crescer.`;
+  verdade(`${nome}, longe da raiz: ${n} móveis à parte, sem erro e só com o aviso da cauda da carenagem do estabilizador`, !r.erros.length && dizer(r.avisos) === esperado && corpos().length >= n, dizer([...r.erros, ...(r.avisos ?? [])]));
+  const unida = volumeConvergido(m.solidos), falta = lisa - unida, vao = asaLisa - volumeDaAsa();
+  verdade("  a aeronave perde só o vão das frestas, igual ao que a asa sozinha perde", vao > 0 && Math.abs(falta - vao) < 3e-7 * lisa, `(${falta.toFixed(2)} e ${vao.toFixed(2)} mm³ de ${lisa.toFixed(0)})`);
+  verdade("  a massa do app fica a menos de 0,015 % do volume convergido", perto(m.volume, unida, 1.5e-4), `(${(m.volume - unida).toFixed(0)} mm³)`);
   // desde a raiz: a união sai, cada móvel avisa uma vez; a abertura do slot fica dentro da fuselagem e não é invasão
   Object.assign(asa, { superficies: par(0.02) });
   const rr = rodar(fs), mr = massaDaPeca(), av = mr.avisos.filter((a) => /invade .*Fuselagem/.test(a.mensagem)).map((a) => a.mensagem.split(" invade")[0]);
