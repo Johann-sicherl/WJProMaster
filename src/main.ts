@@ -24,8 +24,7 @@ import { ICONES, type NomeIcone } from "./icones";
 import { iconeFeature } from "./ui/iconeRecurso";
 import { ClienteKernel } from "./kernel/cliente";
 import { marcar } from "./comum/medicao";
-import type { AtualizacaoRef, InfoCorpo, InfoReferencia, RegiaoDividirInfo, ResultadoRegeneracao } from "./kernel/regenerar";
-import type { PropriedadesMassa } from "./kernel/avaliar";
+import type { AtualizacaoRef, ErroFeature, InfoCorpo, InfoReferencia, RegiaoDividirInfo, ResultadoRegeneracao } from "./kernel/regenerar";
 import {
   documentoExemplo,
   documentoImportado,
@@ -72,6 +71,8 @@ import { motivoMetade } from "./esboco/aerofolio";
 import { atualizarPainelAsa, caixasRecolhidasDaAsa } from "./ui/painelAsa";
 import { preencherVistasFuselagem, type AvisoFuselagem } from "./ui/painelFuselagem";
 import { esquemaAeronave, formAeronave, preencherVistasAeronave, type OpcoesAeronave } from "./ui/painelAeronave";
+import { facesDaParte } from "./aeronave/arraste";
+import { ligarArrasteAeronave, type ArrasteAeronave, type ParteArrastavel } from "./ui/arrasteAeronave";
 import { esquemaCarenagem } from "./ui/painelCarenagem";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -232,6 +233,7 @@ let ultimaReconstrucao: number | null = null;
 let ultimasEtapas: ResultadoRegeneracao["etapas"];
 /** Malha triangulada da peça na última reconstrução (vai para o WJFlow). */
 let ultimaMalha: ResultadoRegeneracao["malha"] = null;
+let ultimaTopologia: ResultadoRegeneracao["topologia"] | null = null;
 let selecao: Selecao = null;
 /** Outros itens da seleção múltipla da árvore (Ctrl/Shift); `selecao` é o último tocado. */
 let selExtras: NonNullable<Selecao>[] = [];
@@ -465,8 +467,12 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   } else passesDeAcompanhar = 0;
   estadoKernel = "pronto";
   // resultado reaproveitado (✓ logo depois da prévia): a mesma malha já está na tela
-  if (r.malha !== ultimaMalha || !r.malha) viewport.mostrarMalha(r.malha, r.topologia);
+  if (r.malha !== ultimaMalha || !r.malha) {
+    arraste?.cancelar(); // a geometria vai ser trocada no meio de um arraste
+    viewport.mostrarMalha(r.malha, r.topologia);
+  }
   ultimaMalha = r.malha;
+  ultimaTopologia = r.topologia;
   corpos = r.corpos ?? [];
   coresDoArquivo = r.coresFaces;
   if (corpoSel !== null && corpoSel >= corpos.length) corpoSel = null;
@@ -510,6 +516,7 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   if (!editor) desenharEsbocos();
   atualizarDestaques();
   asasCalculadas = r.asas ?? {};
+  superficiesCalculadas = r.superficies ?? {};
   carenagensCalculadas = r.carenagens ?? {};
   atualizarValoresAsa();
   if (comando && regioesMudaram) renderizarComando();
@@ -542,6 +549,7 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     else fecharCotasNoModelo();
   }
   atualizarAlcas();
+  atualizarArraste(); // setas e faces da malha nova
 }
 
 function atualizarStatus() {
@@ -1625,6 +1633,7 @@ function renderizarComando() {
   atualizarDestaques();
   atualizarAlcas();
   atualizarCotasEngrenagem();
+  atualizarArraste();
   if (apareceu) posicionarCaixaFlutuante();
 }
 
@@ -1640,6 +1649,58 @@ function mensagensDoComando(f: Feature): string {
   if (f.tipo === "aeronave") return partesDe(f.id, doc.features).map((p) => mensagensDe(p.id)).join() + mensagensDe(f.id);
   if (f.tipo === "carenagem") return mensagensDe(f.id) + JSON.stringify(carenagensCalculadas[f.id]);
   return mensagensDe(f.id);
+}
+
+/** Arraste das partes na vista 3D: ligado só com o painel da Aeronave aberto. */
+let arraste: ArrasteAeronave | null = null;
+
+/** A parte escolhida no painel, com as faces que andam com ela. */
+function parteDoArraste(): ParteArrastavel | null {
+  const c = comando;
+  if (c?.f.tipo !== "aeronave" || !ultimaTopologia) return null;
+  const p = formAeronave(c.f, opcoesAeronave(c.f.id)).parte;
+  if (!p || p.tipo === "carenagem" || estaSuprimida(p, doc.features)) return null;
+  const todas = partesDe(c.f.id, doc.features);
+  const faces = facesDaParte({
+    parte: p,
+    carenagens: todas.filter((x) => x.tipo === "carenagem" && (x.asa === p.id || x.fuselagem === p.id)).map((x) => x.id),
+    outras: doc.features.filter((x) => (x.tipo === "asa" || x.tipo === "fuselagem") && x.id !== p.id).map((x) => x.id),
+    facesPorRecurso, corpos, nomes: ultimaTopologia.faces.map((x) => x.nome),
+  });
+  if (!faces.mover.length && !faces.espelho.length) return null;
+  const presos: ParteArrastavel["presos"] = {};
+  for (const e of ["x", "y", "z"] as const) {
+    const expr = doc.equacoes?.[`${p.id}.pose.${e}`];
+    if (expr) presos[e] = `${e.toUpperCase()} de ${p.nome} segue a expressão "${expr}": mude no campo.`;
+  }
+  return { id: p.id, pose: p.pose ?? { x: 0, y: 0, z: 0 }, faces, presos };
+}
+
+/** Liga ou desliga o arraste conforme o painel aberto e redesenha as setas. */
+function atualizarArraste() {
+  if (comando?.f.tipo !== "aeronave") {
+    arraste?.desligar();
+    arraste = null;
+    return;
+  }
+  arraste ??= ligarArrasteAeronave(viewport, {
+    parte: parteDoArraste,
+    avisar: (t) => avisar(t, 5000),
+    // os campos de posição acompanham (os presos ficam com a expressão deles)
+    aoArrastar: (id, pos) => {
+      for (const e of ["x", "y", "z"] as const) {
+        const campo = $("painel-comando").querySelector<HTMLInputElement>(`input[data-cam="parte.pose.${e}"]`);
+        if (campo && !doc.equacoes?.[`${id}.pose.${e}`]) campo.value = pos[e].toLocaleString("pt-BR", { maximumFractionDigits: 3, useGrouping: false });
+      }
+    },
+    aoSoltar: (id, pos) => {
+      const p = doc.features.find((x) => x.id === id);
+      if (p?.tipo !== "asa" && p?.tipo !== "fuselagem") return;
+      Object.assign((p.pose ??= { x: 0, y: 0, z: 0, giro: 0 }), pos);
+      aoMudarComando(true); // um passo só do ↶
+    },
+  });
+  arraste.atualizar();
 }
 
 function opcoesAeronave(grupo: string): OpcoesAeronave {
@@ -1712,12 +1773,14 @@ function voltarAoGrupo(pai: ComandoAtivo) {
 
 /** Asas por curvas: estações geradas na última reconstrução. */
 let asasCalculadas: Record<string, AsaCalculada> = {};
+/** Curso livre das superfícies móveis cortadas na última reconstrução. */
+let superficiesCalculadas: NonNullable<ResultadoRegeneracao["superficies"]> = {};
 /** Valores calculados do painel da Asa, sem redesenhar os campos (a cada tecla e a cada reconstrução). */
 function atualizarValoresAsa() {
   const f = comando?.f;
   if (f?.tipo !== "asa") return;
   const antes = dadosEsquema(f).esbocosAntes;
-  atualizarPainelAsa($("painel-comando"), f, asasCalculadas[f.id], (r) => r?.tipo === "esboco" && antes.some(([id]) => id === r.id));
+  atualizarPainelAsa($("painel-comando"), f, asasCalculadas[f.id], (r) => r?.tipo === "esboco" && antes.some(([id]) => id === r.id), superficiesCalculadas[f.id]);
 }
 
 /** Cotas de diâmetro da engrenagem em edição (caixas "Cotas no modelo" do painel): só a vista, sem regenerar. */
@@ -1880,6 +1943,7 @@ function fecharComando() {
   esconderCaixaFlutuante();
   cotasDoComando.limpar();
   cotasEngrenagem.limpar();
+  atualizarArraste();
   viewport.mostrarPrevia(null);
   atualizarRegioesDividir(null);
   viewport.mostrarAlcas([]);
@@ -4660,11 +4724,22 @@ async function mostrarPropSecao() {
   }
 }
 
+/** Avisos da saída (aeronave que não uniu…), com o nome do recurso. */
+const textosDosAvisos = (avisos: ErroFeature[]) => avisos.map((a) => {
+  const nome = doc.features.find((f) => f.id === a.id)?.nome;
+  return nome ? `${nome}: ${a.mensagem}` : a.mensagem;
+});
+const htmlDosAvisos = (avisos: string[]) => avisos.map((t) => `<p class="prop-aviso">${escapar(t)}</p>`).join("");
+
 async function mostrarMassa() {
-  let p: PropriedadesMassa;
+  let p: Awaited<ReturnType<typeof kernel.massa>>;
+  const une = ativas().some((f) => f.tipo === "aeronave" && !f.suprimida);
+  if (une) avisar("Calculando a massa: unindo as partes da aeronave, pode levar alguns segundos.", 600_000);
   try {
     p = await kernel.massa();
+    if (une) $("aviso").hidden = true;
   } catch (e) {
+    if (une) $("aviso").hidden = true;
     return abrirJanela("Propriedades de massa", `<p class="prop-erro">${(e as Error).message}</p>`);
   }
   const m = doc.material ? MATERIAIS[doc.material] : undefined;
@@ -4683,10 +4758,12 @@ async function mostrarMassa() {
     ["Lxx; Lyy; Lzz no CM (g·mm²)", I.slice(0, 3).map((v) => num(v, 1)).join("; ")],
     ["Lxy; Lxz; Lyz", I.slice(3).map((v) => num(v, 1)).join("; ")],
   ];
-  abrirJanela("Propriedades de massa", `${tabela(linhas)}
+  if (p.aeronaveUnida) linhas.unshift(["Aeronave", "partes unidas num corpo só (material comum contado uma vez)"]);
+  const avisos = textosDosAvisos(p.avisos ?? []);
+  abrirJanela("Propriedades de massa", `${htmlDosAvisos(avisos)}${tabela(linhas)}
     <div class="prop-rodape"><button id="massa-material">Material…</button><button id="massa-copiar">Copiar</button></div>`);
   $("massa-material").onclick = () => escolherMaterial($("massa-material"));
-  $("massa-copiar").onclick = () => void navigator.clipboard?.writeText(linhas.map((l) => l.join(": ")).join("\n"));
+  $("massa-copiar").onclick = () => void navigator.clipboard?.writeText([...avisos, ...linhas.map((l) => l.join(": "))].join("\n"));
 }
 
 async function mostrarVerificacao() {
@@ -5870,15 +5947,22 @@ async function abrirArquivoEscolhido(arq: File) {
  */
 async function abrirExportar() {
   if (!aberto) return;
+  // com Aeronave, exportar une as partes (segundos): o aviso fica na tela até terminar
+  const une = ativas().some((f) => f.tipo === "aeronave" && !f.suprimida);
+  let avisos: string[] = [];
   try {
     const msg = await exportarComo("cad", doc.nome, [
       { ext: "step", rotulo: "STEP (*.step) — sólido para outros CADs" },
       { ext: "stl", rotulo: "STL (*.stl) — malha para impressão 3D" },
     ], (f) => {
-      avisar(`Exportando ${f.toUpperCase()}…`);
-      return kernel.exportar(f === "stl" ? "stl" : "step");
+      avisar(`Exportando ${f.toUpperCase()}…${une ? " unindo as partes da aeronave, pode levar alguns segundos." : ""}`, 600_000);
+      return kernel.exportarComAvisos(f === "stl" ? "stl" : "step").then((r) => {
+        avisos = textosDosAvisos(r.avisos);
+        return r.arquivo;
+      });
     });
     avisar(msg, 9000);
+    if (avisos.length) abrirJanela("Exportado com aviso", `${htmlDosAvisos(avisos)}<p class="dica">${escapar(msg)}</p>`);
   } catch (e) {
     avisar(`Não foi possível exportar: ${(e as Error).message}`, 9000);
   }

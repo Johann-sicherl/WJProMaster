@@ -209,15 +209,32 @@ export class PartesDaReconstrucao {
     return this.entregas.has(id);
   }
 
-  /** A parte pronta: guardada, se a chave é a mesma, ou calculada agora. Falha sai como erro e não fica guardada. */
-  obter<X>(p: PedidoParte<X>): ParteEntregue<X> {
-    const id = chaveDaParte(p.recurso, p.item);
-    const deps = (p.depende ?? []).map((d) => {
+  /** Sólidos entregues da parte; vazio se ela não saiu nesta reconstrução. */
+  solidosDe(id: string): Shape3D[] {
+    return this.entregas.get(id)?.solidos ?? [];
+  }
+  extraDe(id: string): unknown {
+    return this.entregas.get(id)?.g.extra;
+  }
+
+  private dependencias(p: Pick<PedidoParte, "depende">): Entrega[] {
+    return (p.depende ?? []).map((d) => {
       const e = this.entregas.get(d);
       if (!e) throw new Error("Uma parte de que esta depende está suprimida, com erro ou depois dela na árvore.");
       return e;
     });
-    const chave = [JSON.stringify(p.dados), ...deps.map((d) => `${d.id}=${d.g.chave}`)].join("\n");
+  }
+  /** Muda quando a parte precisa ser refeita. */
+  chave(p: Pick<PedidoParte, "dados" | "depende">): string {
+    return [JSON.stringify(p.dados), ...this.dependencias(p).map((d) => `${d.id}=${d.g.chave}`)].join("\n");
+  }
+
+  /** A parte pronta: guardada, se a chave é a mesma, ou calculada agora. Falha sai como erro e não fica guardada. */
+  obter<X>(p: PedidoParte<X>): ParteEntregue<X> {
+    const id = chaveDaParte(p.recurso, p.item), deps = this.dependencias(p), chave = this.chave(p);
+    // pedida de novo na mesma reconstrução (a união, a cada arquivo e medida): a mesma cópia
+    const ja = this.entregas.get(id);
+    if (ja?.g.chave === chave) return { solido: ja.forma.clone() as Shape3D, avisos: ja.g.avisos, extra: ja.g.extra as X };
     let g = guardadas.get(id);
     if (g?.chave !== chave) {
       soltar(id);
@@ -354,11 +371,12 @@ export class PartesDaReconstrucao {
     return { malha: concatenar(malhas), medidas, total: somar(medidas) };
   }
 
-  /** Fim da reconstrução: libera as partes que saíram do documento. A suprimida fica, para voltar na hora. */
-  terminar(noDocumento: Set<string>, ativos: Set<string>) {
+  /** Fim da reconstrução: libera as partes que saíram do documento. A suprimida fica, para voltar na hora;
+   *  `adiadas` = recursos com parte calculada só depois (a união ao exportar), que fica até o próximo cálculo. */
+  terminar(noDocumento: Set<string>, ativos: Set<string>, adiadas: Set<string> = new Set()) {
     for (const id of [...guardadas.keys()]) {
       const recurso = id.split("#")[0];
-      if (!noDocumento.has(recurso) || (ativos.has(recurso) && !this.entregas.has(id))) soltar(id);
+      if (!noDocumento.has(recurso) || (ativos.has(recurso) && !adiadas.has(recurso) && !this.entregas.has(id))) soltar(id);
     }
     this.contagem.guardadas = guardadas.size;
   }

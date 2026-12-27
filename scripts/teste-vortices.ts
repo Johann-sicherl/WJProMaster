@@ -11,6 +11,7 @@
 //  [W] Mason, "Applied Computational Aerodynamics", cap. 6: planta Warren 12, CLα = 2,743/rad e Cmα = −3,10/rad em
 //      torno do vértice, com corda de referência 1.
 //  [B] e [W]: os livros não abriram na rede da sessão; os números foram confirmados em fontes que os citam.
+import { aplicarPose } from "../src/aeronave/fuselagem";
 import { asaRetangular, paramAsaPadrao, valoresAsa } from "../src/aerofolios/asa";
 import type { P2 } from "../src/aerofolios/curva";
 import { perfilNaca } from "../src/aerofolios/perfil";
@@ -55,6 +56,8 @@ const eliptica = (AR: number, n = 40): EstacaoVortices[] =>
   });
 const calc = (s: SuperficieVortices | SuperficieVortices[], alfa: number, mais: Partial<ConfigVortices> = {}) =>
   resolverVortices(malhaVortices({ superficies: Array.isArray(s) ? s : [s], simetria: true, ...mais }), alfa);
+/** cauda torta do teste do giro, calculada pelo motor de antes do giro (ff71e2a) */
+const ANTES = [["CL", 0.47292870206227233], ["CDi", 0.02060503396539197], ["Cm", -0.07268740256944252], ["CLalfa", 3.193230313429912], ["pontoNeutro", 466.7609822682792]] as const;
 const helmbold = (A: number) => (2 * Math.PI * A) / (2 + Math.sqrt(A * A + 4));
 
 /** Linha sustentadora [G] da asa retangular: Σ Aₙ sen nθ (μn + sen θ) = μ α sen θ, com μ = a₀c/(4b) e a₀ = 2π. */
@@ -215,6 +218,104 @@ console.log("\n# Asa e estabilizador");
   verdade("cauda dentro da esteira: ponto neutro estável com a malha", Math.max(...y) - Math.min(...y) < 0.5, y.map((v) => v.toFixed(2)).join(" / "));
   const par = calc({ ...asa, estacoes: asa.estacoes.map((e) => ({ ...e, z: e.z + 5000 })) }, 4), um = calc(asa, 4, { simetria: false });
   verdade("superfície fora do plano de simetria: as duas metades contam", par.superficies[0].CL > 0 && Number.isFinite(par.CDi) && Number.isFinite(um.CL));
+}
+
+console.log("\n# Giro em torno do eixo da fuselagem (cauda em V)");
+{
+  const CHAVES = ["CL", "CDi", "CDiPaineis", "Cm", "CLalfa", "Cmalfa", "oswald", "pontoNeutro"] as const;
+  type R = ReturnType<typeof calc>;
+  const igual = (nome: string, a: R, b: R, tol = 0) =>
+    verdade(nome, CHAVES.every((c) => a[c] === b[c] || Math.abs(a[c]! - b[c]!) <= tol * (1 + Math.abs(b[c]!))), `CL ${a.CL.toFixed(6)}, CDi ${a.CDi.toFixed(6)}`);
+  const lateral = (r: R) => r.paineis.reduce((s, p) => s + p.forca[2], 0);
+  // com linha média, torção, diedro e enflechamento: nada fica escondido por ser zero
+  const torta = meia(6, 20, 0.6).map((e, i) => ({ ...e, y: 15 * i, torcao: -2 * i, inclinacao: [[0, 0.1], [1, -0.1]] as P2[] }));
+  const origem: [number, number, number] = [400, 30, 20];
+
+  // --- valores guardados antes do giro existir (exato: a superfície sem giro não pode mudar)
+  const g0 = calc({ estacoes: torta, incidencia: 2, origem }, 4);
+  ANTES.forEach(([c, v]) => verdade(`sem giro, o mesmo número de antes: ${c}`, Math.abs(g0[c]! - v) <= 1e-12 * Math.abs(v), String(g0[c])));
+  // --- exato: 0, 90 e voltas inteiras
+  igual("giro 0 = estabilizador horizontal", calc({ estacoes: torta, incidencia: 2, origem, giro: 0 }, 4), g0);
+  igual("giro 360 = giro 0", calc({ estacoes: torta, incidencia: 2, origem, giro: 360 }, 4), g0);
+  const der = calc({ estacoes: torta, incidencia: 2, origem, vertical: true }, 4);
+  igual("giro 90 = deriva", calc({ estacoes: torta, incidencia: 2, origem, giro: 90 }, 4), der);
+  igual("deriva com giro −90 = deitada", calc({ estacoes: torta, incidencia: 2, origem, vertical: true, giro: -90 }, 4), g0);
+  igual("giro perto de 0 é contínuo", calc({ estacoes: torta, incidencia: 2, origem, giro: 1e-5 }, 4), g0, 1e-5);
+  igual("giro perto de 90 é contínuo", { ...calc({ estacoes: torta, incidencia: 2, origem, giro: 90 - 1e-5 }, 4, { referencia: der.ref }) }, der, 1e-5);
+
+  // --- sinal e posição: os mesmos pontos da pose da Aeronave
+  const pose = { x: 400, y: 30, z: 20, giro: 35 };
+  const deitada = calc({ estacoes: torta, incidencia: 2 }, 4, { simetria: false }), posta = calc({ estacoes: torta, incidencia: 2, origem, giro: 35 }, 4, { simetria: false });
+  verdade("pontos de controle = aplicarPose da Aeronave", posta.paineis.every((p, i) => aplicarPose(pose, deitada.paineis[i].ponto).every((v, k) => Math.abs(v - p.ponto[k]) < 1e-9)));
+  verdade("normais giram junto", posta.paineis.every((p, i) => aplicarPose({ ...pose, x: 0, y: 0, z: 0 }, deitada.paineis[i].normal).every((v, k) => Math.abs(v - p.normal[k]) < 1e-12)));
+  for (const giro of [35, -35, 145]) {
+    const c = Math.cos(giro * rad), s = Math.sin(giro * rad), r = calc({ estacoes: meia(6), giro, origem: [0, 0, giro > 90 ? -10 : 10] }, 0);
+    verdade(`giro ${giro}°: normal da placa = (0, cos, −sen), para o extradorso`, r.paineis.every((p) => Math.abs(p.normal[0]) < 1e-12 && Math.abs(p.normal[1] - c) < 1e-12 && Math.abs(p.normal[2] + s) < 1e-12));
+  }
+
+  // --- exato: o V de placa é uma asa com diedro, que o motor já calculava sem giro
+  for (const giro of [20, 35, 50]) {
+    const plana = meia(6, 20, 0.6), c = Math.cos(giro * rad), s = Math.sin(giro * rad);
+    const v = calc({ estacoes: plana, giro }, 4), d = calc({ estacoes: plana.map((e) => ({ ...e, y: e.z * s, z: e.z * c })) }, 4, { referencia: v.ref });
+    igual(`V de ${giro}° = asa com diedro de ${giro}°`, v, d, 1e-9);
+    // de cabeça para baixo e com o ar por baixo: o espelho em y
+    const inv = calc({ estacoes: plana, giro: -giro }, -4);
+    verdade(`V invertido de ${giro}°, ângulo trocado: CL trocado, CDi igual`, Math.abs(inv.CL + v.CL) < 1e-9 && Math.abs(inv.CDi - v.CDi) < 1e-9 && Math.abs(inv.CLalfa - v.CLalfa) < 1e-9);
+  }
+
+  // --- as duas metades com θ e −θ, sem a simetria ligada: a força lateral é exata; a comparação com a simetria tem o
+  // erro do núcleo que o motor põe entre superfícies diferentes (some com a distância e com a malha)
+  {
+    const outro = torta.map((e) => ({ ...e, z: -e.z })), cauda = { incidencia: 2, giro: 35, nEnvergadura: 12 };
+    const a = calc({ estacoes: torta, ...cauda, origem }, 4);
+    const b = calc([{ estacoes: torta, ...cauda, origem }, { estacoes: outro, ...cauda, giro: -35, origem: [400, 30, -20] }], 4, { simetria: false, referencia: a.ref });
+    for (const c of ["CL", "CDi", "Cm", "CLalfa"] as const) rel(`θ de um lado e −θ do outro × a metade com simetria: ${c}`, b[c], a[c], 0.3);
+    const n = b.paineis.length / 2, meiaForca = Math.abs(b.paineis.slice(0, n).reduce((s, p) => s + p.forca[2], 0));
+    verdade("voo reto: as forças laterais das metades se anulam", meiaForca > 1 && Math.abs(lateral(b)) < 1e-9 * meiaForca, `${meiaForca.toFixed(1)} mm² em cada uma, soma ${lateral(b).toExponential(1)}`);
+    perto("as duas metades sustentam igual", b.superficies[0].CL, b.superficies[1].CL, 1e-12);
+    verdade("a metade de +z empurra para −z", b.paineis.slice(0, n).reduce((s, p) => s + p.forca[2], 0) < 0);
+  }
+
+  // --- cos²: exato em uma superfície sozinha e sem a outra metade; no V as metades se influenciam e é só tendência
+  {
+    const uma = (giro: number) => calc({ estacoes: meia(6), giro }, 0, { simetria: false }), v = (AR: number, giro: number) => {
+      const r = calc({ estacoes: meia(AR), giro }, 0);
+      return r.CLalfa;
+    };
+    for (const g of [20, 35, 50, 70]) rel(`uma superfície só, giro ${g}°: CLα = cos² × a deitada`, uma(g).CLalfa, Math.cos(g * rad) ** 2 * uma(0).CLalfa, 0.001);
+    const desvio = [4, 10, 40].map((AR) => [20, 35, 50].map((g) => 100 * (v(AR, g) / v(AR, 0) / Math.cos(g * rad) ** 2 - 1)));
+    desvio.forEach((d, i) => console.log(`     V isolado, A = ${[4, 10, 40][i]}: CLα × cos² em 20°, 35° e 50°: ${d.map((x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)} %`).join(", ")}`));
+    verdade("V isolado: a sustentação cai com o giro", [4, 10, 40].every((AR) => v(AR, 20) > v(AR, 35) && v(AR, 35) > v(AR, 50)));
+    verdade("V isolado: sempre um pouco acima de cos², e mais perto com o alongamento", desvio.flat().every((d) => d > 0) && desvio[0].every((d, k) => desvio[1][k] < d && desvio[2][k] < desvio[1][k]));
+    verdade("V isolado, A = 40: até 2 % de cos²", desvio[2].every((d) => d < 2));
+  }
+
+  // --- raiz no plano: incidência e torção não abrem fresta nem cruzam para o outro lado
+  {
+    const v = (incidencia: number, torcao = 0, alfa = 0, giro = 35) => calc({ estacoes: meia(5).map((e) => ({ ...e, torcao })), incidencia, giro, nEnvergadura: 16 }, alfa);
+    for (const [nome, r] of [["incidência 3°", v(3)], ["incidência −3°", v(-3)], ["torção 3°", v(0, 3)]] as const) {
+      verdade(`${nome}: todos os painéis em z ≥ 0`, r.paineis.every((p) => p.ponto[2] > 0));
+    }
+    perto("V invertido com a incidência trocada (espelho em y): CL trocado", v(3).CL, -v(-3, 0, 0, -35).CL, 1e-12);
+    // no mesmo V, trocar só a incidência não é um espelho: a diferença é de 2ª ordem e cai com o ângulo
+    const assim = [3, 1.5, 0.75].map((i) => Math.abs(v(i).CL / -v(-i).CL - 1));
+    verdade("mesmo V, incidência trocada: a diferença cai pela metade com o ângulo", assim.every((x, i) => !i || Math.abs(assim[i - 1] / x - 2) < 0.1), assim.map((x) => `${(100 * x).toFixed(2)} %`).join(" → "));
+    // girar em torno da envergadura inclinada muda o ataque normal em i; o ar em α muda em α·cos θ
+    rel("incidência i no V ≈ ângulo de ataque i/cos θ", v(3).CL, v(0, 0, 3 / Math.cos(35 * rad)).CL, 2);
+    const lado = { estacoes: meia(5), giro: 35 };
+    recusa("os dois lados da cauda em V, com simetria", () => calc([lado, { ...lado, giro: 145 }], 0), "deixe só um deles");
+    recusa("V que atravessa o plano", () => calc({ estacoes: meia(5), giro: 35, origem: [0, 0, -200] }, 0), "de um lado só");
+  }
+
+  // --- na aeronave: a cauda em V recua o ponto neutro, menos que a mesma cauda deitada
+  {
+    const asa: SuperficieVortices = { nome: "asa", estacoes: meia(8), nEnvergadura: 16 }, cauda = (giro: number): SuperficieVortices => ({ nome: "V", estacoes: meia(4).map((e) => ({ ...e, corda: 60 })), origem: [500, 20, 0], giro, nCorda: 4, nEnvergadura: 10 });
+    const pn = [calc(asa, 2), calc([asa, cauda(35)], 2), calc([asa, cauda(0)], 2)].map((r) => r.pontoNeutro!);
+    verdade("asa e cauda em V: ponto neutro entre o da asa só e o da cauda deitada", pn[1] > pn[0] + 3 && pn[1] < pn[2], pn.map((x) => x.toFixed(1)).join(" < "));
+  }
+  const ref = calc({ estacoes: meia(6), giro: 35 }, 0).ref, ref0 = calc({ estacoes: meia(6) }, 0).ref;
+  verdade("referência: área e corda da superfície, envergadura de ponta a ponta em z", ref.area === ref0.area && ref.corda === ref0.corda && Math.abs(ref.envergadura - ref0.envergadura * Math.cos(35 * rad)) < 1e-9);
+  recusa("giro sem número", () => calc({ estacoes: meia(6), giro: NaN }, 0), "giro não é um número");
 }
 
 console.log("\n# Mach");

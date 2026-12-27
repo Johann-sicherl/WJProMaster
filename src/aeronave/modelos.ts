@@ -46,6 +46,13 @@ export interface MedidasModelo {
   /** mm; sem elas, 20 % e 12 % da envergadura (a proporção da Asa de fábrica) */
   cordaRaiz?: number;
   cordaPonta?: number;
+  /** volumes de cauda; sem eles, `VOLUME_CAUDA` */
+  volume?: Volumes;
+}
+
+export interface Volumes {
+  vh: number;
+  vv: number;
 }
 
 export const VOLUME_CAUDA = { vh: 0.5, vv: 0.035, faixaVh: [0.3, 0.6], faixaVv: [0.02, 0.05] } as const;
@@ -76,7 +83,7 @@ const NOMES_PADRAO = ["Asa", "Fuselagem", "Estabilizador", "Deriva", "Derivas", 
 const ehCauda = (p: Parte): p is ParteAsa => p.tipo === "asa" && (p.papel === "estabilizador" || p.papel === "deriva" || p.papel === "v");
 /** Booms são a fuselagem repetida com o nome de fábrica: renomeados, a troca de cauda não mexe neles. */
 const ehBooms = (p: Parte): p is ParteFuselagem => p.tipo === "fuselagem" && p.espelhar && p.nome === NOME_BOOMS;
-const asaPrincipal = (partes: Parte[]) => partes.find((p): p is ParteAsa => p.tipo === "asa" && (p.papel ?? "asa") === "asa");
+export const asaPrincipal = (partes: Parte[]) => partes.find((p): p is ParteAsa => p.tipo === "asa" && (p.papel ?? "asa") === "asa");
 const fuselagemCentral = (partes: Parte[]) => partes.find((p): p is ParteFuselagem => p.tipo === "fuselagem" && !p.espelhar);
 
 interface Referencia {
@@ -166,10 +173,10 @@ function deriva(sup: Superficie, pose: Pose, espelhar = false): ParteAsa {
  * Estabilizador preso a um ponto que depende dele (ponta ou meio da deriva): o braço real muda a área, então a
  * conta se repete até assentar. `xDoQuarto` é onde fica o 1/4 da corda da raiz.
  */
-function estabilizadorEm(ref: Referencia, xDoQuarto: number, y: number, braco: number): ParteAsa {
+function estabilizadorEm(ref: Referencia, xDoQuarto: number, y: number, braco: number, vh: number): ParteAsa {
   let l = braco, p!: ParteAsa;
   for (let i = 0; i < 12; i++) {
-    const s = trapezio((VOLUME_CAUDA.vh * ref.S * ref.c) / l, CAUDA.alongamentoH, CAUDA.afilamentoH, 2);
+    const s = trapezio((vh * ref.S * ref.c) / l, CAUDA.alongamentoH, CAUDA.afilamentoH, 2);
     p = estabilizador(s, { ...POSE_ZERO, x: r2(xDoQuarto - s.cordaRaiz / 4), y: r2(y) });
     l = p.pose!.x + quartoMedio(p) - ref.x;
   }
@@ -182,8 +189,8 @@ interface Montado {
 }
 
 /** `y0`: altura da linha central na cauda. `boomsAtuais`: os que já existem, que ficam como estão. */
-function montarCauda(tipo: TipoCauda, ref: Referencia, y0: number, boomsAtuais: ParteFuselagem | null): Montado {
-  const braco = CAUDA.braco * ref.c, sh = (VOLUME_CAUDA.vh * ref.S * ref.c) / braco, sv = (VOLUME_CAUDA.vv * ref.S * ref.b) / braco;
+function montarCauda(tipo: TipoCauda, ref: Referencia, y0: number, boomsAtuais: ParteFuselagem | null, { vh, vv }: Volumes = VOLUME_CAUDA): Montado {
+  const braco = CAUDA.braco * ref.c, sh = (vh * ref.S * ref.c) / braco, sv = (vv * ref.S * ref.b) / braco;
   const noBraco = (p: ParteAsa): ParteAsa => ({ ...p, pose: { ...p.pose!, x: r2(ref.x + braco - quartoMedio(p)) } });
   const supH = trapezio(sh, CAUDA.alongamentoH, CAUDA.afilamentoH, 2);
   // alongamento da deriva: altura² ÷ área dela
@@ -194,7 +201,7 @@ function montarCauda(tipo: TipoCauda, ref: Referencia, y0: number, boomsAtuais: 
   if (tipo === "convencional") return sem([noBraco(estabilizador(supH, { ...POSE_ZERO, y: r2(y0) })), derivaUnica()]);
   if (tipo === "t" || tipo === "cruciforme") {
     const d = derivaUnica(), f = tipo === "t" ? 1 : 0.5, altura = d.estacoes[1].posicao;
-    return sem([estabilizadorEm(ref, d.pose!.x + quartoEm(d, f), y0 + altura * f, braco), d]);
+    return sem([estabilizadorEm(ref, d.pose!.x + quartoEm(d, f), y0 + altura * f, braco, vh), d]);
   }
   if (tipo === "v" || tipo === "vInvertido") {
     const giro = r2(graus(Math.atan(Math.sqrt(sv / sh)))) * (tipo === "v" ? 1 : -1);
@@ -206,7 +213,7 @@ function montarCauda(tipo: TipoCauda, ref: Referencia, y0: number, boomsAtuais: 
     const xPonta = h.pose!.x + quartoEm(h, 1), z = h.estacoes[1].posicao;
     let l = braco, d!: ParteAsa;
     for (let i = 0; i < 12; i++) {
-      const s = supV((VOLUME_CAUDA.vv * ref.S * ref.b) / l / 2);
+      const s = supV((vv * ref.S * ref.b) / l / 2);
       d = deriva(s, { x: 0, y: r2(y0 - s.comprimento / 2), z, giro: 90 }, true);
       d.pose!.x = r2(xPonta - quartoEm(d, 0.5));
       l = d.pose!.x + quartoMedio(d) - ref.x;
@@ -268,14 +275,14 @@ export function partesDoModelo(tipo: PontoDePartida, medidas: MedidasModelo = {}
   if (tipo === "asaVoadora") return [asaPrincipalDe(b, cr, ct * 0.85, true)];
   const asa = asaPrincipalDe(b, cr, ct, false), ref = referencia(asa);
   if (tipo === "doisBooms") {
-    const m = montarCauda("sobreBooms", ref, ref.y, null);
+    const m = montarCauda("sobreBooms", ref, ref.y, null, medidas.volume);
     return [fuselagemDe(cr, r2(1.6 * cr), 0), asa, m.booms!, ...m.cauda];
   }
   // a fuselagem sai da cauda convencional (trocar o tipo depois não a muda); só no ponto de partida em V ela é
   // alongada, porque a fuga da raiz do V passa daquela ponta e a carenagem seria recusada
-  const conv = montarCauda("convencional", ref, 0, null);
+  const conv = montarCauda("convencional", ref, 0, null, medidas.volume);
   const fim = r2(Math.max(...conv.cauda.map((p) => p.pose!.x + p.estacoes[0].corda)));
-  const m = tipo === "convencional" ? conv : montarCauda(tipo === "caudaT" ? "t" : "v", ref, 0, null);
+  const m = tipo === "convencional" ? conv : montarCauda(tipo === "caudaT" ? "t" : "v", ref, 0, null, medidas.volume);
   const ate = tipo === "caudaV" ? r2(Math.max(fim, m.cauda[0].pose!.x + (1 + CAUDA.folgaFugaV) * m.cauda[0].estacoes[0].corda)) : fim;
   return [fuselagemDe(cr, ate, 0), asa, ...m.cauda];
 }

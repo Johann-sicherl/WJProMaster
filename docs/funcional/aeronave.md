@@ -149,6 +149,7 @@ Aeronave precisa entregar a cada um:
 - `delete` de `NCollection_Array1` não devolve a memória, e as referências de `Current()`, `Moved()` e `Located()` precisam ser apagadas à mão.
 - Unir tudo em **uma** operação (`BRepAlgoAPI_Fuse` com listas): uma parte de cada vez custa de 2 a 3 vezes mais.
 - **Volume e massa são integrados entre os nós da superfície** (A3): com um vão só na seção, o número sai errado e a forma está certa (a malha bate). Medido: 13 a 44 % com canto 60 a 100, e 0,47 % na elipse de duas seções. Com nós na seção, no máximo 0,002 %. Pôr nós não muda a forma.
+- **Booleana apagada continua na memória** (A12): ≈ 13 MB por união de fuselagem e asa. `mk.Clear()` antes do `delete` solta tudo.
 - **Parâmetro muito desigual faz o kernel perder o corte sem acusar** (A3): com canto acima de ~80, a cúbica percorria o topo até 700 vezes mais depressa que o lado. O corte por plano saía vazio, e meia fuselagem saiu com 127 % a mais de volume. A mesma curva com parâmetro mais uniforme (grau 6) corta e une certo em todos os cantos. Superfície nova: provar corte **e** união, não só "válido" e volume.
 
 ## 4. Proposta
@@ -376,13 +377,25 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Escolhas da sessão** (mudam se o Johann pedir): a segunda fuselagem nasce afastada em Z (20 % da envergadura) e a segunda asa uma corda acima; arrastar a parte na vista não entrou.
 - **Provado** no tablet simulado, no celular e no computador com um app de mentira; falta o aparelho de verdade e a ligação.
 
+**Como ficou a A8c (26/12/2026):** arraste na vista 3D (`src/ui/arrasteAeronave.ts`); a ligação ao app está no bloco da tela, abaixo.
+- Caneta e mouse (esquerdo) arrastam a parte escolhida; o dedo só navega; toque longo e botão direito seguem como antes. De frente, de lado e de cima, nos dois eixos da tela; na vista inclinada, setas X, Y e Z de 46 px.
+- Durante o arraste só a malha muda (o corpo da parte, a cópia no espelho) e as carenagens ligadas somem; X, Y e Z aparecem junto do ponteiro. Ao soltar, um aviso; Esc ou um segundo toque cancela.
+- O arraste grava a mesma `pose.x|y|z` do campo digitado, nos eixos da peça (o giro da parte não muda a direção).
+- **Escolhas nossas** (mudam se o Johann pedir): encaixe no zero do eixo a até 10 px; passo de 1, 2 ou 5 (mínimo 0,1 mm) equivalente a pelo menos 3 px; Shift solta os dois no computador; menos de meio passo não arredonda o que foi digitado; caneta parada pelo tempo do toque longo abre o menu e não arrasta mais; a vista vale como de frente, lado ou cima a até 2°; eixo preso por equação mostra o motivo e os outros continuam.
+- **Provado** no tablet simulado (caneta e dedo) e no computador, com Viewport e kernel próprios do roteiro. **Não medido no tablet real** (critério 13).
+
+**Como ficou o arraste na tela (27/12/2026):** ligado no app (`atualizarArraste` em `src/main.ts`), na parte escolhida no painel.
+- Os campos X, Y e Z do painel acompanham o arraste; soltar é um passo só do ↶ (depois do ✓, o comando inteiro continua um Ctrl+Z). Coordenada ligada a variável ou expressão não se arrasta: aparece o motivo e os outros eixos andam. Carenagem e parte suprimida não se arrastam.
+- **Escolhas da sessão** (não são do Johann; mudam se ele pedir): só caneta ou mouse arrasta, o dedo gira a vista; só com o painel da Aeronave aberto; encaixe no zero do eixo a até 10 px; passo mínimo de 0,1 mm; Shift solta o passo e o encaixe (os dois); caneta parada pelo tempo do toque longo abre o menu; segundo toque cancela.
+- **Provado** em `scripts/roteiro-aeronave-uniao.cjs` (tablet, celular, computador); não medido no tablet real.
+
 **Como ficou o painel da Carenagem (26/12/2026):** pronto e isolado (`src/ui/painelCarenagem.ts`), ainda sem ligação ao app (A8b).
 - **Ligação:** `renderizarFormulario(painel, c, esquemaCarenagem(c, {partes, avisos, usado}), ctx)`, redesenhando depois de cada reconstrução: `partes` = `partesDe(c.aeronave, features)`, `avisos` = textos dos avisos da carenagem, `usado` = `carenagens[c.id]`.
 - **Campos:** asa (ou cauda), fuselagem, tamanho automático, raio e cauda. Com o automático ligado, raio e cauda não aparecem: o painel mostra os usados.
 - **Antes do OK** (sem kernel): asa ou fuselagem faltando ou suprimida, fuselagem por extrusão, asa suave de três ou mais estações (guiada por curvas fica com o kernel) e raio zero. Com um desses, os avisos do motor ficam ocultos, para não repetir o motivo.
 - **Provado** no tablet simulado, no celular e no computador com um app de mentira; falta o aparelho de verdade.
 
-**Como ficou a A8b (26/12/2026):** a Aeronave está no app. Botão **Aeronave** na aba Toolbox da Peça abre o painel com o ponto de partida; cria o grupo e as partes. Tocar duas vezes no grupo, numa parte ou numa carenagem (na árvore; parte e carenagem também na face) abre o painel. Parte aberta pela lista volta à aeronave no ✓ ou ✕. Dentro do painel o ↶ desfaz passo a passo; depois do ✓ o comando é um passo; ✕ devolve tudo. A carenagem automática entra no mesmo passo da mudança (nunca ao abrir); **Excluir** nela só suprime, para não voltar. Partes novas de `edicao.ts` entram logo depois das do grupo. **Unir as partes** saiu do painel: o motor ainda não faz nada com `unir` (A12). Limite: posição mudada só pela janela de variáveis globais (fora do painel) não cria carenagem nova até a próxima edição de uma parte. Provado em `scripts/roteiro-aeronave-toolbox.cjs` (tablet, celular, computador).
+**Como ficou a A8b (26/12/2026):** a Aeronave está no app. Botão **Aeronave** na aba Toolbox da Peça abre o painel com o ponto de partida; cria o grupo e as partes. Tocar duas vezes no grupo, numa parte ou numa carenagem (na árvore; parte e carenagem também na face) abre o painel. Parte aberta pela lista volta à aeronave no ✓ ou ✕. Dentro do painel o ↶ desfaz passo a passo; depois do ✓ o comando é um passo; ✕ devolve tudo. A carenagem automática entra no mesmo passo da mudança (nunca ao abrir); **Excluir** nela só suprime, para não voltar. Partes novas de `edicao.ts` entram logo depois das do grupo. **Unir as partes** saiu do painel: o motor ainda não fazia nada com `unir` (a opção voltou com a tela da A12). Limite: posição mudada só pela janela de variáveis globais (fora do painel) não cria carenagem nova até a próxima edição de uma parte. Provado em `scripts/roteiro-aeronave-toolbox.cjs` (tablet, celular, computador).
 
 **Como ficou a A4a (26/12/2026):** lâmina única (vertical, inclinado, para baixo e curvo), de −90° a 120°, nos dois lados da asa. Só o motor: nada na tela até a A11.
 - **Uso:** `comWinglet(asa, p, w, guiada?)` em `src/kernel/winglet.ts` recebe o `SolidoAsa` antes da pose e devolve outro com as faces trocadas. Falhou: devolve a asa que entrou, com o aviso "A asa ficou sem o winglet: motivo". Falha fatal do kernel continua subindo.
@@ -432,6 +445,43 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 
 **Em paralelo depois da A1:** A2, A3, A4 e A5a (arquivos diferentes); depois A5b e A6. **Em sequência:** A1 → A2, e A7 → A8 → A9 → A10 → A11 → A12.
 A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começar com elas publicadas ou combinar a ordem na central.
+
+**Como ficou a A12, motor (26/12/2026):** `src/kernel/uniao-aeronave.ts`, provado em Node (`scripts/teste-uniao-aeronave.ts`); ligado no kernel e na tela (blocos seguintes).
+- **Todos os modelos prontos unem** num sólido válido, em 1.000 e 250 mm: convencional, T, V, V invertido, cruciforme, H, sobre booms e dois booms. A asa voadora é uma parte só. Volume a menos de 0,05 % da conta por retas, sem booleana. Fora do teste, 51 variações sorteadas (200 a 3.000 mm; posição, incidência, canto, ponta e carenagem ao acaso): 42 uniram e 9 foram recusadas por falta de contato.
+- **Ordem:** tirar de cada asa os trechos das carenagens dela, aparar o par espelhado em Z = 0 e unir tudo numa operação. Se o par passa da linha de centro e aparar perderia material, a união é refeita sem aparar.
+- **Conferência:** além de válido e corpo único, a união é comparada com as partes por retas em duas direções (≈ 0,2 s, mais a malha). Pega a união errada que o kernel chama de válida e diz a que parte falta material.
+- **Recusa** é `ErroUniao`, com o motivo e `partes` (ids). As partes que entram não são alteradas.
+- **Tempos** (máquina de teste, execução única; tablet não medido): 4 a 8 s por aeronave, dos quais 3 a 7 s são a booleana e a validação.
+- **STL:** a pele da fuselagem é o que pesa. Proposta adotada no motor: tolerância = maior medida ÷ 20 000, nunca abaixo de 0,01 mm. Convencional de 1.000 mm sem superfícies:
+
+| Tolerância | Triângulos | Arquivo | Tempo |
+|---|---|---|---|
+| 0,01 mm (a do app) | 936 mil | 46,8 MB | 15,6 s |
+| 0,02 mm | 443 mil | 22,1 MB | 6,3 s |
+| **0,05 mm (÷ 20 000)** | 166 mil | 8,3 MB | 2,0 s |
+| 0,1 mm | 79 mil | 3,9 MB | 0,9 s |
+
+- **Simulação (§3.6):** `stlDeSimulacao` grava texto com uma região por parte; juntas, fecham o volume. Móvel com `unir: true` entra na união. **Com a folga aberta ela não encosta e é recusada.** O caminho que funcionou, medido numa cópia do código: `cortarAsa` com folga 0 (nariz e berço são cones do mesmo eixo, então se tocam em qualquer ângulo). Convencional com flap a 20° e aileron a 10° deu um sólido válido, STL fechado e STEP reaberto. **Falta:** `cortarAsa` aceitar folga 0 só para isso (hoje o mínimo é 0,1 mm). Bipartido, freio e V nessa versão não foram provados com a aeronave inteira, e nenhum arquivo foi aberto num programa de escoamento.
+- **Nomes:** `faces` traz a parte e o nome original de cada face. Sem os nomes na entrada (partes guardadas), o registro da árvore reconhece todas pela posição, com os mesmos nomes. Filete na ponta da asa continua no lugar depois de mover a asa.
+- **Massa** com uma densidade só para a aeronave toda, maciça; as móveis entram na conta.
+- **Ligação:** `partes.obter({ recurso: <grupo>, item: "uniao", dados, depende: [todas], calcular })`. `calcular` recebe as cópias por `forma(id)` e chama `unirAeronave`. A carenagem precisa guardar `trechos` no `extra` dela (hoje só `raio` e `cauda`). Devolver `faces: []`: os nomes das partes já estão no registro. Com a fuselagem primeiro em `dados`, a malha da tela fica leve (`toleranciaDaTela`).
+- **Memória:** `tirarTrecho` (A6) ainda prende ≈ 5 a 7 MB por corte (único crescimento que sobrou: ≈ 7 MB por união; sem o `Clear` da booleana seriam ≈ 45) e altera as tolerâncias da asa que recebe; a união lhe passa uma cópia. A correção é nele: `mk.Clear()` e `SetNonDestructive`.
+
+**Como ficou a A12, ligação (26/12/2026):** `src/kernel/ligacao-uniao.ts`, provado em Node (`scripts/teste-uniao-ligacao.ts`); a tela está no bloco seguinte.
+- **"aoExportar":** a reconstrução não une; a união sai ao exportar ou medir e é reaproveitada enquanto nada mudar.
+- **"sempre":** une depois da última parte do grupo; os recursos seguintes valem no corpo unido; as móveis continuam separadas.
+- **Recusa:** aviso no grupo com o motivo e `partes`.
+- **STL com a união recusada (27/12/2026):** as partes saem separadas na mesma regra da unida (÷ 20 000, pela maior parte); os outros corpos seguem em 0,01 mm. Convencional de 1.000 mm com a asa 700 mm acima: 48,1 → 8,5 MB, 19,1 → 2,5 s. Parte cortada, filetada ou movida também; se houver outro corpo de volume igual ao movido, os dois ficam em 0,01 mm.
+- **Invasão:** superfície móvel que entra em outra parte (não a própria asa) une assim mesmo, com um aviso por superfície (a cópia espelhada junto). Medido: zero nas medidas normais (convencional, T e V); com o flap começando na raiz, invade fuselagem e carenagem. A conta só é feita quando as caixas se cruzam e fica guardada (≈ 7 s a mais nesse caso; tablet não medido).
+- **Para a tela:** `cliente.exportarComAvisos(formato)` → `{ arquivo, avisos }` (o `cliente.exportar` antigo não mostra avisos); `cliente.massa()` → o de antes + `{ aeronaveUnida, avisos }`.
+- **Escolhas** (não são frase do Johann): outros corpos da Peça saem junto, separados, STL a 0,01 mm (aeronave: maior medida ÷ 20 000); corte ou filete sobre uma parte com "aoExportar" não une, saem os corpos da tela com aviso e a massa conta o material comum duas vezes; mudar a deflexão não refaz a união; o volume da barra de status em "aoExportar" segue sendo a soma das partes.
+- **Limites:** peça com Aeronave inserida em outra (`inserirPeca`) ou em Montagem/Desenho segue com corpos separados; `inserirPeca` ignora também "sempre". Se a união derrubar o kernel, a reconstrução volta com as partes separadas e aviso (escrito, não testado).
+
+**Como ficou a tela da A12 (27/12/2026):** `scripts/roteiro-aeronave-uniao.cjs` (tablet 1280×800, celular 390×844, computador).
+- **Painel da Aeronave, caixa "União":** "Unir as partes" com **Ao exportar e medir** (padrão) ou **Sempre**, uma linha dizendo o efeito e, se a união foi recusada, o motivo. A escolha é guardada no arquivo.
+- **Exportar** e **Propriedades de massa** avisam que a união leva alguns segundos. Se sair sem unir, a exportação abre "Exportado com aviso" e a massa mostra o aviso no alto (e o copia junto); unida, a massa diz que o material comum conta uma vez.
+- **Asa guiada por curvas:** o painel da Asa mostra o curso livre das superfícies depois da reconstrução.
+- Limites: os do bloco da ligação; tempos não medidos no tablet real.
 
 ## 7. Riscos
 

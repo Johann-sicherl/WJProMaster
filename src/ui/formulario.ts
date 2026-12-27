@@ -299,6 +299,7 @@ function campo<F>(f: F, c: Campo<F>, ctx: ContextoFormulario): HTMLElement {
       menos.type = "button";
       const inp = el("input");
       inp.inputMode = "decimal";
+      inp.dataset.cam = c.cam;
       const eq = ctx.equacao(c.cam);
       const glob = eq ? ctx.globalDe?.(c.cam) ?? null : null;
       const simples = glob?.nome ?? null; // ligado a uma variável só: o número edita a global
