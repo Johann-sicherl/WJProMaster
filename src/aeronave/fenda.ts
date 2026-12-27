@@ -61,9 +61,9 @@ function linha(f: Fronteira, alto: number) {
   return { a0, meio: em((e + topo) / 2, f.r), a1: em(topo, f.r), canto, sai: mais(canto, w, (alto - canto[1]) / w[1]), entra: mais(a0, tras, (-alto - a0[1]) / tras[1]) };
 }
 
-/** Lado de dentro da fronteira, até `fim` para trás. */
-export function contornoDentro(f: Fronteira, alto: number, fim: number): ContornoFenda {
-  const l = linha(f, alto);
+/** Lado de dentro da fronteira, pelo menos até `atras` para trás: com lábio comprido, o degrau pode sair do perfil depois dele. */
+export function contornoDentro(f: Fronteira, alto: number, atras: number): ContornoFenda {
+  const l = linha(f, alto), fim = Math.max(atras, l.sai[0] + 5);
   return {
     pontos: [l.a0, l.meio, l.a1, l.canto, l.sai, [fim, alto], [fim, -alto], l.entra],
     trechos: [{ i: 0, papel: "arco" }, { i: 2, papel: "teto" }, { i: 3, papel: "degrau" }, ...[4, 5, 6, 7].map((i) => ({ i, papel: "ar" as const }))],

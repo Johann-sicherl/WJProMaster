@@ -1,6 +1,7 @@
 // Teste das superfícies com fenda da Asa: flap com fenda, Fowler, slot e slat (src/aeronave/fenda.ts,
 // src/aeronave/superficies.ts, src/kernel/superficies.ts). A fresta é medida no kernel só contra o berço, o teto e o
 // lábio, sem as paredes dos lados: elas ficam sempre à folga pedida e esconderiam o nariz.
+// `tsx scripts/teste-fenda.ts <texto>` roda só os casos com o texto no nome (dá para rodar vários ao mesmo tempo).
 import opencascade from "replicad-opencascadejs";
 import { makeCompound, measureDistanceBetween, setOC, type AnyShape, type Shape3D } from "replicad";
 import { createRequire } from "node:module";
@@ -17,6 +18,7 @@ import { cortarAsa, defletir, type AsaCortada } from "../src/kernel/superficies"
 const require = createRequire(import.meta.url);
 setOC(await (opencascade as any)({ locateFile: () => require.resolve("replicad-opencascadejs/wasm") }));
 
+const filtro = process.argv[2] ?? "";
 let falhas = 0;
 const inicio = performance.now();
 function verdade(nome: string, v: boolean, extra = "") {
@@ -46,21 +48,24 @@ const juntar = (l: FaceDaAsa[]): AnyShape => makeCompound(l.map((f) => f.face.cl
 const faces = (l: FaceDaAsa[], prefixo: string, papeis: string[]) => l.filter((f) => papeis.some((x) => f.entidade === `${prefixo}:${x}`));
 
 /** Corta, confere sólidos e volumes e mede cada fresta em `passos` + 1 posições. */
-function conferir(nome: string, p: ParamAsa, passos = 6): AsaCortada {
+function conferir(nome: string, p: ParamAsa, passos = 6): AsaCortada | undefined {
+  if (!nome.includes(filtro)) return undefined;
   const a = solidoAsa({ ...p, pose: undefined }), antes = volumeFino(a.solido), t = performance.now(), c = cortarAsa(p, a), ms = performance.now() - t;
   const lista = p.superficies as Superficie[], comMovel = lista.filter((s) => s.tipo !== "slot").length * (p.inteira ? 2 : 1);
   verdade(`${nome}: ${comMovel} móveis, nenhuma falha nem aviso`, c.moveis.length === comMovel && !c.falhas.length && !c.avisos.length, `(${ms.toFixed(0)} ms) ${texto(c.falhas)} ${c.avisos.join(" | ")}`);
   verdade(`${nome}: asa e móveis válidas, um corpo cada`, [c.solido, ...c.moveis.map((m) => m.solido)].every(boa));
   // a folga teórica vem das áreas dos cortes: conta independente das booleanas
-  const prontas = prepararSuperficies(envoltoria(p, montarAsa(p)), lista, p.inteira).prontas;
-  const folga = prontas.reduce((s, x) => s + x.volumeAbertura - x.volumeMovel, 0) * (p.inteira ? 2 : 1);
+  const soma = (l: { volumeAbertura: number; volumeMovel: number }[]) => l.reduce((s, x) => s + x.volumeAbertura - x.volumeMovel, 0);
+  const slots = prepararSuperficies(envoltoria(p, montarAsa(p)), lista, p.inteira).prontas.filter((x) => x.fixa);
+  const folga = soma(c.moveis.map((m) => m.geometria)) + soma(slots) * (p.inteira ? 2 : 1);
   const falta = volumeFino(c.solido) + c.moveis.reduce((s, m) => s + volumeFino(m.solido), 0) + folga - antes;
-  if (p.transicao !== "suave") verdade(`${nome}: asa cortada + móveis + folga = asa inteira`, Math.abs(falta) < 2e-4 * antes, `(sobra ${falta.toFixed(1)} de ${antes.toFixed(0)} mm³; folga ${folga.toFixed(0)})`);
+  // na suave o slot não tem de onde tirar a conta: o motor só devolve a geometria das móveis
+  if (p.transicao !== "suave" || !lista.some((s) => s.tipo === "slot")) verdade(`${nome}: asa cortada + móveis + folga = asa inteira`, Math.abs(falta) < 2e-4 * antes, `(sobra ${falta.toFixed(1)} de ${antes.toFixed(0)} mm³; folga ${folga.toFixed(0)})`);
   for (const s of lista.filter((x) => x.tipo === "slot")) {
     const d = measureDistanceBetween(juntar(faces(c.faces, `slot${s.id}`, FRESTA)), juntar(faces(c.faces, `slot${s.id}`, FRENTE)));
     verdade(`${nome}: fresta do slot ${s.id} a ± 0,05 mm da pedida`, Math.abs(d - s.folga) < 0.05, `(${d.toFixed(3)} mm)`);
   }
-  for (const m of c.moveis) {
+  for (const m of c.moveis.filter((x) => x.geometria.movimento)) {
     const { sup: s, faixa, posicao } = m.geometria, vao = faces(c.faces, m.prefixo, FRESTA), papeis = new Set(vao.map((f) => f.entidade));
     verdade(`${nome}: ${m.prefixo} tem berço, teto e lábio na asa e nariz, teto e lábio na móvel`, papeis.size === 3 && new Set(faces(m.faces, m.prefixo, ["nariz", "teto", "labio"]).map((f) => f.entidade)).size === 3);
     // o espelho dá o mesmo: mede só as posições das pontas
@@ -74,6 +79,12 @@ function conferir(nome: string, p: ParamAsa, passos = 6): AsaCortada {
     const calc = posicao!.frestas, medidas = [d[0], d[ks.indexOf(passos / 2)] ?? calc[1], d[d.length - 1]];
     verdade(`${nome}: ${m.prefixo} fresta calculada = medida`, calc.every((v, i) => Math.abs(v - medidas[i]) < 0.05 + 0.05 * v), `(calculada ${n2(calc)}; medida ${n2(medidas)})`);
   }
+  // móveis encostadas (vizinhas ou o espelho na raiz): cada uma pode estar em qualquer ponta do curso
+  c.moveis.forEach((m, i) => c.moveis.slice(0, i).forEach((o) => {
+    const [a, b] = [m, o].map((x) => [0, x.geometria.faixa[1]].map((g) => defletir(p, x, 1, g).solido));
+    const d = a.flatMap((x) => b.map((y) => measureDistanceBetween(x, y)));
+    if (d[0] < 10) verdade(`${nome}: ${o.prefixo} e ${m.prefixo} não se tocam`, Math.min(...d) > 0.95 * Math.min(m.geometria.sup.folga, o.geometria.sup.folga), `(${n2(d)} mm)`);
+  }));
   return c;
 }
 
@@ -81,6 +92,24 @@ const reta: Linha[] = [{ corda: 200, posicao: 0 }, { corda: 120, posicao: 500, r
 
 // ---------- cada tipo na asa simples ----------
 for (const tipo of ["flapFenda", "flapFowler", "slat", "slot"] as const) conferir(tipo, asa(reta, [sup(1, tipo, 50, 250)]), 8);
+
+// ---------- casos difíceis ----------
+const flecha: Linha[] = [{ corda: 200, posicao: 0 }, { corda: 120, posicao: 500, recuo: 220 }];
+const torcida: Linha[] = [{ corda: 200, posicao: 0, torcao: 3 }, { corda: 120, posicao: 500, recuo: 20, altura: 70, torcao: -4 }];
+const tres: Linha[] = [{ corda: 200, posicao: 0 }, { corda: 180, posicao: 250, recuo: 8, altura: 5 }, { corda: 120, posicao: 500, recuo: 40, altura: 25, naca: "0012" }];
+for (const tipo of ["flapFenda", "flapFowler", "slat", "slot"] as const) {
+  conferir(`flecha ${tipo}`, asa(flecha, [sup(1, tipo, 80, 300)]), 4);
+  conferir(`torcida ${tipo}`, asa(torcida, [sup(1, tipo, 60, 440)]), 4);
+  conferir(`raiz ${tipo}`, asa(reta, [sup(1, tipo, 0, 200)]), 4);
+  conferir(`ponta ${tipo}`, asa(reta, [sup(1, tipo, 300, 500)]), 4);
+  conferir(`arredondada ${tipo}`, asa(reta, [sup(1, tipo, 300, 500)], { ponta: "arredondada" }), 4);
+  conferir(`suave ${tipo}`, asa(tres, [sup(1, tipo, 100, 240)], { transicao: "suave" }), 4);
+  conferir(`suave2 ${tipo}`, asa(tres, [sup(1, tipo, 150, 350)], { transicao: "suave" }), 4);
+  conferir(`espelho ${tipo}`, asa(torcida, [sup(1, tipo, 0, 200)], { inteira: true }), 4);
+  conferir(`espflecha ${tipo}`, asa(flecha, [sup(1, tipo, 0, 200)], { inteira: true }), 4);
+  conferir(`vizinhas ${tipo}`, asa(flecha, [sup(1, tipo, 60, 200), sup(2, tipo, 200, 380)]), 4);
+}
+conferir("juntas", asa(reta, [sup(1, "flapFenda", 40, 220), sup(2, "flapFowler", 220, 380), sup(3, "aileron", 380, 500), sup(4, "slat", 40, 250), sup(5, "slot", 300, 460)]), 4);
 
 console.log(`${falhas ? `${falhas} FALHA(S)` : "tudo ok"} em ${((performance.now() - inicio) / 1000).toFixed(1)} s`);
 if (falhas) process.exit(1);
