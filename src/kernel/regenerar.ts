@@ -41,6 +41,7 @@ import { distanciaAtePlano, excluirFace, moverCilindro, moverFacePlana } from ".
 import { malhaDoStl, type MalhaStl } from "./stl";
 import { centroDeMassa, dividirFaces, domo, eixosDoSistema, escalar, ferramentaRosca, projetarNoPlano, retaComPlano, retaComReta } from "./recursosExtras";
 import { aninhamento, cadeiaAberta, cruzamentoDoLaco, encontrarLacos, limparLacos, mapaPontos, pontoNoPoligono, type Laco, type P2, type Trecho as TrechoPlano } from "../esboco/geometria";
+import { FUGA_MISTA, igualarFugas, perfisDoEsboco } from "../esboco/aerofolio";
 import { cruz, eixoXParaNormal, normalizar, paraMundo, referencial, type Referencial } from "../esboco/referencial";
 import { medidasFuro } from "./furos";
 import { RastreadorFaces } from "./facesRecurso";
@@ -61,7 +62,7 @@ import {
 } from "./chapa";
 import { dxfDoPlanificado, lacosDoDesenho, type ResumoPlanificado } from "./dxf";
 import { cruzarEsbocos, curvaPorPontos, lerPontosXYZ, pontosHelice, polilinhasDe, projetarEmFaces } from "./curvas";
-import { lofting } from "./loft";
+import { avisoDeformacao, lofting } from "./loft";
 import { massa, volumeCentro, volumeFino, type PropriedadesMassa } from "./avaliar";
 import {
   acharAresta, acharFace, arestasDosItens, assinaturaAresta, assinaturaFace, ErroReferencia,
@@ -2102,12 +2103,19 @@ function varredura(f: FeatureVarredura, ctx: Ctx): Shape3D {
 // ---------- loft ----------
 
 function loftRecurso(f: FeatureLoft, ctx: Ctx) {
-  const perfis = f.perfis.map((ref) => {
+  const avisar = (mensagem: string) => (ctx.avisos ??= []).push({ id: f.id, mensagem });
+  const escolhidos = f.perfis.map((ref) => {
     if (ref.tipo !== "esboco") throw new Error("Perfis do loft: escolha esboços.");
-    const esb = esbocoDe(ref.id, ctx);
-    const r = referencial(esb.suporte, ctx.planos);
+    return esbocoDe(ref.id, ctx);
+  });
+  const guiado = f.guias.length > 0 || f.linhaCentro.length > 0;
+  const { esbocos, abertas } = guiado ? { esbocos: escolhidos, abertas: [] } : igualarFugas(escolhidos, mapaPontos);
+  if (abertas.length) avisar(`Há perfis com o bordo de fuga aberto e outros com ele fechado: a fuga fechada foi aberta em ${mmTexto(FUGA_MISTA)} para o loft (${abertas.join(", ")}). Para escolher outra medida, mude a Fuga mínima do perfil no esboço.`);
+  const perfis = esbocos.map((esb) => {
+    const r = referencial(esb.suporte, ctx.planos), pts = mapaPontos(esb);
     const D = f.fino?.ativo ? desenhoFino(esb, null, f.fino) : desenhoDoEsboco(esb);
-    return { faces: facesDoDesenho(D, r), normal: r.normal };
+    const cordas = perfisDoEsboco(esb).map((g) => Math.hypot(pts.get(g.bf)!.x - pts.get(g.ba)!.x, pts.get(g.bf)!.y - pts.get(g.ba)!.y));
+    return { faces: facesDoDesenho(D, r), normal: r.normal, cordas };
   });
   const vetor = (rest: FeatureLoft["restricaoInicio"]): Vec3 | null => {
     if (rest.tipo !== "vetor" || !rest.ref) return null;
@@ -2115,14 +2123,19 @@ function loftRecurso(f: FeatureLoft, ctx: Ctx) {
     if (ref.tipo === "aresta" || ref.tipo === "eixo") return eixoDeRef(ref, ctx).dir;
     return planoDeRef(ref, ctx).normal;
   };
-  return lofting({
+  let deformacao = 0;
+  const solido = lofting({
     f,
     perfis,
     guias: f.guias.map((g) => trechosDe([g], ctx, "A curva-guia")),
     linhaCentro: f.linhaCentro.length ? trechosDe(f.linhaCentro, ctx, "A linha de centro") : null,
     vetorInicio: vetor(f.restricaoInicio),
     vetorFim: vetor(f.restricaoFim),
+    medida: (d) => { deformacao = Math.max(deformacao, d); },
   });
+  const aviso = avisoDeformacao(deformacao, f.guias.length > 0, f.linhaCentro.length > 0);
+  if (aviso) avisar(aviso);
+  return solido;
 }
 
 /** Desenho 2D no plano → faces (várias regiões → várias faces; furos ficam na face). */
