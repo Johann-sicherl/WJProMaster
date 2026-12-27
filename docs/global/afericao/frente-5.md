@@ -121,8 +121,18 @@ Corrigidos em `src/kernel/avaliar.ts`, sem mudar tolerância nem referência: **
 referência o Wu do 5.1 (0,034 → 0,003 %), do 5.2 (0,019 → 0,006 %), do 5.3 (0,341 → 0,007 %) e do 6.5 (0,008 → 0 %). Convenções em
 `regras/wjcad.md`; regressão em `scripts/teste-recursos.ts`; tela em `scripts/roteiro-medir.cjs` (tablet).
 
-**Fora do pedido, ainda igual:** no "Centro a centro" de um cilindro com outra coisa que não cilindro (ponto, borda circular, esfera,
-cone), o centro do cilindro é a origem do eixo, então entra um desvio ao longo dele; cone e toro usam o centro da área da face.
+### 6.1 Segunda rodada (27/12/2026, ramo `claude/correcao-medir-2`)
+
+**Centro a centro de um cilindro com outra coisa.** O centro do cilindro era a origem do eixo, um ponto qualquer dele, e o desvio
+ao longo do eixo entrava na conta: cilindro na origem × ponto (30; 40; 70) dava 86,023 em vez de 50. Agora:
+
+- com ponto, borda circular, esfera ou outro centro: distância do centro ao **eixo** (reta sem fim);
+- com cone: eixo com eixo, na regra de cilindro × cilindro (paralelos: "Centro a centro"; senão "Menor distância entre eixos"). O eixo
+  do cone sai dos centros de dois paralelos da superfície, porque o kernel compilado não expõe `gp_Cone`.
+
+Casos 3.8 a 3.15, nas tolerâncias do §1: 14 linhas, todas reprovadas antes da correção e aprovadas depois.
+
+**Ainda igual:** cone e toro **sem cilindro no par** (cone × cone, cone × ponto) usam o centro da área da face.
 
 ## 7. Tabela completa da aferição (antes das correções)
 

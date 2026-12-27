@@ -236,6 +236,30 @@ async function interferencia(a: string, b: string, ta = IDT, tb = IDT) {
   abs("3.6", "Centro a centro: bordas circulares em faces opostas (distância no espaço, 30 e 40)", lido(opostas, aresta(opostas, circ(0, 0)), aresta(opostas, circ(30, 40)), "Centro a centro"), 50, T_MM, "mm");
   const cupula = cortarSolido(esf(20), cx([-30, -30, -30], [30, 30, 0]));
   abs("3.7", "Centro a centro: meia esfera R20 na origem × ponto (100; 0; 0)", lido(cupula, face(cupula, (f) => f.geom === "esfera"), ponto([100, 0, 0]), "Centro a centro"), 100, T_MM, "mm");
+  // cilindro com o que não é cilindro: a distância é ao eixo (reta sem fim), sem o desvio ao longo dele; nas duas ordens de toque
+  const misto = (inclinado: number) => [
+    cil(5, 20), esf(5, [0, 40, 70]),
+    (girar([[0, 0], [10, 0], [5, 20], [0, 20]]) as any).rotate(inclinado, [0, 0, 0], [0, 1, 0]).translate([30, 0, 50]) as Shape3D, // eslint-disable-line @typescript-eslint/no-explicit-any
+  ].reduce((x, y) => unirSolidos(x, y));
+  const reto = misto(0), torto = misto(90), tipo = (s: Shape3D, x: string) => face(s, (f) => f.geom === x);
+  const pares: [string, Shape3D, Referencia, string, number][] = [
+    ["ponto (30; 40; 70)", reto, ponto([30, 40, 70]), "Centro a centro", 50],
+    ["ponto sobre o eixo, 70 acima", reto, ponto([0, 0, 70]), "Centro a centro", 0],
+    ["borda circular com centro em (30; 0; 70)", reto, aresta(reto, circ(30, 70)), "Centro a centro", 30],
+    ["esfera com centro em (0; 40; 70)", reto, tipo(reto, "esfera"), "Centro a centro", 40],
+    ["cone de eixo paralelo a 30, 50 acima", reto, tipo(reto, "cone"), "Centro a centro", 30],
+    ["cone de eixo que cruza o do cilindro", torto, tipo(torto, "cone"), "Menor distância entre eixos", 0],
+  ];
+  pares.forEach(([nome, s, r, rot, ref], k) => {
+    const c = tipo(s, "cilindro");
+    abs(`3.${8 + k}a`, `${rot}: cilindro na origem × ${nome}`, lido(s, c, r, rot), ref, T_MM, "mm");
+    abs(`3.${8 + k}b`, "  na outra ordem de toque", lido(s, r, c, rot), ref, T_MM, "mm");
+  });
+  // cone de eixo reverso ao do cilindro (a 30) e meio cone, em que o centro da área da face sai do eixo
+  const reverso = unirSolidos(cil(5, 20), (girar([[0, 0], [10, 0], [5, 20], [0, 20]]) as any).rotate(90, [0, 0, 0], [1, 0, 0]).translate([30, 0, 50]) as Shape3D); // eslint-disable-line @typescript-eslint/no-explicit-any
+  abs("3.14", "Menor distância entre eixos: cilindro × cone de eixo reverso, a 30", lido(reverso, tipo(reverso, "cilindro"), tipo(reverso, "cone"), "Menor distância entre eixos"), 30, T_MM, "mm");
+  const meio = unirSolidos(cil(5, 20), cortarSolido(girar([[0, 0], [10, 0], [5, 20], [0, 20]]), cx([-20, -20, -1], [0, 20, 30])).translate([30, 0, 50]) as Shape3D);
+  abs("3.15", "Centro a centro: cilindro × meio cone de eixo paralelo a 30", lido(meio, tipo(meio, "cilindro"), tipo(meio, "cone"), "Centro a centro"), 30, T_MM, "mm");
 }
 
 // ================= S4: massa da montagem =================

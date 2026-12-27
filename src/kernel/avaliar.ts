@@ -39,8 +39,10 @@ interface Item {
   ref: Referencia;
   pontoCentro?: Vec3;
   direcao?: Vec3; // normal de face plana ou direção de aresta reta
-  eixo?: { ponto: Vec3; direcao: Vec3 }; // face cilíndrica
+  eixo?: Eixo; // face cilíndrica
+  eixoCone?: Eixo; // face cônica: só conta junto com um cilindro
 }
+interface Eixo { ponto: Vec3; direcao: Vec3 }
 
 /** Centro da superfície esférica: o centro da área da face só coincide com ele na esfera inteira. */
 function centroDaEsfera(f: Face): Vec3 {
@@ -51,14 +53,29 @@ function centroDaEsfera(f: Face): Vec3 {
   return c;
 }
 
+/** Eixo da superfície cônica, pelos centros de dois paralelos dela (o kernel não expõe gp_Cone). */
+function eixoDoCone(f: Face): Eixo {
+  const ad = new (oc().BRepAdaptor_Surface)(f.wrapped, false);
+  const centro = (v: number) => {
+    const a = lerPonto(ad.Value(0, v) as PontoKernel), b = lerPonto(ad.Value(Math.PI, v) as PontoKernel);
+    return a.map((x, i) => (x + b[i]) / 2) as Vec3;
+  };
+  const ponto = centro(0), direcao = sub(centro(1), ponto);
+  ad.delete();
+  return { ponto, direcao };
+}
+
+/** Distância de um ponto ao eixo (reta sem fim). */
+const aoEixo = (p: Vec3, e: Eixo) => norma(cruz(sub(p, e.ponto), e.direcao)) / norma(e.direcao);
+
 /**
- * Entre dois cilindros: eixos paralelos (até a tolerância da barra de status) → distância perpendicular, 0 se coaxiais;
+ * Entre dois cilindros, ou cilindro e cone: eixos paralelos (até a tolerância da barra de status) → distância perpendicular, 0 se coaxiais;
  * senão → menor distância entre as retas dos eixos (sem fim), com outro nome para não parecer a mesma medida.
  */
-function entreEixos(a: NonNullable<Item["eixo"]>, b: NonNullable<Item["eixo"]>): LinhaMedida {
-  const w = sub(b.ponto, a.ponto), n = cruz(a.direcao, b.direcao), na = norma(a.direcao), s = norma(n);
+function entreEixos(a: Eixo, b: Eixo): LinhaMedida {
+  const w = sub(b.ponto, a.ponto), n = cruz(a.direcao, b.direcao), s = norma(n);
   const ang = (Math.atan2(s, Math.abs(esc(a.direcao, b.direcao))) * 180) / Math.PI;
-  if (ang <= TOLERANCIA_PARALELA_GRAUS) return { rotulo: "Centro a centro", valor: mm(norma(cruz(w, a.direcao)) / na) };
+  if (ang <= TOLERANCIA_PARALELA_GRAUS) return { rotulo: "Centro a centro", valor: mm(aoEixo(b.ponto, a)) };
   return { rotulo: "Menor distância entre eixos", valor: mm(Math.abs(esc(w, n)) / s) };
 }
 
@@ -67,7 +84,7 @@ function itemDe(peca: Shape3D, r: Referencia): Item {
     const f = acharFace(peca, r.ass);
     const a = assinaturaFace(f);
     const eixo = a.geom === "cilindro" && a.pontoEixo && a.eixo ? { ponto: a.pontoEixo, direcao: a.eixo } : undefined;
-    return { forma: f.wrapped, ref: r, pontoCentro: a.geom === "cilindro" ? a.pontoEixo : a.geom === "esfera" ? centroDaEsfera(f) : a.centro, direcao: a.normal, eixo };
+    return { forma: f.wrapped, ref: r, pontoCentro: a.geom === "cilindro" ? a.pontoEixo : a.geom === "esfera" ? centroDaEsfera(f) : a.centro, direcao: a.normal, eixo, eixoCone: a.geom === "cone" ? eixoDoCone(f) : undefined };
   }
   if (r.tipo === "aresta") {
     const e = acharAresta(peca, r.ass);
@@ -133,9 +150,11 @@ export function medir(peca: Shape3D | null, refs: Referencia[]): ResultadoMedida
   const linhas: LinhaMedida[] = [{ rotulo: "Distância mínima", valor: mm(d) }];
   const delta = sub(q2, q1);
   linhas.push({ rotulo: "ΔX; ΔY; ΔZ", valor: xyz(delta.map(Math.abs) as Vec3) });
-  if (a.eixo && b.eixo) linhas.push(entreEixos(a.eixo, b.eixo));
+  // o centro de um cilindro é o eixo dele: a posição ao longo do eixo não entra na medida
+  const ea = a.eixo ?? (b.eixo && a.eixoCone), eb = b.eixo ?? (a.eixo && b.eixoCone);
+  if (ea && eb) linhas.push(entreEixos(ea, eb));
   else if (a.pontoCentro && b.pontoCentro && (a.ref.tipo !== "face" || !a.direcao || b.ref.tipo === "vertice")) {
-    linhas.push({ rotulo: "Centro a centro", valor: mm(norma(sub(b.pontoCentro, a.pontoCentro))) });
+    linhas.push({ rotulo: "Centro a centro", valor: mm(ea ? aoEixo(b.pontoCentro, ea) : eb ? aoEixo(a.pontoCentro, eb) : norma(sub(b.pontoCentro, a.pontoCentro))) });
   }
   if (a.direcao && b.direcao) {
     const c = Math.abs(esc(a.direcao, b.direcao)) / (norma(a.direcao) * norma(b.direcao));
