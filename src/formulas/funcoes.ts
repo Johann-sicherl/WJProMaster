@@ -143,7 +143,7 @@ const variancia = (xs: number[], amostra: boolean) => {
   const m = media(xs);
   return xs.reduce((s, x) => s + (x - m) ** 2, 0) / (xs.length - (amostra ? 1 : 0));
 };
-const mdc = (a: number, b: number): number => (b === 0 ? Math.abs(a) : mdc(b, a % b));
+const mdc = (a: number, b: number): number => (b === 0 ? Math.abs(a) : Number.isNaN(b) ? NaN : mdc(b, a % b));
 const fatorial = (n: number) => {
   let r = 1;
   for (let i = 2; i <= n; i++) r *= i;
@@ -279,11 +279,11 @@ def(["ARREDMULTB.BAIXO", "FLOOR", "FLOOR.MATH"], { min: 1, max: 2, categoria: "M
 } });
 def(["MDC", "GCD"], { min: 1, categoria: "Matemática", sintaxe: "MDC(núm1; …)", descricao: "Máximo divisor comum.", f: (a) => {
   const x = numeros(a);
-  return ehErro(x) ? x : x.map(Math.trunc).reduce(mdc);
+  return ehErro(x) ? x : x.map(Math.trunc).reduce(mdc, 0);
 } });
 def(["MMC", "LCM"], { min: 1, categoria: "Matemática", sintaxe: "MMC(núm1; …)", descricao: "Mínimo múltiplo comum.", f: (a) => {
   const x = numeros(a);
-  return ehErro(x) ? x : x.map(Math.trunc).reduce((p, q) => (p === 0 || q === 0 ? 0 : Math.abs(p * q) / mdc(p, q)));
+  return ehErro(x) ? x : !x.length ? 0 : x.map(Math.trunc).reduce((p, q) => (p === 0 || q === 0 ? 0 : Math.abs(p * q) / mdc(p, q)));
 } });
 def(["FATORIAL", "FACT"], numerica(1, (x) => (x < 0 ? erro("#NÚM!") : fatorial(Math.trunc(x))), "Matemática", "FATORIAL(núm)", "Fatorial."));
 def(["COMBIN"], numerica(2, (n, k) => (k > n || k < 0 ? erro("#NÚM!") : Math.round(fatorial(n) / (fatorial(k) * fatorial(n - k)))), "Matemática", "COMBIN(n; k)", "Combinações de n tomados k a k."));
@@ -309,8 +309,8 @@ const agreg = (nomes: string[], f: (x: number[]) => number | ErroF, sintaxe: str
     return ehErro(r) ? r : Number.isFinite(r) ? r : erro(x.length ? "#NÚM!" : "#DIV/0!");
   } });
 agreg(["MEDIA", "AVERAGE"], (x) => (x.length ? media(x) : erro("#DIV/0!")), "MÉDIA(núm1; …)", "Média aritmética.");
-agreg(["MINIMO", "MIN"], (x) => (x.length ? Math.min(...x) : 0), "MÍNIMO(núm1; …)", "Menor valor.");
-agreg(["MAXIMO", "MAX"], (x) => (x.length ? Math.max(...x) : 0), "MÁXIMO(núm1; …)", "Maior valor.");
+agreg(["MINIMO", "MIN"], (x) => (x.length ? x.reduce((m, v) => (v < m ? v : m)) : 0), "MÍNIMO(núm1; …)", "Menor valor.");
+agreg(["MAXIMO", "MAX"], (x) => (x.length ? x.reduce((m, v) => (v > m ? v : m)) : 0), "MÁXIMO(núm1; …)", "Maior valor.");
 agreg(["MED", "MEDIAN"], (x) => {
   if (!x.length) return erro("#NÚM!");
   const s = [...x].sort((p, q) => p - q), k = s.length >> 1;
@@ -561,7 +561,7 @@ texto1(["LIMPAR", "CLEAN"], (s) => s.replace(/[\x00-\x1f]/g, ""), "Tira caracter
 texto1(["CODIGO", "CODE"], (s) => (s.length ? s.codePointAt(0)! : erro("#VALOR!")), "Código do 1º caractere.");
 def(["CARACT", "CHAR", "UNICAR", "UNICHAR"], { min: 1, max: 1, categoria: "Texto", sintaxe: "CARACT(núm)", descricao: "Caractere do código.", f: (a) => {
   const n = num1(a[0]);
-  return ehErro(n) ? n : n < 1 ? erro("#VALOR!") : String.fromCodePoint(Math.trunc(n));
+  return ehErro(n) ? n : !(n >= 1 && n < 0x110000) || (n >= 0xd800 && n < 0xe000) ? erro("#VALOR!") : String.fromCodePoint(Math.trunc(n));
 } });
 def(["ESQUERDA", "LEFT"], { min: 1, max: 2, categoria: "Texto", sintaxe: "ESQUERDA(texto; [núm])", descricao: "Primeiros caracteres.", f: (a) => {
   const s = txt1(a[0]), n = a[1] === undefined ? 1 : num1(a[1]);

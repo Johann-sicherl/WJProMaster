@@ -2,6 +2,7 @@
 import { Calculadora, chave, interpretarEntrada, pastaVazia, type Pasta } from "../src/formulas/pasta";
 import { ajustarReferencias, deslocarReferencias } from "../src/formulas/sintaxe";
 import { dataParaSerie } from "../src/formulas/conversao";
+import { FUNCOES } from "../src/formulas/funcoes";
 
 let falhas = 0;
 function igual(nome: string, obtido: unknown, esperado: unknown) {
@@ -138,6 +139,69 @@ igual("data no critério: igual acha também a guardada como texto", f('=CONT.SE
 igual("data no critério: <> conta as outras", f('=CONT.SE(N1:N5;"<>01/02/2026")'), 4);
 igual("data e hora no critério", f('=CONT.SE(N1:N5;">10/02/2026 14:00")'), 1);
 igual("período com SOMASES", f('=SOMASES(K1:K3;N1:N3;">=01/01/2026";N1:N3;"<=31/01/2026")'), 10);
+
+// exceção no meio do cálculo: só a célula dela fica com erro (aferição, causa 7)
+const tenta = (g: () => unknown) => {
+  try { return g(); } catch (e) { return `EXCEÇÃO ${(e as Error).message}`; }
+};
+const folhaDe = (celulas: [string, string][], nomes?: Record<string, string>) => {
+  const q = pastaVazia();
+  q.nomes = nomes;
+  for (const [a, e] of celulas) { const [l, c] = pos(a); q.folhas[0].celulas[chave(l, c)] = { e }; }
+  const k = new Calculadora(q);
+  return { q, k, v: (a: string) => tenta(() => k.valor("Planilha1", ...pos(a))) };
+};
+igual("MDC de intervalo vazio", tenta(() => f("=MDC(Y1:Y3)")), 0);
+igual("MMC de intervalo vazio", tenta(() => f("=MMC(Y1:Y3)")), 0);
+igual("MDC e MMC com números seguem iguais", tenta(() => f("=MDC(12;18;30)*1000+MMC(4;6;10)")), 6060);
+igual("MDC de um número só", tenta(() => f("=MDC(7)")), 7);
+igual("CARACT acima do último código", tenta(() => f("=CARACT(2000000)")), "#VALOR!");
+igual("CARACT de meio par", tenta(() => f("=CARACT(55296)")), "#VALOR!");
+igual("CARACT do último código e do A", tenta(() => f("=CARACT(1114111)&CARACT(65)")), "\u{10FFFF}A");
+{
+  FUNCOES["TESTE.EXPLODE"] = { categoria: "", sintaxe: "", descricao: "", f: () => { throw new TypeError("de propósito"); } };
+  const t = folhaDe([["A1", "5"], ["A2", "=TESTE.EXPLODE()"], ["A3", "=A1*2"], ["A4", "=A2+1"], ["A5", "=SEERRO(A2;7)"], ["A6", "=SOMA(A1;A3)"]]);
+  igual("exceção: a célula mostra erro", t.v("A2"), "#VALOR!");
+  igual("exceção: as outras seguem", ["A3", "A4", "A5", "A6"].map(t.v).join(" "), "10 #VALOR! 7 15");
+  t.q.folhas[0].celulas["1,0"].e = "=A1+1";
+  t.k.invalidar();
+  igual("exceção: corrigida a fórmula, volta a calcular", ["A2", "A4", "A5"].map(t.v).join(" "), "6 7 6");
+  igual("exceção fora de célula também vira erro", tenta(() => f("=TESTE.EXPLODE()")), "#VALOR!");
+  delete FUNCOES["TESTE.EXPLODE"];
+}
+{
+  const n = 20000, linhas = Array.from({ length: n }, (_, i) => i + 1);
+  const t = folhaDe(linhas.flatMap((i): [string, string][] => [[`A${i}`, i > 1 ? `=A${i - 1}+B${i}` : "=B1"], [`B${i}`, `=C${i}*2`], [`C${i}`, "1"]]));
+  igual("coluna encadeada de 20 mil, pela última", t.v(`A${n}`), 2 * n);
+  igual("coluna encadeada: o meio e o começo", `${t.v("A10000")} ${t.v("A1")}`, "20000 2");
+  t.q.folhas[0].celulas["0,2"].e = "=1/0";
+  t.k.invalidar();
+  igual("coluna encadeada: erro do começo chega ao fim", t.v(`A${n}`), "#DIV/0!");
+  t.q.folhas[0].celulas["0,2"].e = `=A${n}`;
+  t.k.invalidar();
+  igual("circular de 20 mil células", t.v(`A${n}`), "#CICLO!");
+  t.q.folhas[0].celulas["0,2"].e = "3";
+  t.k.invalidar();
+  igual("desfeita a circular, volta a calcular", t.v(`A${n}`), 2 * n + 4);
+  // fórmula comprida em cada elo: gasta mais pilha por célula
+  const fundo = "(".repeat(60) + "X" + "+0)".repeat(60);
+  const u = folhaDe(linhas.slice(0, 3000).map((i): [string, string] => [`A${i}`, i > 1 ? `=${fundo.replace("X", `A${i - 1}+1`)}` : "1"]));
+  igual("coluna encadeada com fórmula aninhada", u.v("A3000"), 3000);
+  const w = folhaDe(linhas.slice(0, 1000).map((i): [string, string] => [`A${i}`, i < 1000 ? `=SOMA(A${i + 1}:A1000)` : "1"]));
+  igual("cada linha soma as de baixo", w.v("A1"), 2 ** 998);
+}
+{
+  const t = folhaDe([["A1", "=X"], ["A2", "=1+1"], ["A3", `=${"(".repeat(200000)}1${")".repeat(200000)}`], ["A4", "=A3+A2"]], { X: "=X+1" });
+  igual("nome que aponta para si mesmo", t.v("A1"), "#NÚM!");
+  igual("fórmula que não cabe na pilha", `${t.v("A4")} ${t.v("A3")}`, "#NÚM! #NÚM!");
+  igual("a vizinha segue", t.v("A2"), 2);
+}
+{
+  const t = folhaDe(Array.from({ length: 200000 }, (_, i): [string, string] => [`A${i + 1}`, String(i - 5)]));
+  t.q.folhas[0].celulas["0,1"] = { e: "=MÍNIMO(A1:A200000)" };
+  t.q.folhas[0].celulas["1,1"] = { e: "=MÁXIMO(A1:A200000)" };
+  igual("MÍNIMO e MÁXIMO de 200 mil linhas", `${t.v("B1")} ${t.v("B2")}`, "-5 199994");
+}
 
 // copiar/colar com referências relativas
 igual("deslocar relativas", deslocarReferencias("=A1+$B$2+C$3+$D4", 2, 1), "=B3+$B$2+D$3+$D6");
