@@ -6,13 +6,22 @@ quero adicionar uma base de modelos para já instalar e posicionar todos os comp
 
 Quando o limite voltar, analise esta base de dados abaixo, modele com o WJCAD seguindo os parâmetros abaixo.
 
+## Pedido sobre os modelos (primeira mensagem)
+
+Quero poder deslocar e rotacionar todos os modelo, faça uma bibliote com todos os modelos, modele e coloque dentro de WJPDM_ENTRADA, para eu importar para o WJPDM.
+
+Já faça o vículo com AERONAVE
+
+## Texto da base, versão 2 (27/12/2026; substitui a primeira)
+
 BASE DE DADOS UNIVERSAL DE COMPONENTES PARA AEROMODELISMO
 OBJETIVO
-Desenvolver uma base de dados universal de componentes para aeromodelismo, reunindo informações técnicas de diferentes fabricantes, catálogos, bases de dados públicas e ensaios de desempenho.
-A base deverá permitir consultas, filtros, comparações, análises de compatibilidade, cálculos de dimensionamento e integração entre componentes.
+Desenvolver uma base de dados universal de componentes para aeromodelismo, reunindo informações técnicas obtidas por meio de consultas a sites especializados, catálogos de fabricantes, manuais técnicos, bases de dados públicas e resultados de ensaios de desempenho.
+A base deverá permitir consultas, filtros, comparações, análises de compatibilidade, cálculos de dimensionamento e relacionamento entre componentes.
+As fontes externas serão utilizadas exclusivamente para consulta de informações técnicas, sem necessidade de contratação de serviços de integração ou utilização de interfaces de comunicação com sistemas externos.
 Existem diversas bases de dados especializadas em aeromodelismo. Entretanto, não foi identificada uma plataforma universal que reúna todas as categorias e todos os parâmetros técnicos apresentados neste documento.
 1. SERVOS
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * Servo Database: https://servodatabase.com/
 * Servo Database — Pesquisa avançada: https://servodatabase.com/advanced-search
@@ -94,16 +103,43 @@ Parâmetros técnicos
 
 Observação: nem todos os servos possuem todos os parâmetros disponíveis nas bases de dados.
 2. MOTORES ELÉTRICOS
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * eCalc: https://www.ecalc.ch/
+* eCalc — Lista de motores cadastrados: https://ecalc.ch/calcmember/components.htm
 * eCalc Setup Finder: https://www.ecalc.ch/setupfinder.php?lang=en
 * eCalc Prop Calculator: https://ecalc.ch/motorcalc.php
+* eCalc — Especificações utilizadas no cadastro de motores: https://www.ecalc.ch/calcmember/submitmotor.htm
 * Drive Calculator: https://www.badcock.net/drive_calculator/
 * FPV-DB: https://fpv-db.com/
 * TH3SEUS: https://www.th3seus.net/components
 
-O eCalc possui mais de 17.400 motores elétricos cadastrados em dezembro de 2026. Parte das funcionalidades é paga.
+Informações sobre o eCalc
+O eCalc é uma plataforma online especializada em dimensionamento e simulação de sistemas de propulsão elétrica para aviões, helicópteros, aeromodelos com EDF e drones.
+Possui uma extensa base de componentes, incluindo:
+
+* Motores elétricos;
+* Baterias;
+* ESCs;
+* Hélices.
+
+O site permite consultar motores cadastrados e simular diferentes combinações de componentes.
+Entre os parâmetros utilizados em seus cálculos estão:
+
+* Fabricante;
+* Modelo;
+* Peso;
+* Comprimento da carcaça;
+* KV;
+* Resistência interna;
+* Corrente sem carga;
+* Tensão utilizada na medição da corrente sem carga;
+* Número de polos magnéticos;
+* Limites de potência ou corrente.
+
+A plataforma possui milhares de componentes cadastrados. Entretanto, a quantidade exata e atual de motores não foi confirmada de maneira consistente.
+A versão gratuita possui limitações de acesso aos componentes e às funcionalidades de cálculo.
+O eCalc deverá ser utilizado como fonte complementar de consulta técnica. Parâmetros mecânicos e dimensionais não disponibilizados deverão ser consultados diretamente nos catálogos dos fabricantes.
 Tipos de motores
 
 * Brushed;
@@ -184,7 +220,7 @@ Parâmetros técnicos
 * Arquivo CAD, STEP ou STL, quando disponível.
 
 3. MOTORES A COMBUSTÃO
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * Sceptre Flight — Model Engine Tests: https://sceptreflight.com/Model%20Engine%20Tests/
 * RC Universe — Planilhas de motores glow: https://www.rcuniverse.com/forum/glow-engines-114/9193513-glow-engine-information.html
@@ -283,7 +319,7 @@ Parâmetros técnicos
 * Desenho técnico dimensional;
 * Arquivo CAD, STEP ou STL, quando disponível.
 
-Unidades de consumo:
+Unidades de consumo
 
 * ml/min;
 * ml/h;
@@ -295,7 +331,7 @@ Unidades de consumo:
 
 Observação: o consumo de combustível depende da rotação, carga, hélice, composição do combustível, regulagem do motor e condições ambientais. Não deve ser tratado como um valor constante para todas as condições de operação.
 4. TURBINAS, MICROTURBINAS E REATORES
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * RC Jet International: https://www.rcjetinternational.com/
 * JetCat: https://www.jetcat.de/
@@ -363,7 +399,7 @@ Parâmetros técnicos
 * Desenho técnico dimensional;
 * Arquivo CAD, STEP ou STL, quando disponível.
 
-Unidades padronizadas:
+Unidades padronizadas
 
 * Empuxo: N e kgf;
 * Rotação: RPM;
@@ -374,7 +410,7 @@ Unidades padronizadas:
 
 Sempre que possível, registrar as condições ambientais e operacionais dos ensaios.
 5. BATERIAS
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * TH3SEUS: https://www.th3seus.net/components
 * Gens Ace: https://gensace.de/
@@ -382,6 +418,7 @@ Sites e fontes de dados
 * MyLiPo Battery Finder: https://www.mylipo.de/Battery-finder
 * LiPo Battery: https://www.lipobattery.us/rc-li-po-battery/
 * TM Batteries: https://www.tmbatteries.com/products/rc-hobby-batteries.html
+* eCalc: https://www.ecalc.ch/
 
 A base TH3SEUS possui mais de 800 modelos de baterias cadastrados, principalmente destinados a drones.
 Tipos de baterias
@@ -453,7 +490,7 @@ Parâmetros técnicos
 * Arquivo CAD, STEP ou STL, quando disponível.
 
 6. RECEPTORES
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * TH3SEUS: https://www.th3seus.net/components
 * Spektrum: https://www.spektrumrc.com/
@@ -523,7 +560,7 @@ Parâmetros técnicos
 * Arquivo CAD, STEP ou STL, quando disponível.
 
 7. ESCs — CONTROLADORES ELETRÔNICOS DE VELOCIDADE
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * TH3SEUS: https://www.th3seus.net/components
 * Hobbywing: https://www.hobbywing.com/
@@ -585,7 +622,7 @@ Parâmetros técnicos
 * Isolamento óptico (OPTO);
 * Tipo de motor suportado;
 * Rotação elétrica máxima;
-* Número de polos suportados;
+* Compatibilidade com número de polos do motor;
 * Timing;
 * Modo Governor;
 * Tipos de Governor;
@@ -610,11 +647,11 @@ Parâmetros técnicos
 * Arquivo CAD, STEP ou STL, quando disponível.
 
 8. HÉLICES
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * UIUC Propeller Database: https://m-selig.ae.illinois.edu/props/propDB.html
 * APC Propellers: https://www.apcprop.com/
-* APC — Download de arquivos: https://www.apcprop.com/technical-information/file-downloads/
+* APC — Arquivos e planilhas técnicas: https://www.apcprop.com/technical-information/file-downloads/
 * APC — Dados de desempenho: https://www.apcprop.com/performance-data-new/
 * APC — Dados de desempenho antigos: https://www.apcprop.com/technical-information/performance-data/
 * Master Airscrew: https://www.masterairscrew.com/
@@ -622,6 +659,7 @@ Sites e fontes de dados
 * GWS: https://gwsus.com/
 * PropFolio: https://propfolio.live/search/
 * RC Prop Database: https://rcpropdb.com/
+* eCalc: https://www.ecalc.ch/
 
 A UIUC Propeller Database pertence à Universidade de Illinois e disponibiliza resultados de ensaios em túnel de vento de hélices utilizadas em aeromodelos e pequenas aeronaves.
 Principais fabricantes
@@ -725,7 +763,7 @@ Observações:
 * Não existe garantia de que uma única base contenha todas as combinações de diâmetro e passo disponíveis no mercado.
 
 9. BRAÇOS DE SERVO (SERVO ARMS / SERVO HORNS)
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * ServoCity: https://www.servocity.com/servo-horns/
 * Hitec: https://hitecrcd.com/
@@ -835,7 +873,7 @@ Referências comuns de compatibilidade
 
 ATENÇÃO: o número de estrias, isoladamente, não garante compatibilidade. É necessário verificar o diâmetro, o perfil das estrias, a profundidade do encaixe e o modelo específico do servo.
 10. HORNS DE COMANDO (CONTROL HORNS)
-Sites e fontes de dados
+Sites e fontes de consulta
 
 * DU-BRO: https://www.dubro.com/
 * Gator RC: https://www.gator-rc.com/
@@ -965,13 +1003,13 @@ Resultados calculados
 
 A base deverá permitir cadastrar todos os furos de acionamento individualmente, pois cada posição altera o curso, a força e a velocidade da superfície de comando.
 Os cálculos deverão considerar a geometria real do conjunto, principalmente em aplicações F3A, F3P, IMAC, 3D, helicópteros e jatos.
-12. BASES DE DADOS DISPONÍVEIS PARA DOWNLOAD E INTEGRAÇÃO
+12. BASES DE DADOS, PLANILHAS E DOCUMENTOS DISPONÍVEIS PARA CONSULTA
 FPV-DB
 
 * Site: https://fpv-db.com/
 * GitHub: https://github.com/fpvdb/fpv-db-data
 * Hugging Face: https://huggingface.co/datasets/fpvdb/fpv-components
-* Formatos: CSV e JSON.
+* Documentos disponíveis em formatos CSV e JSON.
 * Licença: CC BY 4.0.
 * Mais de 1.000 componentes cadastrados.
 * Inclui motores, baterias, hélices, ESCs, controladores de voo e outros componentes.
@@ -981,46 +1019,56 @@ APC Propellers
 
 * https://www.apcprop.com/technical-information/file-downloads/
 * https://www.apcprop.com/performance-data-new/
-* Disponibiliza planilhas Excel, informações técnicas e arquivos de desempenho de hélices.
 
+Disponibiliza planilhas Excel, informações técnicas e arquivos de desempenho de hélices.
 UIUC Propeller Database
 
 * https://m-selig.ae.illinois.edu/props/propDB.html
-* Disponibiliza arquivos de texto com resultados de ensaios aerodinâmicos.
 
+Disponibiliza arquivos de texto com resultados de ensaios aerodinâmicos.
 RC Universe
 
 * https://www.rcuniverse.com/forum/glow-engines-114/9193513-glow-engine-information.html
-* Referencia planilhas Excel antigas com dados técnicos de motores glow.
 
+Referencia planilhas Excel antigas com dados técnicos de motores glow.
 Servo Database
 
 * https://servodatabase.com/
-* Base online de servos de diversos fabricantes.
-* Disponibiliza pesquisa por parâmetros técnicos.
-* A disponibilidade de exportação integral e as permissões de reutilização deverão ser verificadas.
+* https://servodatabase.com/advanced-search
+* https://servodatabase.com/brands
 
+Base online de servos de diversos fabricantes, com possibilidade de pesquisa por parâmetros técnicos.
 TH3SEUS
 
 * https://www.th3seus.net/components
-* Base multimarcas de motores elétricos, baterias, ESCs, receptores, hélices e outros componentes.
-* A disponibilidade de exportação e as permissões de reutilização deverão ser verificadas.
 
+Base multimarcas de motores elétricos, baterias, ESCs, receptores, hélices e outros componentes, com foco principalmente em drones.
+eCalc
+
+* https://www.ecalc.ch/
+* https://ecalc.ch/calcmember/components.htm
+* https://www.ecalc.ch/setupfinder.php?lang=en
+* https://ecalc.ch/motorcalc.php
+
+Plataforma proprietária de consulta de componentes e simulação de sistemas de propulsão elétrica.
+Deverá ser utilizada para consulta de informações disponibilizadas nas páginas acessíveis, sem necessidade de contratação de serviços adicionais de comunicação ou integração.
+Não foi identificada uma opção oficial de download integral de sua base de componentes.
+Hitec
+
+* https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf
+
+Manual técnico contendo desenhos dimensionais de braços de servo e especificações dos padrões de estrias.
 13. DESENVOLVIMENTO DA BASE DE DADOS UNIVERSAL
-Tecnologias sugeridas
+Tecnologias sugeridas para o sistema próprio
 
 * Python;
 * SQL;
 * PostgreSQL;
 * Supabase;
 * Next.js;
-* TypeScript;
-* APIs REST;
-* Importação de arquivos CSV;
-* Importação de arquivos JSON;
-* Importação de arquivos Excel;
-* Extração autorizada de informações de catálogos PDF e páginas web.
+* TypeScript.
 
+As fontes externas deverão ser utilizadas para consulta de informações. Não é necessário estabelecer comunicação direta ou integração automatizada com os sistemas dos fabricantes e plataformas pesquisadas.
 Estrutura sugerida de tabelas
 
 1. Fabricantes;
@@ -1050,7 +1098,7 @@ Estrutura sugerida de tabelas
 25. Histórico de atualizações;
 26. Unidades de medida.
 
-Informações gerais obrigatórias para os componentes
+Informações gerais obrigatórias na estrutura dos componentes
 
 * Identificador único;
 * Categoria;
@@ -1078,7 +1126,7 @@ Informações gerais obrigatórias para os componentes
 * Status de validação da informação;
 * Observações.
 
-Os campos dimensionais deverão ser obrigatórios na estrutura, mas poderão permanecer sem valor quando não forem aplicáveis ou quando a informação não estiver disponível.
+Os campos dimensionais deverão existir na estrutura da base, mas poderão permanecer sem valor quando não forem aplicáveis ou quando a informação não estiver disponível.
 Padronização das unidades de medida
 
 * Comprimento: mm;
@@ -1116,12 +1164,12 @@ Padronização das unidades de medida
 * Passo de hélice: polegadas e mm;
 * Número de estrias: quantidade inteira.
 
-Os valores deverão ser armazenados em unidades canônicas, com conversões automáticas para as demais unidades de exibição.
+Os valores deverão ser armazenados em unidades padronizadas, com conversões automáticas para as demais unidades de exibição.
 Funcionalidades desejadas
 
 * Cadastro de componentes;
-* Importação de bases de dados externas;
 * Atualização de informações;
+* Consulta aos links das fontes oficiais;
 * Pesquisa por fabricante;
 * Pesquisa por modelo;
 * Pesquisa por código comercial;
@@ -1145,9 +1193,9 @@ Funcionalidades desejadas
 * Conversão automática de unidades;
 * Visualização de desenhos técnicos;
 * Visualização de arquivos CAD;
-* Exportação em Excel;
-* Exportação em CSV;
-* Exportação em JSON;
+* Exportação dos registros próprios em Excel;
+* Exportação dos registros próprios em CSV;
+* Exportação dos registros próprios em JSON;
 * Geração de fichas técnicas;
 * Histórico de revisões;
 * Identificação de registros duplicados;
@@ -1182,11 +1230,14 @@ Sistemas de cálculo e dimensionamento desejados
 * Verificação de compatibilidade de protocolos de comunicação;
 * Verificação de compatibilidade entre estrias de servos e braços.
 
-Requisitos de qualidade e confiabilidade dos dados
+14. REQUISITOS DE QUALIDADE E CONFIABILIDADE DOS DADOS
 
 * Priorizar informações oficiais dos fabricantes.
+* Consultar catálogos, manuais, fichas técnicas e páginas oficiais.
 * Utilizar bases de dados secundárias como fontes complementares.
-* Verificar as licenças e permissões de reutilização de cada fonte.
+* Respeitar as condições de acesso e utilização de cada fonte.
+* Não exigir contratação de serviços de comunicação ou integração com plataformas externas.
+* Não realizar extração automatizada de informações das plataformas.
 * Não duplicar componentes já cadastrados.
 * Diferenciar modelos, versões e revisões de um mesmo componente.
 * Registrar a fonte de cada parâmetro técnico.
@@ -1204,13 +1255,29 @@ Requisitos de qualidade e confiabilidade dos dados
 * Validar compatibilidades mecânicas e elétricas antes de classificá-las como confirmadas.
 * Manter histórico de alterações.
 * Permitir inclusão de novos fabricantes, componentes e parâmetros técnicos sem comprometer a estrutura existente.
+* Não presumir que uma base de dados destinada a drones possui cobertura completa de componentes para aviões, helicópteros ou jatos.
+* Não presumir que modelos antigos ou fora de fabricação possuem especificações idênticas às versões atuais.
+* Registrar o consumo dos motores a combustão e turbinas juntamente com suas respectivas condições de operação.
+* Registrar torque e velocidade dos servos juntamente com suas respectivas tensões de alimentação.
+* Registrar empuxo, corrente, rotação e potência juntamente com as condições dos ensaios.
+* Distinguir resultados de simulações computacionais de resultados de ensaios experimentais.
+* Verificar as permissões de reutilização de imagens, desenhos, arquivos CAD e demais materiais protegidos.
 
+Considerações finais
 Os parâmetros técnicos deste documento representam tanto os campos encontrados nas fontes pesquisadas quanto os campos desejáveis para a construção de uma base de dados universal.
-Nem todos os fabricantes disponibilizam todos os parâmetros, desenhos dimensionais, arquivos CAD, informações de resistência mecânica ou resultados de desempenho. As funcionalidades de cálculo deverão indicar claramente quando os resultados forem estimados ou quando não houver informações suficientes para uma conclusão confiável.
+Nem todos os fabricantes disponibilizam todos os parâmetros, desenhos dimensionais, arquivos CAD, informações de resistência mecânica ou resultados de desempenho.
+As quantidades de componentes mencionadas nas bases online são referências da pesquisa realizada e poderão sofrer alterações.
+As funcionalidades de cálculo deverão indicar claramente quando os resultados forem estimados ou quando não houver informações suficientes para uma conclusão confiável.
+O objetivo principal é construir uma base de dados própria, completa, organizada, confiável e expansível, fundamentada na consulta de informações técnicas verificáveis, sem depender de serviços externos de integração.
 
-Quero poder deslocar e rotacionar todos os modelo, faça uma bibliote com todos os modelos, modele e coloque dentro de WJPDM_ENTRADA, para eu importar para o WJPDM.
 
-Já faça o vículo com AERONAVE
+## O que mudou na versão 2 (leitura da central)
+
+- Fontes externas **só para consulta**; sem extração automatizada das plataformas, sem integração e sem contratar serviço. Levantamento página a página, com link, data e tipo da informação por parâmetro.
+- FPV-DB: arquivos CSV e JSON oferecidos para baixar, CC BY 4.0 (conferir a licença e citar a fonte).
+- eCalc: fonte complementar; a versão gratuita é limitada e não há download da base. Medidas mecânicas vêm dos catálogos dos fabricantes.
+- Exportação só dos registros próprios. Conferir a permissão antes de reutilizar imagem, desenho ou CAD de terceiros: os modelos 3D são nossos, feitos a partir das medidas.
+- Dado de drone não vale como cobertura de avião, helicóptero ou jato; torque e velocidade sempre com a tensão; ensaio separado de simulação.
 
 ---
 
