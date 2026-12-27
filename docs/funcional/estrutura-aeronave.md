@@ -324,3 +324,15 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 5. Caverna que não cabe: na fuselagem fica de fora, com aviso; na asa a parte é recusada, com oferta da casca.
 6. Semimonocoque aceito na cauda (§10.2).
 7. Aberturas só no contrato, com aviso de que ainda não são geradas (E9).
+
+### 10.4 Malha comum à asa e à fuselagem (E2a-1, `src/aeronave/estrutura/malha.ts`)
+
+`const k = await abrirMalha(urlDoWasm?)` (no Node, sem argumento). Tudo em mm, mm² e mm³; `M` = sólido do Manifold.
+
+- **Criar:** `k.deAneis(aneis)` (mesmo número de pontos por anel; tampas, lado de fora e fuga repetida se acertam sozinhos; anel num ponto vale), `k.placa(centro, tamanho, giro?)` (graus em X, depois Y, depois Z), `k.cilindro(de, ate, raio, sobra?)`, `k.unir([...])`, `k.deMalha({ pos, tri })`. O resto é do próprio `M`: `subtract`, `intersect`, `translate`; `Manifold.hull` por `k.wasm`.
+- **Limpar:** `k.semRestos(m, volMin = 50)` devolve sempre um objeto novo. Nunca usar `Manifold.compose`: a cavidade some e a parte sai maciça.
+- **Conferir:** `conferir(m, { eixo: 0|1|2, sentido?: 1|-1, cheia? })` → `{ abertas, pedacos, volume, cheia, balanco, area, triangulos, min, max }`. Na entrada, `cheia` é o volume da mesma parte sem oco; na saída, diz se o oco sumiu (≥ 99,5 %). `balanco` é área além de 47°, fora a que encosta na mesa; o percentual do §6 é `balanco / area`. Com `abertas > 0`, volume e pedaços não valem.
+- **Interferência:** `k.interferencia(a, b)` em mm³; face com face dá 0.
+- **STL:** `paraStl(m)`, `lerStl(buf)` (solda, não conserta). Conferir o arquivo que sai: `conferir(lerStl(paraStl(m)), …)`; o `malhaDoStl` do kernel reorienta a malha e esconderia o defeito.
+- **Memória:** cada `M` é de quem chamou. `k.escopo((g) => { const a = g(k.placa(…)); return a.subtract(g(…)); })` libera tudo o que passou por `g`, menos o devolvido (sozinho, em lista ou em objeto). Conta encadeada precisa de `g` em cada passo.
+- **Erros:** `ErroMalha`, com a frase pronta. Contas são adiadas: o tempo aparece em `conferir`, `paraStl` ou `volume()`.
