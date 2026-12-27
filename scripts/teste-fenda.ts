@@ -119,6 +119,15 @@ conferir("suave", asa(tres, [sup(1, "flapFowler", 100, 240), sup(2, "slat", 280,
 conferir("espelho", asa(flecha.map((l, i) => ({ ...l, altura: 70 * i })), [sup(1, "flapFowler", 0, 200), sup(2, "slot", 150, 350)], { inteira: true }), 2);
 conferir("vizinhas", asa(flecha, [sup(1, "flapFenda", 60, 200), sup(2, "flapFowler", 200, 380), sup(3, "aileron", 380, 500), sup(4, "slat", 60, 200), sup(5, "slat", 200, 380)]), 2);
 
+// ---------- vizinhas simples com cordas diferentes na flecha: sobrava uma lasca de asa entre elas, encostada nas duas ----------
+for (const [linhas, f, a] of [[flecha, 30, 20], [inversa, 20, 35]] as const) {
+  const nome = `cordas ${f} e ${a} %`;
+  if (!nome.includes(filtro)) continue;
+  const p = asa(linhas, [sup(1, "flap", 60, 250, { corda: f }), sup(2, "aileron", 250, 440, { corda: a })]), r = cortarAsa(p, solidoAsa(p));
+  const d = r.moveis.map((m) => Math.min(...[0, m.geometria.sup.tipo === "flap" ? 45 : 30].flatMap((g) => [g, -g]).map((g) => measureDistanceBetween(defletir(p, m, 1, g).solido, r.solido))));
+  verdade(`${nome}: flap e aileron mantêm a folga da asa em todo o curso`, !r.falhas.length && d.length === 2 && Math.min(...d) > 0.98 * 0.5, `(${n2(d)} mm)`);
+}
+
 // ---------- avanço e descida digitados ----------
 const digitada = conferir("digitados", asa(reta, [sup(1, "flapFowler", 50, 250, { avanco: 20, descida: 8 }), sup(2, "slat", 50, 250, { avanco: 9, descida: 3 })]), 4);
 for (const m of digitada?.moveis ?? []) {

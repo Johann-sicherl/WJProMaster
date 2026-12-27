@@ -257,7 +257,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 | **A3** ✅ | Motor da fuselagem | `src/aeronave/fuselagem.ts`, `src/kernel/fuselagem.ts`, teste | Opus | A1 |
 | **A4** ✅ (A4a e A4b) | Motor do winglet | `src/aeronave/winglet.ts`, `src/kernel/winglet.ts`, teste | Opus | A1 |
 | **A5a** ✅ | Superfícies simples: aileron, flap, profundor, leme, bipartido, freio | `src/aeronave/superficies.ts`, `src/kernel/superficies.ts`, teste | Opus | A1 |
-| **A5b** | Com fenda, Fowler, slot e slat, com posição calculada | os mesmos da A5a | Opus | A5a |
+| **A5b** ✅ parcial | Com fenda, Fowler, slot e slat, com posição calculada. **Motor pronto; falta a tela** | os da A5a e `src/aeronave/fenda.ts` | Opus | A5a |
 | **A6** ✅ | Motor da carenagem | `src/aeronave/carenagem.ts`, `src/kernel/carenagem.ts`, teste | Opus | A3 |
 | **A7** (A7a: fuselagem no modelo, no kernel e no painel ✅; carenagem: motor ✅, falta a tela) | Ligação: fuselagem e carenagem na árvore e no painel | `src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`, `src/ui/painelFuselagem.ts` | Opus | A2, A3, A6 |
 | **A8** | Painel da Aeronave, arraste e coordenadas | `src/ui/painelAeronave.ts`, `src/viewport.ts`, `src/main.ts` | Opus | A7 |
@@ -301,6 +301,31 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Escolhas desta fatia (não são do Johann):** chapa do bipartido e do freio com 1,2 mm; atrás dela sobram pelo menos 0,8 mm de asa, então a chapa pode terminar antes da fuga; freio articulado em `posicao` (campo novo, padrão 60 % da corda: só a corda não diz onde ele fica); freio e bipartido em "contrário" = o outro lado fechado. O `movelV` já funciona, igual ao profundor.
 - **Medido no Node (os dois lados):** corte com 1 superfície 0,6–0,7 s, com 2, 1,1 s, com 3 na asa enflechada 2,7 s; mudar só a deflexão ≈ 1 ms. Volume asa + móveis + folga = asa inteira a menos de 0,02 %. **No tablet não foi medido.**
 - **Limites:** uma superfície é reta; por cima de uma quebra forte de diedro ou enflechamento ela é recusada e pede duas. Asa por curvas e winglet junto não foram testados.
+
+**Como ficou a A5b, motor (27/12/2026):** `src/aeronave/fenda.ts` faz a conta e `cortarAsa`/`defletir` são os mesmos da A5a. **Falta a tela.** Provado em Node: asa simples, flecha para os dois lados, torção, diedro, ponta arredondada, suave, espelho, vizinhas (`scripts/teste-fenda.ts`) e união da Aeronave (`scripts/teste-uniao-ligacao.ts`, grupos 7 e 8).
+
+| Tipo | Corda | Deflexão | Movimento |
+|---|---|---|---|
+| Flap com fenda | 15–45 % | 0–40° | Gira e recua; posição calculada |
+| Flap Fowler | 15–45 % | 0–40° | Sai para trás e desce; avanço e descida calculados ou digitados |
+| Slat | 10–30 % | 0–25° | Sai para a frente e desce; avanço e descida calculados ou digitados |
+| Slot | 10–30 % | não tem | Fenda fixa, sem móvel |
+
+- **Folga:** a pedida vale fechada (± 0,05 mm) e nunca diminui no curso; a fresta só abre.
+- **União:** a asa cortada une com a fuselagem e as móveis ficam corpos à parte. No convencional de 1.000 mm, a aeronave perde o mesmo volume que a asa sozinha (diferença de 0,002 % do total). Começando na raiz, a união sai e cada móvel avisa que invade a fuselagem.
+- **Avisos novos:** a móvel, ao sair, passa da raiz ou da ponta (com quanto passa e onde começar ou terminar). **Recusas novas:** perfil fino para a fenda, estação que muda a forma no meio do trecho, slot de ponta a ponta, slot com deflexão, deflexão fora da faixa, avanço ou descida fora do limite (diz o limite), trechos sobrepostos.
+- **Escolhas da sessão, provisórias** (não são frase do Johann): avanço e descida são os da posição **estendida**; o Fowler já está **todo para fora a 10°** e daí só gira; slat **positivo = nariz para baixo**.
+- **Correção que alcança a A5a publicada:** flap e aileron simples encostados, com cordas diferentes em asa com flecha, deixavam uma lasca de asa entre eles. Folga pedida de 0,5 mm; pior distância móvel–asa em todo o curso:
+
+| Cordas flap/aileron | Recuo da ponta | Antes: flap · aileron · vão | Depois: flap · aileron · vão |
+|---|---|---|---|
+| 30/20 % | 220 mm | 0,29 · 0,13 mm · 3.497 mm³ | 0,50 · 0,50 mm · 3.581 mm³ |
+| 20/35 % | −120 mm | **0 · 0 mm** · 3.387 mm³ | 0,50 · 0,50 mm · 3.761 mm³ |
+
+  Iguais antes e depois: 25/25 % nos dois recuos, 30/20 % em −120 e 20/35 % em 220.
+- **Memória:** 20 cortes seguidos prendiam 32 MB por corte (um aileron) e 52 MB (Fowler e slat); com `Clear` nas booleanas, 0 e 1,8 MB (cresceu uma vez e parou). O winglet ganhou o mesmo `Clear`, sem medição própria.
+- **Limites:** asa por curvas não testada; tempo no tablet não medido.
+- **O que a tela precisa:** os quatro tipos no "+" (nomes de `TIPOS`); corda e deflexão com as faixas acima; deflexão escondida no slot; "Avanço" e "Descida" (mm) só no Fowler e no slat, vazio = calculado, com o valor calculado (`posicao.avanco`, `posicao.descida`) no campo; mostrar a fresta fechada, no meio e estendida (`posicao.frestas`); no slat, dizer que positivo é nariz para baixo; recusas e avisos com o texto do motor.
 
 **Como ficou a A3 (26/12/2026):** só o motor, provado em Node (`scripts/teste-fuselagem.ts`); aparece no app na A7. Sete seções: 35 ms para gerar, na máquina de teste; não medido no tablet. **Malha pesada:** na tolerância do app (0,05 mm), 118 a 158 mil triângulos e 1,3 a 3 s nessa peça de 900 mm; resolvido na A7a (abaixo).
 - **A6 chama** `superficieFuselagem(f)` (null na extrusão: ali o encontro com a asa sai do sólido): `ponto(x, t, lado)` e `secaoEm(x)` dão a pele, e `meiaLarguraEm(s, x, y)` diz a que |Z| a asa sai (null = fora da fuselagem). Tudo no sistema local; `aplicarPose` e `desfazerPose` levam para a aeronave e de volta. A cópia de `espelhar` é a mesma pele com Z trocado de sinal depois da pose.
