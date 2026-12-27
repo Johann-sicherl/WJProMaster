@@ -10,7 +10,7 @@ const COTO = 8;
 
 /** Contorno do feixe com capa: `nu` × `nv` células, encostado exatamente em U × V, com um vale raso entre células vizinhas. */
 function feixe(U: number, V: number, nu: number, nv: number): P2[] {
-  const du = U / nu, dv = V / nv, fino = nu + nv - 2 <= 8, cheio = nu + nv - 2 <= 28, um: P2[] = [];
+  const du = U / nu, dv = V / nv, fino = nu + nv - 2 <= 6, cheio = nu + nv - 2 <= 12, um: P2[] = [];
   // um quarto (u, v ≥ 0) espelhado sairia mais curto, mas com número ímpar de células o meio repete: percorre os quatro lados
   const lado = (n: number, d: number, meio: number, prof: number): P2[] => // do primeiro ao último pico, [ao longo, para fora]
     Array.from({ length: n }, (_, i): P2[] => {
