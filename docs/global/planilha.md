@@ -11,7 +11,9 @@ Status de tudo: **G2** salvo indicação.
 - nomes definidos, referência circular → `#CICLO!`, erros que se propagam;
 - ~150 funções (matemática, estatística, lógica, procura incl. PROCX, texto, data e hora com
   dias úteis, informação, financeiras VPL/VF/VP/PGTO/TIR, CONVERTER de unidades de engenharia);
-- cálculo sob demanda com memória; deslocar referências ao copiar; ajustar ao inserir/excluir.
+- cálculo sob demanda com memória; deslocar referências ao copiar; ajustar ao inserir/excluir;
+- aferição independente em `docs/global/afericao/wjplan.md` (27/12/2026: 403 de 476 casos; 15 causas abertas). Corrigidas: vazia em
+  conta com intervalo, erro no que SOMASE/SOMASES/MÉDIASE/MÉDIASES somam, data escrita no critério (`">=01/02/2026"`).
 
 ✅ **Planilha**:
 - grade em Canvas (só o visível; 1.048.576 × 16.384), zoom, painéis congelados, linhas de grade;
