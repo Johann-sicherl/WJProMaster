@@ -65,3 +65,27 @@ Testes em `scripts/teste-erp.ts` (casos pequenos com o esperado escrito à mão:
 | Fluxo de caixa: a receber/pagar por semana, saldo, acumulado | tela Fluxo | erp/main.ts:902 `renderizarFluxo` | 12 semanas a partir de hoje; atrasados fora das barras e do acumulado | 12 semanas | — | **barras** |
 | Dígitos verificadores (CNPJ/CPF) | cadastro | erp/main.ts:76 | módulo 11 | — | — | — |
 
+## Frente 10 — WJCronProject
+
+Motor em `agenda/agenda.ts`; testes em `scripts/teste-agenda.ts` (datas e folgas escritas à mão: indep.).
+
+| Grandeza (unidade) | Onde | Arquivo:linha · função | Fórmula e hipóteses | Faixa | Teste / ref. | Gráfico |
+|---|---|---|---|---|---|---|
+| Número de série, data BR, dia da semana | toda a face | agenda/agenda.ts:133-146 | dias desde 1970 em UTC | datas inválidas recusadas | data BR e inválida: indep. | — |
+| Páscoa e feriados (nacionais, Sexta Santa, Carnaval, Corpus Christi, exceções) | calendário | agenda.ts:162 `pascoa`, :171 `feriados` | algoritmo gregoriano; móveis = Páscoa −2, −48, −47, +60; 20/11 a partir de 2024 | — | Páscoa 2026 e 2027: indep.; lista de feriados: só Finados (nos casos) | Gantt (dias não úteis) |
+| Dias úteis (contagem, somar) | datas | agenda.ts:197 `Calendario` | índice a partir do início do projeto | — | pelos casos de vínculo: indep. | Gantt |
+| Duração digitada (dias úteis) | tabela | agenda.ts:276 `lerDuracao` | "sem" = 5; "mês" = 20; "h" ÷ horas por dia; 3 casas | ≥ 0 | 2 sem, 4h, 1,5: indep. | barra |
+| Folga/espera do vínculo (dias ou %) | predecessoras | agenda.ts:288, :376 | % sobre a duração da predecessora (0 se for resumo) | — | II+2d, TI−50 %: indep. | setas |
+| Início e término (datas) | tabela, Gantt | agenda.ts:347 `calcular` (ida) | TI/II/TT/IT + restrições; ordem topológica | ciclo vira erro | vários casos: indep.; IT: — | **Gantt** |
+| Datas mais tardias, folga total e livre (dias), crítica | tabela, detalhe, Gantt | agenda.ts `calcular` (volta, folgas) | crítica: folga ≤ 1e-6 | — | crítica e folga de C: indep. | **Gantt** (vermelho) |
+| Término do projeto | resumo | agenda.ts `calcular` | maior término | — | indep. | — |
+| Resumo (fase): datas, trabalho, custo, % | linhas-resumo | agenda.ts:~553 | % ponderado pela duração, inteiro | — | datas e EAP: indep.; % e custo: — | barra-resumo |
+| Código EAP | tabela | agenda.ts:334 `codigosEAP` | níveis | — | indep. | — |
+| Trabalho (h) | tabela, estatísticas, recursos | agenda.ts:~508; cronograma/main.ts:1170 | duração·horas/dia·unidades % (conta repetida nos dois lugares) | — | ver nota | — |
+| Custo da tarefa, do recurso e total (R$) | tabela, recursos | agenda.ts:~510-514; main.ts:1170-1173 | trabalho h·taxa + custo por uso; material quantidade·taxa + uso; "custo" = valor digitado | — | ver nota | — |
+| Superalocação | recursos, Gantt | agenda.ts:~517-528 | soma de unidades por dia > máximo | por dia | ver nota | marca |
+| Linha de base: datas, custo, variação (R$) | colunas, Gantt | cronograma/main.ts:1103, :309-320 `baseDe` | cópia; resumo = soma dos filhos; variação = atual − base | — | — | **barra cinza** |
+| % concluído do projeto | estatísticas | main.ts:1128-1131 | Σ duração·% / Σ duração | — | — | — |
+| ONT, VP, VA, CR, VPR, VC (R$) | estatísticas | main.ts:1113-1149 | VP linear em dias úteis da base até a data de status; VA = base·%; **CR = custo atual·%** (sem apontamento real) | data de status | — | — |
+| IDP, IDC, EAT | estatísticas | main.ts:1133, :1150-1152 | VA/VP, VA/CR, ONT/IDC | "—" sem base | — | — |
+
