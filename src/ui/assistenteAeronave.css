@@ -15,6 +15,8 @@
 
 /* bloco "Pré-dimensionamento" no painel da Aeronave */
 .aer-previs .as-rotulo { margin: 0 0 6px; padding: 6px 8px; font-size: 13px; background: var(--painel-2); border-left: 3px solid #d18b00; border-radius: 4px; }
+/* no painel estreito a unidade longa quebra depois do valor, em vez de passar da borda */
+.aer-previs .as-tabela td { white-space: normal; }
 .aer-previs summary { min-height: var(--toque); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 /* cada massa em duas linhas (o painel é estreito): nome e ✕; massa e x */
 .aer-massa { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; align-items: flex-end; }
@@ -24,6 +26,7 @@
 #painel-comando .aer-massa input[aria-invalid="true"] { border-color: var(--erro); border-width: 2px; }
 .aer-massa .calc-envolve { display: flex; gap: 4px; min-width: 0; }
 .aer-massa .calc-envolve input { flex: 1; }
+.aer-massa .aer-estimativa { order: 3; flex: 1 1 100%; margin: 0; color: var(--texto); border-left: 3px solid #d18b00; padding-left: 6px; }
 .aer-massa > button { order: 1; min-height: var(--toque); min-width: var(--toque); padding: 0; }
 #painel-comando .aer-previs .aer-novos button { flex: 1 1 auto; min-width: 0; white-space: normal; }
 .aer-pn { stroke: var(--acento); stroke-width: 1.5; }

@@ -162,6 +162,7 @@ async function rodar(b, modo) {
   await previa.locator(".aer-massa").nth(1).waitFor({ timeout: 60000 });
   await semEspera();
   ok(R("massa da Peça entra como ponto"), (await grupo()).assistente.massas.length === 2, JSON.stringify((await grupo()).assistente.massas[1]));
+  ok(R("massa da Peça sem material diz que é estimativa"), /não é peso medido.*1 g\/cm³.*maciço/.test(await previa.locator(".aer-massa").nth(1).innerText()));
   await captura("7-massas", previa.locator(".aer-massa").first());
   await medir("massas", "#painel-comando");
   await tocar(previa.locator(".aer-massa").nth(1).locator(":scope > button"));

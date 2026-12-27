@@ -27,7 +27,10 @@ export function lerDadosAssistente(v: unknown): DadosAssistente | null {
   for (const k of Object.keys(CAMPOS_ASSISTENTE) as CampoAssistente[]) if (numero(d.campos?.[k])) campos[k] = d.campos![k]!;
   const massas = (Array.isArray(d.massas) ? d.massas : [])
     .filter((m) => m && numero(m.massa) && numero(m.x))
-    .map((m) => ({ nome: typeof m.nome === "string" ? m.nome : "", massa: m.massa, x: m.x }));
+    .map((m) => ({
+      nome: typeof m.nome === "string" ? m.nome : "", massa: m.massa, x: m.x,
+      ...(typeof m.estimativa === "string" && m.estimativa ? { estimativa: m.estimativa } : {}),
+    }));
   const polar = { perfil: typeof d.polar?.perfil === "string" ? d.polar.perfil : "", re: numero(d.polar?.re) ? d.polar!.re : 0 };
   return { campos, condicao: d.condicao, polar, massas };
 }

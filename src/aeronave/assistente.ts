@@ -109,6 +109,8 @@ export interface MassaPontual {
   massa: number;
   /** mm, no sistema da aeronave */
   x: number;
+  /** não foi pesada: de onde saiu a conta (mostrado embaixo do valor até a massa ser digitada) */
+  estimativa?: string;
 }
 
 /** Centro do conjunto: o da Peça e as massas informadas (bateria, motor…). null se não há massa ou algum valor não serve. */

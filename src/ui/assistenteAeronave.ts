@@ -38,7 +38,7 @@ const limites = (c: CampoAssistente) => {
 export function tabelaDeNumeros(n: NumerosAssistente, chaves: (keyof NumerosAssistente)[] = Object.keys(GRANDEZAS) as (keyof NumerosAssistente)[]): string {
   return `<table class="as-tabela">${chaves.filter((k) => n[k] !== undefined).map((k) => {
     const g = GRANDEZAS[k];
-    return `<tr data-n="${k}"><th>${g.rotulo}</th><td>${br(n[k]!, g.casas)}${g.unidade ? ` ${g.unidade}` : ""}</td></tr>`;
+    return `<tr data-n="${k}"><th>${g.rotulo}</th><td>${br(n[k]!, g.casas)}${g.unidade ? `\u00a0${g.unidade}` : ""}</td></tr>`;
   }).join("")}</table>`;
 }
 

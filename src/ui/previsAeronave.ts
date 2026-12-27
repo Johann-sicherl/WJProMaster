@@ -84,6 +84,9 @@ const RESUMO: (keyof NumerosAssistente)[] = [
 
 const lerNumero = (t: string) => Number(t.trim().replace(/\s/g, "").replace(",", ".").replace("−", "-"));
 
+/** kg → o texto do campo em gramas. */
+const emGramas = (kg: number) => String(Math.round(kg * 1e4) / 10).replace(".", ",");
+
 export interface OpcoesPrevia {
   grupo: FeatureAeronave;
   partes(): ParteDoGrupo[];
@@ -132,15 +135,26 @@ export function blocoDaPrevia(o: OpcoesPrevia): HTMLElement {
       l.innerHTML = `<label>Nome<input type="text" data-m="nome"/></label><label>Massa (g)<input type="text" inputmode="decimal" data-m="massa"/></label><label>x (mm)<input type="text" inputmode="decimal" data-m="x"/></label><button type="button" aria-label="Tirar esta massa" title="Tirar esta massa">✕</button>`;
       const [nome, massa, x] = l.querySelectorAll("input");
       nome.value = m.nome ?? "";
-      massa.value = String(Math.round(m.massa * 1e4) / 10).replace(".", ",");
+      massa.value = emGramas(m.massa);
       x.value = String(Math.round(m.x * 10) / 10).replace(".", ",");
       l.onchange = () => {
         const g = lerNumero(massa.value), mm = lerNumero(x.value);
         const erro = !(g >= 0) || !Number.isFinite(g) ? massa : !Number.isFinite(mm) || x.value.trim() === "" ? x : null;
         massa.setAttribute("aria-invalid", String(erro === massa));
         x.setAttribute("aria-invalid", String(erro === x));
-        if (!erro) gravar(atuais().map((v, k) => (k === i ? { nome: nome.value, massa: g / 1000, x: mm } : v)), false);
+        if (erro) return;
+        const antes = atuais()[i];
+        // massa digitada passa a ser informada por quem usa: o aviso de estimativa sai
+        const estimada = antes.estimativa && massa.value === emGramas(antes.massa) ? antes.estimativa : undefined;
+        if (!estimada) l.querySelector(".aer-estimativa")?.remove();
+        gravar(atuais().map((v, k) => (k === i ? { nome: nome.value, massa: g / 1000, x: mm, ...(estimada ? { estimativa: estimada } : {}) } : v)), false);
       };
+      if (m.estimativa) {
+        const nota = document.createElement("p");
+        nota.className = "pf-nota aer-estimativa";
+        nota.textContent = m.estimativa;
+        l.append(nota);
+      }
       l.querySelector<HTMLButtonElement>(":scope > button")!.onclick = () => gravar(atuais().filter((_, k) => k !== i), true);
       massas.append(l);
     });

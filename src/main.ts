@@ -1783,7 +1783,8 @@ function opcoesAeronave(grupo: string): OpcoesAeronave {
         const p = await kernel.massa(), m = doc.material ? MATERIAIS[doc.material] : undefined;
         const massa = (p.volume * (m?.densidade ?? 1)) / 1e6; // g/cm³ × mm³ → kg
         if (!(massa > 0)) throw new Error("a peça não tem volume");
-        return { nome: `Peça (${m?.nome ?? "1 g/cm³"})`, massa, x: p.centro[0] };
+        const origem = m ? `volume maciço × densidade de ${m.nome}` : "sem material definido: 1 g/cm³ e corpo maciço";
+        return { nome: m ? `Peça (${m.nome})` : "Peça (estimada)", massa, x: p.centro[0], estimativa: `Estimativa, não é peso medido (${origem}).` };
       } catch (e) {
         avisar(`Massa da peça: ${(e as Error).message}`, 6000);
         return null;

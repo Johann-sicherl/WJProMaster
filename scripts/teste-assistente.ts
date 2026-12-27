@@ -7,6 +7,7 @@ import {
   analisar, centroDeMassa, conferirPelaMalha, deflexaoNaCauda, dimensionar, dimensionarComPolares, entradasIniciais, GRANDEZAS,
   inclinacaoAsa, pontoNeutro, ROTULO_ASSISTENTE, type Analise, type Dimensionamento, type EntradasAssistente, type NumerosAssistente, type PolarDoEstol,
 } from "../src/aeronave/assistente";
+import { lerDadosAssistente } from "../src/aeronave/dadosAssistente";
 import { partesDoModelo, trocarCauda, type Parte, type ParteAsa } from "../src/aeronave/modelos";
 import { erroSecoes } from "../src/aeronave/fuselagem";
 import { montarAsa, valoresAsa } from "../src/aerofolios/asa";
@@ -195,6 +196,13 @@ async function polares() {
   verdade("malha atrás: os dois números à mostra", atras.numeros.hNeutroMalha === f + 3 && atras.hipoteses.some((h) => h.includes("mais à frente entre")));
   const comCg = certo(analisar(r.partes, c, { x: r.numeros.xCg }, f - 15));
   verdade("com o centro de massa informado, a malha à frente pode tornar instável", comCg.instavel && temAviso(comCg, "Instável"));
+}
+
+// ---------- massa estimada guardada no grupo (tela, §9.2) ----------
+{
+  const condicao = certo(dimensionar(entradas(), polarFixa(1.4))).condicao;
+  const lidas = lerDadosAssistente({ condicao, massas: [{ nome: "Peça", massa: 13, x: 10, estimativa: "Estimativa" }, { massa: 0.1, x: 0, estimativa: 3 }] })!.massas;
+  verdade("o aviso de estimativa volta com o documento; valor que não é texto sai", lidas[0].estimativa === "Estimativa" && !("estimativa" in lidas[1]), JSON.stringify(lidas));
 }
 
 // ---------- fórmulas fechadas × malha de vórtices ----------
