@@ -81,11 +81,93 @@ Motor em `agenda/agenda.ts`; testes em `scripts/teste-agenda.ts` (datas e folgas
 | Término do projeto | resumo | agenda.ts `calcular` | maior término | — | indep. | — |
 | Resumo (fase): datas, trabalho, custo, % | linhas-resumo | agenda.ts:~553 | % ponderado pela duração, inteiro | — | datas e EAP: indep.; % e custo: — | barra-resumo |
 | Código EAP | tabela | agenda.ts:334 `codigosEAP` | níveis | — | indep. | — |
-| Trabalho (h) | tabela, estatísticas, recursos | agenda.ts:~508; cronograma/main.ts:1170 | duração·horas/dia·unidades % (conta repetida nos dois lugares) | — | ver nota | — |
-| Custo da tarefa, do recurso e total (R$) | tabela, recursos | agenda.ts:~510-514; main.ts:1170-1173 | trabalho h·taxa + custo por uso; material quantidade·taxa + uso; "custo" = valor digitado | — | ver nota | — |
-| Superalocação | recursos, Gantt | agenda.ts:~517-528 | soma de unidades por dia > máximo | por dia | ver nota | marca |
+| Trabalho (h) | tabela, estatísticas, recursos | agenda.ts:~508; cronograma/main.ts:1170 | duração·horas/dia·unidades % (conta repetida nos dois lugares) | — | trabalho A e B: indep. | — |
+| Custo da tarefa, do recurso e total (R$) | tabela, recursos | agenda.ts:~510-514; main.ts:1170-1173 | trabalho h·taxa + custo por uso; material quantidade·taxa + uso; "custo" = valor digitado | — | custo A e do projeto: indep. | — |
+| Superalocação | recursos, Gantt | agenda.ts:~517-528 | soma de unidades por dia > máximo | por dia | João superalocado: indep. | marca |
 | Linha de base: datas, custo, variação (R$) | colunas, Gantt | cronograma/main.ts:1103, :309-320 `baseDe` | cópia; resumo = soma dos filhos; variação = atual − base | — | — | **barra cinza** |
 | % concluído do projeto | estatísticas | main.ts:1128-1131 | Σ duração·% / Σ duração | — | — | — |
 | ONT, VP, VA, CR, VPR, VC (R$) | estatísticas | main.ts:1113-1149 | VP linear em dias úteis da base até a data de status; VA = base·%; **CR = custo atual·%** (sem apontamento real) | data de status | — | — |
 | IDP, IDC, EAT | estatísticas | main.ts:1133, :1150-1152 | VA/VP, VA/CR, ONT/IDC | "—" sem base | — | — |
 
+## Frente 10 — WJPlan (fórmulas)
+
+Testes em `scripts/teste-formulas.ts`. Contagem por script sobre `formulas/funcoes.ts` (nomes registrados; sinônimos em
+inglês não contam). "Citada" = o nome aparece numa fórmula do teste; **não** quer dizer que todos os casos foram
+conferidos. Comportamento declarado no arquivo: o das planilhas de mercado. Faixa: não declarada (erros `#NÚM!`, `#VALOR!` etc.).
+
+| Grandeza (família de funções) | Onde | Arquivo:linha · função | Fórmula e hipóteses | Funções / citadas no teste | Sem citação no teste | Gráfico |
+|---|---|---|---|---|---|---|
+| Matemática e trigonometria | célula | formulas/funcoes.ts:189- | `Math.*`, arredondamentos, somas condicionais, combinatória | 33 / 5 | PRODUTO SOMAQUAD ABS SINAL RAIZ POTENCIA EXP LN LOG10 LOG INT TRUNCAR ARREDONDAR.PARA.BAIXO ARREDMULTB TETO ARREDMULTB.BAIXO MDC MMC FATORIAL COMBIN PI ALEATORIO ALEATORIOENTRE SEN ASEN SENH GRAUS ATAN2 | — |
+| Estatística | célula | funcoes.ts:282- | média, mediana, desvio e variância (amostral/populacional), condicionais | 19 / 6 | MINIMO MAXIMO MED MODO DESVPADP VAR VARP CONT.NUM CONTAR.VAZIO CONT.SES MEDIASE MEDIASES ORDEM | — |
+| Lógica | célula | funcoes.ts:375- | — | 11 / 4 | SES SENAODISP XOU NAO VERDADEIRO FALSO PARAMETRO | — |
+| Procura e referência | célula | funcoes.ts:438- | exata e aproximada | 11 / 3 | PROCH INDICE ESCOLHER LIN COL LINS COLS TRANSPOR | — |
+| Texto | célula | funcoes.ts:513- | — | 20 / 5 | CONCAT UNIRTEXTO NUM.CARACT MAIUSCULA MINUSCULA PRI.MAIUSCULA ARRUMAR LIMPAR CODIGO CARACT MUDAR REPT EXATO VALOR T | — |
+| Data e hora | célula | funcoes.ts:641- | número de série | 12 / 5 | AGORA TEMPO HORA DIA.DA.SEMANA DIAS DATAM FIMMES | — |
+| Informação | célula | funcoes.ts:705- | testes de tipo | 13 / 0 | todas | — |
+| Financeiras (VPL, VF, VP, PGTO, TIR) | célula | funcoes.ts:728- | juros compostos por período; TIR por Newton (tol. 1e-12) | 5 / 3 | VF VP | — |
+| Conversão de unidades (CONVERTER) | célula | funcoes.ts:780-800 | tabela de fatores por grandeza; temperatura à parte | 1 / 1 | cada unidade da tabela: não verificado | — |
+| Operadores + − × ÷ ^ %, comparações, & | célula | formulas/avaliar.ts:125-167 | IEEE 754 | — | não verificado | — |
+| Leitura de número e data BR, número → texto | digitação, célula | formulas/conversao.ts:6, :22, :62, :68 | vírgula decimal; série de datas | — | não verificado | — |
+| Exibição (casas, %, moeda, data, hora) | célula | planilha/formatar.ts:9, :26 | arredonda só na exibição | — | — | — |
+| Média, contagem e soma da seleção | barra de status | planilha/main.ts:~140-150 | só células numéricas | — | — | — |
+
+Total: **125 funções** (32 citadas no teste, 93 sem). Recálculo/dependências em `formulas/pasta.ts`; AutoSoma (planilha/main.ts:422) só escreve a fórmula.
+
+## Frente 11 — Gráficos e desenhos com número
+
+O WJPlan não tem gráfico (nenhum `<svg>`/canvas em `planilha/`).
+
+| Gráfico | Onde | Arquivo:linha · função | O que codifica; eixo, escala, legenda | Faixa | Teste / ref. |
+|---|---|---|---|---|---|
+| Fluxo de caixa em barras | WJERP, Fluxo | erp/main.ts:902-921 `renderizarFluxo` | altura = valor/máximo·120 px; **sem eixo nem valores** (só dica ao passar o mouse: no toque, a tabela abaixo); legenda em texto | 12 semanas | — |
+| Gantt: barras, resumos, marcos | WJCronProject | cronograma/main.ts:~730-790 | x = (série − início)·px por dia; 3+ zooms; cabeçalho em 2 linhas | — | — (só o motor) |
+| Gantt: % concluído, linha de base, hoje, data de status, dias não úteis | idem | cronograma/main.ts:710-723, :754-769 | largura da barra·% (linear no desenho, inclusive sobre fins de semana) | — | — |
+| Barra de tempo por tipo de caminho | WJSlicer3D, resultado | slicer/main.ts:895 | largura ∝ tempo de cada parte; legenda = tabela | — | — |
+| Tabela junto da barra: tempo, %, material (g) | idem | slicer/main.ts:~885-894 | tempo × fator de calibração; g = volume·densidade | — | motor: frente 9; tela: — |
+| Prévia de camadas e caminhos, cores e legenda | WJSlicer3D, vista | slicer/vista.ts:741-782; main.ts:1378 | caminhos do motor na altura da camada; legenda só das partes com volume | camada do controle | — |
+| Joia 3D, gemas e foto de referência | WJGoldDiamond | joia/vista.ts; referencia.ts:78-136 | projeção ortográfica; escala da foto por 2 pontos | — | escala e projeção: indep. |
+
+Fora daqui: gráficos de aeronave, WJFlow e WJCalcEng (outras conversas).
+
+## Totais
+
+| Seção | Linhas | Sem teste |
+|---|---|---|
+| Frente 10 — WJGoldDiamond | 27 | 10 |
+| Frente 10 — WJERP | 18 | 10 |
+| Frente 10 — WJCronProject | 17 | 4 |
+| Frente 10 — WJPlan (fórmulas) | 13 | 93 das 125 funções |
+| Frente 11 — Gráficos e desenhos com número | 7 | 5 |
+
+**82 linhas** ao todo. Fora o WJPlan: 69 grandezas/gráficos, 29 sem teste nenhum. Teste só parcial ou `própria` não entra em "sem teste".
+
+## Grandezas sem teste
+
+- **WJGoldDiamond** (10): Densidade das ligas e gemas (g/cm³); Proporções da gema (coroa, cintura, pavilhão, total, mm); Área de polimento (mm²); Peso com perda (g); Peso do modelo em resina (g); Custo do metal, das gemas e total (R$); Preço de venda (R$); Contração da fundição (%); Canais de alimentação (nº, Ø, comprimento); Canal interno (ocar): parede e profundidade (mm).
+- **WJERP** (10): Total do pedido e do orçamento (R$); Somas no rodapé das listas (R$); Valor faturado ou recebido parcial (R$); Quantidade máxima produzível (un); Custo da produção apontada (R$); Baixa de título: em aberto e pago (R$); Situação do título e cliente vencido; Indicadores: estoque, pedidos em aberto, a receber/pagar 30 dias, vencidos; Fluxo de caixa: a receber/pagar por semana, saldo, acumulado; Dígitos verificadores (CNPJ/CPF).
+- **WJCronProject** (4): Linha de base: datas, custo, variação (R$); % concluído do projeto; ONT, VP, VA, CR, VPR, VC (R$); IDP, IDC, EAT.
+- **Gráficos** (5): Fluxo de caixa em barras; Gantt: barras, resumos, marcos; Gantt: % concluído, linha de base, hoje, data de status, dias não úteis; Barra de tempo por tipo de caminho; Prévia de camadas e caminhos, cores e legenda.
+- **WJPlan**: as 93 funções listadas na tabela, a exibição e a barra de status.
+
+## Suspeitas a conferir (leitura de código; nenhuma rodada)
+
+1. `cronograma/main.ts:1119-1121` — CR soma também as tarefas **sem** linha de base, mas VA, VP e ONT só as com base: tarefa criada depois da base piora VC, IDC e EAT sem motivo.
+2. `cronograma/main.ts:1147` — CR é custo atual × %: não há custo real apontado, então VC só mede mudança de planejamento (a dica na tela diz a conta).
+3. `agenda/agenda.ts:376` — folga em % com predecessora que é resumo vira 0, sem aviso.
+4. `agenda/agenda.ts:276` — "sem" = 5 e "mês" = 20 dias mesmo com calendário de 6 dias.
+5. `erp/regras.ts:61` — custo médio é por item, o valor é guardado por armazém: valor de um armazém pode sobrar ou ficar negativo com saldo zero enquanto o item não zera; com negativo permitido, médio e valor ficam sem sentido.
+6. `erp/regras.ts` `mrp` — sem demanda, a data usa `toISOString` (UTC): à noite no Brasil cai no dia seguinte; a tela usa `hoje()` local. Demandas de datas diferentes saem todas na mais cedo.
+7. `erp/main.ts:902-917` — atrasados ficam fora das barras e do "acumulado" (avisado em texto); o acumulado não parte de saldo em caixa.
+8. `joia/geometria.ts:525` e `final.ts` — contração aplicada como 1+c/100; a compensação exata é 1/(1−c/100) (diferença ≈ 0,04 % em 2 %). Conferir a definição que o fundidor usa.
+9. `joia/regras.ts:85-127` — densidades "típicas; confirmar com o fornecedor" só em comentário; peso e preço aparecem sem a ressalva.
+10. `joia/uniao.ts:57` — se a união com esculturas falha, volume `NaN`: conferir o que painel, barra (`main.ts:752`) e ficha mostram. Antes da malha final, `main.ts:614` usa volume 0.
+11. `joia/regras.ts:151` — fator de quilates e proporções fixos por lapidação, sem fonte; 7 das 8 lapidações sem teste.
+12. `joia/regras.ts` `ficha` — um só preço por quilate para qualquer material de gema (diamante e rubi iguais).
+
+## As 5 de maior risco
+
+1. **Peso do metal (g)** — decide compra de ouro e preço; volume de várias origens, densidade sem fonte, sem teste da conta.
+2. **Custo e preço de venda da joia (R$)** — sem teste algum; vai para o cliente.
+3. **Valor agregado do cronograma (VC, IDC, EAT)** — suspeita 1, sem teste.
+4. **Custo médio e valor do estoque por armazém** — suspeita 5; base do custo de produção e do MRP.
+5. **Funções do WJPlan sem teste (93 de 125)** — o usuário confia no número sem como notar o erro; começar por VF, VP, estatísticas condicionais e arredondamentos.
