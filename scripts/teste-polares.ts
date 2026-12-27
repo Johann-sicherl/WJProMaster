@@ -163,6 +163,11 @@ if (!existsSync(caminho)) {
   const baixo = calcularPolar(rede, perfilNaca("2412"), { re: 4e4, mach: 0.4 });
   verdade("Reynolds menor: Clmáx e Cl/Cd menores", baixo.resumo.clMax!.cl < p24.resumo.clMax!.cl && baixo.resumo.melhor!.eficiencia < p24.resumo.melhor!.eficiencia);
   verdade("avisos de Reynolds baixo e de Mach", baixo.polar.avisos.some((a) => a.includes("Reynolds")) && baixo.polar.avisos.some((a) => a.includes("Mach")) && !p24.polar.avisos.some((a) => /Reynolds|Mach/.test(a)));
+  for (const re of [4e4, 5e4, 7e4, 2e5]) for (const alfas of [undefined, ALFAS_VARREDURA]) {
+    const s = calcularPolar(rede, perfilNaca("0012"), { re, alfas }).resumo;
+    verdade(`0012 em Re ${re}${alfas ? ", malha da missão" : ""}: α de Cl = 0 é 0`, s.alfaClZero === 0 && Math.abs(s.cmClZero!) < 1e-6, `${s.alfaClZero}`);
+  }
+  verdade("quase simétrico (1 % de arqueamento) não vira simétrico", calcularPolar(rede, perfilNaca("1412"), { re: 5e4 }).resumo.alfaClZero !== 0);
   perto("0012 em Re 200 mil: dCl/dα do XFOIL (0,117), não o degrau da bolha (0,151)", calcularPolar(rede, perfilNaca("0012"), { re: 2e5 }).resumo.dClDalfa, 0.117, 0.004);
   // XFOIL: 0,82 a 10,5° e 0,87 a 14°, depois cai; a rede segue subindo até 1,06 a 22° (docs/global/afericao/frente-1.md)
   for (const alfas of [undefined, ALFAS_VARREDURA]) {

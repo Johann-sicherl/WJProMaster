@@ -413,11 +413,12 @@ Se a decisão 2 for aprovada:
   - `varrer(ids do catálogo, condição, { aoLote, sinal, lote? })` → `true` completa, `false` cancelada;
   - `PesosAusentes` traz a mensagem pronta para a tela. `lerPolarTexto(texto, arquivo)` lê a polar importada, no mesmo formato.
 - **Valores (`resumo`):** saem do **trecho reto** (4° de maior subida de Cl), não de Cl = 0: em perfil muito arqueado o Cl = 0 cai no estol negativo. Estol = primeiro pico seguido de queda real; sem pico até 22°, vale a regra do item seguinte. Perfil sem trecho reto subindo (60 % de espessura) volta vazio, sem inventar.
+- **α de Cl = 0 no perfil simétrico (27/12/2026):** sempre 0°. Em Re baixo o Cl cruza zero mais de uma vez e aparecia −0,5° (0012 em Re 50 mil). Simétrico = curva ímpar, Cl(−α) = −Cl(α) até 10°, com 0,002 de folga.
 - **dCl/dα (27/12/2026):** reta por mínimos quadrados de α de Cl = 0 até 6° acima (ou até 2° antes do pico). Antes saía dos 4° mais íngremes, que em Re baixo são o degrau da bolha laminar: o 0012 em Re 200 mil mostrava 0,151 e mostra 0,117, igual ao XFOIL.
 - **Cl máximo sem pico (27/12/2026):** em Re baixo o Cl de muitos perfis nunca cai: segue subindo devagar com o ar já descolado (o XFOIL faz o mesmo). O maior valor lido **não** é usado. Critério, do lado seguro (`noLimite`):
   1. **patamar** (`patamar`): primeiro ângulo, a partir de α de Cl = 0 + 6°, em que o Cl sobe nos 2° seguintes menos de **20 %** do que a reta da curva subiria; ele também vale como α de estol;
   2. sem patamar até **12°**: o Cl em 12° e estol vazio. Sem pico, nunca se conta com Cl acima de 12°.
-  - NACA 4415 em Re 50 mil: era "≥ 1,06 a 22°", passou a "≈ 0,77 a 10,5° (patamar)"; o XFOIL dá 0,82 a 10,5° e 0,87 a 14°. A missão, a Aeronave e o assistente usam o mesmo valor. O aviso do assistente agora diz que a área **pode faltar**.
+  - NACA 4415 em Re 50 mil: era "≥ 1,06 a 22°", passou a "≈ 0,80 a 11,5° (patamar)"; o XFOIL dá 0,82 a 10,5° e 0,87 a 14°. A missão, a Aeronave e o assistente usam o mesmo valor. O aviso do assistente agora diz que a área **pode faltar**.
   - Custo: em perfil muito espesso (21 % ou mais) com Re de 200 mil a 1 milhão, de topo chato, o valor sai até cerca de 10 % abaixo do XFOIL.
   - Aeronave já criada guarda o Cl máximo do dia em que foi dimensionada; recalcular pelo assistente traz o novo.
 - **α é medido da corda do app** (a da Asa). Polar publicada costuma usar o eixo do arquivo, que pode estar girado (AG36: 1,4°): ao sobrepor uma importada, a F6b deve considerar `perfil.transformacao.angulo`.

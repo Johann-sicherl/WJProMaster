@@ -109,6 +109,19 @@ function trechoReto(alfa: readonly number[], cl: readonly number[]): { inicio: n
   return melhor;
 }
 
+/** Perfil simétrico, visto só pela curva: Cl(−α) = −Cl(α) em toda a faixa comum (até 10°). */
+function curvaImpar(alfa: readonly number[], cl: readonly number[]): boolean {
+  let pares = 0;
+  for (let i = 0; i < alfa.length; i++) {
+    if (alfa[i] < 0 || alfa[i] > 10) continue;
+    const oposto = interpolar(alfa, cl, -alfa[i]);
+    if (oposto === null) continue;
+    if (Math.abs(oposto + cl[i]) > 0.002) return false;
+    pares++;
+  }
+  return pares >= 4;
+}
+
 export function resumirPolar({ alfa, cl, cd, cm }: CurvasPolar): ResumoPolar {
   const vazio: ResumoPolar = { clMax: null, alfaEstol: null, alfaClZero: null, melhor: null, dClDalfa: null, cmClZero: null, cmMelhor: null };
   const n = alfa.length;
@@ -126,6 +139,8 @@ export function resumirPolar({ alfa, cl, cd, cm }: CurvasPolar): ResumoPolar {
     const a = alfa[i] - (cl[i] * (alfa[i + 1] - alfa[i])) / (cl[i + 1] - cl[i]);
     if (alfaClZero === null || Math.abs(a - meio) < Math.abs(alfaClZero - meio)) alfaClZero = a;
   }
+  // simétrico: em Re baixo o Cl quase não sai de zero perto de 0° e cruza mais de uma vez; o valor é 0
+  if (alfaClZero !== null && curvaImpar(alfa, cl)) alfaClZero = 0;
   if (!(subida > 0)) return { ...vazio, alfaClZero };
 
   // estol: primeiro pico de Cl seguido de queda real (tremor da bolha laminar em Re baixo não conta)
