@@ -211,13 +211,18 @@ Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; 
 
 ### 1.8 Escolhas da B2c (ESC, bateria, receptor, braço e horn, 27/12/2026)
 
-Todas são **[escolha]**; formas aceitas entre aspas, e `"padrao"` deduz a variante pela ficha:
+Todas são **[escolha]**; formas aceitas entre aspas, e `"padrao"` deduz a variante pela ficha.
+Alinhadas à B2b (§2.4) em 27/12/2026:
 
+- **Leitura da ficha** por `medidasDe`: dois valores para uma medida da forma contam como falta; contradição dá `ErroReceita`.
+- **`ilustrativas`** guarda só chaves de `CAMPOS`, mais `saidaDoFio` (cabos, pinos e antenas: nenhum campo diz onde ficam). O que não tem campo (cantos, aletas, contorno) não entra; aletas, cabos e pinos saem com `ilustrativa` na peça.
+- **`cargas`** de ESC, bateria e receptor sai vazia: o peso depende da posição na aeronave.
+- **Furo nunca é inventado:** `Apoio.furos` é a lista da ficha, sem mudar nada. Horn sem a lista sai sem furo; a quantidade sem posição entra em `ilustrativas` (`furosQuantidade`, `furosFixacaoQuantidade`). Braço sem o diâmetro da estria sai com o cubo sem furo.
 - **ESC** (`"caixa"`, `"comDissipador"`): a altura da ficha inclui as aletas. Dissipador "lateral" fica em +Z e sai com `mao: "direita"`; sem o lado na ficha, desenha em cima e o põe em `ilustrativas`.
 - **Bateria** (`"caixa"`, `"cilindrica"`): o feixe é uma peça só, com vales entre as células; o arranjo é deduzido de C × L × A e do número de células.
 - **Receptor** (`"caixa"`): pinos dentro das medidas da ficha, até 12 colunas; conectores "lateral" em +Z, com `mao: "direita"`.
-- **Braço** (`"simples"`, `"duplo"`, `"cruz"`, `"circulo"`, `"estrela"`, `"deslocado"`, com ou sem o prefixo "braco"): Y = 0 embaixo do cubo, placa em cima. O contorno segue os furos; braço que a forma pede e a ficha não furou sai liso. Furos fora de simetria em Z saem com `mao`.
-- **Horn** (`"basePlana"`, `"baseT"`, `"embutido"`, `"duplo"`, `"hasteRoscada"`): `duplo` = duas aletas paralelas; na haste, `espessura` = diâmetro dela. `alturaUtil` = altura do furo mais alto. Horn com furos abaixo da base (pull-pull numa peça só) ainda não é desenhado.
+- **Braço** (`"simples"`, `"duplo"`, `"cruz"`, `"circulo"`, `"estrela"`, `"deslocado"`, com ou sem o prefixo "braco"): Y = 0 na face do cubo que encaixa no servo. O `y` dos furos de acionamento é a face da placa voltada ao servo; o cubo existe abaixo e acima dela, até a `altura` da ficha (sem ela, até o topo da placa). Furos em `y` diferentes, placa abaixo do cubo ou acima do topo dele: recusa com o motivo. O contorno segue os furos; braço que a forma pede e a ficha não furou sai liso. Furos fora de simetria em Z saem com `mao`.
+- **Horn** (`"basePlana"`, `"baseT"`, `"embutido"`, `"duplo"`, `"hasteRoscada"`): `duplo` = duas aletas paralelas; na haste, `espessura` = diâmetro dela. `alturaUtil` = altura do furo mais alto; sem furos, a aleta vai até ela. Altura total menor que a útil, ou furo que passa do topo: recusa. Horn com furos abaixo da base (pull-pull numa peça só) ainda não é desenhado.
 - **Furos pequenos** têm 12, 8, 6 ou 4 lados, o maior que couber no teto; o centro e o diâmetro nos vértices são os da ficha. `Apoio.furos` é o que vale para furar.
 - **Folgas de projeto:** cabo do ESC 15 mm, ar 5 mm, cabo da bateria 20 mm, conector do receptor 20 mm; sem fonte, a conferir na peça.
 
