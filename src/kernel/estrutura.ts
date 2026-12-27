@@ -186,6 +186,8 @@ export class EstruturasGuardadas {
   private guardadas = new Map<string, Guardada>();
   private ultima: { features: Feature[]; lidas: PartesLidas } = { features: [], lidas: new Map() };
   private pedido = 0;
+  /** chaves de `guardadas` que a última `conferir` mostrou */
+  private mostradas = new Set<string>();
 
   /** `local` = URL do manifold.wasm (no navegador); `abrir` só muda nos testes. */
   constructor(private local?: string, private abrir: (local?: string) => Promise<OficinaMalha> = abrirMalha) {}
@@ -193,8 +195,11 @@ export class EstruturasGuardadas {
   /** O que cada estrutura tem agora e os corpos para a vista. Não calcula malha. Chamar no fim de toda reconstrução. */
   conferir(features: Feature[], lidas: PartesLidas): { estruturas: Record<string, ResultadoEstrutura>; corpos: CorpoDaEstrutura[] } {
     this.ultima = { features, lidas: new Map(lidas) };
+    this.mostradas.clear();
     const estruturas: Record<string, ResultadoEstrutura> = {}, corpos: CorpoDaEstrutura[] = [];
     for (const e of features) if (e.tipo === "estrutura" && !estaSuprimida(e, features)) estruturas[e.id] = this.resultado(e, corpos);
+    // a malha da vista é a parte cara (84 bytes por triângulo e cópia) e sai da malha local: só a de quem aparece fica
+    for (const [c, g] of this.guardadas) if (!this.mostradas.has(c)) delete g.vista;
     this.liberarFora();
     return { estruturas, corpos };
   }
@@ -235,6 +240,7 @@ export class EstruturasGuardadas {
   /** Triângulos guardados (medição e testes). */
   get triangulos(): number { return [...this.guardadas.values()].reduce((s, g) => s + g.triangulos, 0); }
   get quantas(): number { return this.guardadas.size; }
+  get comVista(): number { return [...this.guardadas.values()].filter((g) => g.vista).length; }
 
   /** Esquece tudo e cancela o cálculo em curso (troca de documento). */
   esvaziar() { this.pedido++; this.guardadas.clear(); this.ultima = { features: [], lidas: new Map() }; }
@@ -321,6 +327,7 @@ export class EstruturasGuardadas {
       if (!g) return r;
       if (g.chave !== pedida.chave) return { ...r, estado: "desatualizada" };
       if (g.motivo) return { ...r, estado: "falhou", motivo: g.motivo, oferecerCasca: g.oferecerCasca, avisos: g.avisos };
+      this.mostradas.add(`${e.id}#${parte.id}`);
       const onde = lugares(parte, g.naPeca), lugar = JSON.stringify(onde);
       if (g.vista?.lugar !== lugar) g.vista = { lugar, corpos: onde.map((l) => g.pecas.map((x) => x.malha ? paraVista(x.malha, l, x.volume, x.area) : null)) };
       const certa = g.pecas.find((x) => x.malha), nomes = lados(onde.map((l) => levar(l, certa?.centro ?? [0, 0, 1])));
@@ -352,7 +359,6 @@ export class EstruturasGuardadas {
     const fora = [...this.guardadas].filter(([c]) => c.split("#").some((id) => !ids.has(id)));
     let total = fora.reduce((s, [, g]) => s + g.triangulos, 0);
     for (const [c, g] of fora) {
-      delete g.vista;
       if (total <= LIMITE_FORA) continue;
       this.guardadas.delete(c);
       total -= g.triangulos;

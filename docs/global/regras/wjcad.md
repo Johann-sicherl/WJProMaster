@@ -69,6 +69,13 @@
   dela. Filete/chanfro de esboço aceitam canto unido por Coincidente (inclusive preso à origem).
 - **Comprimento da linha na barra de status** (03/12/2026, pedido do Johann): com **exatamente uma linha** selecionada no esboço, a barra de status embaixo mostra "Comprimento X mm" (mesma formatação das cotas, até 3 casas, pt-BR) e acompanha o arrasto/alteração; qualquer outra seleção (nada, várias, arco, círculo, ponto) volta ao texto normal. Só linha por ora; arco/círculo dependem de pedido dele. `textoComprimentoSelecao` em `src/esboco/cotas.ts`.
 - **Distância entre faces paralelas na barra de status** (03/12/2026, pedido do Johann): na Peça, com **exatamente duas faces planas paralelas** selecionadas (normais com ângulo ≤ 0,01°, mesmo sentido ou oposto; distância = projeção na normal entre os centros das faces, coplanares = 0), a barra mostra "Distância 12,5 mm" (mesma formatação das cotas, até 3 casas, pt-BR); duas faces planas **não paralelas** mostram "Ângulo 35°" (0°–90° entre os planos, `|cos|` das normais — o mesmo critério do Medir; acréscimo da central, 03/12/2026); qualquer outra seleção volta ao texto normal. Conta pura sobre a assinatura da face (sem kernel). Na Montagem não vale: lá a seleção é de componentes, não de faces. `textoDistanciaSelecao` em `src/distanciaFaces.ts`.
+- **Convenções do Medir** (27/12/2026; escolha da central pela opção recomendada, na autorização do Johann do mesmo dia):
+  - **Ângulo**, sempre 0°–90°: face × face = entre os planos; aresta × aresta = entre as retas; **face × aresta = com a
+    face**, não com a normal dela (paralela 0°, perpendicular 90°, rampa de 30° mostra 30°).
+  - **Centro a centro** de dois cilindros de eixos paralelos = distância **perpendicular** entre os eixos (coaxiais = 0);
+    eixos não paralelos mostram **"Menor distância entre eixos"** (retas sem fim). Bordas circulares: distância no espaço
+    entre os centros. Esfera, inteira ou em parte: centro da superfície.
+  - **Paralelo** = até **0,01°**, para faces e eixos, o mesmo limite da barra de status.
 - **Esboço sobre a peça** (10/11/2026): **cota até aresta/vértice da peça não cria linha no esboço** (referência
   oculta, nunca entra no perfil; esboços antigos ocultam sozinhos a linha usada só por cota); **relação com a peça
   também não cria linha** (03/12/2026, decisão do Johann: "não quero que crie linhas, apenas relações"): encaixe

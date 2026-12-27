@@ -37,17 +37,17 @@ const janela = (p, asas, op) =>
   }, [asas, op]);
 
 /** o motor chamado direto, sem a camada da tela: os números a conferir */
-const motor = (p, alfa, velocidade, altitude = 0) =>
-  p.evaluate(async ([alfa, velocidade, altitude]) => {
+const motor = (p, alfa, velocidade, temperatura = 20, altitude = 0) =>
+  p.evaluate(async ([alfa, velocidade, temperatura, altitude]) => {
     const { paramAsaPadrao } = await import("/src/aerofolios/asa.ts");
     const { malhaVortices, resolverVortices, superficieDaAsa } = await import("/src/aerofolios/vortices.ts");
     const { propriedadesAr } = await import("/src/comum/ar.ts");
-    const ar = propriedadesAr(20, altitude);
+    const ar = propriedadesAr(temperatura, altitude);
     const r = resolverVortices(malhaVortices({ superficies: [superficieDaAsa(paramAsaPadrao())], simetria: true, mach: velocidade / ar.som }), alfa);
     const qs = (0.5 * ar.rho * velocidade ** 2 * r.ref.area) / 1e6;
     const n = (v, c) => v.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
-    return { alfa: `${n(alfa, 2)}°`, cl: n(r.CL, 3), cdi: n(r.CDi, 5), cm: n(r.Cm, 4), oswald: n(r.oswald, 3), pn: `x = ${n(r.pontoNeutro, 1)} mm`, sust: `${n(qs * r.CL, 2)} N`, arrasto: `${n(qs * r.CDi, 3)} N` };
-  }, [alfa, velocidade, altitude]);
+    return { alfa: `${n(alfa, 2)}°`, cl: n(r.CL, 3), cdi: n(r.CDi, 5), cm: n(r.Cm, 4), oswald: n(r.oswald, 3), pn: `x = ${n(r.pontoNeutro, 1)} mm`, sust: `${n(qs * r.CL, 2)} N`, arrasto: `${n(qs * r.CDi, 3)} N`, ar: `${n(ar.rho, 3)} kg/m³` };
+  }, [alfa, velocidade, temperatura, altitude]);
 
 const tela = (p) =>
   p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".mv-cartao")].map((c) => [c.dataset.v, { b: c.querySelector("b").textContent, s: c.querySelector("small")?.textContent ?? "" }])));
@@ -58,9 +58,9 @@ const pronta = async (p) => {
   await p.waitForFunction(() => document.querySelector("[data-tempo]")?.textContent && !document.querySelector("[data-saida]").classList.contains("mv-velho"), null, { timeout: 60000 });
 };
 
-async function conferirNumeros(p, alfa, velocidade, rotulo) {
-  const m = await motor(p, alfa, velocidade), t = await tela(p);
-  for (const k of ["alfa", "cl", "cdi", "cm", "oswald", "pn"]) conferir(t[k]?.b === m[k], `${rotulo}: ${k} na tela = motor (${t[k]?.b} × ${m[k]})`);
+async function conferirNumeros(p, alfa, velocidade, rotulo, temperatura) {
+  const m = await motor(p, alfa, velocidade, temperatura), t = await tela(p);
+  for (const k of ["alfa", "cl", "cdi", "cm", "oswald", "pn", "ar"]) conferir(t[k]?.b === m[k], `${rotulo}: ${k} na tela = motor (${t[k]?.b} × ${m[k]})`);
   conferir(t.cl.s.startsWith(m.sust) && t.cdi.s === m.arrasto, `${rotulo}: forças (${t.cl.s} · ${t.cdi.s})`);
 }
 
@@ -103,6 +103,18 @@ const ASA = { id: "a1", nome: "Asa" };
     conferir((await p.locator("[data-kmh]").textContent()) === "= 108,0 km/h", "tablet: km/h ao lado");
     console.log(`  tempo (malha normal, repetida): ${await p.locator("[data-tempo]").textContent()}`);
     await captura(p, "tablet-curvas", "[data-g=mv-cl-alfa]");
+
+    // dia quente
+    await escrever(p, tap, "temperatura", "35");
+    await pronta(p);
+    await conferirNumeros(p, 6.5, 30, "tablet, 35 °C", 35);
+    conferir((await tela(p)).ar.b === "1,146 kg/m³", "tablet: densidade a 35 °C à vista");
+    await captura(p, "tablet-35-graus", '[data-c="temperatura"]');
+    await escrever(p, tap, "temperatura", "80");
+    await p.waitForFunction(() => document.querySelector(".mv-erro").textContent.includes("−60 a 60"));
+    conferir(true, "tablet: temperatura fora da faixa com mensagem");
+    await escrever(p, tap, "temperatura", "20");
+    await pronta(p);
 
     // toque num gráfico
     await p.locator("[data-g=mv-cl-alfa] .pl-svg").scrollIntoViewIfNeeded();
@@ -206,6 +218,11 @@ const ASA = { id: "a1", nome: "Asa" };
     await captura(p, `${perfil}-graficos`, "[data-g=mv-carga]");
     conferir(await semRolagemLateral(p), `${perfil}: sem rolagem lateral`);
     if (toque) conferir((await alvosPequenos(p)).length === 0, `${perfil}: alvos de 44 px ${JSON.stringify(await alvosPequenos(p))}`);
+    await escrever(p, tocar, "temperatura", "35");
+    await pronta(p);
+    await conferirNumeros(p, 3, 15, `${perfil}, 35 °C`, 35);
+    await captura(p, `${perfil}-35-graus`, '[data-c="temperatura"]');
+    await escrever(p, tocar, "temperatura", "20");
     await escrever(p, tocar, "alfa", "8");
     await pronta(p);
     await conferirNumeros(p, 8, 15, `${perfil}, 8°`);

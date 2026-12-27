@@ -68,6 +68,9 @@
     Em paralelo só o que não mexe nos mesmos arquivos (`src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts` em sequência),
     cada conversa com tarefa única e pequena, e o teto de uso. Substitui os limites de 2 e de 5 Opus acima. A liberação e os
     limites dela estão no núcleo ("Autonomia").
+  - **Rede dos fabricantes (Johann, 27/12/2026):** 24 endereços de fabricantes de aeromodelo liberados no ambiente das sessões, só
+    para ler as medidas da base de componentes. Lojas, eCalc e bancos de dados não foram liberados. Site que recusa leitura
+    automática (APC, 403) não é contornado: usar outra marca ou pedir o arquivo ao Johann.
   - **Dados antes de começar:** tarefa que dependa de medida, arquivo ou número do Johann só abre depois de a
     central cobrar esses dados (ou com registro explícito de que segue sem eles).
   - **A central pode fazer o merge** de um PR de conversa parada por limite, com CI verde e `expectedHeadSha`,

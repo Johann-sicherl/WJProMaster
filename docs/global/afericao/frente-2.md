@@ -199,3 +199,10 @@ bordo de fuga mínimo 0, porque o app recusa 0,8 mm na ponta de 1 mm da elíptic
 concordância não prova a física (estol, viscosidade, fuselagem); canard, mais de duas superfícies, deriva dupla, asa
 enflechada com torção, enflechamento negativo; Reynolds do painel da Asa contra referência à parte (2.27); asa por curvas
 (2.28); a escrita dos números na tela e o desenho dos gráficos (2.6, 2.12 e G2.x só pela leitura do código).
+
+## 5. Correções no app (27/12/2026, ramo `claude/correcao-aerodinamica`)
+
+Nenhuma tolerância nem referência mudou; os textos acima descrevem o app de antes.
+
+**83 de 87 dentro da tolerância (eram 74); 4 fora:** C1, C3 e D1 (dois), pelos motivos da §3. J2 e J3 passam com a temperatura do caso
+digitada (campo novo, 20 °C de início); B2 passa com 12 painéis na corda em perfil com 3 % ou mais de arqueamento.

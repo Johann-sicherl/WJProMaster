@@ -96,13 +96,35 @@ I1, I2 e ângulo) e distâncias mínimas.
     duas saídas do kernel, **sem fórmula**. Cone × cilindro não terminou no tempo;
   - interferência de perfis inteiros: 0003 −1,10 %, 0004 −0,59 %, 0005 −0,18 %, 0008 +0,16 %, 0012 −0,01 %; a área ficou em até 0,013 %.
 
+## 4-A. Corrigido depois (27/12/2026, ramo `claude/correcao-interferencia-massa`)
+
+Passam agora, com as mesmas tolerâncias: **1.16, 4.5, 4.6, 4.7, 4.8 e 4.9** (129 de 143). A tabela do §6 é a da aferição original.
+
+- Interferência (`src/kernel/conjunto.ts`): o par que falha ou não pode ser conferido volta com `volume: null` e o motivo. Conta sólido
+  a sólido, porque com corpos sobrepostos na mesma peça (partes da Aeronave) o comum do conjunto saía vazio: 0 em vez de 6000 mm³.
+- Par com malha STL: só é dado como conferido quando as caixas não se cruzam; senão, não verificado.
+- Massa: malha fechada somada; o que fica fora é citado pelo nome. Peça com sólido e STL: soma os dois, inércia por Steiner.
+- Aeronave: unida ao abrir Propriedades de massa da Montagem, uma vez por conteúdo. No convencional de 1000 mm, no Node: cerca de 8 s,
+  mais 6 s se outra peça foi calculada depois dela.
+- **Continua errado:** 1.8, 1.17 e 1.18 (booleano com esferas). No 1.17 o kernel devolve volume 0 sem erro, e o par aparece como conferido.
+
 ## 5. Não verificado
 
 A tela (janelas não abertas no navegador nem no tablet: li o worker e as contas; o texto das janelas foi só lido); o erro do
 booleano pelos recursos da Peça; tabela de densidades; massa por item da lista de materiais; espessura mínima, inclinação e
 curvatura; Verificar; volume por região; lista de corte; área e interferência de fuselagem e asa completas.
 
-## 6. Tabela completa
+## 6. Correções no Medir e na seção (27/12/2026)
+
+Corrigidos em `src/kernel/avaliar.ts`, sem mudar tolerância nem referência: **2.1, 2.2, 2.3, 3.2, 3.3, 3.4, 3.7, 6.4 e 8.6**. Agora
+**132 de 143** passam; os outros 11 continuam em `REPROVADOS` (interferência, booleano e massa). O extremo refinado também aproximou da
+referência o Wu do 5.1 (0,034 → 0,003 %), do 5.2 (0,019 → 0,006 %), do 5.3 (0,341 → 0,007 %) e do 6.5 (0,008 → 0 %). Convenções em
+`regras/wjcad.md`; regressão em `scripts/teste-recursos.ts`; tela em `scripts/roteiro-medir.cjs` (tablet).
+
+**Fora do pedido, ainda igual:** no "Centro a centro" de um cilindro com outra coisa que não cilindro (ponto, borda circular, esfera,
+cone), o centro do cilindro é a origem do eixo, então entra um desvio ao longo dele; cone e toro usam o centro da área da face.
+
+## 7. Tabela completa da aferição (antes das correções)
 
 Gerada por `tsx scripts/afericao-frente-5.ts --tabela`. No `pnpm teste` o arquivo roda sem o 4.9 (demorado) e só falha se um caso
 aprovado reprovar; os reprovados estão em `REPROVADOS` e avisam quando passarem.

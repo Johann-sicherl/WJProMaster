@@ -118,7 +118,7 @@ export function tabelaValores(resumos: readonly ResumoPolar[]): { rotulo: string
   const g = (v: number | null | undefined, casas: number, sufixo = "") => (v === null || v === undefined ? "—" : br(v, casas) + sufixo);
   const linha = (rotulo: string, f: (r: ResumoPolar) => string) => ({ rotulo, valores: resumos.map(f) });
   return [
-    linha("Cl máximo", (r) => (r.clMax ? `${r.clMax.noLimite ? "≥ " : ""}${br(r.clMax.cl, 2)} a ${br(r.clMax.alfa, 1)}°` : "—")),
+    linha("Cl máximo", (r) => (r.clMax ? `${r.clMax.noLimite ? "≈ " : ""}${br(r.clMax.cl, 2)} a ${br(r.clMax.alfa, 1)}°${r.clMax.patamar ? " (patamar)" : r.clMax.noLimite ? " (sem pico)" : ""}` : "—")),
     linha("α de estol", (r) => g(r.alfaEstol, 1, "°")),
     linha("α de Cl = 0", (r) => g(r.alfaClZero, 1, "°")),
     linha("Melhor Cl/Cd", (r) => (r.melhor ? `${br(r.melhor.eficiencia, 1)} a ${br(r.melhor.alfa, 1)}°` : "—")),

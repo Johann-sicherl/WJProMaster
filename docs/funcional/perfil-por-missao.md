@@ -97,8 +97,9 @@ asa" = 1,0 (editável, 0,6 a 1,4): S = 2·m·g / (ρ·Vs²·CL). No exemplo do t
 
 - Cada perfil conta **uma vez**, no primeiro corte que o tira. A tela mostra: "1.734 perfis → espessura 212 · estol 640 ·
   ângulo 45 · **837 aprovados**".
-- Polar sem o pico do estol na faixa (`clMax.noLimite` **[F6a]**): o maior Cl lido vale como piso. Se passa, passa; se não
-  passa, conta no corte de estol.
+- Polar sem o pico do estol na faixa (`clMax.noLimite` **[F6a]**): vale a estimativa segura (começo do patamar ou o Cl a
+  12°; `aerofolios.md` §8.1), não o maior Cl lido. Se passa, passa, com a folga marcada "≈"; se não passa, conta no corte
+  de estol.
 
 ### 5.2 Nota (0 a 100) entre os aprovados
 

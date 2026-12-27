@@ -51,6 +51,7 @@ import type { FeatureAsa } from "../model";
 import type { FeatureCarenagem, FeatureFuselagem } from "../aeronave/tipos";
 import { aeronaveDe, avisoSemAeronave, estaSuprimida, idDaAeronave } from "../aeronave/grupo";
 import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDaReconstrucao, type ContagemPartes, type ParteCalculada } from "./partes";
+import { avisosDaEstrutura, type CorpoDaEstrutura, type EstruturasGuardadas, type ResultadoEstrutura } from "./estrutura";
 import { solidoFuselagem } from "./fuselagem";
 import { arquivoDaAeronave, corposParaSair, juntarCorpos as juntarSaida, toleranciaDosOutros, unirNaPeca, type AeronavesDaPeca, type CorposDaPeca, type GrupoDaUniao, type PecaDaUniao } from "./ligacao-uniao";
 import { comumSolidos, cortarSolido, soltar, unirSolidos } from "./booleanas";
@@ -166,6 +167,8 @@ export interface ResultadoRegeneracao {
   carenagens?: Record<string, TamanhoCarenagem>;
   /** superfícies móveis cortadas em cada asa; a recusada não aparece (o motivo vai em `avisos`) */
   superficies?: Record<string, CursoSuperficie[]>;
+  /** estruturas da Aeronave: estado e peças de cada uma (os corpos delas vêm em `corpos`, com `malha.copia` = `copia` da peça) */
+  estruturas?: Record<string, ResultadoEstrutura>;
   /** referências do documento que a reconstrução atualizou (a interface grava no documento) */
   atualizacoes?: AtualizacaoRef[];
   /** as referências do modelo dos esboços já foram atualizadas e resolvidas no kernel */
@@ -2341,7 +2344,11 @@ function chanfroDeVertice(peca: Shape3D, f: Extract<Feature, { tipo: "chanfro" }
  * Opções da reconstrução. `previaDepois`: o material removido pela prévia não é calculado junto — fica
  * guardado e sai por `calcularPreviaAdiada` (o worker manda a peça primeiro e a prévia vermelha depois).
  */
-type OpcoesRegenerar = { planificar?: boolean; previa?: string; previaDepois?: boolean };
+type OpcoesRegenerar = {
+  planificar?: boolean; previa?: string; previaDepois?: boolean;
+  /** guarda das estruturas geradas; só a peça aberta a passa (numa peça inserida ou componente, a lista dela trocaria a do `gerar`) */
+  estruturas?: EstruturasGuardadas;
+};
 
 /** Peça antes e depois do recurso em edição, para o material removido calculado depois da peça. */
 let previaAdiada: { antes: Shape3D | null; depois: Shape3D | null; tolerancia: number } | null = null;
@@ -2447,6 +2454,23 @@ function unirSempre(id: string, ctx: Ctx, tempos: { id: string; ms: number }[]) 
   tempos.push({ id, ms: performance.now() - t0 });
 }
 
+/**
+ * Estruturas geradas, no fim da reconstrução. Não usa o OpenCascade: falha aqui vira aviso no recurso Estrutura, e a peça
+ * sai como se ele não existisse (nunca `KernelQuebrado`, que reiniciaria o kernel e culparia um recurso).
+ */
+function conferirEstruturas(guardadas: EstruturasGuardadas | undefined, ctx: Ctx, avisos: ErroFeature[]): { estruturas?: Record<string, ResultadoEstrutura>; corpos: CorpoDaEstrutura[] } {
+  if (!guardadas) return { corpos: [] };
+  try {
+    const { estruturas, corpos } = guardadas.conferir(ctx.features, ctx.prontas);
+    for (const [id, r] of Object.entries(estruturas)) for (const mensagem of avisosDaEstrutura(r)) avisos.push({ id, mensagem });
+    return { estruturas: Object.keys(estruturas).length ? estruturas : undefined, corpos };
+  } catch (e) {
+    console.error("Estrutura da Aeronave:", e);
+    for (const f of ctx.features) if (f.tipo === "estrutura" && !estaSuprimida(f, ctx.features)) avisos.push({ id: f.id, mensagem: "Não foi possível mostrar a estrutura nesta reconstrução. O resto da peça não mudou; gere a estrutura de novo." });
+    return { corpos: [] };
+  }
+}
+
 function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesRegenerar): ResultadoRegeneracao {
   previaAdiada = null;
   const erros: ErroFeature[] = [];
@@ -2466,7 +2490,8 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const ultimaDoGrupo = new Map<string, string>(), porGrupo = new Map<string, string>();
   for (const f of features) {
     const g = estaSuprimida(f, features) ? undefined : aeronaveDe(f, features);
-    if (g?.unir === "sempre") porGrupo.set(g.id, f.id);
+    // a estrutura não é parte do sólido: a união não espera por ela
+    if (g?.unir === "sempre" && f.tipo !== "estrutura") porGrupo.set(g.id, f.id);
   }
   for (const [g, f] of porGrupo) ultimaDoGrupo.set(f, g);
 
@@ -2512,6 +2537,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   partes.terminar(new Set(features.map((f) => f.id)), ativos, new Set(ctx.aeronaves.keys()));
   etapas.recursos = performance.now() - tIni - etapas.previa;
   if (ctx.avisos) avisos.push(...ctx.avisos);
+  const { estruturas, corpos: daEstrutura } = conferirEstruturas(opcoes.estruturas, ctx, avisos);
   reg.marcar(ctx.peca);
   const atualizacoes = atualizacoesDoDocumento(features, reg);
   const externasNoKernel = !!solverKernel;
@@ -2543,12 +2569,13 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const peca = ctx.peca;
   ultimaPeca = peca;
   ultimasAeronaves = planificada || !ctx.aeronaves.size ? null : { partes, grupos: [...ctx.aeronaves.values()].filter((g) => g.partes.length) };
-  ultimasMalhas = ctx.malhas;
+  ultimasMalhas = ctx.malhas; // sem a estrutura: ela tem massa própria
+  const malhas = planificada ? ctx.malhas : [...ctx.malhas, ...daEstrutura];
   if (!peca) {
     // só corpos de malha: exibidos sem faces/arestas selecionáveis
-    const malha = ctx.malhas.length ? juntarMalhas(null, ctx.malhas) : null;
+    const malha = malhas.length ? juntarMalhas(null, malhas) : null;
     const volume = ctx.malhas.length && ctx.malhas.every((m) => m.volume !== null) ? ctx.malhas.reduce((s, m) => s + m.volume!, 0) : null;
-    return { malha, erros, avisos, volume, topologia: null, referencias: ctx.refsSaida, tempos, facesPorRecurso: {}, suportes: ctx.suportes, corpos: corposDaMalha(ctx, 0), regioes: ctx.regioes, asas: ctx.asas, carenagens: ctx.carenagens, superficies: ctx.superficies, atualizacoes, externasNoKernel };
+    return { malha, erros, avisos, volume, topologia: null, referencias: ctx.refsSaida, tempos, facesPorRecurso: {}, suportes: ctx.suportes, corpos: corposDaMalha(malhas, 0), regioes: ctx.regioes, estruturas, asas: ctx.asas, carenagens: ctx.carenagens, superficies: ctx.superficies, atualizacoes, externasNoKernel };
   }
 
   const tMalha = performance.now();
@@ -2566,10 +2593,10 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   const facesPorRecurso = planificada ? {} : rastreador.atribuir(peca);
   const topo = topologia(peca).topo;
   if (!planificada) reg.nomearTopologia(topo);
-  const corposInfo = [...corposSolidos(peca, facesPorRecurso, features, medida, montada?.medidas), ...corposDaMalha(ctx, malhaSolido.triangulos.length)];
+  const corposInfo = [...corposSolidos(peca, facesPorRecurso, features, medida, montada?.medidas), ...corposDaMalha(malhas, malhaSolido.triangulos.length)];
   etapas.topologia = performance.now() - tTopo;
   return {
-    malha: ctx.malhas.length ? juntarMalhas(malhaSolido, ctx.malhas) : malhaSolido,
+    malha: malhas.length ? juntarMalhas(malhaSolido, malhas) : malhaSolido,
     erros,
     avisos,
     volume,
@@ -2586,6 +2613,7 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
     asas: ctx.asas,
     carenagens: ctx.carenagens,
     superficies: ctx.superficies,
+    estruturas,
     atualizacoes,
     externasNoKernel,
     partes: partes.usadas ? partes.contagem : undefined,
@@ -2639,9 +2667,9 @@ function corposSolidos(peca: Shape3D, facesPorRecurso: Record<string, number[]>,
 }
 
 /** Corpos de malha (STL), com o trecho de triângulos de cada um na malha exibida. */
-function corposDaMalha(ctx: Ctx, inicio: number): InfoCorpo[] {
+function corposDaMalha(malhas: MalhaCorpo[], inicio: number): InfoCorpo[] {
   let ini = inicio;
-  return ctx.malhas.map((m) => {
+  return malhas.map((m) => {
     const qtd = m.triangulos.length;
     const c: Vec3 = [(m.min[0] + m.max[0]) / 2, (m.min[1] + m.max[1]) / 2, (m.min[2] + m.max[2]) / 2];
     const info: InfoCorpo = { recurso: m.idCorpo, faces: [], volume: m.volume ?? 0, centro: c, malha: { id: m.idCorpo ?? "", copia: m.copia ?? 0, ini, qtd } };
@@ -3718,6 +3746,7 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
     case "engrenagem":
       return aplicar(ctx, f.id, [{ tool: solidoEngrenagem(f), op: "adicionar" }]);
     case "aeronave": // só agrupa: a geometria é das partes
+    case "estrutura": // malha à parte, conferida no fim da reconstrução
       return;
     case "asa": {
       const curvas = f.guiada ? curvasDaAsa(f, ctx) : null;

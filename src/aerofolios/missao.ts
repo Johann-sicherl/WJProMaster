@@ -245,7 +245,7 @@ export interface PerfilAprovado {
   /** cada critério de 0 a 1 */
   n: Record<Criterio, number>;
   espessura: number;
-  /** Cl máximo do perfil no Re do estol. `clMaxPiso`: o pico não apareceu na polar; o valor (e a folga) é no mínimo este. */
+  /** Cl máximo do perfil no Re do estol. `clMaxPiso`: a polar não tem pico; o valor (e a folga) é a estimativa segura de `ResumoPolar`. */
   clMax: number;
   clMaxPiso: boolean;
   /** 0,22 = 22 % */

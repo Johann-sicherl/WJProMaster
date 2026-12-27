@@ -1,7 +1,8 @@
 // Aba Avaliar no kernel: medições exatas no B-Rep, propriedades de massa (com inércia)
 // e verificação de geometria. Ver docs/funcional/avaliar.md.
 
-import { getOC, makeCompound, measureArea, measureLength, measureShapeSurfaceProperties, type Face, type Shape3D } from "replicad";
+import { getOC, makeCompound, measureArea, measureLength, measureShapeSurfaceProperties, type Edge, type Face, type Shape3D } from "replicad";
+import { TOLERANCIA_PARALELA_GRAUS } from "../distanciaFaces";
 import type { Referencia, Vec3 } from "../model";
 import { acharAresta, acharFace, assinaturaAresta, assinaturaFace, listarSolidos, listarTopo } from "./topologia";
 
@@ -24,19 +25,49 @@ const xyz = (p: Vec3) => p.map((v) => v.toLocaleString("pt-BR", { maximumFractio
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const esc = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norma = (a: Vec3) => Math.hypot(...a);
+const cruz = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+interface PontoKernel { X(): number; Y(): number; Z(): number; delete(): void }
+/** Lê e apaga um ponto do kernel. */
+const lerPonto = (p: PontoKernel): Vec3 => {
+  const r: Vec3 = [p.X(), p.Y(), p.Z()];
+  p.delete();
+  return r;
+};
 
 interface Item {
   forma: unknown; // TopoDS_Shape
   ref: Referencia;
   pontoCentro?: Vec3;
   direcao?: Vec3; // normal de face plana ou direção de aresta reta
+  eixo?: { ponto: Vec3; direcao: Vec3 }; // face cilíndrica
+}
+
+/** Centro da superfície esférica: o centro da área da face só coincide com ele na esfera inteira. */
+function centroDaEsfera(f: Face): Vec3 {
+  const ad = new (oc().BRepAdaptor_Surface)(f.wrapped, false), e = ad.Sphere() as { Location(): PontoKernel; delete(): void };
+  const c = lerPonto(e.Location());
+  e.delete();
+  ad.delete();
+  return c;
+}
+
+/**
+ * Entre dois cilindros: eixos paralelos (até a tolerância da barra de status) → distância perpendicular, 0 se coaxiais;
+ * senão → menor distância entre as retas dos eixos (sem fim), com outro nome para não parecer a mesma medida.
+ */
+function entreEixos(a: NonNullable<Item["eixo"]>, b: NonNullable<Item["eixo"]>): LinhaMedida {
+  const w = sub(b.ponto, a.ponto), n = cruz(a.direcao, b.direcao), na = norma(a.direcao), s = norma(n);
+  const ang = (Math.atan2(s, Math.abs(esc(a.direcao, b.direcao))) * 180) / Math.PI;
+  if (ang <= TOLERANCIA_PARALELA_GRAUS) return { rotulo: "Centro a centro", valor: mm(norma(cruz(w, a.direcao)) / na) };
+  return { rotulo: "Menor distância entre eixos", valor: mm(Math.abs(esc(w, n)) / s) };
 }
 
 function itemDe(peca: Shape3D, r: Referencia): Item {
   if (r.tipo === "face") {
     const f = acharFace(peca, r.ass);
     const a = assinaturaFace(f);
-    return { forma: f.wrapped, ref: r, pontoCentro: a.geom === "cilindro" ? a.pontoEixo : a.centro, direcao: a.normal };
+    const eixo = a.geom === "cilindro" && a.pontoEixo && a.eixo ? { ponto: a.pontoEixo, direcao: a.eixo } : undefined;
+    return { forma: f.wrapped, ref: r, pontoCentro: a.geom === "cilindro" ? a.pontoEixo : a.geom === "esfera" ? centroDaEsfera(f) : a.centro, direcao: a.normal, eixo };
   }
   if (r.tipo === "aresta") {
     const e = acharAresta(peca, r.ass);
@@ -102,14 +133,17 @@ export function medir(peca: Shape3D | null, refs: Referencia[]): ResultadoMedida
   const linhas: LinhaMedida[] = [{ rotulo: "Distância mínima", valor: mm(d) }];
   const delta = sub(q2, q1);
   linhas.push({ rotulo: "ΔX; ΔY; ΔZ", valor: xyz(delta.map(Math.abs) as Vec3) });
-  if (a.pontoCentro && b.pontoCentro && (a.ref.tipo !== "face" || !a.direcao || b.ref.tipo === "vertice")) {
+  if (a.eixo && b.eixo) linhas.push(entreEixos(a.eixo, b.eixo));
+  else if (a.pontoCentro && b.pontoCentro && (a.ref.tipo !== "face" || !a.direcao || b.ref.tipo === "vertice")) {
     linhas.push({ rotulo: "Centro a centro", valor: mm(norma(sub(b.pontoCentro, a.pontoCentro))) });
   }
   if (a.direcao && b.direcao) {
     const c = Math.abs(esc(a.direcao, b.direcao)) / (norma(a.direcao) * norma(b.direcao));
-    const ang = (Math.acos(Math.min(1, c)) * 180) / Math.PI;
+    // face × aresta: ângulo com a face (paralela 0°, perpendicular 90°), não com a normal dela
+    const comNormal = (a.ref.tipo === "face") !== (b.ref.tipo === "face");
+    const ang = ((comNormal ? Math.asin : Math.acos)(Math.min(1, c)) * 180) / Math.PI;
     linhas.push({ rotulo: "Ângulo", valor: graus(ang) });
-    if (ang < 1e-6 && a.ref.tipo === "face" && b.ref.tipo === "face") linhas.push({ rotulo: "Distância normal", valor: mm(Math.abs(esc(sub(b.pontoCentro!, a.pontoCentro!), a.direcao)) / norma(a.direcao)) });
+    if (ang <= TOLERANCIA_PARALELA_GRAUS && a.ref.tipo === "face" && b.ref.tipo === "face") linhas.push({ rotulo: "Distância normal", valor: mm(Math.abs(esc(sub(b.pontoCentro!, a.pontoCentro!), a.direcao)) / norma(a.direcao)) });
   }
   return { linhas, segmento: [q1, q2] };
 }
@@ -124,6 +158,8 @@ export interface PropriedadesMassa {
   inercia: [number, number, number, number, number, number];
   principais: [number, number, number];
   eixos: [Vec3, Vec3, Vec3];
+  /** corpos de malha (STL) abertos, que ficaram fora da conta; ausente = nenhum */
+  malhasAbertas?: number;
 }
 
 /** Malha triangular (corpo de malha STL): vértices e triângulos. */
@@ -133,29 +169,29 @@ export interface MalhaMassa {
   volume: number | null;
 }
 
+/** Volume, área, centro e tensor de inércia (3×3) no centro. */
+interface ParteMassa { volume: number; area: number; centro: Vec3; J: number[][] }
+
 /**
- * Propriedades de massa de corpos de malha fechados (STL): volume, área, centro e inércia pela
- * soma dos tetraedros (origem, a, b, c) de cada triângulo — covariância det/120·(aaᵀ+bbᵀ+ccᵀ+ssᵀ).
+ * Corpo de malha fechado (STL): volume, área, centro e inércia pela soma dos tetraedros (origem, a, b, c) de cada
+ * triângulo — covariância det/120·(aaᵀ+bbᵀ+ccᵀ+ssᵀ).
  */
-function massaDaMalha(malhas: MalhaMassa[]): PropriedadesMassa {
-  if (malhas.some((m) => m.volume === null)) throw new Error("O corpo de malha (STL) não é fechado: sem volume não há propriedades de massa (simplifique ou corrija o STL).");
+function massaDaMalha(m: MalhaMassa): ParteMassa {
   let V = 0, area = 0;
   const cm: Vec3 = [0, 0, 0];
   const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  for (const m of malhas) {
-    const v = m.vertices, t = m.triangulos;
-    for (let i = 0; i < t.length; i += 3) {
-      const a: Vec3 = [v[t[i] * 3], v[t[i] * 3 + 1], v[t[i] * 3 + 2]];
-      const b: Vec3 = [v[t[i + 1] * 3], v[t[i + 1] * 3 + 1], v[t[i + 1] * 3 + 2]];
-      const c: Vec3 = [v[t[i + 2] * 3], v[t[i + 2] * 3 + 1], v[t[i + 2] * 3 + 2]];
-      const n: Vec3 = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
-      area += norma(n) / 2;
-      const det = esc(a, [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]]);
-      V += det / 6;
-      for (let k = 0; k < 3; k++) cm[k] += (det / 24) * (a[k] + b[k] + c[k]);
-      const s: Vec3 = [a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2]];
-      for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) C[p][q] += (det / 120) * (a[p] * a[q] + b[p] * b[q] + c[p] * c[q] + s[p] * s[q]);
-    }
+  const v = m.vertices, t = m.triangulos;
+  for (let i = 0; i < t.length; i += 3) {
+    const a: Vec3 = [v[t[i] * 3], v[t[i] * 3 + 1], v[t[i] * 3 + 2]];
+    const b: Vec3 = [v[t[i + 1] * 3], v[t[i + 1] * 3 + 1], v[t[i + 1] * 3 + 2]];
+    const c: Vec3 = [v[t[i + 2] * 3], v[t[i + 2] * 3 + 1], v[t[i + 2] * 3 + 2]];
+    const n: Vec3 = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+    area += norma(n) / 2;
+    const det = esc(a, [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]]);
+    V += det / 6;
+    for (let k = 0; k < 3; k++) cm[k] += (det / 24) * (a[k] + b[k] + c[k]);
+    const s: Vec3 = [a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2]];
+    for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) C[p][q] += (det / 120) * (a[p] * a[q] + b[p] * b[q] + c[p] * c[q] + s[p] * s[q]);
   }
   // malha orientada para dentro: inverte o sinal de tudo
   const sg = V < 0 ? -1 : 1;
@@ -164,14 +200,19 @@ function massaDaMalha(malhas: MalhaMassa[]): PropriedadesMassa {
   // momentos no centro: C' = C − V·c·cᵀ; tensor J = tr(C')·I − C'
   const Cc = C.map((r, p) => r.map((x, q) => x * sg - V * centro[p] * centro[q]));
   const tr = Cc[0][0] + Cc[1][1] + Cc[2][2];
-  const J = Cc.map((r, p) => r.map((x, q) => (p === q ? tr - x : -x)));
-  const { valores, vetores } = autovalores(J);
-  return {
-    volume: V, area, centro,
-    inercia: [J[0][0], J[1][1], J[2][2], J[0][1], J[0][2], J[1][2]],
-    principais: valores as [number, number, number],
-    eixos: vetores as [Vec3, Vec3, Vec3],
-  };
+  return { volume: V, area, centro, J: Cc.map((r, p) => r.map((x, q) => (p === q ? tr - x : -x))) };
+}
+
+/** Junta as partes no centro comum: J = Σ Jᵢ + Vᵢ·(|d|²·I − d·dᵀ) (Steiner). */
+function juntarPartes(ps: ParteMassa[]): ParteMassa {
+  if (ps.length === 1) return ps[0];
+  const volume = ps.reduce((s, p) => s + p.volume, 0);
+  const centro = [0, 1, 2].map((k) => ps.reduce((s, p) => s + p.volume * p.centro[k], 0) / volume) as Vec3;
+  const J = [0, 1, 2].map((i) => [0, 1, 2].map((j) => ps.reduce((s, p) => {
+    const d = p.centro.map((x, k) => x - centro[k]);
+    return s + p.J[i][j] + p.volume * ((i === j ? d[0] ** 2 + d[1] ** 2 + d[2] ** 2 : 0) - d[i] * d[j]);
+  }, 0)));
+  return { volume, area: ps.reduce((s, p) => s + p.area, 0), centro, J };
 }
 
 interface PropsKernel {
@@ -264,9 +305,7 @@ export function volumeCentro(s: Shape3D): { volume: number; centro: Vec3 } {
 }
 export const volumeFino = (s: Shape3D) => volumeCentro(s).volume;
 
-export function massa(peca: Shape3D | null, malhas: MalhaMassa[] = []): PropriedadesMassa {
-  if (!peca && malhas.length) return massaDaMalha(malhas);
-  if (!peca) throw new Error("Não há peça.");
+function massaDoSolido(peca: Shape3D): ParteMassa {
   const props = propriedadesVolume(peca), q = props.CentreOfMass(), volume = props.Mass();
   const c: Vec3 = [q.X(), q.Y(), q.Z()];
   const O = oc();
@@ -280,14 +319,22 @@ export function massa(peca: Shape3D | null, malhas: MalhaMassa[] = []): Propried
   const ixz = I([1, 0, 1]) - (ixx + izz) / 2;
   const iyz = I([0, 1, 1]) - (iyy + izz) / 2;
   props.delete();
-  const { valores, vetores } = autovalores([[ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz]]);
+  return { volume, area: measureArea(peca), centro: c, J: [[ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz]] };
+}
+
+/** Propriedades de massa da peça: sólidos e corpos de malha fechados somados; a malha aberta fica fora e é contada em `malhasAbertas`. */
+export function massa(peca: Shape3D | null, malhas: MalhaMassa[] = []): PropriedadesMassa {
+  if (!peca && !malhas.length) throw new Error("Não há peça.");
+  const fechadas = malhas.filter((m) => m.volume), malhasAbertas = malhas.length - fechadas.length;
+  if (!peca && !fechadas.length) throw new Error("O corpo de malha (STL) não é fechado: sem volume não há propriedades de massa (simplifique ou corrija o STL).");
+  const { volume, area, centro, J } = juntarPartes([...(peca ? [massaDoSolido(peca)] : []), ...fechadas.map(massaDaMalha)]);
+  const { valores, vetores } = autovalores(J);
   return {
-    volume,
-    area: measureArea(peca),
-    centro: c,
-    inercia: [ixx, iyy, izz, ixy, ixz, iyz],
+    volume, area, centro,
+    inercia: [J[0][0], J[1][1], J[2][2], J[0][1], J[0][2], J[1][2]],
     principais: valores as [number, number, number],
     eixos: vetores as [Vec3, Vec3, Vec3],
+    ...(malhasAbertas && { malhasAbertas }),
   };
 }
 
@@ -316,6 +363,55 @@ export interface PropriedadesSecao {
   /** raios de giração */
   ku: number;
   kv: number;
+}
+
+/**
+ * Maior distância de `c` aos pontos da aresta, em cada direção (unitária). Reta: pontas. Arco de círculo e de elipse:
+ * extremo exato, P(t) = O + cos t·p + sen t·q. Outras curvas: amostra e refino em torno de cada pico.
+ */
+function afastamentos(e: Edge, c: Vec3, direcoes: Vec3[]): number[] {
+  const ad = new (oc().BRepAdaptor_Curve)(e.wrapped);
+  const t0 = ad.FirstParameter() as number, t1 = ad.LastParameter() as number, tipo = e.geomType;
+  const em = (t: number) => lerPonto(ad.Value(t) as PontoKernel);
+  const pontas = [em(t0), em(t1)];
+  const alto = (d: Vec3, ps: Vec3[]) => Math.max(...ps.map((p) => Math.abs(esc(sub(p, c), d))));
+  let r: number[];
+  if (tipo === "LINE") r = direcoes.map((d) => alto(d, pontas));
+  else if (tipo === "CIRCLE" || tipo === "ELLIPSE") {
+    const a = em(0), b = em(Math.PI), O = a.map((x, i) => (x + b[i]) / 2) as Vec3;
+    const p = sub(a, O), q = sub(em(Math.PI / 2), O);
+    r = direcoes.map((d) => {
+      const ps = [...pontas], t = Math.atan2(esc(q, d), esc(p, d));
+      // os dois extremos (t e t + π), só os que caem dentro do arco
+      for (let k = Math.ceil((t0 - t) / Math.PI); t + k * Math.PI <= t1; k++) ps.push(em(t + k * Math.PI));
+      return alto(d, ps);
+    });
+  } else {
+    const n = Math.max(16, tipo === "BSPLINE_CURVE" ? 4 * ((ad.NbKnots() as number) - 1) : 0), h = (t1 - t0) / n;
+    const amostra = Array.from({ length: n + 1 }, (_, k) => em(t0 + k * h));
+    const ouro = (Math.sqrt(5) - 1) / 2;
+    r = direcoes.map((d) => {
+      let maior = alto(d, amostra);
+      for (const s of [1, -1]) {
+        const alturas = amostra.map((p) => s * esc(sub(p, c), d));
+        for (let k = 0; k <= n; k++) {
+          if (alturas[k] < (alturas[k - 1] ?? -Infinity) || alturas[k] < (alturas[k + 1] ?? -Infinity)) continue;
+          // seção áurea entre os vizinhos do pico
+          const g = (t: number) => s * esc(sub(em(t), c), d);
+          let x0 = t0 + Math.max(0, k - 1) * h, x3 = t0 + Math.min(n, k + 1) * h;
+          let x1 = x3 - ouro * (x3 - x0), x2 = x0 + ouro * (x3 - x0), g1 = g(x1), g2 = g(x2);
+          for (let i = 0; i < 30; i++) {
+            if (g1 > g2) [x3, x2, g2, x1] = [x2, x1, g1, x2 - ouro * (x2 - x0)], g1 = g(x1);
+            else [x0, x1, g1, x2] = [x1, x2, g2, x1 + ouro * (x3 - x1)], g2 = g(x2);
+          }
+          maior = Math.max(maior, g1, g2);
+        }
+      }
+      return maior;
+    });
+  }
+  ad.delete();
+  return r;
 }
 
 /**
@@ -355,15 +451,13 @@ export function propriedadesSecao(peca: Shape3D | null, r: Referencia): Propried
   const Iuv = (Iu + Iv) / 2 - diag;
   const m = (Iu + Iv) / 2, rr = Math.hypot((Iu - Iv) / 2, Iuv);
   const angulo = (0.5 * Math.atan2(-2 * Iuv, Iu - Iv) * 180) / Math.PI;
-  // fibra mais afastada: maior distância do centroide aos vértices/pontos das arestas, em u e em v
+  // fibra mais afastada: maior distância do centroide ao contorno, em u e em v
   let du = 0, dv = 0;
-  for (const e of f.edges)
-    for (let k = 0; k <= 16; k++) {
-      const p = e.pointAt(k / 16).toTuple() as Vec3;
-      const d = sub(p, c);
-      du = Math.max(du, Math.abs(esc(d, u)));
-      dv = Math.max(dv, Math.abs(esc(d, v)));
-    }
+  for (const e of f.edges) {
+    const [eu, ev] = afastamentos(e, c, [u, v]);
+    du = Math.max(du, eu);
+    dv = Math.max(dv, ev);
+  }
   return {
     area: A, centroide: c, normal: n, u, v, nomeU, nomeV, Iu, Iv, Iuv, J, I1: m + rr, I2: m - rr, angulo,
     Wu: dv > 0 ? Iu / dv : 0, Wv: du > 0 ? Iv / du : 0, ku: Math.sqrt(Iu / A), kv: Math.sqrt(Iv / A),
