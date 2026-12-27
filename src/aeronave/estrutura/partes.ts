@@ -52,6 +52,9 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
     tamanho[e.eixo] = b - a;
     return k.placa(centro, tamanho);
   };
+  const para = (v: number): V3 => (e.eixo ? [0, 0, v] : [v, 0, 0]);
+  /** O que fica antes de `c`, aparado no mesmo plano para o corpo e para a luva. */
+  const antes = (m: M, c: number): M => m.trimByPlane(para(-1), -c);
   const constante = (t: number): ParedePedida => ({ em: () => t, quebras: [] });
   const conferirCorte = (c: number) => {
     for (let s = c - LUVA - rampa - SOBRA; s < c + LUVA + folga + SOBRA; s += 1) {
@@ -63,7 +66,8 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
   const macho = (c: number): M => k.escopo((g) => {
     const a = c - LUVA - rampa, t = e.tubos?.(folga), furos = (t?.furos ?? []).map(g), luvas = (t?.luvas ?? []).map(g);
     const subindo: ParedePedida = { em: (s) => P + (dentro - P) * Math.min(1, Math.max(0, (s - a) / rampa)), quebras: [a, a + rampa] };
-    const cola = g(g(e.oco(a, c, constante(P - FUNDIR))).subtract(g(e.oco(a - SOBRA, c + SOBRA, subindo))));
+    // a malha guarda os anéis em 32 bits: acabar em `c` por eles passava até 0,00001 mm do corte e entrava na outra parte
+    const cola = g(antes(g(g(e.oco(a, c + SOBRA, constante(P - FUNDIR))).subtract(g(e.oco(a - SOBRA, c + 2 * SOBRA, subindo)))), c));
     let lingua = g(g(e.oco(c - SOBRA, c + LUVA, constante(P + folga))).subtract(g(e.oco(c - 2 * SOBRA, c + LUVA + SOBRA, constante(dentro)))));
     if (luvas.length) lingua = g(lingua.subtract(g(g(k.unir(luvas)).intersect(g(fatia(c, c + 2 * LUVA))))));
     const m = g(k.unir([cola, lingua]));
@@ -96,9 +100,8 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
       if (!ultima) conferirCorte(p.ate);
       const corpo = k.escopo((g) => {
         // um plano só por corte, o mesmo dos dois lados
-        const para = (v: number): V3 => (e.eixo ? [0, 0, v] : [v, 0, 0]);
         let m = primeira ? e.corpo : g(e.corpo.trimByPlane(para(1), p.de));
-        if (!ultima) m = g(m.trimByPlane(para(-1), -p.ate));
+        if (!ultima) m = g(antes(m, p.ate));
         if (!primeira) { m = g(m.subtract(g(alivio(p.de)))); zonas.push([p.de, p.de + LUVA + folga]); }
         if (!ultima) { m = g(k.unir([m, g(macho(p.ate))])); zonas.push([p.ate, p.ate + LUVA]); }
         const s = m.status();

@@ -19,26 +19,25 @@ function verdade(nome: string, v: boolean, extra = "") {
 const n3 = (v: number) => v.toFixed(3), LUVA = 12, ESP = 1.2;
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const mais = (a: V3, b: V3, k: number): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const cruz = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 type Tri = [V3, V3, V3];
 
-/** Distância do ponto ao triângulo (regiões de Voronoi). */
+/** Distância do ponto ao trecho `ab`; com os cantos iguais, ao ponto. */
+function aoTrecho(p: V3, a: V3, b: V3): number {
+  const ab = sub(b, a), l = dot(ab, ab), u = l > 0 ? Math.min(1, Math.max(0, dot(ab, sub(p, a)) / l)) : 0;
+  return Math.hypot(...sub(p, mais(a, ab, u)));
+}
+/**
+ * Distância do ponto ao triângulo: ao plano, quando a projeção cai dentro; senão, à borda mais perto. O STL traz triângulo
+ * sem área (dois cantos iguais depois de soldar, ou três em linha): nele só vale a borda.
+ */
 function distancia(p: V3, [a, b, c]: Tri): number {
-  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap), ate = (q: V3) => Math.hypot(...sub(p, q));
-  if (d1 <= 0 && d2 <= 0) return ate(a);
-  const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp);
-  if (d3 >= 0 && d4 <= d3) return ate(b);
-  const vc = d1 * d4 - d3 * d2;
-  if (vc <= 0 && d1 >= 0 && d3 <= 0) return ate(mais(a, ab, d1 / (d1 - d3)));
-  const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp);
-  if (d6 >= 0 && d5 <= d6) return ate(c);
-  const vb = d5 * d2 - d1 * d6;
-  if (vb <= 0 && d2 >= 0 && d6 <= 0) return ate(mais(a, ac, d2 / (d2 - d6)));
-  const va = d3 * d6 - d5 * d4;
-  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return ate(mais(b, sub(c, b), (d4 - d3) / (d4 - d3 + d5 - d6)));
-  // triângulo sem área: valem os cantos
-  if (!(va + vb + vc > 1e-18)) return Math.min(ate(a), ate(b), ate(c));
-  const s = 1 / (va + vb + vc);
-  return ate(mais(mais(a, ab, vb * s), ac, vc * s));
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), n = cruz(ab, ac), nn = dot(n, n);
+  if (nn > 1e-18) {
+    const v = dot(cruz(ap, ac), n) / nn, w = dot(cruz(ab, ap), n) / nn;
+    if (v >= 0 && w >= 0 && v + w <= 1) return Math.abs(dot(ap, n)) / Math.sqrt(nn);
+  }
+  return Math.min(aoTrecho(p, a, b), aoTrecho(p, b, c), aoTrecho(p, c, a));
 }
 /** Triângulos que passam entre `a` e `b` em Z. */
 function entre(m: Malha, a: number, b: number): Tri[] {
@@ -134,7 +133,7 @@ for (const maquina of ["bbl-p1s", KOBRA]) for (const [nome, param, paredes, tubo
   verdade(`cabe na mesa de ${mq.mesa.join(" × ")} × ${mq.alturaMax}`, mesas.every(([x, y, z], i) => x <= mq.mesa[0] - 10 && y <= mq.mesa[1] - 10 && z <= mq.alturaMax - 10 && Math.abs(z - p.partes[i].altura) < 0.05), mesas.map((l) => l.map((v) => v.toFixed(0)).join("×")).join(" "));
   verdade("balanço até 1 % da área", cs.every((c) => c.balanco <= 0.01 * c.area), cs.map((c) => `${((100 * c.balanco) / c.area).toFixed(2)} %`).join(" "));
   const bate = corpos.flatMap((a, i) => corpos.slice(i + 1).map((b) => k.interferencia(a, b)));
-  verdade("interferência zero entre as partes montadas", bate.every((v) => v < 1e-3), bate.map((v) => v.toExponential(1)).join(" "));
+  verdade("interferência zero entre as partes montadas", bate.every((v) => v < 1e-6), bate.map((v) => v.toExponential(1)).join(" "));
   const casca = lerStl(paraStl(pele)), fs = p.cortes.map((c, i) => medirFolga(stl[i], stl[i + 1], casca, c, p, folga));
   verdade(`folga de ${folga} a ±0,03`, fs.every((x) => x.pontos > 100 && x.menor >= folga - 0.03 && x.de >= folga - 0.03 && x.ate <= folga + 0.03), fs.map((x) => `${n3(x.de)} a ${n3(x.ate)} em ${x.pontos} pontos, menor ${n3(x.menor)}`).join("; "));
 
@@ -155,6 +154,17 @@ for (const maquina of ["bbl-p1s", KOBRA]) for (const [nome, param, paredes, tubo
   const dv = Math.max(...ma.map((a, i) => Math.abs(a.massa / (it[i].volume * 1.24e-3) - 1))), dc = Math.max(...ma.map((a, i) => Math.hypot(...sub(a.centro, it[i].centro))));
   verdade("massa a 0,1 % e centro a 0,05 mm da integração em fatias", dv < 1e-3 && dc < 0.05, `${(100 * dv).toFixed(3)} %, ${n3(dc)} mm; ${ma.map((a) => `${a.massa.toFixed(1)} g`).join(" ")}`);
   for (const x of [...corpos, inteira, pele]) x.delete();
+}
+
+console.log("--- distância do ponto ao triângulo, com e sem área");
+{
+  const t: Tri = [[0, 0, 0], [4, 0, 0], [0, 4, 0]], casos: [V3, Tri, number][] = [
+    [[1, 1, 3], t, 3], [[2, -3, 4], t, 5], [[-3, 0, 4], t, 5], [[4, 4, 0], t, 2 * Math.SQRT2],
+    [[1, 2, 0], [[0, 0, 0], [0, 0, 0], [4, 0, 0]], 2], [[1, 2, 0], [[0, 0, 0], [4, 0, 0], [0, 0, 0]], 2], [[1, 2, 0], [[4, 0, 0], [0, 0, 0], [0, 0, 0]], 2],
+    [[3, 4, 0], [[0, 0, 0], [0, 0, 0], [0, 0, 0]], 5], [[1, 2, 0], [[0, 0, 0], [2, 0, 0], [4, 0, 0]], 2],
+  ];
+  const l = casos.map(([p, q, d]) => Math.abs(distancia(p, q) - d));
+  verdade("dentro, borda, canto, cantos iguais e três em linha", l.every((d) => d < 1e-12), l.map((d) => d.toExponential(0)).join(" "));
 }
 
 console.log("--- massa de forma conhecida");
@@ -196,7 +206,7 @@ console.log("--- peça de teste da luva");
   verdade("altura de 30 mm no macho e 18 na fêmea", cs.every((x, i) => Math.abs(x.max[2] - x.min[2] - (i % 2 ? 18 : 30)) < 1e-3));
   for (let i = 0; i < 6; i += 2) {
     const m = medirFolga(stl[i], stl[i + 1], casca, c, p, l[i].folga), v = k.interferencia(l[i].corpo, l[i + 1].corpo);
-    verdade(`par de ${l[i].folga}: folga a ±0,03 e interferência zero`, m.pontos > 100 && m.menor > l[i].folga - 0.03 && m.de > l[i].folga - 0.03 && m.ate < l[i].folga + 0.03 && v < 1e-3, `${n3(m.de)} a ${n3(m.ate)}, menor ${n3(m.menor)}`);
+    verdade(`par de ${l[i].folga}: folga a ±0,03 e interferência zero`, m.pontos > 100 && m.menor > l[i].folga - 0.03 && m.de > l[i].folga - 0.03 && m.ate < l[i].folga + 0.03 && v < 1e-6, `${n3(m.de)} a ${n3(m.ate)}, menor ${n3(m.menor)}`);
   }
   // entalhes contados na borda longe da luva: onde o extradorso não tem parede
   const conta = l.map((x, i) => { const z = i % 2 ? c + 17 : c - 17, s = secao(entre(stl[i], z - 0.01, z + 0.01), z), e = secaoDaAsa(f, z).ext; let n = 0, antes = true; for (let q = e[0][0] + 5; q < e.at(-1)![0] - 5; q += 0.25) { const j = e.findIndex((w) => w[0] > q), y = e[j - 1][1] + ((e[j][1] - e[j - 1][1]) * (q - e[j - 1][0])) / (e[j][0] - e[j - 1][0]); const tem = s.some(([a, b, d, h]) => Math.min(a, d) <= q && Math.max(a, d) >= q && Math.abs(b + ((h - b) * (q - a)) / (d - a || 1) - y) < 0.1); if (antes && !tem) n++; antes = tem; } return n; });
