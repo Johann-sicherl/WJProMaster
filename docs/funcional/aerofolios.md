@@ -498,7 +498,7 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 - Cerca de um terço a dois terços da diferença vem de a fórmula dividir só pela inclinação da asa. Com a do conjunto (asa + cauda), dá 45,7 % e 48,4 %.
 - **Recomendação:** manter as fórmulas para a conta ao vivo e, na F8, mostrar também o ponto neutro da malha (em Worker) e usar o **mais à frente dos dois** na margem. A malha não vê fuselagem nem hélice, que levam o ponto neutro ainda mais à frente. Por ora o aviso está nas hipóteses.
 
-**No kernel** (prova avulsa, não versionada): 5 aeromodelos de 0,3 a 20 kg, todos com sólido válido e união para exportar. Em 3 deles a **carenagem do estabilizador foi recusada** com aviso (a ponta da fuselagem de fábrica é fina) e a peça sai sem ela. Engrossar a ponta de 18 para 22, 26 ou 32 % não resolveu em geral: a falha muda de caso. Fica para a fatia da carenagem.
+**No kernel** (prova avulsa, não versionada): 5 aeromodelos de 0,3 a 20 kg, todos com sólido válido e união para exportar. Em 3 deles a **carenagem do estabilizador foi recusada** com aviso (a ponta da fuselagem de fábrica é fina) e a peça sai sem ela. Engrossar a ponta de 18 para 22, 26 ou 32 % não resolveu em geral: a falha muda de caso. **Corrigido em 27/12/2026:** faltava comprimento atrás da fuga, não espessura; os 5 saem com carenagem (`aeronave.md`, A6).
 
 **Depois, se eu pedir:** asa voadora, planador, VTOL, hidrofólio, aerofólio de carro, hélice por estações, longarinas, nervuras, alívio interno e encaixes entre partes da asa para a mesa da impressora. Registrar como ⏸, não implementar.
 

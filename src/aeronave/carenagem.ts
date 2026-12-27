@@ -332,7 +332,7 @@ function juncao(asa: LeitorAsa, alvo: Alvo, lado: 1 | -1, raio: number, cauda: n
     })));
   }
   const ponta = Math.min(...[0, N - 1].map((i) => (pele[i].naPonta ? pele[i].andou : Infinity)));
-  if (ponta < MINIMO) throw new SemEspaco(`Carenagem: a fuselagem acaba junto da fuga da asa e só cabem ${mm(ponta)} de carenagem atrás dela. Alongue a fuselagem ou leve a asa para a frente.`, ponta);
+  if (ponta < MINIMO) throw new SemEspaco(`Carenagem: não há espaço atrás da asa, porque a fuselagem acaba junto da fuga dela (cabem ${mm(ponta)}). Alongue a fuselagem ou leve a asa para a frente.`, ponta);
   if (coube * raio < MINIMO) throw new SemEspaco(`Carenagem: não há espaço na pele da fuselagem para o ${nomeRaio} nesta posição (cabem ${mm(coube * raio)}). Diminua o raio ou aproxime a asa do centro.`, ponta);
   const pe = fator.map((f, i) => (f < 1 ? andarNaPele(alvo, B[i], afasta[i], f * Math.hypot(...afasta[i]), 0.4, sobra(i)) : pele[i]));
 
@@ -512,7 +512,7 @@ export function calcularCarenagem(
       try {
         const juncoes = dois(raio, cauda), coube = Math.min(...juncoes.map((j) => j.coube));
         ponta = Math.min(ponta, ...juncoes.map((j) => j.ponta));
-        ultima = { juncoes, raio, cauda, avisos: coube < 0.99 ? [encolheu(coube)] : avisos };
+        ultima = { juncoes, raio, cauda, avisos: coube >= 0.99 ? avisos : ponta < Infinity ? [encolheu(coube)] : [] };
         return coube < 0.99 ? null : ultima;
       } catch (e) {
         if (e instanceof ForaDaFuselagem) throw e;
@@ -529,7 +529,7 @@ export function calcularCarenagem(
     // a fuselagem acaba logo atrás da fuga: encurta só a cauda, para o raio não sumir junto
     if (ponta >= MINIMO && ponta < Infinity) for (const k of tamanhos) {
       const raio = k * m.raio, cauda = Math.min(k * m.cauda, Math.max(0.1 * raio, 0.95 * ponta));
-      const r = tentar(raio, cauda, [`A carenagem ficou com raio de ${mm(raio)} e cauda de ${mm(cauda)}, porque a fuselagem acaba logo atrás da asa. Alongue a fuselagem para ela sair no tamanho cheio.`]);
+      const r = tentar(raio, cauda, [`A carenagem ficou com raio de ${mm(raio)} e cauda de ${mm(cauda)}, porque a fuselagem acaba logo atrás da asa. Alongue a fuselagem para ela crescer.`]);
       if (r) return r;
     }
     if (ultima) return ultima;
