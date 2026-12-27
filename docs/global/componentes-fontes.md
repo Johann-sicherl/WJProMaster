@@ -123,6 +123,8 @@ Faltam 4S 4000 e 6S 5000 (aviões perto de 2 m): a busca não achou ficha. Medid
 
 **Leitura de motores elétricos (27/12/2026, B3):** store.tmotor.com recusou a leitura (403 do site); hacker-motor.com só traz a página da empresa, sem fichas (a loja é outro host, não liberado); em emaxmodel.com não achei motor de avião. Entraram E-flite e Scorpion.
 
+**Recusas na leitura dos servos (B3, 27/12/2026):** fora da rede liberada (403 do proxy): hiteccs.com, cdn11.bigcommerce.com (desenhos da Hitec EUA), savoxusa.com, mks-servo.com.tw e spektrumrc.com; kst-servos.com falhou no TLS. As folhas com desenho vieram dos anexos da loja Multiplex.
+
 ## 3. Medidas que costumam faltar (prever campo vazio)
 
 Visto nas buscas (ausente no resumo, pode existir na ficha completa; conferir): furação de motor não apareceu para
