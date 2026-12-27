@@ -317,7 +317,7 @@ Com painéis de cordas c₁ e c₂ e largura Δ, na meia asa:
 
 ### 7.2 Corpo de revolução
 
-Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, bico ou lastro.
+Comando **Toolbox → Aeronave ▾ → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, bico ou lastro.
 
 - **Na Revolução** só entra perfil **simétrico**: o eixo é a corda, e os dois lados precisam ser espelho um do outro. Desde a F5b-1b existe a Forma Extrusão plano médio, para qualquer perfil (abaixo).
 - Campos: perfil, comprimento (= corda), diâmetro máximo (= espessura; travado à proporção do perfil ou livre), ângulo (360° padrão), furo traseiro opcional.
@@ -326,7 +326,7 @@ Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, 
 
 #### Como ficou (F5b-1, 26/12/2026)
 
-- **Toolbox → Corpo aerodinâmico** (`src/aerofolios/corpo.ts`, painel em `src/ui/painelCorpo.ts`): cria o esboço com a metade do perfil, a Revolução e, com furo, outro esboço e o corte em revolução.
+- **Toolbox → Aeronave ▾ → Corpo aerodinâmico** (`src/aerofolios/corpo.ts`, painel em `src/ui/painelCorpo.ts`): cria o esboço com a metade do perfil, a Revolução e, com furo, outro esboço e o corte em revolução.
 - **Cauda na origem, nariz em −X:** mudar a corda no esboço não tira o furo da cauda.
 - **Fuga mínima 0** (perfil original): os 0,8 mm da asa mudariam o diâmetro pedido. Editável no painel do perfil, no esboço.
 - **Profundidade do furo** medida da boca, onde o corpo tem o diâmetro do furo; a ponta mais fina sai, o painel diz quanto, e a boca fica com parede fina.
@@ -375,7 +375,7 @@ Como fazer (decisão da central, regra 1):
 #### Como ficou (F3b, 25/12/2026)
 
 - **Onde:** curvas → estações em `src/aerofolios/asaCurvas.ts` (puro); leitura dos esboços em `curvasDaAsa` (`regenerar.ts`); painel `src/ui/painelAsa.ts`.
-- **Comando:** Toolbox → **Asa**; em Perfis aerodinâmicos, **Usar** cria uma asa retangular (1000 × 200) com o perfil. Duplo toque na árvore ou na vista reabre o painel. As curvas são escolhidas pela árvore (a vista não seleciona esboços em nenhum comando).
+- **Comando:** Toolbox → Aeronave ▾ → **Asa**; em Perfis aerodinâmicos, **Usar** cria uma asa retangular (1000 × 200) com o perfil. Duplo toque na árvore ou na vista reabre o painel. As curvas são escolhidas pela árvore (a vista não seleciona esboços em nenhum comando).
 - **Um esboço por curva**, da raiz à ponta: spline, linhas, arcos, arco de elipse ou parábola. Bordos no Superior, diedro no Lateral (deriva: bordos no Frontal). Vale desenhar para +Z ou −Z; a meia asa sai no lado da curva.
 - **Posição de verdade:** com o bordo de ataque, a asa fica onde a curva está, não na origem. A asa inteira exige curvas começando em Z = 0.
 - **Estações:** o maior passo com a reta a até 0,045 mm das curvas, de 8 a 60; cantos e estações do meio da tabela sempre ganham uma. Passando de 60, avisa o desvio.
@@ -507,7 +507,7 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 - Cerca de um terço a dois terços da diferença vem de a fórmula dividir só pela inclinação da asa. Com a do conjunto (asa + cauda), dá 45,7 % e 48,4 %.
 - **Recomendação:** manter as fórmulas para a conta ao vivo e, na F8, mostrar também o ponto neutro da malha (em Worker) e usar o **mais à frente dos dois** na margem. A malha não vê fuselagem nem hélice, que levam o ponto neutro ainda mais à frente. Por ora o aviso está nas hipóteses.
 
-**No kernel** (prova avulsa, não versionada): 5 aeromodelos de 0,3 a 20 kg, todos com sólido válido e união para exportar. Em 3 deles a **carenagem do estabilizador foi recusada** com aviso (a ponta da fuselagem de fábrica é fina) e a peça sai sem ela. Engrossar a ponta de 18 para 22, 26 ou 32 % não resolveu em geral: a falha muda de caso. Fica para a fatia da carenagem.
+**No kernel** (prova avulsa, não versionada): 5 aeromodelos de 0,3 a 20 kg, todos com sólido válido e união para exportar. Em 3 deles a **carenagem do estabilizador foi recusada** com aviso (a ponta da fuselagem de fábrica é fina) e a peça sai sem ela. Engrossar a ponta de 18 para 22, 26 ou 32 % não resolveu em geral: a falha muda de caso. **Corrigido em 27/12/2026:** faltava comprimento atrás da fuga, não espessura; os 5 saem com carenagem (`aeronave.md`, A6).
 
 **Depois, se eu pedir:** asa voadora, planador, VTOL, hidrofólio, aerofólio de carro, hélice por estações, longarinas, nervuras, alívio interno e encaixes entre partes da asa para a mesa da impressora. Registrar como ⏸, não implementar.
 
@@ -582,9 +582,9 @@ Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpr
 
 ---
 
-## 13. Malha de vórtices (V1, 26/12/2026): motor, sem tela
+## 13. Malha de vórtices (V1, 26/12/2026)
 
-Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/aerofolios/vortices.ts`, sem dependência nova, ainda **sem ligação com o app**. Teste: `scripts/teste-vortices.ts`.
+Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/aerofolios/vortices.ts`, sem dependência nova; a tela está na §13.1. Teste: `scripts/teste-vortices.ts`.
 
 - **Método:** anéis de vórtice, frente a 1/4 do painel e ponto de controle a 3/4; esteira reta na direção do ar a partir da fuga; sistema linear próprio (LU). Anéis em vez de ferraduras: os lados acompanham torção, incidência e diedro. A linha média do perfil entra na inclinação da normal.
 - **Eixos:** os da peça (§7.1): x para a fuga, y para cima, z na envergadura, mm. Ângulo positivo = nariz para cima, ar em (cos α, sen α, 0). Cm positivo = nariz para cima.
@@ -626,15 +626,15 @@ Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/ae
 
 ### 13.1 Como ficou a tela (26/12/2026)
 
-- **Onde:** janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`), aberta por `abrirMalhaVortices(asas, { selecionada })`. **O botão no app ainda não existe.**
+- **Onde:** janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`), aberta pelo botão **Sustentação e arrasto…** do painel da Asa (caixa "Planta e valores calculados"; vale a asa em edição) e da **Toolbox** (abre na asa selecionada na árvore; senão, na primeira asa). Entram as asas ativas (até a barra de retrocesso, sem as suprimidas); nas guiadas por curvas, `src/aerofolios/asasDaPeca.ts` lê os esboços e monta as estações. Texto fixo das hipóteses: ar a 20 °C, momento em 1/4 da corda média, meia asa soma o outro lado, curva de −4° a 12°, winglet e superfícies móveis fora da conta.
 - **Entradas:** asa principal (referência) e as outras marcadas (as da mesma aeronave já vêm marcadas); ângulo de ataque **ou** CL desejado (o ângulo é calculado); velocidade (m/s, com km/h ao lado), altitude, ar a 20 °C; malha Normal (6 × 20) ou Fina (12 × 40). Meia asa na peça: "Somar o outro lado" (marcada).
 - **Saídas:** CL, sustentação em N e kgf, CDi e arrasto induzido em N, Cm (e N·m, em torno de 1/4 da corda média), Oswald, ponto neutro (mm e % da corda média), CL e Cm por grau, CL e Cm por superfície; carga (cl·c/c̄, com a elíptica de mesma sustentação) e cl ao longo da envergadura; CL × α, CL × CDi e Cm × α. Toque lê os gráficos.
 - **Conta:** no Worker (`src/aerofolios/vorticesWorker.ts`); o ponto pedido aparece primeiro, depois a curva de −4° a 12° de 2 em 2 (**de 4 em 4 acima de 800 painéis**). Mudar uma entrada ou tocar em Cancelar encerra o Worker.
 - **Posição na aeronave:** vale o deslocamento da pose; giro 90° = deriva; os outros giros (cauda em V) entram desde 27/12/2026 (§13.2). Deriva no plano de simetria fica de fora, com aviso.
-- **Não entram (com aviso na tela):** winglet e deflexão das superfícies de comando. Asa guiada por curvas precisa de `guiadas[id]` (`asaPorCurvas`); sem isso é recusada.
+- **Não entram (com aviso na tela):** winglet e deflexão das superfícies de comando. Asa guiada sem nenhuma curva escolhida vale pela tabela; curva inválida (fechada, ramificada) recusa a conta com o motivo.
 - **Aviso fixo** com os limites do método em linguagem simples.
 - **Tempo** no Chromium do computador de teste (não medido no tablet): asa de fábrica, ponto e 9 ângulos, 0,1 a 0,2 s; três superfícies em malha fina (1.440 painéis), modo CL, 21 s.
-- **Testes:** `scripts/teste-tela-vortices.ts` (contra o motor direto) e `scripts/roteiro-vortices-tela.cjs` (tablet, celular, computador).
+- **Testes:** `scripts/teste-tela-vortices.ts` (contra o motor direto e asas da peça), `scripts/roteiro-vortices-tela.cjs` (janela no tablet, celular, computador) e `scripts/roteiro-vortices-botao.cjs` (botão e Toolbox no tablet).
 
 ### 13.2 Giro em torno do eixo da fuselagem: cauda em V (27/12/2026)
 

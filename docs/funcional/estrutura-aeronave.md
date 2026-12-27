@@ -1,6 +1,6 @@
 # Disposição estrutural da Aeronave
 
-> **Especificação aprovada pelo Johann em 26/12/2026** ("Usar as recomendadas", resposta dada à central sobre as 8 opções do §9). Nada implementado.
+> **Especificação aprovada pelo Johann em 26/12/2026** ("Usar as recomendadas", resposta dada à central sobre as 8 opções do §9). **Entregue: E1, a conta pura (§10); E2a, a meia asa em casca (§10.5); E4a, as partes da asa com luva (§10.6); E3a, a fuselagem em casca (§10.7); e E4b, as partes da fuselagem com luva (§10.8)**; nada na tela ainda.
 > A aprovação vale para as opções do §9. As regras do §5 marcadas "escolha nossa" ou "a conferir" continuam assim.
 > A implementação só começa depois da aeronave completa (A12 de [aeronave.md](aeronave.md) §6).
 > Para aeromodelo e drone, impressão 3D primeiro. Nada de aeronave tripulada.
@@ -104,7 +104,7 @@ Todas as partes: STL gravado e relido com **0 arestas abertas** e um pedaço só
 
 - Balanço: área a mais de 47° da vertical, imprimindo em pé, fora a 1ª camada. É conta sobre a malha; **nada foi impresso**.
 - STL de meia asa + fuselagem: 6 a 8 MB. O processo de medição chegou a 684 MB, já com o kernel carregado.
-- **Cauda, casca de 0,45:** meio estabilizador 17 g, deriva 15 g; tubo Ø4 coube. Semimonocoque foi **recusado** na cauda: a ponta tem 6 mm de altura.
+- **Cauda, casca de 0,45:** meio estabilizador 17 g, deriva 15 g; tubo Ø4 coube. O protótipo **recusou** o semimonocoque na cauda, por um limite dele, e não da forma: na E1 ele vale ali (§10.2).
 - **Outras fuselagens por malha:** Aeromodelo, Caixote e Planador saíram inteiros na casca e no semimonocoque. Na treliça ficaram com 6 a 18 pedaços soltos; só a do Convencional está resolvida.
 
 ### 3.6 Fatiamento no motor do WJSlicer3D (P1S, PLA, 2 paredes, sem suporte)
@@ -286,3 +286,128 @@ Começam depois da Aeronave completa (A12 de [aeronave.md](aeronave.md) §6). Ca
 6. **Tubos de carbono:** lista de 4, 6, 8, 10 e 12 mm e valor livre.
 7. **Peça de teste da luva e uma parte de asa impressas** na P1S e na Kobra 3, antes de fixar folga e parede.
 8. **Mudou a forma:** a estrutura mostra "desatualizada" e um botão para atualizar; não refaz sozinha.
+
+## 10. Como ficou a E1 (27/12/2026)
+
+Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-estrutura.ts` (~10 s) mede a parede em 3D, do oco até triângulos da pele tirados de `montarAsa` e de `pontoDaSecao`, sem usar as contas da pasta.
+
+### 10.1 API para a E2 e a E3
+
+- `planejarEstrutura(e, partes)` → `{ planos, falhas }`: uma falha não derruba as outras. `planejarParte(geral, parte, forma)` faz uma só e lança `ErroEstrutura` (`oferecerCasca` = a casca pode caber).
+- `formaDaAsa(asa, guiada?)`: meia asa em pé, raiz em Z = 0, sem incidência; `forma.naPeca(p)` leva o ponto ao lugar dele, **antes da pose**. `formaDaFuselagem(f)`: ao longo de X.
+- **Anéis do oco:** `secaoInterna(secaoDaAsa(forma, z), t)` → `{ ext, int }`, 61 pontos por lado; `anelInterno(forma, x, t)` → 96 pontos (z, y). `null` = maciço ali. `t = paredeAoLongo(plano.parede, cavernas).em(posição)`; os anéis precisam passar por `quebras`.
+- `PlanoDaParte`: `parede`, `itens` (nervura, caverna, alma, reforçador, quadro, faixa, janela), `tubos`, `ocos` (trechos ocos do eixo), `cortes`, `partes` (de, até, altura com a luva, mesa e giro) e `avisos`.
+- **Espaço entre anéis:** 10 mm bastam na asa. Na fuselagem, **3 mm onde a forma curva ao longo do eixo** (nariz): com 0,45 pedido, o Aeromodelo chegou a 0,513 com 6 mm e a 0,579 com 12 mm. A parede só engrossa; não afina.
+
+### 10.2 O que os testes mostraram
+
+| Medida | Resultado |
+|---|---|
+| Parede da asa (reta, afilada, torcida −6°, enflechada 45°, 3 estações com diedro, fuga de 3 mm) | 0,45 → 0,444 a 0,482; 0,9 → 0,887 a 0,931 |
+| Parede das fuselagens (4 modelos prontos e a do Convencional) | 0,45 → 0,442 a 0,452; 0,9 → 0,891 a 0,902; entre anéis a 3 mm, até 0,494 e 0,928 |
+| Partes da aeronave de 1 m, nos 3 tipos, na P1S e na Kobra 3 | Asa em 3, fuselagem em 4, como no §3.4 |
+| `naPeca` contra `montarAsa` (incidência, deriva, metade negativa) | Erro < 1e-9 mm |
+
+- **Semimonocoque na cauda, divergência resolvida.** A recusa do protótipo não vinha das cavernas nem do passo: com 60 ou 80 mm ela é a mesma. Vinha da faixa de 2,5 mm dos reforçadores (parede + 2,5 = 2,95 mm), que não deixa miolo na ponta de 6,1 a 6,3 mm. Sem essa faixa, ou com 2 mm, a malha do protótipo sai num pedaço só, com 0,1 a 0,2 cm² em balanço, nos dois passos. **Regra:** aceitar; onde as duas faixas se encontram, a alma é inteira, com aviso.
+- **O protótipo afinava a parede em pele inclinada: confirmado.** Ele mede no plano da seção; com o ataque a 45°, a parede cai para 0,71 da pedida. A E1 compensa.
+- **O protótipo ignorava a face da fuga: confirmado.** Com fuga de 3 mm, o oco dele quase encosta na face (0,008 mm). A E1 recua. As massas do §3.5 (fuga de 0,8 mm, pouca inclinação) não foram refeitas.
+- Mutações, cada uma derrubando o teste: tirar a compensação na asa e na fuselagem, ignorar a fuga, esquecer a luva na altura, trocar o lado da envergadura e renomear as nervuras com o comprimento.
+
+**Fica para as próximas fatias:** critérios 2, 3, 5 e 6 do §6 e a folga da luva (critério 4), que dependem da malha.
+
+### 10.3 Escolhas da sessão (não são frase do Johann; mudam se ele pedir)
+
+1. Altura útil = a da impressora − 10 mm (240 na P1S, 250 na Kobra 3); mesa também − 10 mm no total; a parte pode girar nela, de 5 em 5°.
+2. Recusadas por enquanto: asa com superfícies móveis, com winglet ou de transição suave com 3 ou mais estações; fuselagem por extrusão.
+3. Ponta arredondada e ponta fina demais saem maciças, com aviso.
+4. Nervuras numeradas a partir da raiz (ou do nariz), com números negativos: aumentar a asa não troca o nome das que já existiam.
+5. Caverna que não cabe: na fuselagem fica de fora, com aviso; na asa a parte é recusada, com oferta da casca.
+6. Semimonocoque aceito na cauda (§10.2).
+7. Aberturas só no contrato, com aviso de que ainda não são geradas (E9).
+
+### 10.4 Malha comum à asa e à fuselagem (E2a-1, `src/aeronave/estrutura/malha.ts`)
+
+`const k = await abrirMalha(urlDoWasm?)` (no Node, sem argumento). Tudo em mm, mm² e mm³; `M` = sólido do Manifold.
+
+- **Criar:** `k.deAneis(aneis)` (mesmo número de pontos por anel; tampas, lado de fora e fuga repetida se acertam sozinhos; anel num ponto vale), `k.placa(centro, tamanho, giro?)` (graus em X, depois Y, depois Z), `k.cilindro(de, ate, raio, sobra?)`, `k.unir([...])`, `k.deMalha({ pos, tri })`. O resto é do próprio `M`: `subtract`, `intersect`, `translate`; `Manifold.hull` por `k.wasm`.
+- **Limpar:** `k.semRestos(m, volMin = 50)` devolve sempre um objeto novo. Nunca usar `Manifold.compose`: a cavidade some e a parte sai maciça.
+- **Conferir:** `conferir(m, { eixo: 0|1|2, sentido?: 1|-1, cheia? })` → `{ abertas, pedacos, volume, cheia, balanco, area, triangulos, min, max }`. Na entrada, `cheia` é o volume da mesma parte sem oco; na saída, diz se o oco sumiu (≥ 99,5 %). `balanco` é área além de 47°, fora a que encosta na mesa; o percentual do §6 é `balanco / area`. Com `abertas > 0`, volume e pedaços não valem.
+- **Interferência:** `k.interferencia(a, b)` em mm³; face com face dá 0.
+- **STL:** `paraStl(m)`, `lerStl(buf)` (solda, não conserta). Conferir o arquivo que sai: `conferir(lerStl(paraStl(m)), …)`; o `malhaDoStl` do kernel reorienta a malha e esconderia o defeito.
+- **Memória:** cada `M` é de quem chamou. `k.escopo((g) => { const a = g(k.placa(…)); return a.subtract(g(…)); })` libera tudo o que passou por `g`, menos o devolvido (sozinho, em lista ou em objeto). Conta encadeada precisa de `g` em cada passo.
+- **Erros:** `ErroMalha`, com a frase pronta. Contas são adiadas: o tempo aparece em `conferir`, `paraStl` ou `volume()`.
+
+### 10.5 Como ficou a E2a: meia asa em casca (`src/aeronave/estrutura/asa.ts`)
+
+`malhaDaAsa(k, plano)` → `M`: a meia asa inteira, sem cortes (E4), no sistema local da forma, antes de `naPeca`. `peleDaAsa` e `ocoDaAsa(k, forma, ocos, { em, quebras })` servem à E2b e à luva da E4. Só aceita `tipo` "casca".
+
+| Medida no STL relido (10 asas de 500 mm, com parede de 0,45 ou 0,9) | Resultado |
+|---|---|
+| Arestas abertas e pedaços | 0 e 1 em todas |
+| Parede, por raios a partir da pele de `montarAsa`, longe da fuga | 0,45 → 0,450 a 0,457; 0,9 → 0,895 a 0,907 |
+| Volume contra a integração em fatias, sem malha | até 0,03 % |
+| Balanço | até 0,02 % da área; 0,23 % com ponta arredondada |
+| Tempo no computador (gerar, exportar, reler e conferir) e tamanho | 0,5 a 0,9 s; 31 a 42 mil triângulos |
+
+- Asas do teste: reta, afilada, torcida −6°, enflechada 30° e 45°, 3 estações com diedro e torção, ponta arredondada e ponta fina.
+- Mutações, cada uma derrubando o teste: nervura girada para o lado errado, parede 0,08 mm maior, boca da raiz fechada, luva fina demais e anéis só nas estações.
+- **Escolhas da sessão:** célula de menos de 1 mm³ (lasca entre nervura, luva e pele) sai cheia; tubo que acaba no meio da asa tem a luva fechada, com o fundo da espessura da parede; com a ponta arredondada, o oco acaba na última estação e a cúpula sai maciça.
+- **Não medido:** o volume contra o caminho C em sólido (critério 3, como está escrito) e o tempo no tablet.
+
+### 10.6 Como ficou a E4a: partes da asa com luva (`src/aeronave/estrutura/partes.ts`)
+
+- `partesDaAsa(k, plano, corpo?)` → uma `ParteCortada` por parte do plano: `corpo`, ou `erro` com a frase pronta, sem derrubar as outras. `cortarEmPartes` serve também à fuselagem (eixo X, §10.8).
+- `pecasDeTeste(k, plano, folgas?, em?)` → par macho e fêmea para 0,1, 0,2 e 0,3 mm, com 1, 2 e 3 entalhes no extradorso. `massaDaParte(malha, densidade)` → volume, massa e centro.
+- **Luva:** sai da parte de trás, fundida na parede por 12 mm mais a rampa, e entra 12 mm na da frente, onde recebe a cola. Contorna o furo e a luva do tubo; a nervura do lugar dela sai.
+
+| Medida no STL relido (8 meias asas de 500 mm na P1S, 2 delas também na Kobra 3) | Resultado |
+|---|---|
+| Arestas abertas e pedaços | 0 e 1 em todas as partes |
+| Folga pedida de 0,2 e de 0,3 | 0,189 a 0,207 e 0,285 a 0,307 |
+| Folga na peça de teste, pedida 0,1 / 0,2 / 0,3 | 0,096 a 0,103 / 0,192 a 0,205 / 0,289 a 0,309 |
+| Interferência entre as partes montadas | até 0,00000000001 mm³ (limite do teste: 0,000001) |
+| Volume fora das luvas contra a asa inteira | igual, a 0,001 % |
+| Massa e centro contra a integração em fatias | até 0,1 % e 0,05 mm |
+| Peso das duas luvas na meia asa afilada, parede de 0,45 | 95,6 → 115,5 cm³ (+21 %, ~25 g de PLA) |
+
+- **Armadilha:** a malha guarda os anéis em 32 bits. O que precisa acabar no corte é aparado com `trimByPlane` no mesmo plano do corpo; acabar por um anel deixa a peça até 0,00001 mm além dele.
+- Mutações, cada uma derrubando o teste: folga 0,05 mm maior, luva que não contorna a luva do tubo, parte sem um trecho de 0,5 mm e luva sem a apara no plano do corte.
+- **Não medido:** encaixe impresso (critério 13), tempo no tablet.
+
+
+### 10.7 Como ficou a E3a: fuselagem em casca (27/12/2026, `src/aeronave/estrutura/fuselagem.ts`)
+
+- **API:** `malhaDaFuselagem(k, plano)` → a fuselagem inteira, ainda sem cortes. Para a luva da E4: `peleDaFuselagem(k, forma)` e `ocoDaFuselagem(k, forma, trechos, t(x), quebras)`.
+- **O que gera:** as **nervuras** a ±45°, só na faixa junto da casca (é o que o plano da casca traz, §4.1), e as **cavernas** em rampa, sem booleana. Caverna hoje só existe no plano do semimonocoque; o teste a usa sem os reforçadores. Semimonocoque completo e treliça são recusados, com oferta da casca: ficam para a E3b.
+- **Anéis:** até 10 mm, dividindo ao meio enquanto a reta fugir mais de 0,01 mm da curva. Substitui o passo fixo de 3 mm do §10.1.
+- **Contorno novo, `contornoDaFuselagem` (`secao.ts`):** os raios de ângulo igual de `anelInterno` cortavam as quinas do Caixote, com erro de −0,30 a +0,77 mm na parede. O novo passa pela quina exata e junta pontos onde a forma vira. `anelInterno` segue valendo para saber se o oco cabe.
+
+| STL relido, 5 fuselagens | Nervuras, parede de 0,45 | Cavernas, parede de 0,9 |
+|---|---|---|
+| Tempo, no Node | 0,7 a 1,8 s | 0,15 a 0,5 s |
+| Triângulos | 41 a 99 mil | 29 a 66 mil |
+| Arestas abertas / pedaços | 0 / 1 | 0 / 1 |
+| Parede contra a pedida, a mais de 2 mm das pontas do oco | −0,015 a +0,050 mm | −0,036 a +0,023 mm |
+| Balanço | até 0,30 % | até 0,34 % |
+| Volume contra a conta independente | até 0,06 % | até 0,19 % |
+
+- **Volume independente:** área × parede menos o que as quinas repetem, mais a faixa medida em cada placa. Não passa pelas seções do motor. O balanço é o da fuselagem inteira, do nariz para a cauda; por parte, é da E4.
+- **Mutações que o teste derruba:** quina sem pontos, parede sem compensar a inclinação, nervura virada, faixa 10 % menor, cavernas sem as quebras (só pelo número de triângulos: a malha se corrige com anéis demais) e memória não liberada.
+- **Não medido:** tempo no tablet, fatiamento e impressão.
+
+### 10.8 Como ficou a E4b: partes da fuselagem com luva (27/12/2026, `src/aeronave/estrutura/partes.ts`)
+
+- **API:** `partesDaFuselagem(k, plano, corpo?)` → uma `ParteCortada` por parte do plano, ao longo de X, como em `partesDaAsa`. `corpo` = `malhaDaFuselagem` já feita, que continua de quem chamou.
+- **Luva reta:** a asa desliza pela envergadura e a fuselagem, no eixo. Uma luva que seguisse a pele travaria onde a fuselagem engorda para trás (Aeromodelo, corte a 225 mm: a pele abre ~1,1 mm em 12 mm). Ali o túnel é reto (`contornoDoTunel`), a parede da parte da frente engrossa em volta dele (calço) e a folga fica igual. Onde a fuselagem afina, a luva segue a pele.
+- **Nervuras:** saem do lugar da luva e voltam em rampa a partir da parede.
+
+| STL relido, 8 casos (os 4 modelos prontos e a Convencional na P1S e na Kobra 3; um com cortes à mão) | Resultado |
+|---|---|
+| Arestas abertas e pedaços | 0 e 1 em todas as partes |
+| Folga pedida de 0,2 e de 0,3 | 0,194 a 0,207 e 0,297 a 0,303 |
+| Entra reto em X (12 posições até soltar) | até 5e-8 mm³ em comum |
+| Massa e centro contra a integração em fatias | até 0,03 % e ~0,01 mm |
+| Balanço por parte | até 0,99 % da área; exceção: 4,0 % na parte 1 do corte à mão a 60 mm, que a fuselagem inteira já tinha |
+
+- **Escolhas da sessão:** `REGRAS.luva` é o lugar único de comprimento, base, espessura e inclinação, para a asa e a fuselagem; corte onde a pele inclina mais de 19° é recusado, com a frase pronta.
+- **Não medido:** impressão, tempo no tablet, fuselagem por revolução cortada, plano com cavernas cortado e a asa deslizando na montagem (medida avulsa, com só 5 direções testadas, inconclusiva: até ~0,07 mm³ na torcida e na enflechada e ~0,4 mm³ em 3 estações com diedro).

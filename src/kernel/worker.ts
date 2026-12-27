@@ -9,6 +9,7 @@ import { posicionar, projetar, type Corte } from "./projecao";
 import type { Camera, Orientacao } from "../desenho/modelo";
 import { calcularPreviaAdiada, definirSolverEsboco, descartarPreviaAdiada, ehFatal, esquecerSolidosImportados, exportarComAvisos, exportarDxf, massaDaPeca, pecaAtual, regenerar, regenerarComRecuperacao, temDadosDe, temPreviaAdiada, type MalhaSimples } from "./regenerar";
 import wasmPlaneGcs from "@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url";
+import { comumSolidos } from "./booleanas";
 import { SolverEsboco } from "../esboco/solver";
 
 /** Resposta do kernel: "mande o conteúdo importado de novo" (a interface reenvia sozinha). */
@@ -192,7 +193,7 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
           const A = pos[i], B = pos[j];
           if (A.caixa.isOut(B.caixa)) continue;
           try {
-            const c = A.f.intersect(B.f);
+            const c = comumSolidos(A.f, B.f);
             const v = measureShapeVolumeProperties(c).volume;
             c.delete();
             // faces encostadas dão volume ~0: não é interferência

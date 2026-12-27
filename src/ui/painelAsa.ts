@@ -433,7 +433,7 @@ function irParaEstacao(f: FeatureAsa): HTMLElement {
 
 // ---------- esquema ----------
 
-export function esquemaAsa(f: FeatureAsa, esbocosAntes: [string, string][], calculada?: AsaCalculada): Esquema<FeatureAsa> {
+export function esquemaAsa(f: FeatureAsa, esbocosAntes: [string, string][], calculada?: AsaCalculada, sustentacao?: () => void): Esquema<FeatureAsa> {
   const existe: Existe = (r) => r?.tipo === "esboco" && esbocosAntes.some(([id]) => id === r.id);
   const pela = (r: Referencia | undefined) => f.guiada && existe(r);
   const guiada = [f.curvaAtaque, f.curvaFuga, f.curvaDiedro].some(pela);
@@ -481,7 +481,11 @@ export function esquemaAsa(f: FeatureAsa, esbocosAntes: [string, string][], calc
       box.className = "asa-valores";
       preencherValoresAsa(box, x, calculada, existe);
       return box;
-    } }] },
+    } }, ...(sustentacao ? [{ t: "elemento", criar: () => {
+      const b = botao("Sustentação e arrasto…", "Sustentação, arrasto induzido, momento e ponto neutro", sustentacao);
+      b.className = "largo asa-largo";
+      return b;
+    } } as C] : [])] },
     { titulo: "Atalhos de planta", campos: [{ t: "elemento", criar: (x, ctx) => caixaDaPlanta(x, ctx, guiada) }] },
     { titulo: "Distribuir torção", campos: [{ t: "elemento", criar: (x, ctx) => caixaDaTorcao(x, ctx, calculada, guiada) }] },
     { titulo: "Guiar por curvas", opcional: "guiada", campos: [

@@ -10,6 +10,7 @@ import { chaveDaParte, dadosDoRecurso, juntar, type PartesDaReconstrucao, type P
 import { ehFatal, type ErroFeature } from "./regenerar";
 import { listarSolidos, listarTopo } from "./topologia";
 import { ErroUniao, maiorMedida, stepDaAeronave, stlDaAeronave, stlDeCorpos, unirAeronave, type AeronaveUnida, type ParteDaUniao } from "./uniao-aeronave";
+import { comumSolidos } from "./booleanas";
 
 /** Parte fixa entregue nesta reconstrução. As superfícies móveis não entram: ficam corpos à parte e não refazem a união. */
 export interface PecaDaUniao extends Pick<ParteDaUniao, "id" | "nome" | "espelhada" | "asa"> {
@@ -92,7 +93,7 @@ function volumeComum(partes: PartesDaReconstrucao, movel: string, parte: string)
       if (!caixasSeCruzam(a, b)) continue;
       try {
         // cópias: a booleana do replicad não pode mexer nos sólidos da peça
-        const x = a.clone(), y = b.clone(), c = x.intersect(y) as Shape3D;
+        const x = a.clone(), y = b.clone(), c = comumSolidos(x, y);
         for (const s of listarSolidos(c)) v += volumeCentro(s).volume;
         for (const s of [x, y, c]) s.delete();
       } catch (e) {

@@ -2,7 +2,7 @@
 // momento, ponto neutro e a distribuição na envergadura. A conta roda em Worker (src/aerofolios/vorticesCliente.ts);
 // o que se pede a ela está em src/aerofolios/contaVortices.ts. docs/funcional/aerofolios.md §13.
 //
-// Entrada única (o botão do app chama só isto):
+// Entrada única (o app monta as asas com src/aerofolios/asasDaPeca.ts):
 //
 //   import { abrirMalhaVortices } from "./ui/malhaVortices";
 //   const asas = doc.features.filter((f): f is FeatureAsa => f.tipo === "asa");
@@ -19,7 +19,7 @@ import { dominioDe, graficosDaCurva, graficosDaEnvergadura, type GraficoVortices
 import { formatar, maisProximo, type Dominio, type Ponto } from "../aerofolios/graficosPolar";
 import { MotorVortices } from "../aerofolios/vorticesCliente";
 
-export type AsaDaPeca = ParamAsa & { id: string; nome: string; suprimida?: boolean };
+export type AsaDaPeca = ParamAsa & { id: string; nome: string; suprimida?: boolean; recusa?: string };
 
 export interface OpcoesVortices {
   /** `id` da asa que abre como principal */
@@ -29,6 +29,7 @@ export interface OpcoesVortices {
 }
 
 const LIMITES = "Estimativa de asa fina em ar sem atrito: não vê estol, viscosidade, espessura do perfil nem fuselagem. O arrasto é só o induzido (falta o dos perfis), e não há CL máximo.";
+const HIPOTESES = "Ar a 20 °C. Momento em 1/4 da corda média. Meia asa soma o outro lado. Curva de −4° a 12°. Winglet e superfícies móveis ficam fora da conta.";
 const LARG = 360, ALT = 230, M = { e: 46, d: 16, t: 8, b: 34 };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const rotuloMarca = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 5 });
@@ -126,10 +127,11 @@ function janela(asas: AsaDaPeca[], op: OpcoesVortices): Promise<void> {
           <p class="pf-nota" data-kmh></p>
           ${num("altitude", "Altitude", "m", ultimos.altitude)}
           <label class="pf-campo"><span class="campo-rotulo">Malha</span><span class="pf-num"><select id="mv-malha"><option value="normal">Normal (rápida)</option><option value="fina">Fina (mais lenta)</option></select></span></label>
-          <p class="pf-nota">Ar a 20 °C. A velocidade muda as forças; CL e CDi quase não mudam abaixo de Mach 0,3.</p>
+          <p class="pf-nota">A velocidade muda as forças; CL e CDi quase não mudam abaixo de Mach 0,3.</p>
         </section>
         <section class="mv-resultados" aria-label="Resultados">
           <p class="mv-limites">${LIMITES}</p>
+          <p class="pf-nota" data-hipoteses>${HIPOTESES}</p>
           <div class="mv-andamento" hidden><span data-andamento>Calculando…</span><progress></progress><button type="button" data-b="cancelar">Cancelar</button></div>
           <p class="mv-erro" role="alert"></p>
           <button type="button" data-b="calcular" hidden>Calcular de novo</button>
@@ -192,7 +194,7 @@ function janela(asas: AsaDaPeca[], op: OpcoesVortices): Promise<void> {
     if (!principal) return void (erro.textContent = "A peça não tem asa. Crie uma pela aba Toolbox e volte aqui.");
     const n = (id: string) => lerNumero(campo(id).value);
     const entrada: EntradaConta = {
-      asas: escolhidas().map((a) => ({ nome: a.nome, param: a, guiada: op.guiadas?.[a.id] })),
+      asas: escolhidas().map((a) => ({ nome: a.nome, param: a, guiada: op.guiadas?.[a.id], recusa: a.recusa })),
       somarOutroLado: somar, modo, alfa: n("alfa"), cl: n("cl"), velocidade: n("velocidade"), altitude: n("altitude"), malha: ultimos.malha,
     };
     const falta = [modo === "alfa" ? ["alfa", "o ângulo de ataque"] : ["cl", "o CL desejado"], ["velocidade", "a velocidade"], ["altitude", "a altitude"]].find(([id]) => !Number.isFinite(n(id)));

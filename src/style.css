@@ -1018,6 +1018,8 @@ body.disp-celular .status { font-size: 12px; }
 }
 .cmd-seta:hover { background: var(--painel-2); color: var(--acento); }
 body.disp-computador .cmd-seta { min-height: 0; }
+/* a seta é o único caminho para as outras funções: alvo de toque inteiro */
+body:not(.disp-computador) .cmd-menu.fixo .cmd-seta { min-width: 44px; width: 44px; min-height: 44px; font-size: 14px; }
 .selo { text-transform: none; }
 
 /* painel do texto de esboço */

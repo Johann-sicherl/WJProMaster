@@ -6,6 +6,7 @@ import { cast, getOC, Vector, type AnyShape, type Edge, type Face, type Shape3D 
 import type { FeatureCurva, Vec3 } from "../model";
 import { cruz, normalizar } from "../esboco/referencial";
 import { trechoDaAresta, type Trecho } from "./varredura";
+import { soltar } from "./booleanas";
 
 const soma = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -112,7 +113,7 @@ export function curvaPorPontos(pts: Vec3[], fechada: boolean): Trecho[] {
 
 type OC = {
   BRepPrimAPI_MakePrism: new (s: unknown, v: unknown, copiar?: boolean, canonizar?: boolean) => { Shape(): unknown; delete(): void };
-  BRepAlgoAPI_Section: new (a: unknown, b: unknown, ja?: boolean) => { Shape(): unknown; delete(): void };
+  BRepAlgoAPI_Section: new (a: unknown, b: unknown, ja?: boolean) => { Shape(): unknown; Clear(): void; delete(): void };
 };
 
 /** Superfície "parede" varrida pela aresta ao longo de `v` (começando em `-v` se bidirecional). */
@@ -131,7 +132,7 @@ function secao(a: AnyShape, b: AnyShape | Face | Shape3D): Edge[] {
   const oc = getOC() as unknown as OC;
   const s = new oc.BRepAlgoAPI_Section(a.wrapped, b.wrapped, true);
   const r = cast(s.Shape() as never);
-  s.delete();
+  soltar(s);
   return (r as unknown as { edges: Edge[] }).edges;
 }
 

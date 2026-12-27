@@ -144,7 +144,7 @@ conferir("transição suave", asa(dificil.map((l) => ({ ...l, altura: 0 })), [su
   recusa("deflexão fora do limite", tabela([sup(1, "flapBipartido", 50, 250, { deflexao: -10 })]), 1, "0° a 60°");
   recusa("medida que não é número", tabela([sup(1, "flap", 50, NaN)]), 1, "não é número");
   recusa("número repetido", tabela([F, sup(1, "aileron", 300, 400)]), 1, "este número");
-  recusa("tipo da A5b", tabela([sup(1, "flapFowler", 50, 250)]), 1, "Fowler", "não está disponível");
+  recusa("tipo desconhecido (arquivo de versão mais nova)", tabela([sup(1, "flapDuplo" as TipoSuperficie, 50, 250)]), 1, "não está disponível");
   recusa("freio por cima do nariz do flap", tabela([F, sup(2, "freio", 60, 200, { corda: 20 })]), 2, "mesmo lugar", "flap 1");
   recusa("perfil fino demais para a chapa", tabela([sup(1, "flapBipartido", 10, 90, { corda: 20 })], [{ corda: 40, posicao: 0, naca: "0008" }, { corda: 40, posicao: 100, naca: "0008" }]), 1, "fino demais");
   recusa("canto além da raiz na asa enflechada", tabela([sup(1, "flap", 3, 200)], [{ corda: 200, posicao: 0 }, { corda: 200, posicao: 500, recuo: 250 }]), 1, "além da raiz", "Comece em 0");

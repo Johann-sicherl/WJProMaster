@@ -320,7 +320,8 @@ async function tablet(b) {
   });
   await c.pronto();
   await c.aba("Toolbox");
-  await c.comando("Asa");
+  await c.tocar(p.locator('#faixa-comandos button[aria-label="Aeronave: outras opções"]'));
+  await c.tocar(p.locator(".popover button", { hasText: /^\s*Asa\s*$/ }));
   const curvas = c.painel.locator(".pc-caixa", { hasText: "Guiar por curvas" });
   await curvas.locator(".pc-caixa-titulo input").scrollIntoViewIfNeeded();
   await curvas.locator(".pc-caixa-titulo input").tap();

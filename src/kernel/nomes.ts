@@ -8,11 +8,12 @@
 // se um ponto real da face da peça está sobre ela.
 // A assinatura geométrica (centro, área, comprimento…) fica só como reserva e para desempatar.
 
-import { DistanceQuery, type Face, type Shape3D } from "replicad";
+import type { Face, Shape3D } from "replicad";
 import type { AssinaturaAresta, AssinaturaFace, FeatureEsboco, Vec3 } from "../model";
 import type { Referencial } from "../esboco/referencial";
 import { avaliarBSpline, contornoAerofolio } from "../esboco/aerofolio";
 import { angulosArco, maisPertoNaPolilinha, mapaPontos } from "../esboco/geometria";
+import { ConsultaDistancia } from "./consulta";
 import { distancia, pontoNaFace } from "./facesRecurso";
 import { assinaturaFace, geomDaFace, listarTopo, type Topologia } from "./topologia";
 
@@ -25,7 +26,7 @@ interface Entrada {
   caixa: Caixa | null;
   /** face curva gerada: reconhecida pela distância, não pela equação da superfície */
   face?: Face;
-  consulta?: DistanceQuery;
+  consulta?: ConsultaDistancia;
   /** texto para o usuário ("o extradorso do painel 2"); sem ele, `rotuloEntidade` */
   rotulo?: string;
 }
@@ -45,7 +46,7 @@ function sobreFaceGerada(e: Entrada, f: AssinaturaFace): boolean {
   if (alvo.ponto === undefined) alvo.ponto = pontoNaFace(alvo.face);
   const p = alvo.ponto, c = e.caixa;
   if (!p || (c && [0, 1, 2].some((k) => p[k] < c.min[k] - 1e-3 || p[k] > c.max[k] + 1e-3))) return false;
-  e.consulta ??= new DistanceQuery(e.face);
+  e.consulta ??= new ConsultaDistancia(e.face);
   return distancia(e.consulta, p) < TOL;
 }
 

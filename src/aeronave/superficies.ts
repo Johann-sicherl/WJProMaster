@@ -16,6 +16,10 @@ import type { ParamAsa, Vec3 } from "../model";
 import { mm, type MontagemAsa } from "../aerofolios/asa";
 import { areaComSinal, type P2 } from "../aerofolios/curva";
 import { avaliarBSpline } from "../esboco/aerofolio";
+import {
+  areaDentroDe, contornoDentro, contornoFora, contornoFresta, entreLinhas, inclinacaoDegrau, limitesDoPolo, mover2D, movimentoAte, noPerfil, paralela, raioQueCabe,
+  razaoDoPolo, deslocamento, type ContornoFenda, type Fronteira, type Movimento,
+} from "./fenda";
 import type { Superficie, TipoSuperficie } from "./tipos";
 
 /** espessura da chapa do flap bipartido e do freio (mm) */
@@ -36,8 +40,10 @@ const ENCOSTO = 0.01;
 export interface TipoMovel {
   nome: string;
   genero: "o" | "a";
-  /** articulada = o perfil inteiro atrás do eixo; chapa = só o revestimento de baixo (−1) ou de cima (1) */
-  forma: "articulada" | "chapa";
+  /** articulada = o perfil inteiro atrás do eixo; chapa = só o revestimento de baixo (−1) ou de cima (1); fenda = src/aeronave/fenda.ts */
+  forma: "articulada" | "chapa" | "fenda";
+  /** fenda: no bordo de ataque (slot e slat) */
+  frente?: true;
   lado?: 1 | -1;
   /** ° em que a folga se mantém por construção */
   faixa: [number, number];
@@ -47,7 +53,6 @@ export interface TipoMovel {
   corda: [number, number];
 }
 
-/** Tipos desta fatia. Com fenda, Fowler, slot e slat entram aqui na A5b, com a forma deles. */
 export const TIPOS: Partial<Record<TipoSuperficie, TipoMovel>> = {
   aileron: { nome: "aileron", genero: "o", forma: "articulada", faixa: [-30, 30], limite: [-60, 60], corda: [5, 60] },
   flap: { nome: "flap", genero: "o", forma: "articulada", faixa: [-45, 45], limite: [-60, 60], corda: [5, 60] },
@@ -56,19 +61,28 @@ export const TIPOS: Partial<Record<TipoSuperficie, TipoMovel>> = {
   movelV: { nome: "móvel da cauda em V", genero: "o", forma: "articulada", faixa: [-35, 35], limite: [-60, 60], corda: [5, 60] },
   flapBipartido: { nome: "flap bipartido", genero: "o", forma: "chapa", lado: -1, faixa: [0, 60], limite: [0, 60], corda: [5, 50] },
   freio: { nome: "freio aerodinâmico", genero: "o", forma: "chapa", lado: 1, faixa: [0, 60], limite: [0, 90], corda: [5, 40] },
+  flapFenda: { nome: "flap com fenda", genero: "o", forma: "fenda", faixa: [0, 40], limite: [0, 40], corda: [15, 45] },
+  flapFowler: { nome: "flap Fowler", genero: "o", forma: "fenda", faixa: [0, 40], limite: [0, 40], corda: [15, 45] },
+  slat: { nome: "slat", genero: "o", forma: "fenda", frente: true, faixa: [0, 25], limite: [0, 25], corda: [10, 30] },
+  slot: { nome: "slot", genero: "o", forma: "fenda", frente: true, faixa: [0, 0], limite: [0, 0], corda: [10, 30] },
 };
-const NOMES_A5B: Partial<Record<TipoSuperficie, string>> = { flapFenda: "flap com fenda", flapFowler: "flap Fowler", slot: "slot", slat: "slat" };
+/** ° em que o Fowler termina de sair; daí em diante ele só gira */
+export const GIRO_FOWLER = 10;
+/** Teto por baixo do lábio: % do comprimento da móvel atrás do nariz (pedido e mínimo). */
+const LABIO = { flapFenda: [0.18, 0.1], flapFowler: [0.6, 0.35] } as const;
+/** altura do centro do nariz sobre o intradorso, em raios: o arco começa a ~40° do intradorso, e a fresta abre ali também */
+const ALTURA_NARIZ = 0.65;
 
-export const nomeSuperficie = (s: Pick<Superficie, "tipo" | "id">) => `${TIPOS[s.tipo]?.nome ?? NOMES_A5B[s.tipo] ?? "superfície"} ${s.id}`;
+export const nomeSuperficie = (s: Pick<Superficie, "tipo" | "id">) => `${TIPOS[s.tipo]?.nome ?? "superfície"} ${s.id}`;
 /** No começo de frase: "Flap 1". */
 export const tituloSuperficie = (s: Pick<Superficie, "tipo" | "id">) => nomeSuperficie(s).replace(/^./, (c) => c.toUpperCase());
 /** Começo do nome das faces: "flap1", "aileron2E" (E = lado espelhado). */
 export const prefixoSuperficie = (s: Pick<Superficie, "tipo" | "id">, espelhada = false) => `${s.tipo}${s.id}${espelhada ? "E" : ""}`;
 
-/** Deflexão do lado espelhado. Chapa só abre para fora: ao contrário = fechada. */
+/** Deflexão do lado espelhado. Chapa e fenda só abrem para um lado: ao contrário = fechada. */
 export function deflexaoOposta(s: Superficie): number {
   if (s.ladoOposto === "igual") return s.deflexao;
-  return TIPOS[s.tipo]?.forma === "chapa" ? 0 : -s.deflexao || 0;
+  return TIPOS[s.tipo]?.forma === "articulada" ? -s.deflexao || 0 : 0;
 }
 
 /**
@@ -80,6 +94,9 @@ export function paraCorte(s: Superficie): Superficie {
   if (!t || !(s.deflexao >= t.limite[0] && s.deflexao <= t.limite[1])) return s;
   return { ...s, deflexao: Math.max(t.faixa[1], Math.abs(s.deflexao)), ladoOposto: "igual" };
 }
+
+/** Tipos que aceitam `avanco` e `descida`. */
+export const usaAvanco = (t: TipoSuperficie) => t === "flapFowler" || t === "slat";
 
 const grau = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }).replace("-", "−")}°`;
 /** Aviso da móvel que, na deflexão dada, passa do curso livre; null = livre. */
@@ -198,6 +215,10 @@ export interface SecaoFerramenta {
   raio: number;
   /** fim de cima e fim de baixo */
   atras: P2[];
+  /** com fenda: o contorno inteiro, no lugar do meio círculo e de `atras` */
+  contorno?: ContornoFenda;
+  /** com fenda: área do perfil dentro da ferramenta */
+  area?: (perfil: P2[]) => number;
 }
 
 /** Meio espaço n·p ≥ d, no sistema das contas. */
@@ -220,7 +241,7 @@ interface Medida {
   t: number;
   /** raio do nariz da móvel */
   r: number;
-  /** chapa: fim dela e altura da face de dentro nesse ponto (do lado do revestimento = positivo) */
+  /** com fenda: canto do teto. Chapa: fim dela e altura da face de dentro nesse ponto (do lado do revestimento = positivo) */
   fim: number;
   dentro: number;
 }
@@ -244,10 +265,36 @@ export interface SuperficiePronta {
   vao: [number, number];
   /** abre a face da ponta da asa */
   naPonta: boolean;
+  /** slot: só a abertura, sem parte móvel */
+  fixa?: true;
+  /** com fenda: do recuado ao estendido */
+  movimento?: Movimento;
+  posicao?: PosicaoCalculada;
   avisos: string[];
 }
 
+/** Fowler e slat: quanto o centro do nariz sai até a posição estendida. */
+export interface PosicaoCalculada {
+  /** mm no plano perpendicular à articulação: para trás no flap, para a frente no slat */
+  avanco: number;
+  descida: number;
+  /** ° da posição estendida (fim da faixa) */
+  estendida: number;
+  /** menor fresta (mm) recuada, no meio do curso e estendida */
+  frestas: [number, number, number];
+}
+
+interface Fenda {
+  desce: number;
+  /** ° do arco em que ele encontra o intradorso (o maior do trecho) */
+  inicio: number;
+  mov: Movimento;
+  /** alcance para a frente do eixo */
+  frente: number;
+}
+
 interface Rascunho {
+  fenda?: Fenda;
   sup: Superficie;
   tipo: TipoMovel;
   eixo: Eixo;
@@ -267,6 +314,23 @@ const emT = (r: Rascunho, t: number): Medida => {
 };
 /** Folga medida no corte que dá a folga pedida na perpendicular ao cone. */
 const folgaNoCorte = (r: Rascunho) => r.sup.folga * Math.hypot(1, (r.fim.r - r.ini.r) / (r.fim.t - r.ini.t));
+
+const fronteiraEm = (r: Rascunho, t: number): Fronteira => ({ r: emT(r, t).r, c: emT(r, t).fim, desce: (r.fenda as Fenda).desce });
+/** As duas paredes da fresta: a do lado de dentro (flap ou asa atrás do slat) e a de fora. */
+function paredes(r: Rascunho, t: number): [Fronteira, Fronteira] {
+  const d = fronteiraEm(r, t), k = inclinacaoDegrau(fronteiraEm(r, r.ini.t), fronteiraEm(r, r.fim.t), r.fim.t - r.ini.t);
+  return [d, paralela(d, folgaNoCorte(r), r.sup.folga * Math.hypot(1, k))];
+}
+/** Lado positivo do perfil, em volta do eixo. */
+const modulo = (p: P2[]) => Math.abs(areaComSinal(p));
+
+function secaoFenda(r: Rascunho, t: number, abertura: boolean): SecaoFerramenta {
+  const [d, f] = paredes(r, t), alto = r.fora, { frente } = r.fenda as Fenda, area = (x: Fronteira, p: P2[]) => areaDentroDe(p, x, aparar, areaComSinal);
+  const sec = (contorno: ContornoFenda, a: (p: P2[]) => number): SecaoFerramenta => ({ raio: f.r, atras: contorno.pontos, contorno, area: a });
+  if (r.sup.tipo === "slot") return sec(contornoFresta(d, f, alto), (p) => area(f, p) - area(d, p));
+  const x = r.tipo.frente === abertura || (!r.tipo.frente && !abertura) ? d : f;
+  return r.tipo.frente ? sec(contornoFora(x, alto, frente), (p) => modulo(p) - area(x, p)) : sec(contornoDentro(x, alto, r.alcance + 5), (p) => area(x, p));
+}
 
 /** Seção da móvel (`g` = 0) ou da abertura (`g` = folga), com o revestimento da chapa sempre no lado positivo. */
 function secaoFerramenta(r: Rascunho, t: number, g: number): SecaoFerramenta {
@@ -328,7 +392,9 @@ function volumeDentro(fina: Envoltoria, x: Eixo, f: Ferramenta, secao: (t: numbe
     const c = cortar(env, x, t), o = soma(x.origem, x.a, t);
     let p = [...[...c.ext].reverse(), ...c.int.slice(1)];
     for (const { n, d } of planos) if (p.length) p = aparar(p, -esc(n, x.e1), -esc(n, x.e2), esc(n, o) - d);
-    return p.length > 2 ? areaDentro(p, secao(t)) : 0;
+    if (p.length < 3) return 0;
+    const q = secao(t);
+    return q.area ? q.area(p) : areaDentro(p, q);
   };
   let v = 0;
   for (let i = 1; i < ts.length; i++) {
@@ -396,12 +462,12 @@ function folgaNaBorda(l: P2[], R: number, g: number, cima: boolean): number {
 const cima = (t: TipoMovel) => t.forma === "articulada" || t.lado === 1;
 const baixo = (t: TipoMovel) => t.forma === "articulada" || t.lado === -1;
 /** Rotação positiva (fuga para baixo; no freio, para cima) em torno de +a. */
-const sentido = (t: TipoMovel) => (t.lado === 1 ? 1 : -1);
+const sentido = (t: TipoMovel) => (t.lado === 1 || t.frente ? 1 : -1);
 
 /** Primeiro erro da superfície sozinha; null = boa. */
 export function conferirSuperficie(s: Superficie, semi: number): string | null {
   const t = TIPOS[s.tipo];
-  if (!t) return `${NOMES_A5B[s.tipo] ? `o ${NOMES_A5B[s.tipo]}` : "este tipo de superfície"} ainda não está disponível.`;
+  if (!t) return "este tipo de superfície não está disponível.";
   const g = (v: number) => `${String(v).replace("-", "−")}°`;
   if (![s.de, s.ate, s.corda, s.folga, s.deflexao].every(Number.isFinite)) return "há uma medida que não é número.";
   if (s.de < -ENCOSTO) return "o trecho começa antes da raiz: o início mínimo é 0.";
@@ -409,6 +475,9 @@ export function conferirSuperficie(s: Superficie, semi: number): string | null {
   if (!(s.folga >= FOLGA_MIN && s.folga <= FOLGA_MAX)) return `a folga vai de ${mm(FOLGA_MIN)} a ${mm(FOLGA_MAX)}.`;
   if (!(s.ate - s.de >= TRECHO_MINIMO + 2 * s.folga)) return `o trecho de ${mm(s.de)} a ${mm(s.ate)} é curto demais: precisa de pelo menos ${mm(TRECHO_MINIMO + 2 * s.folga)}.`;
   if (!(s.corda >= t.corda[0] && s.corda <= t.corda[1])) return `a corda vai de ${t.corda[0]} a ${t.corda[1]} % da corda da asa.`;
+  if (s.tipo === "slot" && s.de <= ENCOSTO && s.ate >= semi - ENCOSTO) return "o slot de ponta a ponta solta o bordo de ataque: comece depois da raiz ou termine antes da ponta.";
+  if (s.tipo === "slot" && s.deflexao) return "o slot é fixo: não tem deflexão.";
+  if (usaAvanco(s.tipo) && ![s.avanco ?? 1, s.descida ?? 0].every(Number.isFinite)) return "há uma medida que não é número.";
   const x = s.posicao ?? POSICAO_FREIO;
   if (s.tipo === "freio" && !(x >= 15 && x + s.corda <= 95)) return "a articulação do freio fica a partir de 15 % da corda, e o freio termina em até 95 %.";
   if (!(s.deflexao >= t.limite[0] && s.deflexao <= t.limite[1])) return `a deflexão vai de ${g(t.limite[0])} a ${g(t.limite[1])}.`;
@@ -426,6 +495,7 @@ function porCima(ts: number[], v: number[]): (t: number) => number {
 function rascunhar(env: Envoltoria, s: Superficie): Rascunho {
   const semi = env.s[env.s.length - 1], erro = conferirSuperficie(s, semi);
   if (erro) throw new Error(erro);
+  if (TIPOS[s.tipo]?.forma === "fenda") return rascunharFenda(env, s);
   const tipo = TIPOS[s.tipo] as TipoMovel, chapa = tipo.forma === "chapa";
   const x = s.tipo === "freio" ? (s.posicao ?? POSICAO_FREIO) / 100 : 1 - s.corda / 100;
   const [A, B] = [s.de, s.ate].map((q) => articulacao(env, q, x, tipo));
@@ -500,6 +570,115 @@ function rascunhar(env: Envoltoria, s: Superficie): Rascunho {
   return { sup: s, tipo, eixo, faixa, ini: med(0), fim: med(comprimento), alcance, fora, avisos: [] };
 }
 
+/** Distância de `o` ao extradorso que fica à frente dele. */
+const pertoDaFrente = (ext: P2[], o: P2) => Math.min(...ext.filter((p) => p[0] <= o[0]).map((p) => Math.hypot(p[0] - o[0], p[1] - o[1])));
+
+/** Centro do nariz na estação `s`: o arco cabe entre o intradorso e o teto, que deixa a folga e o lábio por cima. */
+function centroDoNariz(env: Envoltoria, s: number, sup: Superficie): Vec3 {
+  const { ext, int } = secaoEm(env, s), n = ext.length - 1, fuga = soma(ext[n], soma(int[n], ext[n], -1), 0.5);
+  const v = soma(fuga, ext[0], -1), corda = Math.hypot(...v), c = unit(v), up: Vec3 = [-c[1], c[0], 0];
+  const plano = (l: Vec3[]) => l.map((p): P2 => { const d = soma(p, ext[0], -1); return [esc(d, c), esc(d, up)]; }), [e, i] = [plano(ext), plano(int)];
+  const raio = (x: number) => (ordenada(e, x) - ordenada(i, x) - sup.folga - SOBRA_MINIMA) / (1 + ALTURA_NARIZ);
+  let x = (1 - sup.corda / 100) * corda, q = raio(x);
+  if (TIPOS[sup.tipo]?.frente) {
+    // o slat (ou a frente do slot) fica com 30 % da corda dele à frente do nariz da asa
+    x = (sup.corda / 200) * corda;
+    for (let k = 0; k < 40; k++) {
+      // perto do bordo de ataque quem limita é a distância à pele, não a altura
+      q = (q + pertoDaFrente(e, [x, ordenada(i, x) + ALTURA_NARIZ * q]) - sup.folga - SOBRA_MINIMA) / 2;
+      x = (x + 0.3 * (sup.corda / 100) * corda + q) / 2;
+    }
+  }
+  return soma(soma(ext[0], c, x), up, ordenada(i, x) + ALTURA_NARIZ * q);
+}
+
+/** Nariz, teto e movimento das superfícies com fenda. Erro = motivo para o usuário. */
+function rascunharFenda(env: Envoltoria, s: Superficie): Rascunho {
+  const tipo = TIPOS[s.tipo] as TipoMovel, frente = !!tipo.frente;
+  const [A, B] = [s.de, s.ate].map((q) => centroDoNariz(env, q, s)), a = unit(soma(B, A, -1)), comprimento = Math.hypot(...soma(B, A, -1));
+  const meio = secaoEm(env, (s.de + s.ate) / 2), n = meio.ext.length - 1;
+  const v = soma(soma(meio.ext[n], soma(meio.int[n], meio.ext[n], -1), 0.5), soma(A, B, 1).map((q) => q / 2) as Vec3, -1), e1 = unit(soma(v, a, -esc(v, a)));
+  const eixo: Eixo = { origem: A, a, e1, e2: cruz(a, e1), comprimento };
+  const N = 12, ts = Array.from({ length: N + 1 }, (_, i) => (i * comprimento) / N);
+  for (const q of env.s) if (q > s.de + ENCOSTO && q < s.ate - ENCOSTO) ts.push(((q - s.de) / (s.ate - s.de)) * comprimento);
+  ts.sort((p, q) => p - q);
+  const cortes = ts.map((t) => cortar(env, eixo, t)), fuga = (c: Corte) => c.ext[n][0];
+  const onde = (t: number) => (t > comprimento / 2 ? "perto da ponta" : "perto da raiz");
+  const fino = (t: number) => new Error(`o perfil é fino demais ${onde(t)} do trecho: o nariz, a folga e ${mm(SOBRA_MINIMA)} de lábio não cabem. Aumente a espessura do perfil ou a corda da superfície, ou diminua a folga.`);
+  const DIVIDA = "a asa muda de forma no meio do trecho e a fenda reta sai do lugar no perfil. Divida em duas superfícies" + (ts.length === N + 2 ? ", uma de cada lado da estação." : " ou diminua o trecho.");
+
+  const labio = s.tipo === "flapFowler" || s.tipo === "flapFenda" ? LABIO[s.tipo] : null;
+  // onde o teto termina, medido para trás do centro do nariz
+  const pedido = (c: Corte) => (labio ? labio[0] * fuga(c) : c.ext[0][0] + (s.corda / 100) * (fuga(c) - c.ext[0][0]));
+  if (cortes.some((c) => pedido(c) <= 1)) throw new Error("a corda não deixa lugar para a fenda atrás do nariz. Aumente a corda da superfície.");
+  const desce = graus(Math.atan(cortes.reduce((q, c) => q + (ordenada(c.ext, 0) - ordenada(c.ext, pedido(c))) / pedido(c), 0) / cortes.length)), cosd = Math.cos(rad(desce)), tand = Math.tan(rad(desce));
+  const sobra = s.folga * 1.02 + SOBRA_MINIMA;
+  const fins = cortes.map((c, i) => {
+    let f = pedido(c) / cosd;
+    if (!labio) return f;
+    // debaixo do lábio a móvel precisa de espessura
+    const minimo = labio[1] * fuga(c);
+    for (; f > minimo; f *= 0.98) if (raioQueCabe(c.ext, desce, f, sobra, ordenada) / cosd - f * cosd * tand - ordenada(c.int, f * cosd) >= ESPESSURA_MINIMA) return f;
+    throw fino(ts[i]);
+  });
+  const menosFim = porCima(ts, fins.map((f) => -f)), fimEm = (t: number) => -menosFim(t);
+  const raios = cortes.map((c, i) => Math.min(raioQueCabe(c.ext, desce, fimEm(ts[i]), sobra, ordenada), frente ? pertoDaFrente(c.ext, [0, 0]) - sobra : Infinity));
+  const menosRaio = porCima(ts, raios.map((q) => -q)), raio = (t: number) => -menosRaio(t);
+  let inicio = 0;
+  cortes.forEach((c, i) => {
+    const q = raio(ts[i]);
+    if (q < ESPESSURA_MINIMA) throw fino(ts[i]);
+    const p = cruza(c.int, q, true), f = p ? graus(polar(p)) + 360 : 0;
+    if (f < 190 || f > 236) throw new Error(DIVIDA);
+    inicio = Math.max(inicio, f);
+    if (frente && -c.ext[0][0] - q < s.folga + Math.max(2 * SOBRA_MINIMA, (0.1 * s.corda * fuga(c)) / 100)) throw new Error(`a frente do ${tipo.nome} fica fina demais ${onde(ts[i])} do trecho. Aumente a corda dele ou diminua a folga.`);
+  });
+  const labioMenor = Math.min(...ts.map(fimEm));
+  if (labioMenor < 1 || (frente && labioMenor < 0.25 * Math.max(raio(0), raio(comprimento)))) throw new Error("a corda não deixa lugar para a fenda atrás do nariz. Aumente a corda da superfície.");
+  const med = (t: number): Medida => ({ t, r: raio(t), fim: fimEm(t), dentro: 0 });
+  const saida = (t: number) => fimEm(t) * cosd + raio(t) + 3 * (s.folga + SOBRA_MINIMA);
+  const r: Rascunho = {
+    sup: s, tipo, eixo, faixa: tipo.faixa, ini: med(0), fim: med(comprimento), avisos: [],
+    alcance: frente ? Math.max(...ts.map(saida)) : Math.max(...cortes.map((c) => Math.max(c.ext[n][0], c.int[n][0]))),
+    fora: 2 + Math.max(...cortes.flatMap((c) => [...c.ext, ...c.int].filter((p) => p[0] > c.ext[0][0] - 1 && (frente ? p[0] < 2 * saida(0) + saida(comprimento) : p[0] > -3 * raio(0))).map((p) => Math.abs(p[1])))) * 1.3 + Math.max(raio(0), raio(comprimento)),
+    fenda: { desce, inicio, mov: { polo: [0, -1], ate: 1 }, frente: 5 - Math.min(...cortes.map((c) => Math.min(...c.ext.map((p) => p[0]), ...c.int.map((p) => p[0])))) },
+  };
+  if (s.tipo !== "slot") (r.fenda as Fenda).mov = movimento(s, tipo, r.fenda as Fenda, labioMenor);
+  return r;
+}
+
+/** Recuada → estendida: o nariz sai até a borda do lábio, e a direção abre a fresta desde o começo. */
+function movimento(s: Superficie, tipo: TipoMovel, f: Fenda, labio: number): Movimento {
+  const frente = !!tipo.frente, ate = s.tipo === "flapFowler" ? GIRO_FOWLER : tipo.faixa[1], [min, max] = limitesDoPolo(f.inicio, f.desce);
+  const abre = { flapFenda: 4, flapFowler: 2, slat: 3 }[s.tipo as "slat"], sai = s.tipo === "flapFowler" ? 0.95 * labio : labio;
+  const padrao = rad((frente ? 1 : -1) * (Math.max(min, max - abre) - 270) + ate / 2);
+  if (!usaAvanco(s.tipo)) return movimentoAte(sai * Math.cos(padrao), sai * Math.sin(padrao), ate, frente);
+  const avanco = s.avanco ?? sai * Math.cos(padrao), teto = 1.2 * labio;
+  if (!(avanco >= 1 && avanco <= teto)) throw new Error(`o avanço vai de ${mm(1)} a ${mm(Math.floor(10 * teto) / 10)}: além disso a móvel sai de baixo do lábio.`);
+  const lim = [min, max].map((p) => avanco * razaoDoPolo(p, ate, frente)).sort((p, q) => p - q), descida = s.descida ?? avanco * Math.tan(padrao);
+  if (descida < lim[0] - 1e-6 || descida > lim[1] + 1e-6) throw new Error(`com ${mm(Math.round(10 * avanco) / 10)} de avanço, a descida vai de ${mm(Math.ceil(10 * lim[0]) / 10)} a ${mm(Math.floor(10 * lim[1]) / 10)}: fora disso a móvel encosta na asa no caminho.`);
+  return movimentoAte(avanco, descida, ate, frente);
+}
+
+/** Frestas e curso livre, medidos nos cortes em todo o caminho. */
+function calcularPosicao(env: Envoltoria, r: Rascunho): { livre: number; posicao: PosicaoCalculada } | undefined {
+  if (r.sup.tipo === "slot") return undefined;
+  const { mov, inicio } = r.fenda as Fenda, k = sentido(r.tipo), max = r.tipo.limite[1];
+  const cortes = [0, 0.25, 0.5, 0.75, 1].map((q) => {
+    const t = q * r.eixo.comprimento, { ext } = cortar(env, r.eixo, t), [d, f] = paredes(r, t).map((x) => noPerfil(ext, x, inicio, ordenada));
+    const dentro = [...d.corte, ...d.pele];
+    return r.tipo.frente ? { movel: f.corte, parada: dentro } : { movel: dentro, parada: f.corte };
+  });
+  const fresta = (g: number) => Math.min(...cortes.map((c) => entreLinhas(c.movel.map((p) => mover2D(p, mov, g, k)), c.parada)));
+  let livre = 0;
+  for (let g = 0; g <= max; g += max / 40) {
+    if (fresta(g) < 0.95 * r.sup.folga) break;
+    livre = g;
+  }
+  const d = deslocamento(mov, max, k);
+  return { livre: livre > max - 0.01 ? max : livre, posicao: { avanco: Math.abs(d[0]), descida: -d[1], estendida: max, frestas: [fresta(0), fresta(max / 2), fresta(max)] } };
+}
+
 /** Uma ponta do trecho: parede perpendicular ao eixo, aberta (ponta ou raiz de meia asa) ou no plano `n` comum. */
 interface Extremo {
   tipo: "parede" | "aberta" | "plano";
@@ -511,14 +690,53 @@ interface Extremo {
 function avancoAoGirar(r: Rascunho, n: Vec3): number {
   const { e1, e2 } = r.eixo, [x, y] = [esc(n, e1), esc(n, e2)], raio = Math.max(r.ini.r, r.fim.r);
   // o avanço é linear no ponto: basta o contorno convexo da seção (o arco do nariz e a fuga)
-  const pontos: P2[] = [[r.alcance, raio / 4], [r.alcance, -raio / 4]];
+  const pontos: P2[] = r.tipo.frente
+    ? [[-(r.fenda as Fenda).frente, raio], [-(r.fenda as Fenda).frente, -raio], [Math.max(r.ini.fim, r.fim.fim) + 2 * raio, 2 * raio]]
+    : [[r.alcance, raio / 4], [r.alcance, -raio / 4]];
   for (let f = 90; f <= 270; f += 10) pontos.push([raio * Math.cos(rad(f)), raio * Math.sin(rad(f))]);
   let pior = 0;
-  for (let g = r.faixa[0]; g <= r.faixa[1] + 1e-9; g += (r.faixa[1] - r.faixa[0]) / 40) {
-    const f = rad(g) * sentido(r.tipo), c = Math.cos(f), s = Math.sin(f);
-    for (const [u, v] of pontos) pior = Math.max(pior, u * x + v * y - (u * c - v * s) * x - (u * s + v * c) * y);
+  if (r.faixa[1] > r.faixa[0]) for (let g = r.faixa[0]; g <= r.faixa[1] + 1e-9; g += (r.faixa[1] - r.faixa[0]) / 40) {
+    for (const p of pontos) {
+      const q = mover2D(p, r.fenda?.mov, g, sentido(r.tipo));
+      pior = Math.max(pior, (p[0] - q[0]) * x + (p[1] - q[1]) * y);
+    }
   }
   return pior;
+}
+
+/** mm a partir dos quais vale avisar que a móvel sai da asa. */
+const PASSA_AVISO = 1;
+/**
+ * Avisos da móvel que, ao sair, passa da raiz ou da ponta: ela anda na perpendicular da articulação, que na asa
+ * enflechada ou afilada não é a direção da corrente. No plano comum não acontece: ali ela já é recuada.
+ */
+function avisosDeSaida(env: Envoltoria, r: Rascunho, ext: [Extremo, Extremo]): string[] {
+  const { eixo, sup } = r, { mov, inicio } = r.fenda as Fenda, semi = env.s[env.s.length - 1];
+  /** quanto a seção `c` da móvel, a `s` da raiz em cada ponto, passa do lado `i` em todo o caminho */
+  const passa = (c: Corte, t: number, i: 0 | 1, s: (p: P2) => number) => {
+    const [d, f] = paredes(r, t).map((x) => noPerfil(c.ext, x, inicio, ordenada)), lado = i ? 1 : -1;
+    const movel = r.tipo.frente ? [...f.corte, ...[...c.ext, ...c.int].filter((p) => p[0] < f.corte[0][0])] : [...d.corte, ...d.pele, ...c.int.filter((p) => p[0] > d.corte[0][0])];
+    let pior = 0;
+    for (let k = 0; k <= 20; k++) for (const p of movel) {
+      const q = mover2D(p, mov, (r.faixa[1] * k) / 20, sentido(r.tipo));
+      pior = Math.max(pior, lado * (s(p) + (q[0] - p[0]) * eixo.e1[2] + (q[1] - p[1]) * eixo.e2[2] - i * semi));
+    }
+    return pior;
+  };
+  return ([0, 1] as const).flatMap((i) => {
+    if (ext[i].tipo === "plano") return [];
+    const t = i * eixo.comprimento, z = eixo.origem[2] + t * eixo.a[2], reto = cortar(env, eixo, t);
+    // com parede a ponta da móvel é perpendicular à articulação; é também a que ela teria mudando o trecho
+    const naPonta = (p: P2) => z + p[0] * eixo.e1[2] + p[1] * eixo.e2[2], comParede = passa(reto, t, i, naPonta);
+    // o canto da abertura também precisa caber (`foraDaAsa`)
+    const canto = Math.max(...[-(r.tipo.frente ? (r.fenda as Fenda).frente : Math.max(r.ini.r, r.fim.r) + sup.folga), r.alcance].map((x) => (i ? 1 : -1) * (naPonta([x, 0]) - i * semi)));
+    const muda = Math.max(comParede, canto);
+    const naBorda = secaoEm(env, i * semi), plana = (l: Vec3[]) => l.map((p): P2 => { const d = soma(p, eixo.origem, -1); return [esc(d, eixo.e1), esc(d, eixo.e2)]; });
+    const d = ext[i].tipo === "parede" ? comParede : passa({ ext: plana(naBorda.ext), int: plana(naBorda.int) }, t, i, () => i * semi);
+    if (d < PASSA_AVISO) return [];
+    const quanto = `${tituloSuperficie(sup)}: ao sair, passa ${mm(Math.round(10 * d) / 10)} d`;
+    return [i ? `${quanto}a ponta. Para ficar dentro da asa, termine o trecho em até ${mm(Math.floor(sup.ate - muda))}.` : `${quanto}a raiz, onde costuma ficar a fuselagem. Para ficar dentro da asa, comece o trecho a partir de ${mm(Math.ceil(sup.de + muda))}.`];
+  });
 }
 
 const paralelos = (a: Vec3, b: Vec3) => Math.hypot(...cruz(a, b)) < 1e-6;
@@ -528,14 +746,16 @@ function ferramentas(env: Envoltoria, r: Rascunho, ext: [Extremo, Extremo]): Pic
   const montar = (abertura: boolean): Ferramenta => {
     const planos: Plano[] = [];
     const t = ext.map((x, i): number => {
-      const s = i ? -1 : 1, base = i * eixo.comprimento;
+      // vizinhas com cordas diferentes: o plano comum cruza o eixo de cada uma longe do fim dele
+      const s = i ? -1 : 1, base = x.tipo === "plano" ? esc(x.n as Vec3, soma(x.p as Vec3, eixo.origem, -1)) / esc(x.n as Vec3, eixo.a) : i * eixo.comprimento;
       if (x.tipo === "parede" || (x.tipo === "plano" && paralelos(x.n as Vec3, eixo.a))) return base + (abertura ? 0 : s * g);
       const n = (x.tipo === "plano" ? (x.n as Vec3).map((v) => v * s) : [0, 0, s]) as Vec3, cos = Math.abs(esc(n, eixo.a));
       if (x.tipo === "plano") planos.push({ n, y: (x.p as Vec3)[1], d: esc(n, x.p as Vec3) + (abertura ? 0 : g + avancoAoGirar(r, n)) });
       // a ponta da ferramenta passa do plano (e da ponta arredondada) em todo o alcance
       const sobra = x.tipo === "aberta" ? Math.max(r.ini.r, r.fim.r) * 4 : 0;
-      return base - s * (((r.alcance + 5) * Math.sqrt(1 - cos * cos)) / cos + 2 + sobra);
+      return base - s * (((Math.max(r.alcance, r.fenda?.frente ?? 0) + 5) * Math.sqrt(1 - cos * cos)) / cos + 2 + sobra);
     }) as [number, number];
+    if (r.fenda) return { t, secoes: [secaoFenda(r, t[0], abertura), secaoFenda(r, t[1], abertura)], planos };
     const f = abertura ? folgaNoCorte(r) : 0;
     return { t, secoes: [secaoFerramenta(r, t[0], f), secaoFerramenta(r, t[1], f)], planos };
   };
@@ -546,7 +766,8 @@ function ferramentas(env: Envoltoria, r: Rascunho, ext: [Extremo, Extremo]): Pic
 function pegada(r: Rascunho, f: Ferramenta): P2[] {
   const { eixo } = r;
   const canto = (i: 0 | 1, x: number): P2 => { const p = soma(soma(eixo.origem, eixo.a, f.t[i]), eixo.e1, x); return [p[0], p[2]]; };
-  let q = [canto(0, -f.secoes[0].raio), canto(0, r.alcance), canto(1, r.alcance), canto(1, -f.secoes[1].raio)];
+  const [a, b] = r.tipo.frente && r.sup.tipo !== "slot" ? [0, 1].map(() => -(r.fenda as Fenda).frente) : f.secoes.map((s) => -s.raio);
+  let q = [canto(0, a), canto(0, r.alcance), canto(1, r.alcance), canto(1, b)];
   for (const { n, d, y } of f.planos) q = aparar(q, -n[0], -n[2], n[1] * y - d);
   return q;
 }
@@ -572,7 +793,7 @@ function arranjar(env: Envoltoria, rs: Rascunho[], inteira: boolean) {
       const s = i ? r.sup.ate : r.sup.de;
       if (!i && Math.abs(s) <= ENCOSTO) return inteira ? { tipo: "plano", n: [0, 0, 1], p: [0, 0, 0] } : { tipo: "aberta" };
       if (i && Math.abs(s - semi) <= ENCOSTO) return { tipo: "aberta" };
-      const v = rs.find((o) => o !== r && (o.tipo.lado === 1) === (r.tipo.lado === 1) && Math.abs((i ? o.sup.de : o.sup.ate) - s) <= ENCOSTO);
+      const v = rs.find((o) => o !== r && (o.tipo.lado === 1) === (r.tipo.lado === 1) && o.tipo.frente === r.tipo.frente && Math.abs((i ? o.sup.de : o.sup.ate) - s) <= ENCOSTO);
       if (!v) return { tipo: "parede" };
       const fimDe = (o: Rascunho, k: number) => soma(o.eixo.origem, o.eixo.a, k * o.eixo.comprimento);
       // plano comum às duas, igual visto de qualquer uma
@@ -632,31 +853,36 @@ export function prepararSuperficies(env: Envoltoria, lista: Superficie[], inteir
   const prontas = arranjo.map(({ r, ext, abertura, movel }): SuperficiePronta => {
     const { eixo, sup, tipo } = r, g = folgaNoCorte(r);
     let livre: [number, number] = [-180, 180];
-    for (let i = 0; i <= 24; i++) {
+    const calculada = r.fenda && calcularPosicao(env, r);
+    if (r.sup.tipo === "slot") livre = [0, 0];
+    else if (calculada) livre = [0, calculada.livre];
+    else for (let i = 0; i <= 24; i++) {
       const t = (i / 24) * eixo.comprimento, c = cortar(env, eixo, t), R = emT(r, t).r + g;
       if (baixo(tipo)) livre[1] = Math.min(livre[1], cursoLivre(c.int, R));
       if (tipo.forma === "articulada") livre[0] = Math.max(livre[0], -cursoLivre(c.ext, R));
       if (tipo.lado === 1) livre[1] = Math.min(livre[1], cursoLivre(c.ext, R));
     }
     if (tipo.forma === "chapa") livre = [0, livre[1]];
-    const aviso = avisoDeCurso(sup, livre, sup.deflexao), avisos = [...r.avisos, ...(aviso ? [aviso] : [])];
+    const aviso = avisoDeCurso(sup, livre, sup.deflexao), avisos = [...r.avisos, ...(aviso ? [aviso] : []), ...(calculada ? avisosDeSaida(env, r, ext) : [])];
     const s = pegada(r, abertura).map((p) => Math.max(0, Math.min(semi, p[1])));
     return {
       sup, nome: nomeSuperficie(sup), tipo, eixo, abertura, movel, livre, faixa: r.faixa, avisos,
       vao: [Math.min(...s), Math.max(...s)], naPonta: ext[1].tipo === "aberta",
-      volumeAbertura: volumeDentro(env, eixo, abertura, (t) => secaoFerramenta(r, t, g)), volumeMovel: volumeDentro(env, eixo, movel, (t) => secaoFerramenta(r, t, 0)),
+      ...(sup.tipo === "slot" ? { fixa: true as const } : {}), ...(calculada ? { movimento: (r.fenda as Fenda).mov, posicao: calculada.posicao } : {}),
+      volumeAbertura: volumeDentro(env, eixo, abertura, (t) => (r.fenda ? secaoFenda(r, t, true) : secaoFerramenta(r, t, g))),
+      volumeMovel: sup.tipo === "slot" ? 0 : volumeDentro(env, eixo, movel, (t) => (r.fenda ? secaoFenda(r, t, false) : secaoFerramenta(r, t, 0))),
     };
   });
   return { prontas, falhas };
 }
 
 /** Deflexão de `g` ° como corpo rígido no sistema das contas: matriz 3 × 4 por linhas. */
-export function giro(p: Pick<SuperficiePronta, "eixo" | "tipo">, g: number): number[][] {
-  const { a, origem } = p.eixo, f = rad(g) * sentido(p.tipo), c = Math.cos(f), s = Math.sin(f), [x, y, z] = a;
+export function giro(p: Pick<SuperficiePronta, "eixo" | "tipo" | "movimento">, g: number): number[][] {
+  const { a, origem, e1, e2 } = p.eixo, d = p.movimento ? deslocamento(p.movimento, g, sentido(p.tipo)) : [0, 0], f = rad(g) * sentido(p.tipo), c = Math.cos(f), s = Math.sin(f), [x, y, z] = a;
   const R = [
     [c + x * x * (1 - c), x * y * (1 - c) - z * s, x * z * (1 - c) + y * s],
     [y * x * (1 - c) + z * s, c + y * y * (1 - c), y * z * (1 - c) - x * s],
     [z * x * (1 - c) - y * s, z * y * (1 - c) + x * s, c + z * z * (1 - c)],
   ];
-  return R.map((l, i) => [...l, origem[i] - l[0] * origem[0] - l[1] * origem[1] - l[2] * origem[2]]);
+  return R.map((l, i) => [...l, d[0] * e1[i] + d[1] * e2[i] + origem[i] - l[0] * origem[0] - l[1] * origem[1] - l[2] * origem[2]]);
 }

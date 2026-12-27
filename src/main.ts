@@ -723,7 +723,7 @@ function renderizarAbas() {
       grupo = c.grupo;
     }
     // botão com menu ▾: mostra (e executa) a última subfunção usada
-    const atual = c.itens ? c.itens.find((i) => i.id === prefs.ultimoMenu?.[c.id]) ?? c.itens[0] : c;
+    const atual = c.itens ? (!c.fixo && c.itens.find((i) => i.id === prefs.ultimoMenu?.[c.id])) || c.itens[0] : c;
     const b = botaoComando(atual, aba.id);
     if (c.itens) {
       // rótulo curto do grupo (cabe na faixa); o ícone e a dica são da subfunção atual
@@ -736,7 +736,7 @@ function renderizarAbas() {
       continue;
     }
     const caixa = document.createElement("span");
-    caixa.className = "cmd-menu";
+    caixa.className = c.fixo ? "cmd-menu fixo" : "cmd-menu";
     const seta = document.createElement("button");
     seta.className = "cmd-seta";
     seta.title = `${c.rotulo}: outras opções`;
@@ -745,10 +745,10 @@ function renderizarAbas() {
     seta.onclick = () => abrirPopover(seta, c.itens!.map((it) => ({
       rotulo: (it.emBreve ? `${it.rotulo} (em breve)` : it.rotulo) + dicaAtalho(aba.id, it.id, "").replace(" — atalho ", "  ·  "),
       icone: it.icone,
-      marcado: it.id === atual.id,
+      marcado: !c.fixo && it.id === atual.id,
       acao: () => {
         // ações de um toque (Selecionar tudo) não viram o padrão do botão
-        if (!it.emBreve && it.id !== "selecionarTudo" && it.id !== "calibrarTela" && it.id !== "regua") {
+        if (!c.fixo && !it.emBreve && it.id !== "selecionarTudo" && it.id !== "calibrarTela" && it.id !== "regua") {
           prefs.ultimoMenu = { ...prefs.ultimoMenu, [c.id]: it.id };
           salvarPrefs();
           renderizarAbas();
@@ -816,6 +816,7 @@ function executarComando(c: Comando, aba: IdAba, botao: HTMLElement) {
   esconderBarraContexto();
   if (c.id === "perfis-aero") return void abrirPerfisAero();
   if (c.id === "corpo-aero") return void criarCorpoAero();
+  if (c.id === "sustentacao") return void abrirSustentacao(selecao?.tipo === "feature" ? selecao.id : undefined);
   if (aba === "sketch") return void comandoEsboco(c, botao);
   if (aba === "avaliar") return comandoAvaliar(c.id);
   if (aba === "chapa" && ["planificar", "dxf", "material"].includes(c.id)) return comandoChapa(c.id);
@@ -833,6 +834,13 @@ async function abrirPerfisAero() {
   criarRecurso("asa", (f) => {
     if (f.tipo === "asa") asaRetangular(f, p);
   });
+}
+
+/** Janela de sustentação e arrasto (malha de vórtices) com as asas da peça; carregada só quando pedida. */
+async function abrirSustentacao(selecionada?: string) {
+  const [{ asasDaPeca }, { abrirMalhaVortices }] = await Promise.all([import("./aerofolios/asasDaPeca"), import("./ui/malhaVortices")]);
+  const { asas, guiadas } = asasDaPeca(ativas(), doc.features);
+  await abrirMalhaVortices(asas, { selecionada, guiadas });
 }
 
 /** Perfil do catálogo para o Corpo aerodinâmico; na Revolução o seletor trava em simétricos e o arqueado é recusado. */
@@ -1383,6 +1391,7 @@ function dadosEsquema(f: Feature): DadosEsquema {
       });
     },
     asaCalculada: asasCalculadas[f.id],
+    sustentacao: () => void abrirSustentacao(f.id),
     fuselagem: f.tipo !== "fuselagem" ? undefined : {
       avisos: mensagensDaFuselagem(f.id),
       escolherEsboco: () => escolherEsbocoDaFuselagem(f),

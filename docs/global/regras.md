@@ -33,7 +33,8 @@ regras por face"). Decisão nova vai no arquivo do assunto, no mesmo PR.
 1. **Otimização e melhor UX**: propor o caminho mais simples, rápido e leve para o usuário e para o código.
 2. **Discordar quando fizer sentido**: pedido sem lógica operacional ou que pese no projeto (desempenho,
    arquitetura, manutenção) → dizer claramente, explicar e propor alternativa antes de implementar.
-3. **Perguntar quando houver dúvida real** de requisito, em vez de supor.
+3. **Perguntar quando houver dúvida real** de requisito, em vez de supor. **27/12/2026 (Johann):** "Para todas as perguntas que
+   você tiver a respeito deste projeto, use a resposta recomendada": seguir com a recomendada, avisar a escolha e registrar.
 4. **Cautela e precisão**: validar cada mudança (testes, build, navegador quando for interface) e relatar
    o resultado com fidelidade (inclusive o que falhou ou não foi testado).
 5. **Eficiência e desempenho**: código enxuto, nada pesado na thread da UI, sem dependências supérfluas.

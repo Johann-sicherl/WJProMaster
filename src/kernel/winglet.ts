@@ -12,6 +12,7 @@ import type { FaceDaAsa, SolidoAsa } from "./asa";
 import { volumeFino } from "./avaliar";
 import { ehFatal } from "./regenerar";
 import { listarSolidos } from "./topologia";
+import { soltar } from "./booleanas";
 
 /** desvio aceito entre o volume da lâmina no kernel e a integral das seções */
 const TOL_VOLUME = 0.002;
@@ -146,7 +147,7 @@ function unir(base: Pick<SolidoAsa, "solido" | "faces">, pecas: Pick<SolidoAsa, 
     if (faces.length !== doSolido.length || faces.some((f) => /^winglet.*RaizE?$/.test(f.entidade))) throw new Error("a raiz de uma lâmina ficou para fora da asa");
     return { solido, faces };
   } finally {
-    for (const x of [op, args, ferr]) x.delete();
+    soltar(op, args, ferr);
   }
 }
 
