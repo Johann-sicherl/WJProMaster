@@ -11,6 +11,8 @@ export const NOME_PLANO: Record<Plano, string> = { XY: "Frontal", XZ: "Superior"
 import { lerPose, lerSuperficies, lerWinglet } from "./aeronave/grupo";
 import { secoesDoModelo } from "./aeronave/fuselagem";
 import type { AsaNaAeronave, FeatureAeronave, FeatureCarenagem, FeatureFuselagem } from "./aeronave/tipos";
+import type { FeatureEstrutura } from "./aeronave/estrutura/tipos";
+import { estruturaNeutra, lerEstrutura } from "./aeronave/estrutura/regras";
 import { contarTriangulosStl, LIMITE_TRIANGULOS_SOLIDO } from "./kernel/stl";
 import type { Configuracao } from "./configuracoes";
 import { EIXO_TORCAO, paramAsaPadrao } from "./aerofolios/asa";
@@ -1046,7 +1048,7 @@ export type Feature =
   | FeatureFecharCanto | FeatureAlivioCanto | FeatureQuebrarCanto | FeatureDesdobrar | FeatureDobrar | FeatureConverterChapa
   | FeatureImportado | FeatureMoverFace | FeatureExcluirFace | FeatureSubstituirFace
   | FeaturePontoRef | FeatureSistemaCoord | FeatureEscala | FeatureDomo | FeatureMoverCorpo
-  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa | FeatureAeronave | FeatureFuselagem | FeatureCarenagem;
+  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa | FeatureAeronave | FeatureFuselagem | FeatureCarenagem | FeatureEstrutura;
 
 /**
  * Corpo importado de um arquivo neutro (STEP ou STL, de qualquer CAD): o sólido entra na árvore
@@ -1255,6 +1257,8 @@ export function novaFeature(tipo: Exclude<Feature["tipo"], "esboco" | "importado
       return { ...base, tipo, nome: `Fuselagem${indice}`, aeronave: "", pose: lerPose({}), espelhar: false, modo: "secoes", secoes: secoesDoModelo("aeromodelo") };
     case "carenagem": // quem cria põe o grupo, a asa e a fuselagem
       return { ...base, tipo, nome: `Carenagem${indice}`, aeronave: "", asa: "", fuselagem: "", ...CARENAGEM_NEUTRA };
+    case "estrutura": // quem cria põe o grupo
+      return { ...base, tipo, nome: `Estrutura${indice}`, aeronave: "", ...estruturaNeutra() };
     case "inserirPeca":
       return { ...base, tipo, nome: `Peça${indice}`, arquivo: "", nomeArquivo: "", features: [], espelhar: false, planoEspelho: "YZ", dx: 0, dy: 0, dz: 0, mesclar: false };
     case "moverCorpo":
@@ -1408,6 +1412,7 @@ export const ROTULO_TIPO: Record<Feature["tipo"], string> = {
   aeronave: "Aeronave",
   fuselagem: "Fuselagem",
   carenagem: "Carenagem",
+  estrutura: "Estrutura",
   linhaParticao: "Linha de partição",
   inserirPeca: "Peça inserida",
 };
@@ -1484,6 +1489,7 @@ export function validarDocumento(dados: unknown): Documento {
         usados.add(s.id);
       }
     }
+    if (f.tipo === "estrutura") lerEstrutura(f);
     if (f.tipo === "carenagem") {
       for (const k of ["aeronave", "asa", "fuselagem"] as const) if (typeof f[k] !== "string") f[k] = "";
       for (const k of ["raio", "cauda"] as const) if (typeof f[k] !== "number") f[k] = CARENAGEM_NEUTRA[k];

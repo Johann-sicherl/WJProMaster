@@ -56,6 +56,35 @@ export const mm = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionD
 export const tuboPadrao = (id: number, diametro: number): TuboEstrutura => ({ id, diametro, folga: REGRAS.tubo.folga, corda: REGRAS.tubo.corda, ate: 100 });
 export const estruturaDaPartePadrao = (parte: string): EstruturaDaParte => ({ parte, itens: [], cortes: [], tubos: [], aberturas: [] });
 
+/** Campos de fábrica do recurso, sem o grupo. */
+export const estruturaNeutra = (): Omit<FeatureEstrutura, "id" | "nome" | "suprimida" | "tipo" | "aeronave"> =>
+  ({ tipoEstrutura: "casca", impressora: MAQUINAS[0].id, filete: REGRAS.filete, paredes: 2, folga: REGRAS.folga, partes: [] });
+
+/** Acerta o recurso lido do arquivo: o que falta ou veio torto ganha o neutro; medida errada fica, e o motor a recusa. */
+export function lerEstrutura(f: FeatureEstrutura) {
+  const objetos = <T extends object>(v: T[]): T[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
+  const numerar = <T extends { id: number }>(l: T[]) => {
+    const usados = new Set<number>();
+    let id = Math.max(0, ...l.map((x) => (Number.isFinite(x.id) ? x.id : 0)));
+    for (const x of l) { if (!Number.isFinite(x.id) || usados.has(x.id)) x.id = ++id; usados.add(x.id); }
+    return l;
+  };
+  const n = estruturaNeutra();
+  if (typeof f.aeronave !== "string") f.aeronave = "";
+  if (!(f.tipoEstrutura in NOMES_TIPO)) f.tipoEstrutura = n.tipoEstrutura;
+  if (typeof f.impressora !== "string") f.impressora = n.impressora;
+  for (const k of ["filete", "folga"] as const) if (typeof f[k] !== "number") f[k] = n[k];
+  if (typeof f.paredes !== "number") f.paredes = n.paredes;
+  for (const k of ["massaTotal", "fatorCarga"] as const) if (k in f && typeof f[k] !== "number") delete f[k];
+  f.partes = objetos(f.partes).filter((p) => typeof p.parte === "string");
+  for (const p of f.partes) {
+    if ("tipoEstrutura" in p && !(p.tipoEstrutura! in NOMES_TIPO)) delete p.tipoEstrutura;
+    for (const k of ["passo", "altura"] as const) if (k in p && typeof p[k] !== "number") delete p[k];
+    p.itens = objetos(p.itens).filter((i) => typeof i.id === "string");
+    for (const k of ["cortes", "tubos", "aberturas"] as const) numerar((p[k] = objetos(p[k] as never[])) as { id: number }[]);
+  }
+}
+
 /** Impressora do WJSlicer3D. Desconhecida é recusada: trocar calado pela primeira daria partes grandes demais. */
 export function impressora(id: string): Maquina {
   const m = MAQUINAS.find((x) => x.id === id);
