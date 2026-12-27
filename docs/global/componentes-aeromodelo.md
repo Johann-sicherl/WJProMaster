@@ -203,3 +203,99 @@ type Gerador = (r: Registro) => Receita | { falta: string[] };
 3. Falta campo que **exige o apoio**: aparece e entra no peso, mas o amparo é recusado com o motivo.
 
 **A pá é sempre ilustrativa** quando a fonte só dá diâmetro e passo: serve para folga e aparência, nunca para desempenho.
+
+## 3. O recurso no documento
+
+### 3.1 Tipos (`src/model.ts`, fatia B5)
+
+```ts
+export interface PoseLivre { x: number; y: number; z: number; rx: number; ry: number; rz: number }
+export interface FeatureComponente extends FeatureBase {
+  tipo: "componente";
+  aeronave: string;
+  /** `id` em `Documento.fichas` */
+  ficha: string;
+  /** asa ou fuselagem: `pose` vale no sistema dela e o componente acompanha; ausente = sistema da aeronave */
+  em?: string;
+  pose: PoseLivre;
+  /** outro igual do outro lado de Z = 0 */
+  espelhar: boolean;
+  /** hélice no motor, braço no servo: não conta como colisão e a pose vale no encaixe dele */
+  montadoEm?: string;
+  /** g; peso na balança, vence o da ficha */
+  massa?: number;
+  amparo: "automatico" | "nenhum";
+}
+/** Cópia do que foi usado, dentro do arquivo: abre igual offline e quando a base mudar. */
+export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?: string }
+// em Documento: fichas?: Ficha[];   documento antigo, sem o campo, abre igual
+```
+
+- **Um recurso por componente**, sem limite. Dez servos iguais = dez recursos e uma ficha. Excluir o último que usa uma ficha remove a ficha ao salvar.
+- **Árvore:** dentro da Aeronave, pasta "Componentes", agrupada por categoria.
+- **A base ganhou uma revisão:** a ficha do arquivo fica como está e a tela oferece "Atualizar ficha", mostrando o que muda.
+- **Suprimir, renomear, desfazer e barra de retrocesso** seguem os outros recursos.
+
+### 3.2 Por que malha leve, e não sólido exato
+
+| | Malha própria, fora do kernel | Sólido do kernel |
+|---|---|---|
+| Mover um servo | troca uma matriz na vista | entra na reconstrução da peça |
+| Dez iguais | uma malha, dez posições | dez formas no wasm |
+| União, casca, filete, Dividir | não os vê | podem falhar por causa dele |
+| Massa | a da balança ou do catálogo | volume × densidade, errado para um motor |
+| STEP | não sai | sai |
+
+- **Também não entra em `ctx.malhas`** (os corpos de STL): com um deles na peça, Dividir e Combinar recusam, como a §10.9 da estrutura já registrou.
+- **O que se perde:** o componente não sai no STEP nem no STL da aeronave e, na primeira versão, **não aparece quando a peça é inserida numa Montagem**. O sólido exato existe no `.wjcad` do cofre (§6), e serve à Montagem.
+- **No kernel:** `regenerar.ts` só ignora o tipo `componente`. A conferir na B5: se mudar só componentes ainda dispara reconstrução; se sim, evitar em `main.ts`.
+
+### 3.3 Posição livre
+
+- **X, Y, Z em mm e giros em X, Y, Z em graus**, aplicados nessa ordem sobre eixos fixos (R = Rz · Ry · Rx), a ordem de `k.placa` da malha da estrutura.
+- **Armadilha de sinal:** o `giro` das partes (`src/kernel/pose.ts`) leva +Z para +Y, o contrário da regra da mão direita em X. O componente usa a mão direita nos três [escolha]. O painel desenha a seta do sentido, e um teste fixa os dois.
+- **Preso a uma parte (`em`):** ao soltar numa asa ou fuselagem, o componente fica preso a ela e a acompanha; "Soltar da parte" converte a posição sem mover [escolha]. Excluir a parte também converte, com aviso.
+- **Arrastar:** `ligarArrasteAeronave` já move partes por vista alinhada, passo e encaixe no zero; ganha o componente como mais uma parte arrastável. Só caneta e mouse; o dedo gira a vista. Giro por número, botões de ±90° e anel de giro na vista (o anel na B7b).
+- **Posição sugerida** é só partida: motor no nariz, bateria perto do centro de massa, servos a 25–40 % da corda, receptor atrás da bateria [escolha].
+
+### 3.4 Copiar, espelhar, excluir
+
+- **Copiar:** mesma ficha, deslocada pela largura + 5 mm. **Repetir:** quantidade e passo.
+- **Espelhar:** par ligado; mover um move o outro. "Separar" cria dois independentes.
+- **Conta do espelho:** posição (x, y, −z) e giros (−rx, −ry, rz). Conferida numericamente nesta sessão. É giro de verdade: **o componente do outro lado é o mesmo produto**, e não uma peça invertida que não existe à venda. Vale porque o gerador é simétrico em Z = 0.
+- **Hélice espelhada continua com a mesma mão.** Em bimotor a tela avisa e deixa escolher outra ficha para o outro lado.
+
+### 3.5 Massa e centro de massa
+
+- Vale, nesta ordem: massa digitada (balança) → ficha → **sem dado**.
+- **Sem dado nunca soma zero calado:** o total mostra "1.240 g + 2 sem peso" e lista quais.
+- O centro do componente é o do gerador, "≈"; a bateria usa o centro geométrico.
+- Painel de massa da Aeronave: estrutura (quando gerada) ou sólido, mais componentes, total e centro, com o centro levado à conta de margem do Assistente. **Estrutura e sólido cheio nunca se somam.**
+
+### 3.6 Avisos
+
+- **Colisão:** caixas orientadas (`blocos`) duas a duas, por eixos separadores, ao soltar o arraste. Par com `montadoEm` não conta. É conta por caixas: diz "podem se tocar", com a medida da invasão.
+- **Varredura:** disco da hélice e giro do braço contam como bloco à parte.
+- **Fora da casca:** cantos e arestas do corpo contra a seção da parte, usando `secaoDaAsa` e as seções da fuselagem, já descontada a parede. Motor, hélice, braço e horn podem ficar fora sem aviso.
+- **Nunca bloqueia.** Ícone na árvore e contorno âmbar na vista, com o motivo ao tocar.
+
+## 4. Tela
+
+**Entrada:** Toolbox → Aeronave → seção **Componentes** → **+ Componente**. Sem Aeronave no documento, oferece criar uma. Não é aba da Biblioteca da Montagem: lá o item vira arquivo e encaixa em furo; aqui vive na aeronave e pesa [escolha].
+
+| | Tablet (1280×800) | Celular | Computador |
+|---|---|---|---|
+| Base | painel à esquerda, lista e ficha em seguida | tela cheia, em passos | painel, lista e ficha lado a lado |
+| Pôr na aeronave | arrastar com a caneta ou "Pôr" | "Pôr" na posição sugerida | arrastar ou duplo clique |
+| Mover | caneta arrasta, dedo gira | campos numéricos | mouse arrasta |
+| Comparar | até 3 colunas | 2, rolando | até 4 |
+
+1. **Escolher:** oito categorias com ícone nosso; busca por fabricante, modelo ou código; "usados neste arquivo" primeiro.
+2. **Filtrar:** no máximo quatro filtros à vista por categoria (servo: massa, torque, espessura, tensão), o resto em "Mais filtros". Registro **sem** o dado filtrado vai para "Sem este dado", e não some.
+3. **Comparar:** diferenças destacadas; só compara valores na mesma condição, senão mostra as duas.
+4. **Ficha:** cada valor com um selo (Catálogo, Medido, Ensaio, Simulação, Calculado, Estimado). Tocar mostra fonte, data, texto original, link e divergência.
+5. **Editar próprio:** cria cópia; pede só medida e "como mediu". Campo com calculadora.
+6. **Componente posto:** posição, giros, preso a, espelhar, massa, amparo e avisos.
+7. **Exportar registros próprios** em CSV e JSON. Excel fica para depois.
+
+Alvos de 44 px ou mais, ✓, ✕ e ↶ como nos painéis da Aeronave. Nomes de fabricante e modelo aparecem só como dado da ficha, sem logo nem cor de marca (§8).
