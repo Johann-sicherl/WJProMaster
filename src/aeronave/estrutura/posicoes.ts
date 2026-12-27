@@ -18,7 +18,10 @@ import type { EstruturaDaParte, ItemEstrutura, TipoEstrutura, TuboEstrutura } fr
 export interface Nervura { tipo: "nervura"; id: string; em: number; sentido: 1 | -1; x0: number; espessura: number; /** faixa junto da pele (mm); ausente = de um lado ao outro */ altura?: number; /** trecho do eixo em que a placa cruza a parte */ trecho: [number, number] }
 /** A parede engrossa `altura` numa rampa de `rampa` mm antes e depois da alma de `espessura`, centrada em `em`. */
 export interface Caverna { tipo: "caverna"; id: string; em: number; espessura: number; altura: number; rampa: number }
-/** Placa ao longo da asa, na % da corda; `altura` = só a faixa junto da parede, ausente = de cima a baixo. */
+/**
+ * Placa ao longo da asa, na % da corda; `altura` = só a faixa junto da parede, ausente = de cima a baixo. Onde não cabe
+ * oco com parede + altura (`cabeOco`), a faixa de cima encontra a de baixo e a alma é inteira: não é motivo de recusa.
+ */
 export interface Alma { tipo: "alma"; id: string; corda: number; espessura: number; altura?: number }
 /** Reforçador ao longo da fuselagem, no raio a `angulo` ° de +Z para +Y. */
 export interface Reforcador { tipo: "reforcador"; id: string; angulo: number; espessura: number; altura: number }

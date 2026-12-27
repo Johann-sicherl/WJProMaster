@@ -50,6 +50,8 @@ export function planejarParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma):
   if (asa && m.tipo === "semimonocoque") {
     const cabe = trechosOcos(f, m.parede + m.altura);
     if (cabe.length !== 1 || cabe[0][1] < f.ate - 1e-6) throw new ErroEstrutura(`Semimonocoque não cabe: a ponta ${medidaDaSecao(f, f.ate)}, e a caverna de ${mm(m.altura)} não deixa miolo livre. Use a casca com reforço.`, true);
+    const livre = trechosOcos(f, m.parede + REGRAS.almas.altura), fim = livre.length ? livre[livre.length - 1][1] : f.de;
+    if (fim < f.ate - 1e-6) avisos.push(`Nos últimos ${mm(f.ate - fim)} da ponta os reforçadores de cima e de baixo se encontram: ali eles vão de um lado ao outro.`);
   }
   const cheio = f.ate - ocos[ocos.length - 1][1];
   if (asa && cheio > 1e-6) avisos.push(`Os últimos ${mm(cheio)} da ponta saem maciços: a seção é fina demais para o oco.`);
