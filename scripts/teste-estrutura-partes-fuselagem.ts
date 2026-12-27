@@ -36,7 +36,7 @@ function verdade(nome: string, v: boolean, extra = "") {
   if (!v) falhas++;
   console.log(`${v ? "ok  " : "FALHA"} ${nome}${extra ? ` (${extra})` : ""}`);
 }
-const n3 = (v: number) => v.toFixed(3), LUVA = 12, ESP = 1.2, RAMPA = 1.4;
+const n3 = (v: number) => v.toFixed(3), LUVA = 12, ESP = 0.9, RAMPA = 1.4;
 type P2 = [number, number];
 type Tri = [V3, V3, V3];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -95,20 +95,30 @@ function integrar(m: Malha, saltos: number[]): { volume: number; centro: V3 } {
   }
   return { volume: Math.abs(s[0]), centro: [s[1] / s[0], s[2] / s[0], s[3] / s[0]] };
 }
-/** Lugares onde a parte começa a ser impressa no ar: mínimos da malha com o material por cima, fora da mesa. */
+/** O ponto está dentro do material? Soma dos ângulos sólidos dos triângulos: vale qualquer que seja a triangulação. */
+function dentro(m: Malha, p: V3): boolean {
+  let s = 0;
+  for (let i = 0; i < m.tri.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((q) => { const j = 3 * m.tri[i + q]; return [m.pos[j] - p[0], m.pos[j + 1] - p[1], m.pos[j + 2] - p[2]] as V3; });
+    const [la, lb, lc] = [a, b, c].map((v) => Math.hypot(...v));
+    s += 2 * Math.atan2(dot(a, cruz(b, c)), la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb);
+  }
+  return Math.abs(s) > 2 * Math.PI;
+}
+/**
+ * Lugares onde a parte começa a ser impressa no ar: mínimos da malha, fora da mesa, sem material logo abaixo. Com
+ * material abaixo é o fundo de um vão. A soma das normais não serve para separar os dois: no fundo inclinado o sinal
+ * dela muda com a triangulação.
+ */
 function comecosNoAr(m: Malha): number {
   const nv = m.pos.length / 3, pai = Uint32Array.from({ length: nv }, (_, i) => i), raiz = (i: number) => { while (pai[i] !== i) i = pai[i] = pai[pai[i]]; return i; };
   const x = (i: number) => m.pos[3 * i], mesa = m.pos.reduce((s, v, i) => (i % 3 ? s : Math.min(s, v)), Infinity), IGUAL = 1e-3;
   const cada = (f: (a: number, b: number) => void) => { for (let i = 0; i < m.tri.length; i++) f(m.tri[i], m.tri[i % 3 === 2 ? i - 2 : i + 1]); };
   cada((a, b) => { if (Math.abs(x(a) - x(b)) < IGUAL) pai[raiz(a)] = raiz(b); });
-  const desce = new Uint8Array(nv), normal = new Float64Array(nv);
+  const desce = new Uint8Array(nv);
   cada((a, b) => { if (x(b) < x(a) - IGUAL) desce[raiz(a)] = 1; if (x(a) < x(b) - IGUAL) desce[raiz(b)] = 1; });
-  for (let i = 0; i < m.tri.length; i += 3) {
-    const t = [0, 1, 2].map((q) => { const j = 3 * m.tri[i + q]; return [m.pos[j], m.pos[j + 1], m.pos[j + 2]] as V3; }), n = cruz(sub(t[1], t[0]), sub(t[2], t[0]));
-    for (const r of new Set([0, 1, 2].map((q) => raiz(m.tri[i + q])))) normal[r] += n[0];
-  }
   let n = 0;
-  for (let i = 0; i < nv; i++) if (raiz(i) === i && !desce[i] && normal[i] < -1e-3 && x(i) > mesa + 0.05) n++;
+  for (let i = 0; i < nv; i++) if (raiz(i) === i && !desce[i] && x(i) > mesa + 0.05 && !dentro(m, [x(i) - 0.02, m.pos[3 * i + 1], m.pos[3 * i + 2]])) n++;
   return n;
 }
 
@@ -232,6 +242,20 @@ for (const [i, [nome, maquina, paredes, folga, cortes]] of CASOS.entries()) {
 }
 
 if (GRUPO === GRUPOS - 1) {
+  console.log("--- o contador de começos no ar");
+  // caixa de 20 mm na mesa e uma ponta de quatro faces virada para baixo, a 5 mm: solta ao lado (começo no ar) ou como
+  // vão dentro da caixa (fundo com material embaixo); reta e inclinada, em que a soma das normais troca de sinal
+  const PONTAS: [string, V3[]][] = [["reta", [[5, 0, 0], [12, 4, -3], [12, 4, 3], [12, -4, 0]]], ["inclinada", [[5, 0, 0], [6, 4, -2], [6, 4, 2], [11, 6, 0]]]];
+  const caixa = lerStl(paraStl(k.placa([10, 0, 0], [20, 20, 20])));
+  for (const [nome, v] of PONTAS) {
+    const cheia = dot(cruz(sub(v[1], v[0]), sub(v[2], v[0])), sub(v[3], v[0])) < 0;
+    const junta = (vao: boolean, dy: number): Malha => {
+      const faces = [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]].flatMap(([a, b, c]) => (cheia !== vao ? [a, b, c] : [a, c, b])), nv = caixa.pos.length / 3;
+      return { ...caixa, pos: Float32Array.from([...caixa.pos, ...v.flatMap(([x, y, z]) => [x, y + dy, z])]), tri: Uint32Array.from([...caixa.tri, ...faces.map((i) => i + nv)]) };
+    };
+    const solta = comecosNoAr(junta(false, 40)), vao = comecosNoAr(junta(true, 0));
+    verdade(`ponta ${nome}: solta é um começo no ar, vão não é`, solta === 1 && vao === 0, `${solta} e ${vao}`);
+  }
   console.log("--- recusas: uma parte não derruba as outras");
   const corta = (f: FormaFuselagem, l: number[]) => {
     const r = partesDaFuselagem(k, plano(f, "bbl-p1s", 1, 0.2, l)), boas = r.map((x) => { if (!x.corpo) return false; const c = conferir(x.corpo, { eixo: 0 }); x.corpo.delete(); return c.abertas === 0 && c.pedacos === 1; });
@@ -254,14 +278,16 @@ if (GRUPO === GRUPOS - 1) {
     for (const x of ps) x.corpo?.delete();
     return v;
   });
-  const grossa = lingua();
-  luva.espessura = 0.9;
   const magra = lingua();
+  luva.espessura = 1.2;
+  const grossa = lingua();
   luva.base = 6;
   const baixa = lingua();
   Object.assign(luva, antes);
-  verdade("parede de 0,9 vale para a asa e a fuselagem", magra.every(([v], i) => Math.abs(v / grossa[i][0] - 0.75) < 0.025), magra.map(([v], i) => `${grossa[i][0].toFixed(0)} → ${v.toFixed(0)} mm³`).join("; "));
-  verdade("base de 6 mm também", baixa.every(([l, v], i) => Math.abs(l - magra[i][0]) < 0.01 && v < magra[i][1] - 100), baixa.map(([, v], i) => `${magra[i][1].toFixed(0)} → ${v.toFixed(0)} mm³`).join("; "));
+  verdade("a luva de fábrica tem parede de 0,9 e base de 12", antes.espessura === ESP && antes.base === 12, `${antes.espessura} e ${antes.base}`);
+  // 1,2 no lugar de 0,9: um terço a mais de língua, um pouco menos porque a de dentro da volta é mais curta
+  verdade("parede de 1,2 vale para a asa e a fuselagem", grossa.every(([v], i) => Math.abs(v / magra[i][0] - 4 / 3) < 0.045), grossa.map(([v], i) => `${magra[i][0].toFixed(0)} → ${v.toFixed(0)} mm³, ${n3(v / magra[i][0])}`).join("; "));
+  verdade("base de 6 mm também", baixa.every(([l, v], i) => Math.abs(l - grossa[i][0]) < 0.01 && v < grossa[i][1] - 100), baixa.map(([, v], i) => `${grossa[i][1].toFixed(0)} → ${v.toFixed(0)} mm³`).join("; "));
 }
 if (falhas || GRUPO === null) console.log(falhas ? `\n${falhas} FALHA(S)` : "\nTudo certo");
 process.exit(falhas ? 1 : 0);

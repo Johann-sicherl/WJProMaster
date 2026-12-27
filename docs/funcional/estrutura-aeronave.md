@@ -85,7 +85,7 @@ Construção: "Impressão 3D primeiro". Porte: "aeromodelo/drone". Ele não esco
 ### 3.4 Partes e encaixe
 
 - **Corte:** meia asa em 3 partes, fuselagem em 4, de até 232 mm com a luva. Mesas, dos perfis do WJSlicer3D: P1S 256 × 256 × 250 mm; Kobra 3 255 × 255 × 260 mm.
-- **Luva:** macho de 1,2 mm de parede e 12 mm de comprimento, com o contorno da própria peça. Folga pedida 0,20 → medida **0,191 na asa e 0,199 na fuselagem**; interferência 0 mm³.
+- **Luva:** macho de 1,2 mm de parede (o da prova; **hoje o app usa 0,9 mm**, §10.6) e 12 mm de comprimento, com o contorno da própria peça. Folga pedida 0,20 → medida **0,191 na asa e 0,199 na fuselagem**; interferência 0 mm³.
 - **Casca e semimonocoque só.** Na treliça as partes foram cortadas, mas **sem encaixe**.
 - **Pedaços soltos aparecem de verdade:** lasca de nervura cortada pela folga; barras quando o corte cai no meio da janela; luva do tubo sem apoio entre nervuras vazadas (resolvida com uma alma no plano do tubo). O gerador precisa contar pedaços.
 - **Armadilha:** `Manifold.compose` perdeu as cavidades fechadas e a parte saiu maciça (204 em vez de 70 cm³). Subtrair os restos, não recompor.
@@ -219,6 +219,8 @@ Alvos de 44 px ou mais; painel à esquerda. Aviso fixo: **"Disposição por regr
 | Losangos | 40 × 36 mm, barra de 3 mm | **Escolha nossa**; ângulo pela regra dos 45° |
 | Folga da luva | 0,2 mm por lado | **Escolha nossa**; peça de teste antes. Guias falam em 0,4 a 0,5 mm entre peças, a conferir |
 | Comprimento da luva | 12 mm | **Escolha nossa** |
+| Parede da luva | 0,9 mm (dois filetes de 0,45) | Decisão de 27/12/2026 (a prova do §3.4 usou 1,2). **Resistência não medida**: ensaiar com a peça impressa |
+| Base da luva | 12 mm fundidos na parede da parte de trás, mais a rampa | Decisão de 27/12/2026 |
 | Tamanho da parte | 240 mm com a luva | Perfis do app, com 10 mm de margem na P1S |
 | Corte longe da raiz, articulação e caverna | Pelo menos luva + 5 mm | **Escolha nossa** |
 
@@ -285,6 +287,9 @@ Começam depois da Aeronave completa (A12 de [aeronave.md](aeronave.md) §6). Ca
 5. **A asa sai da fuselagem para transporte:** duas meias asas no tubo, presas com parafuso. A fixação ainda não foi medida: entra na E5.
 6. **Tubos de carbono:** lista de 4, 6, 8, 10 e 12 mm e valor livre.
 7. **Peça de teste da luva e uma parte de asa impressas** na P1S e na Kobra 3, antes de fixar folga e parede.
+   - **Gerar:** `pnpm exec tsx scripts/gerar-peca-teste-luva.ts /pasta/fora/do/repositorio` → 6 STL (macho e fêmea de 0,1, 0,2 e 0,3 mm por lado, com 1, 2 e 3 entalhes), iguais para a P1S e a Kobra 3. São a seção inteira da asa (~176 × 21,5 mm), com 30 mm (macho, ~15 g) e 18 mm (fêmea, ~4 g) de altura; ~58 g ao todo.
+   - **Imprimir:** PLA, o mesmo filamento da asa; bico 0,4, camada 0,2, linha 0,45; como o STL abre (em pé, base na mesa), sem girar, sem suporte e sem mudar a escala; borda de 5 mm se soltar. Sem compensação de XY, e a mesma regra de "pé de elefante" nas duas máquinas.
+   - **Medir:** por par e por impressora, se o macho entra os 12 mm até encostar, à mão, sem abrir a fêmea; folga sentida (presa, justa ou solta) e se sobra lugar para a cola; rebarba na base; espessura da luva no paquímetro (pedida 0,9). Anotar a menor folga que entra. Só o encaixe é testado: **resistência não medida**.
 8. **Mudou a forma:** a estrutura mostra "desatualizada" e um botão para atualizar; não refaz sozinha.
 
 ## 10. Como ficou a E1 (27/12/2026)
@@ -368,7 +373,7 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 | Interferência entre as partes montadas | até 0,00000000001 mm³ (limite do teste: 0,000001) |
 | Volume fora das luvas contra a asa inteira | igual, a 0,001 % |
 | Massa e centro contra a integração em fatias | até 0,1 % e 0,05 mm |
-| Peso das duas luvas na meia asa afilada, parede de 0,45 | 95,6 → 115,5 cm³ (+21 %, ~25 g de PLA) |
+| Peso das duas luvas na meia asa afilada, parede de 0,45 | 95,6 → 110,9 cm³ (+16 %, ~19 g de PLA), com a luva de 0,9 |
 
 - **Armadilha:** a malha guarda os anéis em 32 bits. O que precisa acabar no corte é aparado com `trimByPlane` no mesmo plano do corpo; acabar por um anel deixa a peça até 0,00001 mm além dele.
 - Mutações, cada uma derrubando o teste: folga 0,05 mm maior, luva que não contorna a luva do tubo, parte sem um trecho de 0,5 mm e luva sem a apara no plano do corte.
@@ -404,11 +409,13 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 | STL relido, 8 casos (os 4 modelos prontos e a Convencional na P1S e na Kobra 3; um com cortes à mão) | Resultado |
 |---|---|
 | Arestas abertas e pedaços | 0 e 1 em todas as partes |
-| Folga pedida de 0,2 e de 0,3 | 0,194 a 0,207 e 0,297 a 0,303 |
+| Folga pedida de 0,2 e de 0,3 | 0,194 a 0,207 e 0,297 a 0,303 (na Convencional: 0,199 a 0,203 e 0,297 a 0,303) |
+| Começo no ar criado pelo corte | nenhum: 0 nas partes dos 8 casos |
 | Entra reto em X (12 posições até soltar) | até 5e-8 mm³ em comum |
-| Massa e centro contra a integração em fatias | até 0,03 % e ~0,01 mm |
+| Massa e centro contra a integração em fatias | até 0,03 % e 0,02 mm |
 | Balanço por parte | até 0,99 % da área; exceção: 4,0 % na parte 1 do corte à mão a 60 mm, que a fuselagem inteira já tinha |
 
+- **Começo no ar** (contador do teste): mínimo da malha, fora da mesa, **sem material logo abaixo**; o fundo de um vão não conta. A soma das normais não servia: no fundo inclinado o sinal mudava com a triangulação. O teste prova o contador com uma ponta solta e um vão, retos e inclinados.
 - **Escolhas da sessão:** `REGRAS.luva` é o lugar único de comprimento, base, espessura e inclinação, para a asa e a fuselagem; corte onde a pele inclina mais de 19° é recusado, com a frase pronta.
 - **Não medido:** impressão, tempo no tablet, fuselagem por revolução cortada, plano com cavernas cortado e a asa deslizando na montagem (medida avulsa, com só 5 direções testadas, inconclusiva: até ~0,07 mm³ na torcida e na enflechada e ~0,4 mm³ em 3 estações com diedro).
 

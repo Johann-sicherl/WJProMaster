@@ -31,7 +31,7 @@ export const REGRAS = {
    * (mm). O único lugar destes valores. `inclinacao`: na fuselagem, quanto a pele pode andar por mm de eixo no corte;
    * somada à rampa, dá o limite de 47° da impressão.
    */
-  luva: { comprimento: 12, base: 12, espessura: 1.2, inclinacao: 0.35 },
+  luva: { comprimento: 12, base: 12, espessura: 0.9, inclinacao: 0.35 },
   /** do corte à raiz, à ponta, à quebra de painel e à caverna: luva + isto (mm) */
   longeDoCorte: 5,
   /** quanto fica livre da altura da impressora e de cada lado da mesa, no total (mm) */

@@ -278,11 +278,15 @@ recusa("asa suave com três estações", () => solidoCarenagem(med(10, 20), asa(
 
 }
 if (GRUPO === "4") {
-// ---------- estabilizador dos aeromodelos do assistente: a fuselagem acaba na fuga da raiz dele ----------
+// ---------- estabilizador dos aeromodelos do assistente, numa fuselagem que acaba na fuga da cauda ----------
+// era a de fábrica até 27/12/2026 e ainda pode ser desenhada à mão; `fabrica` é a de hoje, 0,25 corda além
 const gerado = (o: Partial<EntradasAssistente>) => {
   const r = dimensionar({ ...entradasIniciais(), massa: 1.5, vEstol: 9, envergaduraMax: 1500, ...o }, { resumo: { clMax: { cl: 1.4, alfa: 14, noLimite: false } } });
   if (!r.ok) throw new Error(JSON.stringify(r.erros));
-  return { h: r.partes.find((p) => p.tipo === "asa" && p.papel === "estabilizador") as ParteAsa, f: r.partes.find((p) => p.tipo === "fuselagem") as FeatureFuselagem };
+  const cauda = r.partes.filter((p) => p.tipo === "asa" && p.papel !== "asa") as ParteAsa[], fabrica = r.partes.find((p) => p.tipo === "fuselagem") as FeatureFuselagem;
+  const fim = Math.round(100 * Math.max(...cauda.map((p) => p.pose!.x + p.estacoes[0].corda))) / 100 - fabrica.pose.x;
+  const f = { ...fabrica, secoes: fabrica.secoes.map((s, i, l) => (i === l.length - 1 ? { ...s, x: fim } : s)) } as FeatureFuselagem;
+  return { h: cauda.find((p) => p.papel === "estabilizador")!, f, fabrica };
 };
 const automatica = med(0, 0, true);
 // o primeiro já saía, com raio de 1,9 mm; os outros três eram recusados
@@ -291,9 +295,12 @@ for (const [nome, parte, o] of [
   ["1,5 kg", 1, {}], ["0,3 kg", 1, { massa: 0.3, vEstol: 6, envergaduraMax: 900 }], ["alongamento 12", 0.55, { alongamento: 12, envergaduraMax: 3000, vh: 0.6, incidencia: 3 }],
   ["20 kg", 1, { massa: 20, vEstol: 12, vCruzeiro: 25, envergaduraMax: 3500, perfilAsa: perfilNaca("4415") }],
 ] as [string, number, Partial<EntradasAssistente>][]) {
-  const { h, f } = gerado(o), c = solidoCarenagem(automatica, h, f), corda = h.estacoes[0].corda;
+  const { h, f, fabrica } = gerado(o), c = solidoCarenagem(automatica, h, f), corda = h.estacoes[0].corda;
   provar(`estabilizador, ${nome}`, [h], f, automatica, 2);
   verdade(`estabilizador, ${nome}: raio de ${Math.round(100 * parte)} %, cauda curta, com aviso`, Math.abs(c.raio / (0.08 * parte * corda) - 1) < 1e-9 && c.cauda >= 0.3 && c.cauda < 0.02 * corda && c.avisos.length === 1 && /cauda de .* Alongue a fuselagem/.test(c.avisos[0]), c.avisos.join(" "));
+  const d = solidoCarenagem(automatica, h, fabrica);
+  const cheio = parte < 1 ? 0.75 : 1; // a ponta fina do alongamento 12 não aceita o tamanho cheio nem alongada
+  verdade(`estabilizador, ${nome}, fuselagem de fábrica: ${100 * cheio} % do tamanho e sem aviso`, !d.avisos.length && Math.abs(d.raio / (0.08 * cheio * corda) - 1) < 1e-9 && Math.abs(d.cauda / (0.15 * cheio * corda) - 1) < 1e-9, `raio ${d.raio.toFixed(1)} mm, cauda ${d.cauda.toFixed(1)} mm; ${d.avisos.join(" ")}`);
 }
 const { h, f } = gerado({}), corda = h.estacoes[0].corda;
 const longa = { ...f, secoes: f.secoes.map((s, i, l) => (i === l.length - 1 ? { ...s, x: s.x + 0.4 * corda } : s)) } as FeatureFuselagem, cheia = solidoCarenagem(automatica, h, longa);
