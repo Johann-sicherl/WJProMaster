@@ -140,3 +140,5 @@ E-flite, SunnySky, Scorpion nem Hacker A20/A30; diâmetro do eixo faltou em vár
 
 Cada campo guarda unidade original, fonte, data e tipo (fabricante, ensaio, simulação, medido por nós). Torque e
 velocidade sempre com a tensão. "Medido por nós" [O] é o que vai preencher a maior parte das furações.
+
+**Recusas na fatia B3 (hélices, braços e horns, 27/12/2026):** a rede não libera graupner.de, xoarintl.com, sullivanproducts.com nem gemfanhobby.com (403 do proxy, não contornado); a APC não foi usada (403 a leitura automática). Horn: nenhuma ficha lida traz a espessura (a da Du-Bro dá altura e, em dois modelos, a base).
