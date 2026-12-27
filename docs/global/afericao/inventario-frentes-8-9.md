@@ -152,10 +152,10 @@ contexto): a coluna "Teste / ref." traz o arquivo provável, a classificar `inde
 | Parte | Grandezas (linhas de tabela) | Sem teste (`—`) | A conferir/classificar |
 |---|---|---|---|
 | 8.1 engrenagens | 24 | 4 | várias |
-| 8.2 chapa | 13 | 3 | 4 |
+| 8.2 chapa | 13 | 2 | 4 |
 | 8.3 fixação | 9 | 0 | 4 |
 | 9 WJSlicer3D | 14 | 0 medido | 14 |
-| **Total** | **60** | **7 ou mais** | — |
+| **Total** | **60** | **6** (mais partes de outras linhas) | — |
 
 Contagem por linha (uma linha pode juntar várias grandezas). Gráficos de curva: nenhum nestas frentes (só cotas, tabelas e
 vistas 3D/camadas).
