@@ -262,8 +262,14 @@ canto ✓/✕ e menu do botão direito/toque longo da peça. Novo → Montagem n
 
 - **Medir** (entre entidades de componentes diferentes) — ✅ (exato no B-Rep, componentes posicionados).
 - **Propriedades de massa da montagem** — soma de cada componente com o seu material
-  (massa, volume, centro de massa; momentos ⏸) — ✅.
+  (massa, volume, centro de massa; momentos ⏸) — ✅. **27/12/2026:** malha STL fechada entra na soma; malha aberta e componente
+  sem volume ficam fora e são citados pelo nome, com o motivo. A Aeronave é unida ao abrir a janela (segundos na primeira vez, com
+  aviso) para o material comum contar uma vez; se não unir, a janela diz que conta em dobro. A lista de materiais não espera a
+  união: deixa a massa em branco e diz por quê.
 - **Detecção de interferência** (Interference Detection) — ✅ montagem inteira, lista com volumes, tocar destaca o par (opções ⏸):
+  - **Par não verificado** (27/12/2026): cálculo que falhou, corpo de malha (STL) com a caixa cruzando a do outro, peça sem sólido ou
+    não calculada aparecem pelo nome dos dois componentes e com o motivo. “Nenhuma interferência” só com todos os pares conferidos.
+    Caixas separadas contam como conferido. Corpos sobrepostos dentro da mesma peça: volume com “até”.
   - **Componentes selecionados** (vazio = montagem inteira) → **Calcular**;
   - **Resultados**: lista de pares com o volume de cada interferência; tocar destaca em vermelho;
   - **Opções**: tratar coincidência como interferência · ignorar componentes ocultos;

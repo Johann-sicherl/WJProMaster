@@ -158,6 +158,8 @@ export interface PropriedadesMassa {
   inercia: [number, number, number, number, number, number];
   principais: [number, number, number];
   eixos: [Vec3, Vec3, Vec3];
+  /** corpos de malha (STL) abertos, que ficaram fora da conta; ausente = nenhum */
+  malhasAbertas?: number;
 }
 
 /** Malha triangular (corpo de malha STL): vértices e triângulos. */
@@ -167,29 +169,29 @@ export interface MalhaMassa {
   volume: number | null;
 }
 
+/** Volume, área, centro e tensor de inércia (3×3) no centro. */
+interface ParteMassa { volume: number; area: number; centro: Vec3; J: number[][] }
+
 /**
- * Propriedades de massa de corpos de malha fechados (STL): volume, área, centro e inércia pela
- * soma dos tetraedros (origem, a, b, c) de cada triângulo — covariância det/120·(aaᵀ+bbᵀ+ccᵀ+ssᵀ).
+ * Corpo de malha fechado (STL): volume, área, centro e inércia pela soma dos tetraedros (origem, a, b, c) de cada
+ * triângulo — covariância det/120·(aaᵀ+bbᵀ+ccᵀ+ssᵀ).
  */
-function massaDaMalha(malhas: MalhaMassa[]): PropriedadesMassa {
-  if (malhas.some((m) => m.volume === null)) throw new Error("O corpo de malha (STL) não é fechado: sem volume não há propriedades de massa (simplifique ou corrija o STL).");
+function massaDaMalha(m: MalhaMassa): ParteMassa {
   let V = 0, area = 0;
   const cm: Vec3 = [0, 0, 0];
   const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  for (const m of malhas) {
-    const v = m.vertices, t = m.triangulos;
-    for (let i = 0; i < t.length; i += 3) {
-      const a: Vec3 = [v[t[i] * 3], v[t[i] * 3 + 1], v[t[i] * 3 + 2]];
-      const b: Vec3 = [v[t[i + 1] * 3], v[t[i + 1] * 3 + 1], v[t[i + 1] * 3 + 2]];
-      const c: Vec3 = [v[t[i + 2] * 3], v[t[i + 2] * 3 + 1], v[t[i + 2] * 3 + 2]];
-      const n: Vec3 = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
-      area += norma(n) / 2;
-      const det = esc(a, [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]]);
-      V += det / 6;
-      for (let k = 0; k < 3; k++) cm[k] += (det / 24) * (a[k] + b[k] + c[k]);
-      const s: Vec3 = [a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2]];
-      for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) C[p][q] += (det / 120) * (a[p] * a[q] + b[p] * b[q] + c[p] * c[q] + s[p] * s[q]);
-    }
+  const v = m.vertices, t = m.triangulos;
+  for (let i = 0; i < t.length; i += 3) {
+    const a: Vec3 = [v[t[i] * 3], v[t[i] * 3 + 1], v[t[i] * 3 + 2]];
+    const b: Vec3 = [v[t[i + 1] * 3], v[t[i + 1] * 3 + 1], v[t[i + 1] * 3 + 2]];
+    const c: Vec3 = [v[t[i + 2] * 3], v[t[i + 2] * 3 + 1], v[t[i + 2] * 3 + 2]];
+    const n: Vec3 = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+    area += norma(n) / 2;
+    const det = esc(a, [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]]);
+    V += det / 6;
+    for (let k = 0; k < 3; k++) cm[k] += (det / 24) * (a[k] + b[k] + c[k]);
+    const s: Vec3 = [a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2]];
+    for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) C[p][q] += (det / 120) * (a[p] * a[q] + b[p] * b[q] + c[p] * c[q] + s[p] * s[q]);
   }
   // malha orientada para dentro: inverte o sinal de tudo
   const sg = V < 0 ? -1 : 1;
@@ -198,14 +200,19 @@ function massaDaMalha(malhas: MalhaMassa[]): PropriedadesMassa {
   // momentos no centro: C' = C − V·c·cᵀ; tensor J = tr(C')·I − C'
   const Cc = C.map((r, p) => r.map((x, q) => x * sg - V * centro[p] * centro[q]));
   const tr = Cc[0][0] + Cc[1][1] + Cc[2][2];
-  const J = Cc.map((r, p) => r.map((x, q) => (p === q ? tr - x : -x)));
-  const { valores, vetores } = autovalores(J);
-  return {
-    volume: V, area, centro,
-    inercia: [J[0][0], J[1][1], J[2][2], J[0][1], J[0][2], J[1][2]],
-    principais: valores as [number, number, number],
-    eixos: vetores as [Vec3, Vec3, Vec3],
-  };
+  return { volume: V, area, centro, J: Cc.map((r, p) => r.map((x, q) => (p === q ? tr - x : -x))) };
+}
+
+/** Junta as partes no centro comum: J = Σ Jᵢ + Vᵢ·(|d|²·I − d·dᵀ) (Steiner). */
+function juntarPartes(ps: ParteMassa[]): ParteMassa {
+  if (ps.length === 1) return ps[0];
+  const volume = ps.reduce((s, p) => s + p.volume, 0);
+  const centro = [0, 1, 2].map((k) => ps.reduce((s, p) => s + p.volume * p.centro[k], 0) / volume) as Vec3;
+  const J = [0, 1, 2].map((i) => [0, 1, 2].map((j) => ps.reduce((s, p) => {
+    const d = p.centro.map((x, k) => x - centro[k]);
+    return s + p.J[i][j] + p.volume * ((i === j ? d[0] ** 2 + d[1] ** 2 + d[2] ** 2 : 0) - d[i] * d[j]);
+  }, 0)));
+  return { volume, area: ps.reduce((s, p) => s + p.area, 0), centro, J };
 }
 
 interface PropsKernel {
@@ -298,9 +305,7 @@ export function volumeCentro(s: Shape3D): { volume: number; centro: Vec3 } {
 }
 export const volumeFino = (s: Shape3D) => volumeCentro(s).volume;
 
-export function massa(peca: Shape3D | null, malhas: MalhaMassa[] = []): PropriedadesMassa {
-  if (!peca && malhas.length) return massaDaMalha(malhas);
-  if (!peca) throw new Error("Não há peça.");
+function massaDoSolido(peca: Shape3D): ParteMassa {
   const props = propriedadesVolume(peca), q = props.CentreOfMass(), volume = props.Mass();
   const c: Vec3 = [q.X(), q.Y(), q.Z()];
   const O = oc();
@@ -314,14 +319,22 @@ export function massa(peca: Shape3D | null, malhas: MalhaMassa[] = []): Propried
   const ixz = I([1, 0, 1]) - (ixx + izz) / 2;
   const iyz = I([0, 1, 1]) - (iyy + izz) / 2;
   props.delete();
-  const { valores, vetores } = autovalores([[ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz]]);
+  return { volume, area: measureArea(peca), centro: c, J: [[ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz]] };
+}
+
+/** Propriedades de massa da peça: sólidos e corpos de malha fechados somados; a malha aberta fica fora e é contada em `malhasAbertas`. */
+export function massa(peca: Shape3D | null, malhas: MalhaMassa[] = []): PropriedadesMassa {
+  if (!peca && !malhas.length) throw new Error("Não há peça.");
+  const fechadas = malhas.filter((m) => m.volume), malhasAbertas = malhas.length - fechadas.length;
+  if (!peca && !fechadas.length) throw new Error("O corpo de malha (STL) não é fechado: sem volume não há propriedades de massa (simplifique ou corrija o STL).");
+  const { volume, area, centro, J } = juntarPartes([...(peca ? [massaDoSolido(peca)] : []), ...fechadas.map(massaDaMalha)]);
+  const { valores, vetores } = autovalores(J);
   return {
-    volume,
-    area: measureArea(peca),
-    centro: c,
-    inercia: [ixx, iyy, izz, ixy, ixz, iyz],
+    volume, area, centro,
+    inercia: [J[0][0], J[1][1], J[2][2], J[0][1], J[0][2], J[1][2]],
     principais: valores as [number, number, number],
     eixos: vetores as [Vec3, Vec3, Vec3],
+    ...(malhasAbertas && { malhasAbertas }),
   };
 }
 

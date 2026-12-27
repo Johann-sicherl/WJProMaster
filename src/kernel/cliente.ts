@@ -7,6 +7,7 @@ import type { LeituraMontagem } from "./importar";
 import { marcar } from "../comum/medicao";
 import { assinaturaDados, LIMITE_DADOS_UMA_VEZ, PREFIXO_ENVIADO, type Feature, type Referencia } from "../model";
 import type { PedidoKernel, RespostaKernel } from "./worker";
+import type { MassaDoComponente, ParInterferencia } from "./conjunto";
 import type { ArquivoExportado, InfoReferencia, MassaDaPeca, ResultadoRegeneracao } from "./regenerar";
 import type { Corte, Projecao } from "./projecao";
 import type { Camera, Orientacao } from "../desenho/modelo";
@@ -196,11 +197,11 @@ export class ClienteKernel {
   projetar(itens: { chave: string; t: { pos: [number, number, number]; rot: [number, number, number, number] } }[], orientacao: Orientacao | Camera, tol = 0.2, corte?: Corte) {
     return this.pedir<Projecao>({ tipo: "projetar", itens, orientacao, tol, ...(corte ? { corte } : {}) });
   }
-  interferencia(itens: { comp: string; chave: string; t: { pos: [number, number, number]; rot: [number, number, number, number] } }[]) {
-    return this.pedir<{ a: string; b: string; volume: number }[]>({ tipo: "interferencia", itens });
+  interferencia(itens: { comp: string; chave: string; t: { pos: [number, number, number]; rot: [number, number, number, number] } }[], aceitarFaltas = false) {
+    return this.pedir<ParInterferencia[]>({ tipo: "interferencia", itens, aceitarFaltas });
   }
-  massaPecas(chaves: string[]) {
-    return this.pedir<Record<string, { volume: number; area: number; centro: [number, number, number] }>>({ tipo: "massaPecas", chaves });
+  massaPecas(chaves: string[], o: { semUnir?: boolean; aceitarFaltas?: boolean } = {}) {
+    return this.pedir<Record<string, MassaDoComponente>>({ tipo: "massaPecas", chaves, ...o });
   }
   medirMontagem(itens: { chave: string; t: { pos: [number, number, number]; rot: [number, number, number, number] } }[], refs: Referencia[]) {
     return this.pedir<ResultadoMedida>({ tipo: "medirMontagem", itens, refs });

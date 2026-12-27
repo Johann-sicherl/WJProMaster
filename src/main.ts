@@ -4805,6 +4805,7 @@ async function mostrarMassa() {
   ];
   if (p.aeronaveUnida) linhas.unshift(["Aeronave", "partes unidas num corpo só (material comum contado uma vez)"]);
   const avisos = textosDosAvisos(p.avisos ?? []);
+  if (p.malhasAbertas) avisos.push(`${p.malhasAbertas} corpo(s) de malha (STL) aberto(s) ficaram fora da conta: sem volume não há massa.`);
   abrirJanela("Propriedades de massa", `${htmlDosAvisos(avisos)}${tabela(linhas)}
     <div class="prop-rodape"><button id="massa-material">Material…</button><button id="massa-copiar">Copiar</button></div>`);
   $("massa-material").onclick = () => escolherMaterial($("massa-material"));

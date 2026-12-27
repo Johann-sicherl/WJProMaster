@@ -36,6 +36,7 @@ Janela flutuante (não bloqueia o modelo), resultados atualizam a cada clique.
 ## 2. Propriedades de massa (Mass Properties) — ✅
 - **Corpo de malha (STL) fechado** ✅ (04/11/2026): volume, área, centro e inércia pela soma dos
   tetraedros dos triângulos (`massaDaMalha` em `src/kernel/avaliar.ts`); malha aberta: aviso.
+  Peça com sólido e STL (27/12/2026): soma os dois; o STL aberto fica fora, com aviso.
 - **Itens selecionados**: corpos (padrão: peça inteira) · incluir corpos ocultos
 - **Material/densidade**: do material da peça (ver features.md §17) ou densidade informada
 - **Relatar coordenadas relativas a**: sistema de coordenadas (padrão: origem)

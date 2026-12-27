@@ -18,7 +18,7 @@ import { novaFeature, novoEsboco, novoId, paraBase64, type Feature, type Feature
 
 /** Casos que reprovaram na aferição (erros do app ainda não corrigidos): aparecem na tabela, não derrubam o teste. */
 const REPROVADOS = new Set<string>([
-  "1.8", "1.13", "1.16", "1.17", "1.18", "4.5", "4.6", "4.7", "4.8", "4.9", "5.2b",
+  "1.8", "1.13", "1.17", "1.18", "5.2b",
 ]);
 
 // ---------- worker real no Node ----------

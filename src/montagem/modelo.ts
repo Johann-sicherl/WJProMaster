@@ -426,5 +426,30 @@ export function massaDaMontagem(itens: { m: MassaPeca; t: Transformacao }[]): { 
   return { massa, volume, area, centro: massa > 0 ? [cm[0] / massa, cm[1] / massa, cm[2] / massa] : [0, 0, 0] };
 }
 
+// ---------- resultado da interferência ----------
+
+/** Par devolvido pelo kernel (`src/kernel/conjunto.ts`): `volume` null = não verificado, com o motivo. */
+interface ParConferido { a: string; b: string; volume: number | null; motivo?: string; de?: string; emDobro?: boolean }
+
+/**
+ * Acrescenta os pares das peças que não foram calculadas (motivo de cada uma em `faltam`) e conta. A frase "Nenhuma
+ * interferência" só existe quando todos os pares foram conferidos.
+ */
+export function resumoInterferencia<P extends ParConferido>(pares: P[], comps: string[], faltam: Map<string, string>) {
+  const achadas = pares.filter((p): p is P & { volume: number } => p.volume !== null);
+  const naoVerificados: ParConferido[] = pares.filter((p) => p.volume === null);
+  comps.forEach((a, i) => comps.slice(i + 1).forEach((b) => {
+    const de = faltam.has(a) ? a : faltam.has(b) ? b : null;
+    if (de) naoVerificados.push({ a, b, volume: null, motivo: faltam.get(de)!, de });
+  }));
+  const total = (comps.length * (comps.length - 1)) / 2;
+  const conferidos = total - new Set(naoVerificados.map((p) => `${p.a}|${p.b}`)).size;
+  const frase = achadas.length ? `${achadas.length} interferência(s) entre ${comps.length} componentes (faces só encostadas não contam).`
+    : !naoVerificados.length ? `Nenhuma interferência entre os ${comps.length} componentes.`
+    : conferidos ? `Conferidos ${conferidos} de ${total} pares, sem volume em comum. Os outros não foram verificados.`
+    : "Nenhum par pôde ser conferido.";
+  return { achadas, naoVerificados, conferidos, total, frase };
+}
+
 /** Marca do conteúdo da peça (o mesmo cálculo de embutirPeca e da atualização pelo cofre). */
 export const marcaDaPeca = (doc: Documento) => marcaDe(`${JSON.stringify(doc.features)}|${doc.material ?? ""}`);
