@@ -154,9 +154,10 @@ interface Rascunho {
 
 const assinatura = (l: Linha) => `${l.texto.trim()}|${l.tensao.trim()}|${l.helice.trim()}`;
 
-function linhaDe(v?: Valor<unknown>): Linha {
+/** A edição pede o número na mesma unidade que a tela mostra (torque em kgf·cm, empuxo em gf). */
+function linhaDe(c: Campo, v?: Valor<unknown>): Linha {
   const l: Linha = {
-    texto: typeof v?.v === "number" ? numeroBR(v.v, 7) : "",
+    texto: typeof v?.v === "number" ? numeroBR(converter(v.v, c.unidade, unidadeDaTela(c.unidade)), 7) : "",
     tensao: v?.cond?.tensao !== undefined ? numeroBR(v.cond.tensao, 7) : "",
     helice: v?.cond?.helice ?? "",
     antes: v,
@@ -171,7 +172,7 @@ function novoRascunho(categoria: Categoria, base?: Registro, propria = false): R
   for (const [k, c] of Object.entries(CAMPOS[categoria])) {
     if (c.valor) continue;
     const vs = base ? valoresDe(base, k) : [];
-    linhas.set(k, vs.length ? vs.map(linhaDe) : [linhaDe()]);
+    linhas.set(k, vs.length ? vs.map((v) => linhaDe(c, v)) : [linhaDe(c)]);
   }
   return {
     categoria, base, id: propria ? base?.id : undefined,
@@ -202,8 +203,13 @@ function fichaDoRascunho(r: Rascunho): { ficha?: FichaPropria; erros: string[] }
       const texto = l.texto.trim();
       if (!texto) continue;
       if (assinatura(l) === l.inicial && l.antes) { valores.push(l.antes as Valor<number>); continue; }
-      const v = lerMedida(texto, c.unidade);
-      if (v === undefined) { erros.push(`${c.rotulo}: não dá para ler "${texto}"`); continue; }
+      const tela = unidadeDaTela(c.unidade);
+      const lido = lerMedida(texto, tela);
+      if (lido === undefined) { erros.push(`${c.rotulo}: não dá para ler "${texto}"`); continue; }
+      const v = converter(lido, tela, c.unidade);
+      const comUnidade = /[^\d.,\s+\-−]/.test(texto);
+      // o que foi digitado fica guardado quando a unidade não é a da base
+      const orig = comUnidade ? texto : tela !== c.unidade ? `${texto} ${tela}` : undefined;
       const cond: Condicao = { ...l.antes?.cond };
       delete cond.tensao;
       delete cond.helice;
@@ -214,7 +220,7 @@ function fichaDoRascunho(r: Rascunho): { ficha?: FichaPropria; erros: string[] }
       }
       if (l.helice.trim()) cond.helice = l.helice.trim();
       digitado = true;
-      valores.push({ v, f: idMedida, t: "medido", ...(/[^\d.,\s+\-−]/.test(texto) ? { orig: texto } : {}), ...(Object.keys(cond).length ? { cond } : {}) });
+      valores.push({ v, f: idMedida, t: "medido", ...(orig ? { orig } : {}), ...(Object.keys(cond).length ? { cond } : {}) });
     }
     if (valores.length === 0) delete p[k];
     else p[k] = valores.length === 1 ? valores[0] : valores;
@@ -715,10 +721,10 @@ export function abrirComponentes(hospedeiro: HTMLElement, op: OpcoesComponentes 
     const linhas = r.linhas.get(k)!;
     const temTensao = !!(c.condicao?.includes("tensao") || c.condicaoSugerida?.includes("tensao") || linhas.some((l) => l.tensao));
     const temHelice = !!(c.condicao?.includes("helice") || linhas.some((l) => l.helice));
-    const caixa = h("fieldset", { class: "comp-medida", "data-campo": k }, h("legend", {}, c.unidade ? `${c.rotulo} (${c.unidade})` : c.rotulo));
+    const caixa = h("fieldset", { class: "comp-medida", "data-campo": k }, h("legend", {}, c.unidade ? `${c.rotulo} (${unidadeDaTela(c.unidade)})` : c.rotulo));
     const linha = (l: Linha) => {
       const div = h("div", {},
-        entradaNumero(l.texto, "medida", c.unidade, (t) => { l.texto = t; }),
+        entradaNumero(l.texto, "medida", unidadeDaTela(c.unidade), (t) => { l.texto = t; }),
         temTensao && entradaNumero(l.tensao, "tensão (V)", "V", (t) => { l.tensao = t; }),
         temHelice && h("input", { type: "text", value: l.helice, placeholder: "hélice", "aria-label": "hélice", oninput: (e: Event) => { l.helice = (e.target as HTMLInputElement).value; } }),
       );
@@ -727,7 +733,7 @@ export function abrirComponentes(hospedeiro: HTMLElement, op: OpcoesComponentes 
     caixa.append(...linhas.map(linha));
     if (temTensao || temHelice) {
       const mais = botao("+ outra condição", () => {
-        const l = linhaDe();
+        const l = linhaDe(c);
         linhas.push(l);
         caixa.insertBefore(linha(l), mais);
       });
