@@ -97,6 +97,24 @@ Teste: `scripts/teste-calceng.ts` ("teste" abaixo). Entradas: campos numéricos 
   "Δ = 0" relativo só a b² (b = 0 com a·c muito pequeno vira raiz dupla).
 - **S7.3** `calceng/calculadoras.ts` `gauss`: sem pivoteamento parcial; pivô quase nulo (acima do limiar) amplifica erro.
 - **S7.4** `calceng/calculadoras.ts` `plano`/`comAtrito`: aceita μc > μe, θ negativo ou > 90° e μ negativo sem aviso.
-- **S7.5** `calceng/calculadoras.ts` `trabalho`: texto "motor" para W = 0 com θ = 270°/90° só é tratado por `th % 180 - 90`
-  (θ = −90° cai em "Trabalho motor" com W ≈ 0).
+- **S7.5** `calceng/calculadoras.ts` `trabalho`: o aviso de força perpendicular usa `th % 180 - 90`; com θ = −90° não
+  pega, e o passo diz "Trabalho motor" com W ≈ 0.
 
+**Totais da frente 7:** 45 linhas de grandeza (14 no CG, 23 em álgebra/matrizes/física, 8 no cálculo) e 4 grupos de
+gráfico. **Sem nenhum teste (8 linhas):** J de área; I₁/I₂; θ; Ix/Iy de massa; colunas da memória; soma e produto das
+raízes; peso P; potência média. Há linhas cobertas só em parte (indicado na coluna) e nenhum gráfico tem teste.
+
+## Passagem (27/12/2026)
+
+**Frente 7 pronta. Frentes 8, 9, 10 e 11 NÃO foram inventariadas** (a conversa parou no teto de contexto). Faltam também
+o total geral, a lista de grandezas sem teste e as 10 de maior risco. Por onde começar (mapa, §1):
+
+- **8:** `src/biblioteca/engrenagens.ts`, `cotasEngrenagem.ts`, `painelEngrenagens.ts`, `dados.ts`, `encaixe.ts`;
+  `src/kernel/chapa.ts`, `dxf.ts`; testes `teste-engrenagens.ts`, `teste-cotas-engrenagem.ts`, `teste-biblioteca.ts`,
+  `teste-kernel.ts`/`teste-recursos.ts` (chapa).
+- **9:** `src/slicer/fatiar.ts`, `planejador.ts`, `caminhos.ts`, `cores.ts`, `orcamento.ts`, `perfis.ts`;
+  testes `teste-slicer.ts`, `teste-orcamento.ts`, `teste-matriz-purga.ts`, `teste-multimaterial.ts`, `teste-abas.ts`.
+- **10:** `src/joia/regras.ts`; `src/formulas/funcoes.ts`, `avaliar.ts`, `conversao.ts`, `src/planilha/formatar.ts`;
+  `src/agenda/agenda.ts`, `src/cronograma/main.ts`; `src/erp/regras.ts`; testes `teste-joia.ts`, `teste-formulas.ts`,
+  `teste-agenda.ts`, `teste-erp.ts`.
+- **11:** gráficos e desenhos com número nas telas de 8 a 10 (os de aeronave e WJFlow são da outra conversa).
