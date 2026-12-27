@@ -217,13 +217,17 @@ Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; 
 type Primitiva =
   | { tipo: "caixa"; centro: V3; meia: V3; raio?: number }
   | { tipo: "cilindro"; de: V3; ate: V3; raio: number }
-  | { tipo: "revolucao"; eixo: "x" | "y"; perfil: [number, number][] }
-  | { tipo: "extrusao"; contorno: [number, number][]; furos?: [number, number][][]; eixo: "x" | "y"; de: number; ate: number }
-  | { tipo: "pa"; raio: number; passo: number; cordas: [number, number][]; angulo: number };
-interface Receita { pecas: { nome: string; cor: number; p: Primitiva; ilustrativa?: true }[]; apoio: Apoio; centroDeMassa: V3 }
+  | { tipo: "revolucao"; eixo: "x" | "y"; perfil: [number, number][]; origem?: V3 }
+  | { tipo: "extrusao"; contorno: [number, number][]; furos?: [number, number][][]; eixo: "x" | "y" | "z"; de: number; ate: number }
+  | { tipo: "pa"; raio: number; passo: number; cordas: [number, number][]; angulo: number; x?: number; espessura?: number };
+interface Receita { pecas: { nome: string; cor: number; p: Primitiva; ilustrativa?: true }[]; apoio: Apoio; centroDeMassa: V3; mao?: "direita" | "esquerda" }
 type Gerador = (r: Registro) => Receita | { falta: string[] };
 ```
 
+- **Extrusão:** o contorno fica no plano perpendicular ao eixo: `"x"` → [y, z], `"y"` → [x, z], `"z"` → [x, y] (aleta do horn).
+- **Revolução:** `origem` é o ponto por onde o eixo passa e de onde se conta a posição; ausente, a origem do componente.
+- **Pá:** `x` é o meio da pá no eixo (ausente = 0) e `espessura`, a fração da corda (ausente = 0,1). Passo positivo gira de +Y para +Z e puxa para +X: anti-horário visto de frente. Passo negativo é a mão contrária.
+- **`mao`:** só no que não é simétrico em Z = 0 (hélice): `"direita"` = passo positivo.
 - **Saída 1, na Aeronave:** triângulos em TypeScript puro, na thread da tela, sem OpenCascade nem Manifold.
 - **Saída 2, no cofre:** peça `.wjcad` com esboço e extrusão, sólida e editável (§6).
 - **Sistema local comum:** origem no centro da face de assento; **X** no comprimento, **Y** saindo do apoio, **Z** na largura. Motor e hélice: X no eixo, com o assento em X = 0.
@@ -254,6 +258,20 @@ type Gerador = (r: Registro) => Receita | { falta: string[] };
 3. Falta campo que **exige o apoio**: aparece e entra no peso, mas o amparo é recusado com o motivo.
 
 **A pá é sempre ilustrativa** quando a fonte só dá diâmetro e passo: serve para folga e aparência, nunca para desempenho.
+
+### 2.4 Escolhas da B2b (servo, motor e hélice, 27/12/2026)
+
+Geradores em `src/componentes/geradores/`, ainda sem ligação ao app. Todas são **[escolha]**:
+
+- **Forma desconhecida** (como `"padrao"` numa ficha própria) sai como a comum: servo padrão, motor outrunner, hélice fixa.
+- **Dois valores para a mesma medida** da forma contam como falta. Medidas que se contradizem dão `ErroReceita`, com o motivo.
+- **`ilustrativas`** guarda as chaves de `CAMPOS` que saíram de proporção, mais `saidaDoFio` (nenhum campo diz onde fica).
+- **Servo:** a origem fica no centro do **fundo do corpo**, com ou sem abas; o `assento` é a face de baixo da aba. O de asa é a mesma peça em pé, com o assento na lateral (−Z): continua simétrico em Z, e quem deita é a posição.
+- **Furo nunca é inventado:** com medida faltando, a aba, a base ou o cubo sai sem furo. No motor, sem a quantidade no círculo ou com rosca fora do padrão "M3", a chave entra em `ilustrativas`, e o amparo é recusado.
+- **Motor:** `comprimento` é o total, com o eixo; sem `comprimentoCarcaca`, a carcaça sai ilustrativa. `furosX` × `furosY` é cruz (16 × 19: dois furos a 16 e dois a 19, em direções perpendiculares); no círculo, o primeiro furo fica em +Y.
+- **Inrunner:** preso pela face do eixo, com o corpo para −X e normal do assento −X. O amparo (B9) precisa seguir a normal, e não supor +X.
+- **Hélice:** `CCW` = passo positivo, visto de frente; sem o dado sai a comum, com `sentido` em `ilustrativas`. A pá encolhe até a quina da ponta cair no raio da ficha.
+- **`cargas`** não traz o peso: a direção dele depende da posição na aeronave.
 
 ## 3. O recurso no documento
 
@@ -455,7 +473,7 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 |---|---|---|---|---|
 | **B1** (entregue, §1.5) | Contrato, campos, unidades, conferência e busca: `src/componentes/{tipos,campos,unidades,base}.ts` | Opus | **nada** | todos os parâmetros do pedido em `CAMPOS`; recusa `id` repetido, valor sem fonte, torque sem tensão; ida e volta de unidades; `scripts/teste-componentes-base.ts` |
 | **B2a** (entregue) | Receita → malha e fichas de exemplo do teste: `src/componentes/{receita,malha}.ts` | Opus | B1 | malha fechada, volume contra a conta, furo no lugar; `teste-componentes-malha.ts` |
-| **B2b** | Servo, motor, hélice: `src/componentes/geradores/{servo,motorEletrico,helice}.ts` | Opus | B2a | medidas da ficha a 0,01 mm, simetria em Z, teto de triângulos, falta de medida diz qual; `teste-geradores-1.ts` |
+| **B2b** (entregue, §2.4) | Servo, motor, hélice: `src/componentes/geradores/{servo,motorEletrico,helice,medidas}.ts` | Opus | B2a | medidas da ficha a 0,01 mm, simetria em Z, teto de triângulos, falta de medida diz qual; `teste-geradores-1.ts` |
 | **B2c** | ESC, bateria, receptor, braço, horn: arquivos próprios em `geradores/` | Opus | B2a | o mesmo; `teste-geradores-2.ts` |
 | **B3a–h** | Dados, um arquivo por categoria: `src/componentes/dados/<categoria>.json` | Sonnet | B1 e a conferência de fontes e licenças | cada valor com fonte, data e tipo; amostra de 10 % relida por outra conversa; teste da B1 verde |
 | **B4** (entregue, §1.7) | Posição, espelho, massa, colisão, fora da casca: `src/componentes/{lugar,avisos}.ts` | Opus | B1 | espelho = matriz, sinal dos giros, caixas giradas contra casos à mão, massa ausente não soma; `teste-componentes-lugar.ts` |
