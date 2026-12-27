@@ -121,6 +121,8 @@ Faltam 4S 4000 e 6S 5000 (aviões perto de 2 m): a busca não achou ficha. Medid
 | Du-Bro horn .40–.91 (#867) | [loja](https://www.motionrc.com/collections/control-horns/products/du-bro-heavy-duty-control-horn-for-40-91-dub867) | loja |
 | Du-Bro horn grande escala (#366) | [página](https://horizonhobby.com/product/control-horns-t-style-large/DUB366.html) | dist. |
 
+**Leitura de motores elétricos (27/12/2026, B3):** store.tmotor.com recusou a leitura (403 do site); hacker-motor.com só traz a página da empresa, sem fichas (a loja é outro host, não liberado); em emaxmodel.com não achei motor de avião. Entraram E-flite e Scorpion.
+
 ## 3. Medidas que costumam faltar (prever campo vazio)
 
 Visto nas buscas (ausente no resumo, pode existir na ficha completa; conferir): furação de motor não apareceu para
