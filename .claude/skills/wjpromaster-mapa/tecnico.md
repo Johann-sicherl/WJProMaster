@@ -261,6 +261,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 
 ## Observações técnicas
 
+- **Armadilha da memória do kernel (27/12/2026)**: `.fuse/.cut/.intersect` do replicad e builder de booleana apagado sem `Clear()` prendem memória do wasm para sempre (8 MB por reconstrução num padrão de 50), e o `BRepExtrema_DistShapeShape` prende 3 a 6 KB por objeto apagado: no kernel usar `src/kernel/booleanas.ts` e `ConsultaDistancia` (`consulta.ts`), nunca os do replicad.
 - **Armadilha da rosca real (16/12/2026, porca do estepe do Corsa)**: a varredura do V numa hélice de várias
   voltas (`ferramentaRosca`, `src/kernel/recursosExtras.ts`) é um sólido válido, mas a booleana do OpenCascade às
   vezes não acha a interseção das faces helicoidais com o furo/pino e devolve a peça **intacta, sem erro nem aviso**

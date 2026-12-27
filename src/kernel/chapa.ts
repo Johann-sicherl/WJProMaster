@@ -13,6 +13,7 @@
 import { draw, drawCircle, drawRectangle, Plane, type Drawing, type Shape3D } from "replicad";
 import type { Vec3 } from "../model";
 import type { P2 } from "../esboco/geometria";
+import { cortarSolido, unirSolidos } from "./booleanas";
 
 export interface ParamChapa {
   /** Espessura (mm). */
@@ -327,7 +328,7 @@ export class ModeloChapa {
     }
     for (const b of this.dobras) partes.push(this.planas.has(b.id) ? this.solidoDobraPlana(b) : cortar(this.solidoDobra(b), b.cortes));
     if (!partes.length) throw new Error("A chapa ficou vazia.");
-    return partes.slice(1).reduce((acc, x) => acc.fuse(x), partes[0]);
+    return partes.slice(1).reduce((acc, x) => unirSolidos(acc, x), partes[0]);
   }
 
   /** Geometria da dobra: aresta da mãe (E0, e3, d3), eixo (A, e3) e ângulo com sinal. */
@@ -441,7 +442,7 @@ export class ModeloChapa {
     let lista = partes;
     while (lista.length > 1) {
       const prox: Shape3D[] = [];
-      for (let k = 0; k < lista.length; k += 2) prox.push(k + 1 < lista.length ? lista[k].fuse(lista[k + 1]) : lista[k]);
+      for (let k = 0; k < lista.length; k += 2) prox.push(k + 1 < lista.length ? unirSolidos(lista[k], lista[k + 1]) : lista[k]);
       lista = prox;
     }
     return lista[0];
@@ -782,7 +783,7 @@ function dentroDoPoligono(p: P2, c: P2[]): boolean {
 
 /** Aplica os cortes de canto a um sólido. */
 function cortar(x: Shape3D, cortes: Corte[] | undefined): Shape3D {
-  for (const c of cortes ?? []) x = x.cut(semiespaco(c));
+  for (const c of cortes ?? []) x = cortarSolido(x, semiespaco(c));
   return x;
 }
 

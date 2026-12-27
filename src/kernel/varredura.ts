@@ -11,6 +11,7 @@ import {
 import type { FeatureVarredura, Vec3 } from "../model";
 import { cruz, normalizar, type Referencial } from "../esboco/referencial";
 import { encadear, trechosDoEsboco, type Trecho } from "../esboco/trechos";
+import { cortarSolido, unirSolidos } from "./booleanas";
 
 // ---------- vetores ----------
 
@@ -196,8 +197,8 @@ export function varrer(ent: EntradaVarredura): Shape3D {
   let res: Shape3D | null = null;
   for (const c of contornos) {
     let s = solidoDo(c.fora);
-    for (const w of c.dentro) s = s.cut(solidoDo(w));
-    res = res ? res.fuse(s) : s;
+    for (const w of c.dentro) s = cortarSolido(s, solidoDo(w));
+    res = res ? unirSolidos(res, s) : s;
   }
   if (!res) throw new Error("Não foi possível varrer o perfil.");
   return res;
@@ -247,7 +248,7 @@ function secoesComGuias(ent: EntradaVarredura, trechos: Trecho[]) {
       const unicos = ids.filter((i, j) => j === 0 || dist(est[i].p, est[ids[j - 1]].p) > 1e-9);
       if (unicos.length < 2) continue;
       const parte = loft(unicos.map(secao), { ruled: false });
-      res = res ? res.fuse(parte) : parte;
+      res = res ? unirSolidos(res, parte) : parte;
     }
     if (!res) throw new Error("Trajetória curta demais para a varredura.");
     return res;

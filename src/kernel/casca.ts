@@ -3,6 +3,7 @@
 import { basicFaceExtrusion, DistanceQuery, getOC, makeOffset, makeVertex, Vector, type Face, type Shape3D } from "replicad";
 import { verificar, volumeFino } from "./avaliar";
 import { juntar } from "./partes";
+import { cortarSolido } from "./booleanas";
 
 type V3 = [number, number, number];
 type ComSolidos = { solids: Shape3D[] };
@@ -77,7 +78,7 @@ function paredeErrada(r: Shape3D, mantidas: Face[], removidas: Face[], t: number
 function pelaBoca(s: Shape3D, removidas: Face[], t: number): Shape3D | null {
   if (removidas.some((f) => f.geomType !== "PLANE")) return null;
   const oco = makeOffset(s as unknown as Face, -t) as Shape3D;
-  let r = s.clone().cut(oco) as Shape3D;
+  let r = cortarSolido(s, oco);
   for (const f of removidas) {
     const n = f.normalAt().normalized().toTuple() as V3, c = f.center.toTuple() as V3;
     const consulta = new DistanceQuery(f as unknown as Shape3D);
@@ -89,7 +90,7 @@ function pelaBoca(s: Shape3D, removidas: Face[], t: number): Shape3D | null {
       return x.edges.every((e) => consulta.distanceTo(makeVertex(e.pointAt(0.5).toTuple() as V3)) < t + 1e-4);
     });
     if (!fundos.length) return null;
-    for (const x of fundos) r = r.cut(basicFaceExtrusion(x.clone(), new Vector([n[0] * t, n[1] * t, n[2] * t])) as unknown as Shape3D) as Shape3D;
+    for (const x of fundos) r = cortarSolido(r, basicFaceExtrusion(x.clone(), new Vector([n[0] * t, n[1] * t, n[2] * t])) as unknown as Shape3D);
   }
   return r;
 }
@@ -130,7 +131,7 @@ function cascaDoCorpo(s: Shape3D, removidas: Face[], t: number, paraFora: boolea
   const direta = tentar(() => {
     if (removidas.length) return s.shell(paraFora ? -t : t, (fi) => (fi as unknown as { inList(l: Face[]): never }).inList(removidas));
     const desloc = makeOffset(s as unknown as Face, paraFora ? t : -t) as Shape3D;
-    return (paraFora ? desloc.cut(s.clone()) : s.clone().cut(desloc)) as Shape3D;
+    return paraFora ? cortarSolido(desloc, s) : cortarSolido(s, desloc);
   });
   if (direta.r) return direta.r;
   if (removidas.length && !paraFora) {
