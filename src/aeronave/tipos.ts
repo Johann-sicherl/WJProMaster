@@ -3,6 +3,7 @@
 // Sistema da aeronave = o da peça: X para trás (ataque → fuga), Y para cima, Z na envergadura.
 
 import type { FeatureBase, PerfilEsboco } from "../model";
+import type { DadosAssistente } from "./dadosAssistente";
 
 /**
  * Posição da parte na aeronave: gira em torno do eixo X local e depois desloca (mm). Corpo rígido, aplicado à parte
@@ -22,6 +23,8 @@ export interface FeatureAeronave extends FeatureBase {
   carenagemAutomatica: boolean;
   /** partes em corpos separados até exportar ou medir a massa, ou unidas sempre */
   unir: "aoExportar" | "sempre";
+  /** o que o Assistente de aeronave usou, para os números serem refeitos a cada edição (src/aeronave/dadosAssistente.ts) */
+  assistente?: DadosAssistente;
 }
 
 export type PapelAsa = "asa" | "estabilizador" | "deriva" | "v";

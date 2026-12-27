@@ -138,6 +138,8 @@ export interface NumerosAssistente {
   areaH: number; areaV: number; bracoH: number; bracoV: number; vh: number; vv: number;
   aAsa: number; aCauda: number; deflexao: number;
   hNeutro: number; xNeutro: number;
+  /** % da corda média: o da fórmula e, se veio, o da malha de vórtices; `hNeutro` é o mais à frente dos dois */
+  hNeutroFormula: number; hNeutroMalha?: number;
   xCg: number; margem: number; xCgMin: number; xCgMax: number;
 }
 
@@ -172,7 +174,9 @@ export const GRANDEZAS: Readonly<Record<keyof NumerosAssistente, { rotulo: strin
   aAsa: { rotulo: "Inclinação da asa", unidade: "/rad", casas: 2 },
   aCauda: { rotulo: "Inclinação do estabilizador", unidade: "/rad", casas: 2 },
   deflexao: { rotulo: "Deflexão na cauda (dε/dα)", unidade: "", casas: 2 },
-  hNeutro: { rotulo: "Ponto neutro", unidade: "% da corda média", casas: 1 },
+  hNeutro: { rotulo: "Ponto neutro (o mais à frente)", unidade: "% da corda média", casas: 1 },
+  hNeutroFormula: { rotulo: "Ponto neutro pela fórmula", unidade: "% da corda média", casas: 1 },
+  hNeutroMalha: { rotulo: "Ponto neutro pela malha de vórtices", unidade: "% da corda média", casas: 1 },
   xNeutro: { rotulo: "Ponto neutro (x)", unidade: "mm", casas: 0 },
   xCg: { rotulo: "Centro de massa (x)", unidade: "mm", casas: 0 },
   margem: { rotulo: "Margem estática", unidade: "% da corda média", casas: 1 },
@@ -208,8 +212,11 @@ function lerPartes(partes: readonly Parte[]): { asa: ParteAsa; h: ParteAsa; v: P
   return { asa, h, v, avisos: outras.length ? [`Só ${asa.nome} entrou na conta: ${outras.map((p) => p.nome).join(", ")} ficou de fora.`] : [] };
 }
 
-/** `cg.massa` (kg), se vier, é comparada com a massa em voo. */
-export function analisar(partes: readonly Parte[], c: CondicaoAssistente, cg?: { x: number; massa?: number }): Analise {
+/**
+ * `cg.massa` (kg), se vier, é comparada com a massa em voo. `malha` = ponto neutro da malha de vórtices em % da
+ * corda média (`conferirPelaMalha(...).hNeutro[1]`): a margem usa o mais à frente entre ele e o da fórmula.
+ */
+export function analisar(partes: readonly Parte[], c: CondicaoAssistente, cg?: { x: number; massa?: number }, malha?: number): Analise {
   const recusa = (erros: ErrosAssistente): Recusa => ({ ok: false, erros });
   for (const campo of ["massa", "vCruzeiro", "vEstol", "altitude", "temperatura", "oswald", "eta", "margemAlvo"] as const) {
     const erro = erroNoCampo(campo, c[campo]);
@@ -226,7 +233,9 @@ export function analisar(partes: readonly Parte[], c: CondicaoAssistente, cg?: {
   const clMaxAsa = FATOR_CL_ASA * c.clMaxPerfil;
   const vEstol = c.vEstol * Math.sqrt(voo.clEstol / clMaxAsa);
   const aAsa = inclinacaoAsa(va.alongamento), aCauda = inclinacaoAsa(vh.alongamento), deflexao = deflexaoNaCauda(aAsa, va.alongamento);
-  const hn = pontoNeutro({ vh: volumes.vh, aAsa, aCauda, deflexao, eta: c.eta });
+  const hFormula = pontoNeutro({ vh: volumes.vh, aAsa, aCauda, deflexao, eta: c.eta });
+  const temMalha = malha !== undefined && Number.isFinite(malha);
+  const hn = temMalha ? Math.min(hFormula, malha! / 100) : hFormula;
   const cm = va.cordaMedia, xCordaMedia = xQuarto(asa) - cm / 4, xNeutro = xCordaMedia + hn * cm;
   const comMargem = (m: number) => xNeutro - (m / 100) * cm;
   const xCg = cg ? cg.x : comMargem(c.margemAlvo);
@@ -239,6 +248,7 @@ export function analisar(partes: readonly Parte[], c: CondicaoAssistente, cg?: {
     clCruzeiro: voo.clCruzeiro, cdInduzido: voo.cdInduzido, arrastoInduzido: (voo.peso * voo.cdInduzido) / voo.clCruzeiro,
     areaH: areaDaParte(h) / 1e4, areaV: areaDaParte(v) / 1e4, bracoH: xQuarto(h) - xQuarto(asa), bracoV: xQuarto(v) - xQuarto(asa),
     vh: volumes.vh, vv: volumes.vv, aAsa, aCauda, deflexao, hNeutro: 100 * hn, xNeutro,
+    hNeutroFormula: 100 * hFormula, ...(temMalha ? { hNeutroMalha: malha! } : {}),
     xCg, margem: (100 * (xNeutro - xCg)) / cm, xCgMin: comMargem(MARGEM_FAIXA[1]), xCgMax: comMargem(MARGEM_FAIXA[0]),
   };
   const ruim = (Object.keys(numeros) as (keyof NumerosAssistente)[]).find((k) => !Number.isFinite(numeros[k]));
@@ -260,19 +270,21 @@ export function analisar(partes: readonly Parte[], c: CondicaoAssistente, cg?: {
   }
   if (va.alongamento < ASA_ASSISTENTE.alongamentoBaixo) avisos.push(`Alongamento baixo (${br(va.alongamento, 1)}): o arrasto induzido cresce e a conta da cauda perde precisão.`);
   if (!simetrico(v)) avisos.push(`${v.nome}: o perfil não é simétrico e a deriva puxaria para um lado.`);
-  return { ok: true, numeros, cg: cg ? "informado" : "recomendado", instavel, avisos, hipoteses: hipoteses(c) };
+  return { ok: true, numeros, cg: cg ? "informado" : "recomendado", instavel, avisos, hipoteses: hipoteses(c, temMalha) };
 }
 
 /** Linha média a até 0,05 % da corda (o critério do §4.4), em todos os perfis da parte. */
 const simetrico = (p: ParteAsa) => p.perfis.every((q) => q.extradorso.every(([, y], i) => Math.abs(y + (q.intradorso[i]?.[1] ?? -y)) / 2 <= 5e-4));
 
-const hipoteses = (c: CondicaoAssistente): string[] => [
+const hipoteses = (c: CondicaoAssistente, comMalha: boolean): string[] => [
   `Ar seco a ${br(c.temperatura)} °C e ${br(c.altitude)} m de altitude; g = ${br(GRAVIDADE)} m/s².`,
   `CL máximo da asa = ${br(FATOR_CL_ASA)} do Cl máximo do perfil, sem flape.`,
   "Toda a sustentação na asa; voo nivelado e sem compressibilidade.",
   `Fator de Oswald ${br(c.oswald)} e eficiência da cauda ${br(c.eta)}, os dois editáveis.`,
   "Centro aerodinâmico da asa e da cauda a 25 % da corda média; perfis com 2π por radiano.",
-  "Ponto neutro pela fórmula fechada: a malha de vórtices o põe de 2 a 5 % da corda mais à frente com alongamento de 6 a 10 (menos margem).",
+  comMalha
+    ? "Margem pelo ponto neutro mais à frente entre a fórmula fechada e a malha de vórtices (que não vê a perda de pressão na cauda)."
+    : "Ponto neutro pela fórmula fechada: a malha de vórtices o põe de 2 a 5 % da corda mais à frente com alongamento de 6 a 10 (menos margem).",
   "A fuselagem e a hélice não entram no ponto neutro: na prática ele costuma ficar mais à frente, e a margem real é menor.",
 ];
 
