@@ -56,3 +56,36 @@ Testes: `scripts/teste-engrenagens.ts` e `teste-cotas-engrenagem.ts`. Entradas v
   círculo de início da evolvente.
 - `biblioteca/painelEngrenagens.ts:67`: comprimento do sem-fim sugerido usa z2 = 40 fixo, qualquer que seja a coroa.
 - `biblioteca/engrenagens.ts:84` (coroa): roda sem garganta; o "Ø externo" não é o de uma coroa de catálogo (limite a escrever na tela).
+
+### 8.2 Chapa metálica (`kernel/chapa.ts`, `kernel/regenerar.ts`, `kernel/dxf.ts`)
+
+Telas: painéis dos recursos (`ui/esquemas.ts:380-500`), "Tabela de dobra" (`main.ts:5035`), "Lista de corte (planificado)"
+(`main.ts:5008-5022`), vista planificada da Peça e do Desenho, DXF. Testes: `scripts/teste-recursos.ts:550-846`.
+Validação (`regenerar.ts:1079-1081`): t > 0, r ≥ 0, 0 ≤ K ≤ 1.
+
+| Grandeza (unidade) | Onde | Arquivo:linha · função | Fórmula e hipóteses | Faixa | Teste / ref. | Gráfico |
+|---|---|---|---|---|---|---|
+| Margem de dobra BA (mm) | planificado, DXF | chapa.ts:247, :273; regenerar.ts:1691 | θ·(r + K·t) | K 0–1 | BA 90° (:562): própria; θ ≠ 90°: conferir | — |
+| Tabela t, r, K por material | painel, "Tabela de dobra" | model.ts:1077 `TABELA_CHAPA` | valores fixos: aço r = t, K 0,44; inox r = 1,5t, K 0,45; Al r = t, K 0,43; não depende de ferramenta/V | t 0,5–6,3 | — (sem fonte citada no código) | tabela |
+| Recuo da mãe (mm) | flange, dobra esboçada | chapa.ts:807 `recuo`; regenerar.ts:1675 | (r+t)·tg(θ/2) ou r·tg(θ/2); θ > 90°: tg = 1; centro: −BA/2 | — | indireto pelas larguras: própria; θ > 90°: — | — |
+| Comprimento reto da flange (mm) | flange | chapa.ts:815 `comprimentoReto` | L − (r+t)·tg(θ/2) (externo virtual) ou L − r·tg(θ/2); mínimo 0 | θ > 90°: tg = 1 | 46 + BA + 16: indep. (conta à mão) a 90°; outros ângulos: — | — |
+| Flange de meia-esquadria: trechos (mm) | recurso | regenerar.ts:1338-1346 | desconta (r+t)·tg em cada canto do perfil | recusa trecho ≤ 0 | conferir | — |
+| Junta/degrau: trecho inclinado L (mm) | recurso | regenerar.ts:1715-1735 `junta` | L = (Z − (2r+t)(1−cos θ))/sin θ | 0 < θ < 180; Z mínimo | conferir | — |
+| Comprimento de corte (mm) | Lista de corte | dxf.ts:95, :130 | soma de linhas e arcos de todos os laços | — | 300 e 300 + 10π (:553, :799): indep. | — |
+| Área da chapa (mm²) | Lista de corte | dxf.ts:151-153 | polígono do maior laço − demais laços | supõe um só contorno externo | chanfro 5000 − 12,5 (:717): indep.; canto automático: conferir | — |
+| Caixa L × A (mm), nº de dobras, recortes | Lista de corte | dxf.ts:155-158 | caixa envolvente; laços − 1 | — | largura/altura: indep. (100) e própria (com BA) | — |
+| Massa do planificado (g) | Lista de corte | main.ts:5013 | área·t·densidade/1000 | sem material: não mostra | — | — |
+| Planificado 3D (volume) | vista | chapa.ts:561 | paredes postas no plano a BA | — | volume = área × t (:567): própria | 3D |
+| DXF: coordenadas, camadas, texto da dobra (° e R) | arquivo | dxf.ts:104 `dxfDoPlanificado` | entidades exatas; 6 casas; "CIMA/BAIXO ângulo R" | — | contagens/resumo; leitura do DXF por outro programa: — | DXF/Desenho |
+| Quebrar canto: recuo do filete (mm) | recurso | regenerar.ts:1607 | d/tg(α/2) | — | chanfro: indep.; filete: conferir | — |
+
+**Suspeitas a conferir (chapa)**
+
+- `kernel/dxf.ts:151-153`: área = maior laço − **todos** os outros; com mais de um contorno externo (peças soltas) a área
+  e a massa saem menores que o real; laço dentro de furo (ilha) também é subtraído.
+- `kernel/chapa.ts:808`, `:817` e `kernel/regenerar.ts:1338`: para θ > 90° troca tg(θ/2) por 1; conferir contra a
+  convenção do CAD de referência (canto vivo virtual / tangente) com bainha e flange de 135°.
+- `kernel/regenerar.ts:1339-1344`: meia-esquadria desconta sempre (r+t), mesmo em perfil em Z, onde o canto vivo de um
+  dos lados é interno.
+- `model.ts:1077-1081`: tabela de dobra sem fonte nem ferramenta (V, punção); é sugestão, a tela não diz isso (conferir).
+- `kernel/regenerar.ts:1081`: K = 0 e K = 1 aceitos (fora de qualquer chapa real; sem aviso).
