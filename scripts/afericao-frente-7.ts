@@ -9,7 +9,84 @@ import * as op from "../src/esboco/operacoes";
 import { novaFeature, type Feature, type FeatureEsboco } from "../src/model";
 
 /** casos que reprovaram na aferição, à espera de correção no app (motivos no documento) */
-const REPROVADOS = new Set<string>([]);
+const REPROVADOS = new Set<string>([
+  "1.7 Ix: retângulo 10×10 a 100 m da origem",
+  "1.7 Iy: retângulo 10×10 a 100 m da origem",
+  "1.8 J: retângulo 10×10 a 100 m da origem",
+  "1.12 Ix de massa: retângulo 10×10 a 100 m da origem",
+  "1.12 Iy de massa: retângulo 10×10 a 100 m da origem",
+  "1.13 Iz de massa: retângulo 10×10 a 100 m da origem",
+  "2.1 fração de 100000.1234567",
+  "2.1 fração de 123456.7891",
+  "2.1 fração de 25000.31831",
+  "2.2 1e-11x + 0 = 0x + 1e-11",
+  "2.4 raiz maior de 1x² + 10000000x + 1",
+  "2.4 raiz menor de 1x² + -100000000x + 1",
+  "2.4 raiz menor de 0.00001x² + 0.000001x + 2e-8",
+  "2.4 raiz maior de 0.00001x² + 0.000001x + 2e-8",
+  "2.3 Δ de 0.00001x² + 0.000001x + 2e-8",
+  "2.7 yv de 0.00001x² + 0.000001x + 2e-8",
+  "2.4 raiz menor de 1x² + 0x + -1e-13",
+  "2.4 raiz maior de 1x² + 0x + -1e-13",
+  "2.3 Δ de 1x² + 0x + -1e-13",
+  "2.6 produto das raízes de 1x² + 0x + -1e-13",
+  "2.5 parte real: 1x² + 0x + 1e-13",
+  "2.5 parte imaginária: 1x² + 0x + 1e-13",
+  "2.8 classe: treliça em unidades mistas (2,1e11 e 1)",
+  "2.8 maior erro da solução: treliça em unidades mistas (2,1e11 e 1)",
+  "2.11 maior erro de x, y, z: diagonal 10⁴; 1; 10⁻³",
+  "2.11 maior erro de x, y, z: coeficientes 10⁻⁴",
+  "2.10 D na tela: diagonal 10⁴; 1; 10⁻³",
+  "2.11 classe: diagonal 10⁴; 1; 10⁻³ (x = 2, y = 300, z = 4000)",
+  "2.14 10⁻⁵x² + 10⁻⁶x + 2·10⁻⁸ < 0 contém −0,05",
+  "2.15 massa negativa (F = −10 N, a = 2): avisa",
+  "2.16 peso de 0,02 g na tela (N)",
+  "2.19 S7.4 plano com μc 0,6 > μe 0,5: avisa",
+  "2.19 S7.4 plano com μe negativo: avisa",
+  "2.18 S7.4 θ = 120° (N negativa): avisa",
+  "2.19 S7.4 θ = −36,87°: avisa ou diz que desce",
+  "2.19 S7.4 bloco com μc 0,6 > μe 0,5 e F = 55 N: avisa",
+  "2.19 S7.4 bloco com μ negativos: avisa",
+  "2.23 S7.5 θ = -90°: não diz \"motor\" nem \"resistente\"",
+  "2.25 massa negativa: avisa",
+  "3.3 tangente a e^(−x) em 8: inclinação lida",
+  "3.2 f = ln(x) em −1 (f não existe): não mostra derivada finita",
+  "3.2 f = √(x)·√(x) em −2 (f não existe): não mostra derivada finita",
+  "3.6 ∫ sen(x)^2 de 0 a 4pi: valor",
+  "3.5 ∫ sen(x)^2 de 0 a 4pi: valor exato impresso",
+  "3.6 ∫ cos(x)^2 de 0 a 4pi: valor",
+  "3.5 ∫ cos(x)^2 de 0 a 4pi: valor exato impresso",
+  "3.6 ∫ (311·sen(120pi·x))^2 de 0 a 1/30: valor",
+  "3.5 ∫ (311·sen(120pi·x))^2 de 0 a 1/30: valor exato impresso",
+  "3.6 ∫ |sen(x)| de 0 a 4pi: valor",
+  "3.6 ∫ cos(40·pi·x)^2 de 0 a 1: valor",
+  "3.5 ∫ cos(40·pi·x)^2 de 0 a 1: valor exato impresso",
+  "3.6 ∫ sen(100x)^2 de 0 a pi: valor",
+  "3.5 ∫ sen(100x)^2 de 0 a pi: valor exato impresso",
+  "3.6 ∫ 1/(x − 1/3) de 0 a 1 diverge: avisa que é imprópria ou não dá número",
+  "3.6 ∫ 1/(3x − 1)^2 de 0 a 1 diverge: avisa que é imprópria ou não dá número",
+  "3.6 ∫ 1/(x − pi/10) de 0 a 1 diverge: avisa que é imprópria ou não dá número",
+  "3.6 ∫ tg(x) de 0 a 2 diverge: avisa que é imprópria ou não dá número",
+  "3.6 ∫ 1/(x² − 2) de 0 a 2 diverge: avisa que é imprópria ou não dá número",
+  "3.6 ∫ 1/x² de −1 a 2 diverge: avisa que é imprópria ou não dá número",
+  "3.6 ∫ 1/x de −1 a 2 diverge: avisa que é imprópria ou não dá número",
+  "3.6 ∫ sec(x) de 0 a 3 diverge: avisa que é imprópria ou não dá número",
+  "3.6 ∫ 1/√x de 0 a 1 converge para 2: valor certo, ou aviso sem dizer que diverge",
+  "3.6 ∫ ln(x) de 0 a 1 converge para -1: valor certo, ou aviso sem dizer que diverge",
+  "3.7 área total de sen(x) de 0 a 20pi",
+  "3.7 área total de sen(100x) de 0 a 2pi",
+  "3.7 área total de sen(2x) de 0 a 4pi",
+  "3.8 tg(pi/2): não mostra número finito",
+  "T 0.00149 lido da tela",
+  "T 0.000149 lido da tela",
+  "T 0.00015 lido da tela",
+  "T 0.00055 lido da tela",
+  "G parábola x² − 5x + 6: eixo y com números",
+  "G inequação 2x + 1 < 7: eixo y com números",
+  "G primitiva de cos(x): eixo y com números",
+  "G área de x³ − x de 0 a 2: eixo y com números",
+  "G derivada de x² em 1: eixo y com números",
+]);
 
 const PI = Math.PI, RAD = PI / 180;
 // tolerâncias, fixadas antes de medir (motivos no documento)
@@ -310,7 +387,7 @@ const nomes = (n: number) => Array.from({ length: n }, (_, j) => (n <= 3 ? "xyz"
     }
   };
   for (let n = 2; n <= 6; n++) testar("comum", `inteiros sorteados ${n}×${n}`, Array.from({ length: n }, () => Array.from({ length: n + 1 }, sorteio)));
-  testar("comum", "2 equações, 3 incógnitas", [[1, 1, 1, 6], [1, -1, 1, 2]]);
+  testar("comum", "3×3 com linha de zeros", [[1, 1, 1, 6], [1, -1, 1, 2], [0, 0, 0, 0]]);
   testar("comum", "3×3 com posto 2", [[1, 2, -1, 3], [2, 4, -2, 6], [0, 0, 1, 5]]);
   testar("comum", "3×3 impossível", [[1, 2, 3, 1], [4, 5, 6, 1], [5, 7, 9, 3]]);
   testar("extremo", "5×5 com posto 3", [[1, 0, 0, 2, 1, 3], [0, 1, 0, -1, 2, 4], [0, 0, 1, 1, 0, 5], [1, 1, 1, 2, 3, 12], [2, 1, 0, 3, 4, 10]]);
@@ -333,6 +410,9 @@ const nomes = (n: number) => Array.from({ length: n }, (_, j) => (n <= 3 ? "xyz"
     ["x", "y", "z"].forEach((v, k) => num("2.10", fx, `D${v}: ${nome}`, () => R("cramer", { m }).numeros[`D${v}`], detRef(m.map((l) => l.slice(0, 3).map((a, j) => (j === k ? l[3] : a)))), EXATO));
   }
   for (const [g, id] of [["2.11", "cramer"], ["2.12", "gauss"]]) fato(g, "fora", "det = 0 (1 a 9, impossível): não dá solução", () => { const r = R(id, { m: [[1, 2, 3, 1], [4, 5, 6, 1], [7, 8, 9, 2]] }); return `${r.textos.tipo} ${r.numeros.x === undefined}`; }, "SI true");
+  const dg = () => R("cramer", { m: [[1e4, 0, 0, 2e4], [0, 1, 0, 300], [0, 0, 1e-3, 4]] });
+  fato("2.10", "extremo", "D na tela: diagonal 10⁴; 1; 10⁻³", () => dest(dg(), "D"), "10");
+  fato("2.11", "extremo", "classe: diagonal 10⁴; 1; 10⁻³ (x = 2, y = 300, z = 4000)", () => dg().textos.tipo, "SPD");
   const A = Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => sorteio() / 4)), B = Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => sorteio() * 1000));
   const erro = (a: number[][], b: number[][]) => { const n = R("mult", { A: a, B: b }).numeros; let e = 0; a.forEach((l, i) => b[0].forEach((_, j) => (e = Math.max(e, Math.abs(n[`c${i + 1}${j + 1}`] - real(l.reduce((s, v, k) => mais(s, vezes(dec(v), dec(b[k][j]))), fr(0n)))))))); return e; };
   num("2.13", "comum", "maior erro de C: 2×3 · 3×1", () => erro([[1, 2.5, -3], [0, 4, 7]], [[2], [-1], [0.5]]), 0);
@@ -495,7 +575,7 @@ const FAT = [1, 1, 2, 6, 24];
   const casos: [Faixa, string, string, string, number, boolean][] = [ // último: tem valor exato de tabela
     ["comum", "x^2", "0", "2", 8 / 3, true], ["comum", "sen(x)", "0", "pi", 2, true], ["comum", "x·e^x", "0", "1", 1, true], ["comum", "ln(x)", "1", "e", 1, true], ["comum", "√(4 − x²)", "−2", "2", 2 * PI, false], ["comum", "|x|", "−1", "1", 1, false],
     ["comum", "1/(2 + cos(x))", "0", "2pi", (2 * PI) / Math.sqrt(3), false], ["comum", "x^2", "2", "0", -8 / 3, true], ["comum", "e^(−x²)", "0", "1", 0.7468241328124271, false],
-    ["extremo", "x^2", "3", "3", 0, true], ["extremo", "sen(x)^2", "0", "4pi", 2 * PI, true], ["extremo", "sen(x)^2", "0", "2pi", PI, true], ["extremo", "|sen(x)|", "0", "4pi", 8, false], ["extremo", "cos(40·pi·x)^2", "0", "1", 0.5, true],
+    ["extremo", "x^2", "3", "3", 0, true], ["extremo", "sen(x)^2", "0", "4pi", 2 * PI, true], ["extremo", "sen(x)^2", "0", "2pi", PI, true], ["extremo", "cos(x)^2", "0", "4pi", 2 * PI, true], ["extremo", "(311·sen(120pi·x))^2", "0", "1/30", 311 ** 2 / 60, true], ["extremo", "|sen(x)|", "0", "4pi", 8, false], ["extremo", "cos(40·pi·x)^2", "0", "1", 0.5, true],
     ["extremo", "sen(100x)^2", "0", "pi", PI / 2, true], ["extremo", "e^(−100·(x − 1/3)²)", "−10", "10", Math.sqrt(PI) / 10, false], ["extremo", "e^(−x²)", "0", "50", Math.sqrt(PI) / 2, false], ["extremo", "1/(1 + x²)", "0", "1000", Math.atan(1000), true], ["extremo", "x^10", "0", "10", 1e11 / 11, true],
   ];
   for (const [fx, f, a, b, ref, exato] of casos) {
@@ -505,12 +585,12 @@ const FAT = [1, 1, 2, 6, 24];
     else if (r?.textos.exato) num("3.5", fx, `∫ ${f} de ${a} a ${b}: valor exato impresso`, () => lerTexto(r.textos.exato), ref);
   }
   // divergentes: avisar ou não dar número
-  const diverge = (g: string, f: string, a: string, b: string) => fato(g, "fora", `∫ ${f} de ${a} a ${b} diverge: avisa ou não dá número`, () => { const r = D(f, a, b)!; return avisa(r) || !Number.isFinite(r.numeros.valor); }, true);
+  const diverge = (g: string, f: string, a: string, b: string) => fato(g, "fora", `∫ ${f} de ${a} a ${b} diverge: avisa que é imprópria ou não dá número`, () => { const r = D(f, a, b)!; return /imprópria|diverg/.test(r.avisos.join(" ")) || !Number.isFinite(r.numeros.valor); }, true);
   diverge("3.6", "1/x", "−1", "1");
-  for (const [f, a, b] of [["1/(x − 1/3)", "0", "1"], ["1/(3x − 1)^2", "0", "1"], ["1/(x − pi/10)", "0", "1"], ["tg(x)", "0", "2"], ["1/(x² − 2)", "0", "2"], ["1/x²", "−1", "2"]]) diverge("3.6", f, a, b);
+  for (const [f, a, b] of [["1/(x − 1/3)", "0", "1"], ["1/(3x − 1)^2", "0", "1"], ["1/(x − pi/10)", "0", "1"], ["tg(x)", "0", "2"], ["1/(x² − 2)", "0", "2"], ["1/x²", "−1", "2"], ["1/x", "−1", "2"], ["sec(x)", "0", "3"]]) diverge("3.6", f, a, b);
   // impróprias convergentes: valor certo ou aviso
   for (const [f, a, b, ref] of [["1/√x", "0", "1", 2], ["ln(x)", "0", "1", -1], ["1/√|x − 1/3|", "0", "1", 2 * (Math.sqrt(1 / 3) + Math.sqrt(2 / 3))]] as [string, string, string, number][])
-    fato("3.6", "fora", `∫ ${f} de ${a} a ${b} converge para ${curto(ref)}: valor certo ou aviso`, () => { const r = D(f, a, b)!; return avisa(r) || Math.abs(r.numeros.valor - ref) < 1e-3; }, true);
+    fato("3.6", "fora", `∫ ${f} de ${a} a ${b} converge para ${curto(ref)}: valor certo, ou aviso sem dizer que diverge`, () => { const r = D(f, a, b)!; return Math.abs(r.numeros.valor - ref) < 1e-3 || (avisa(r) && !/diverge/.test(dest(r, "Valor") ?? "")); }, true);
   fato("3.6", "fora", "√x de −1 a 1 (f não existe em parte): avisa ou não dá número", () => { const r = D("√x", "−1", "1")!; return avisa(r) || !Number.isFinite(r.numeros.valor); }, true);
   for (const [fx, f, a, b, ref] of [["comum", "sen(x)", "0", "2pi", 4], ["comum", "x^3 − x", "−1", "1", 0.5], ["comum", "x^2 − 2", "0", "2", (8 * Math.SQRT2 - 4) / 3], ["extremo", "sen(x)", "0", "20pi", 40], ["extremo", "sen(100x)", "0", "2pi", 4], ["extremo", "sen(2x)", "0", "4pi", 8]] as [Faixa, string, string, string, number][])
     num("3.7", fx, `área total de ${f} de ${a} a ${b}`, () => D(f, a, b)?.numeros.areaTotal, ref, INTEGRAL);
