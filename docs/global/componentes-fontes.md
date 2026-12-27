@@ -146,3 +146,5 @@ Cada campo guarda unidade original, fonte, data e tipo (fabricante, ensaio, simu
 velocidade sempre com a tensão. "Medido por nós" [O] é o que vai preencher a maior parte das furações.
 
 **Recusas na B3 de ESC, bateria e receptor (27/12/2026):** o proxy recusou `www.spektrumrc.com`, `spektrumrc.com`, `www.radiomasterrc.com` (sem `www` abre), `genstattu.com` e `rc.futaba.co.jp`; Spektrum lido em `horizonhobby.com`, Futaba em `futabausa.com`, Gens Ace em `gensace.de`; da FrSky só se testou a página inicial.
+
+**Recusas na fatia B3 (hélices, braços e horns, 27/12/2026):** a rede não libera graupner.de, xoarintl.com, sullivanproducts.com nem gemfanhobby.com (403 do proxy, não contornado); a APC não foi usada (403 a leitura automática). Horn: nenhuma ficha lida traz a espessura (a da Du-Bro dá altura e, em dois modelos, a base).

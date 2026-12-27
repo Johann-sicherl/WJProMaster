@@ -1,0 +1,954 @@
+{
+ "formato": "wjcomponentes",
+ "versao": 1,
+ "categoria": "braco",
+ "data": "2026-12-27",
+ "registros": [
+  {
+   "id": "braco:hitec:ms-i25:1",
+   "categoria": "braco",
+   "forma": "duplo",
+   "fabricante": "Hitec",
+   "modelo": "MS-I25",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 10 (MS-I25)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 72 (HORN SPLINE / GEAR SPLINE Micro 25T)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "duplo",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ENGINEERING PLASTIC"
+    },
+    "espessura": {
+     "v": 1.8,
+     "f": 1,
+     "t": "calculado",
+     "nota": "diferença das cotas do corte: 4.3 − 2.5"
+    },
+    "altura": {
+     "v": 4.3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.3 mm"
+    },
+    "comprimentoUtil": {
+     "v": 15,
+     "f": 1,
+     "t": "calculado",
+     "orig": "15 mm",
+     "nota": "metade da cota entre os furos externos opostos"
+    },
+    "furosEntre": {
+     "v": 2.5,
+     "f": 1,
+     "t": "calculado",
+     "orig": "2.5 mm",
+     "nota": "diferença entre raios de furos vizinhos"
+    },
+    "furosQuantidade": {
+     "v": 8,
+     "f": 1,
+     "t": "calculado",
+     "nota": "contagem dos furos do desenho"
+    },
+    "cuboDiametro": {
+     "v": 8.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Ø8.0"
+    },
+    "estrias": {
+     "v": 25,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "Micro 25T"
+    },
+    "estriasPerfil": {
+     "v": "Micro 25T",
+     "f": 2,
+     "t": "catalogo"
+    },
+    "estriasProfundidade": {
+     "v": 3.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "3.0 mm"
+    },
+    "estriasDiametro": {
+     "v": 5.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "Ø 5.0"
+    },
+    "observacoes": {
+     "v": "Furos simétricos em relação ao eixo",
+     "f": 1,
+     "t": "catalogo"
+    }
+   },
+   "furos": {
+    "v": [
+     {
+      "x": -15,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.0,
+      "uso": "acionamento"
+     },
+     {
+      "x": -12.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.0,
+      "uso": "acionamento"
+     },
+     {
+      "x": -10,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.0,
+      "uso": "acionamento"
+     },
+     {
+      "x": -7.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.0,
+      "uso": "acionamento"
+     },
+     {
+      "x": 7.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.0,
+      "uso": "acionamento"
+     },
+     {
+      "x": 10,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.0,
+      "uso": "acionamento"
+     },
+     {
+      "x": 12.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.0,
+      "uso": "acionamento"
+     },
+     {
+      "x": 15,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.0,
+      "uso": "acionamento"
+     }
+    ],
+    "f": 1,
+    "t": "calculado",
+    "nota": "Origem: centro da face do cubo que encaixa no servo; +Y para fora do servo; X ao longo do braço; y = face da placa voltada ao servo; x = ± metade da cota entre furos opostos"
+   }
+  },
+  {
+   "id": "braco:hitec:ms-l25:1",
+   "categoria": "braco",
+   "forma": "simples",
+   "fabricante": "Hitec",
+   "modelo": "MS-L25",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 11 (MS-L25)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 72 (HORN SPLINE / GEAR SPLINE Micro 25T)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "simples",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ENGINEERING PLASTIC"
+    },
+    "espessura": {
+     "v": 1.8,
+     "f": 1,
+     "t": "calculado",
+     "nota": "diferença das cotas do corte: 4.3 − 2.5"
+    },
+    "altura": {
+     "v": 4.3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.3 mm"
+    },
+    "comprimentoUtil": {
+     "v": 19,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "19 mm"
+    },
+    "furosEntre": {
+     "v": 3,
+     "f": 1,
+     "t": "calculado",
+     "orig": "3 mm",
+     "nota": "diferença entre raios de furos vizinhos"
+    },
+    "furosQuantidade": {
+     "v": 4,
+     "f": 1,
+     "t": "calculado",
+     "nota": "contagem dos furos do desenho"
+    },
+    "cuboDiametro": {
+     "v": 8.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Ø8.0"
+    },
+    "estrias": {
+     "v": 25,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "Micro 25T"
+    },
+    "estriasPerfil": {
+     "v": "Micro 25T",
+     "f": 2,
+     "t": "catalogo"
+    },
+    "estriasProfundidade": {
+     "v": 3.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "3.0 mm"
+    },
+    "estriasDiametro": {
+     "v": 5.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "Ø 5.0"
+    }
+   },
+   "furos": {
+    "v": [
+     {
+      "x": 10,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": 13,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": 16,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": 19,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     }
+    ],
+    "f": 1,
+    "t": "catalogo",
+    "nota": "Origem: centro da face do cubo que encaixa no servo; +Y para fora do servo; X ao longo do braço; y = face da placa voltada ao servo"
+   }
+  },
+  {
+   "id": "braco:hitec:m-i24:1",
+   "categoria": "braco",
+   "forma": "duplo",
+   "fabricante": "Hitec",
+   "modelo": "M-I24",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 14 (M-I24)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 73 (HORN SPLINE / GEAR SPLINE H24T)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 2 (tabela de compatibilidade, H24T (Ø5.76))",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "duplo",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ENGINEERING PLASTIC"
+    },
+    "espessura": {
+     "v": 1.6,
+     "f": 1,
+     "t": "calculado",
+     "nota": "diferença das cotas do corte: 4.1 − 2.5"
+    },
+    "altura": {
+     "v": 5.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5.0 mm"
+    },
+    "comprimentoUtil": {
+     "v": 12.5,
+     "f": 1,
+     "t": "calculado",
+     "orig": "12.5 mm",
+     "nota": "metade da cota entre os furos externos opostos"
+    },
+    "furosEntre": {
+     "v": 2.5,
+     "f": 1,
+     "t": "calculado",
+     "orig": "2.5 mm",
+     "nota": "diferença entre raios de furos vizinhos"
+    },
+    "furosQuantidade": {
+     "v": 6,
+     "f": 1,
+     "t": "calculado",
+     "nota": "contagem dos furos do desenho"
+    },
+    "cuboDiametro": {
+     "v": 8.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Ø8.0"
+    },
+    "estrias": {
+     "v": 24,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "H24T"
+    },
+    "estriasPerfil": {
+     "v": "H24T",
+     "f": 2,
+     "t": "catalogo"
+    },
+    "estriasProfundidade": {
+     "v": 3.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "3.0 mm"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "Ø 6.0",
+     "diverge": [
+      {
+       "v": 5.76,
+       "f": 3
+      }
+     ]
+    },
+    "observacoes": {
+     "v": "Furos simétricos em relação ao eixo",
+     "f": 1,
+     "t": "catalogo"
+    }
+   },
+   "furos": {
+    "v": [
+     {
+      "x": -12.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.2,
+      "uso": "acionamento"
+     },
+     {
+      "x": -10,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.2,
+      "uso": "acionamento"
+     },
+     {
+      "x": -7.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.2,
+      "uso": "acionamento"
+     },
+     {
+      "x": 7.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.2,
+      "uso": "acionamento"
+     },
+     {
+      "x": 10,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.2,
+      "uso": "acionamento"
+     },
+     {
+      "x": 12.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.2,
+      "uso": "acionamento"
+     }
+    ],
+    "f": 1,
+    "t": "calculado",
+    "nota": "Origem: centro da face do cubo que encaixa no servo; +Y para fora do servo; X ao longo do braço; y = face da placa voltada ao servo; x = ± metade da cota entre furos opostos"
+   }
+  },
+  {
+   "id": "braco:hitec:r-i24:1",
+   "categoria": "braco",
+   "forma": "duplo",
+   "fabricante": "Hitec",
+   "modelo": "R-I24",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 18 (R-I24)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 73 (HORN SPLINE / GEAR SPLINE H24T)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 2 (tabela de compatibilidade, H24T (Ø5.76))",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "duplo",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ENGINEERING PLASTIC"
+    },
+    "espessura": {
+     "v": 2.0,
+     "f": 1,
+     "t": "calculado",
+     "nota": "diferença das cotas do corte: 4.5 − 2.5"
+    },
+    "altura": {
+     "v": 5.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5.0 mm"
+    },
+    "comprimentoUtil": {
+     "v": 14.5,
+     "f": 1,
+     "t": "calculado",
+     "orig": "14.5 mm",
+     "nota": "metade da cota entre os furos externos opostos"
+    },
+    "furosEntre": {
+     "v": 2.5,
+     "f": 1,
+     "t": "calculado",
+     "orig": "2.5 mm",
+     "nota": "diferença entre raios de furos vizinhos"
+    },
+    "furosQuantidade": {
+     "v": 6,
+     "f": 1,
+     "t": "calculado",
+     "nota": "contagem dos furos do desenho"
+    },
+    "cuboDiametro": {
+     "v": 9.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Ø9.0"
+    },
+    "estrias": {
+     "v": 24,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "H24T"
+    },
+    "estriasPerfil": {
+     "v": "H24T",
+     "f": 2,
+     "t": "catalogo"
+    },
+    "estriasProfundidade": {
+     "v": 3.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "3.0 mm"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "Ø 6.0",
+     "diverge": [
+      {
+       "v": 5.76,
+       "f": 3
+      }
+     ]
+    },
+    "observacoes": {
+     "v": "Furos simétricos em relação ao eixo",
+     "f": 1,
+     "t": "catalogo"
+    }
+   },
+   "furos": {
+    "v": [
+     {
+      "x": -14.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.5,
+      "uso": "acionamento"
+     },
+     {
+      "x": -12,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.5,
+      "uso": "acionamento"
+     },
+     {
+      "x": -9.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.5,
+      "uso": "acionamento"
+     },
+     {
+      "x": 9.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.5,
+      "uso": "acionamento"
+     },
+     {
+      "x": 12,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.5,
+      "uso": "acionamento"
+     },
+     {
+      "x": 14.5,
+      "y": 2.5,
+      "z": 0,
+      "d": 1.5,
+      "uso": "acionamento"
+     }
+    ],
+    "f": 1,
+    "t": "calculado",
+    "nota": "Origem: centro da face do cubo que encaixa no servo; +Y para fora do servo; X ao longo do braço; y = face da placa voltada ao servo; x = ± metade da cota entre furos opostos"
+   }
+  },
+  {
+   "id": "braco:hitec:hd-ls24:1",
+   "categoria": "braco",
+   "forma": "simples",
+   "fabricante": "Hitec",
+   "modelo": "HD-LS24",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 25 (HD-LS24)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 73 (HORN SPLINE / GEAR SPLINE H24T)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 2 (tabela de compatibilidade, H24T (Ø5.76))",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "simples",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ENGINEERING PLASTIC"
+    },
+    "espessura": {
+     "v": 2.0,
+     "f": 1,
+     "t": "calculado",
+     "nota": "diferença das cotas do corte: 5.0 − 3.0"
+    },
+    "altura": {
+     "v": 6.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.2 mm"
+    },
+    "comprimentoUtil": {
+     "v": 22,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "22 mm"
+    },
+    "furosEntre": {
+     "v": 3,
+     "f": 1,
+     "t": "calculado",
+     "orig": "3 mm",
+     "nota": "diferença entre raios de furos vizinhos"
+    },
+    "furosQuantidade": {
+     "v": 4,
+     "f": 1,
+     "t": "calculado",
+     "nota": "contagem dos furos do desenho"
+    },
+    "cuboDiametro": {
+     "v": 11.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Ø11.0"
+    },
+    "estrias": {
+     "v": 24,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "H24T"
+    },
+    "estriasPerfil": {
+     "v": "H24T",
+     "f": 2,
+     "t": "catalogo"
+    },
+    "estriasProfundidade": {
+     "v": 3.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "3.0 mm"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "Ø 6.0",
+     "diverge": [
+      {
+       "v": 5.76,
+       "f": 3
+      }
+     ]
+    }
+   },
+   "furos": {
+    "v": [
+     {
+      "x": 13,
+      "y": 3.0,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": 16,
+      "y": 3.0,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": 19,
+      "y": 3.0,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": 22,
+      "y": 3.0,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     }
+    ],
+    "f": 1,
+    "t": "catalogo",
+    "nota": "Origem: centro da face do cubo que encaixa no servo; +Y para fora do servo; X ao longo do braço; y = face da placa voltada ao servo"
+   }
+  },
+  {
+   "id": "braco:hitec:r-i25:1",
+   "categoria": "braco",
+   "forma": "duplo",
+   "fabricante": "Hitec",
+   "modelo": "R-I25",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 52 (R-I25)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "catalogo",
+     "titulo": "Hitec Servo Actuator Horn & Spline Technical Data Sheet v3.0, p. 75 (HORN SPLINE / GEAR SPLINE H25T)",
+     "url": "https://shop.multiplex-rc.de/userdata/files/HITEC%20SERVO%20ACTUATOR%20HORN%20%26%20SPLINE%20TECHNICAL%20DATA%20SHEET_v3_0_1_26C.pdf",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "duplo",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ENGINEERING PLASTIC"
+    },
+    "espessura": {
+     "v": 2.0,
+     "f": 1,
+     "t": "calculado",
+     "nota": "diferença das cotas do corte: 5.8 − 3.8"
+    },
+    "altura": {
+     "v": 5.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5.8 mm"
+    },
+    "comprimentoUtil": {
+     "v": 14.5,
+     "f": 1,
+     "t": "calculado",
+     "orig": "14.5 mm",
+     "nota": "metade da cota entre os furos externos opostos"
+    },
+    "furosEntre": {
+     "v": 2.5,
+     "f": 1,
+     "t": "calculado",
+     "orig": "2.5 mm",
+     "nota": "diferença entre raios de furos vizinhos"
+    },
+    "furosQuantidade": {
+     "v": 6,
+     "f": 1,
+     "t": "calculado",
+     "nota": "contagem dos furos do desenho"
+    },
+    "cuboDiametro": {
+     "v": 9.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Ø9.0"
+    },
+    "estrias": {
+     "v": 25,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "H25T"
+    },
+    "estriasPerfil": {
+     "v": "H25T",
+     "f": 2,
+     "t": "catalogo"
+    },
+    "estriasProfundidade": {
+     "v": 3.7,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "3.7 mm"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "Ø 6.0"
+    },
+    "observacoes": {
+     "v": "Furos simétricos em relação ao eixo",
+     "f": 1,
+     "t": "catalogo"
+    }
+   },
+   "furos": {
+    "v": [
+     {
+      "x": -14.5,
+      "y": 3.8,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": -12,
+      "y": 3.8,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": -9.5,
+      "y": 3.8,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": 9.5,
+      "y": 3.8,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": 12,
+      "y": 3.8,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     },
+     {
+      "x": 14.5,
+      "y": 3.8,
+      "z": 0,
+      "d": 1.6,
+      "uso": "acionamento"
+     }
+    ],
+    "f": 1,
+    "t": "calculado",
+    "nota": "Origem: centro da face do cubo que encaixa no servo; +Y para fora do servo; X ao longo do braço; y = face da placa voltada ao servo; x = ± metade da cota entre furos opostos"
+   }
+  }
+ ]
+}
