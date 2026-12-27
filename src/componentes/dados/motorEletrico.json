@@ -189,7 +189,7 @@
       "fabricante": "E-flite",
       "modelo": "Power 52 590Kv",
       "codigo": "EFLM4052A",
-      "estado": "rascunho",
+      "estado": "conferido",
       "revisao": 1,
       "fontes": [
         {"id": 1, "especie": "pagina", "titulo": "E-flite Power 52 Brushless Outrunner Motor, 590Kv: página do produto", "url": "https://www.horizonhobby.com/product/e-flite-power-52-brushless-outrunner-motor-590kv-4mm-bullet/EFLM4052A.html", "data": "2026-12-27", "oficial": true},
