@@ -285,6 +285,9 @@ Começam depois da Aeronave completa (A12 de [aeronave.md](aeronave.md) §6). Ca
 5. **A asa sai da fuselagem para transporte:** duas meias asas no tubo, presas com parafuso. A fixação ainda não foi medida: entra na E5.
 6. **Tubos de carbono:** lista de 4, 6, 8, 10 e 12 mm e valor livre.
 7. **Peça de teste da luva e uma parte de asa impressas** na P1S e na Kobra 3, antes de fixar folga e parede.
+   - **Gerar:** `pnpm exec tsx scripts/gerar-peca-teste-luva.ts /pasta/fora/do/repositorio` → 6 STL (macho e fêmea de 0,1, 0,2 e 0,3 mm por lado, com 1, 2 e 3 entalhes), iguais para a P1S e a Kobra 3. São a seção inteira da asa (~176 × 21,5 mm), com 30 mm (macho, ~15 g) e 18 mm (fêmea, ~4 g) de altura; ~58 g ao todo.
+   - **Imprimir:** PLA, o mesmo filamento da asa; bico 0,4, camada 0,2, linha 0,45; como o STL abre (em pé, base na mesa), sem girar, sem suporte e sem mudar a escala; borda de 5 mm se soltar. Sem compensação de XY, e a mesma regra de "pé de elefante" nas duas máquinas.
+   - **Medir:** por par e por impressora, se o macho entra os 12 mm até encostar, à mão, sem abrir a fêmea; folga sentida (presa, justa ou solta) e se sobra lugar para a cola; rebarba na base; espessura da luva no paquímetro (pedida 0,9). Anotar a menor folga que entra. Só o encaixe é testado: **resistência não medida**.
 8. **Mudou a forma:** a estrutura mostra "desatualizada" e um botão para atualizar; não refaz sozinha.
 
 ## 10. Como ficou a E1 (27/12/2026)
