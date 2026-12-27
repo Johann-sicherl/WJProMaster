@@ -1,0 +1,291 @@
+{
+ "formato": "wjcomponentes",
+ "versao": 1,
+ "categoria": "bateria",
+ "data": "2026-12-27",
+ "registros": [
+  {
+   "id": "bateria:gens-ace:soaring-1000-3s-30c:1",
+   "categoria": "bateria",
+   "forma": "caixa",
+   "fabricante": "Gens Ace",
+   "modelo": "Soaring 1000mAh 3S 30C",
+   "codigo": "GEA103S30X6GT",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "Gens ace 1000mAh 3S 30C 11.1V Lipo Battery | XT60 Plug | Soaring",
+     "url": "https://www.gensace.de/products/gens-ace-g-tech-soaring-1000mah-11-1v-30c-3s1p-lipo-battery-pack-with-xt60-plug",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "LiPo",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Lipo Battery"
+    },
+    "comprimento": {
+     "v": 71.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "LxWxH 71.5x30x20mm",
+     "aprox": true
+    },
+    "largura": {
+     "v": 30,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "LxWxH 71.5x30x20mm",
+     "aprox": true
+    },
+    "altura": {
+     "v": 20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "LxWxH 71.5x30x20mm",
+     "aprox": true
+    },
+    "massa": {
+     "v": 89,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "approx. 89g",
+     "aprox": true
+    },
+    "capacidade": {
+     "v": 1000,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1000mAh"
+    },
+    "celulas": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3S"
+    },
+    "tensaoNominal": {
+     "v": 11.1,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "11.1V"
+    },
+    "descargaC": {
+     "v": 30,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "30C"
+    },
+    "cargaC": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1-3C Recommended",
+     "nota": "teto da faixa recomendada pela fonte"
+    },
+    "conector": {
+     "v": "XT60",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "XT60 Plug"
+    },
+    "celulasParalelo": {
+     "v": 1,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3S1P"
+    }
+   }
+  },
+  {
+   "id": "bateria:gens-ace:soaring-1300-3s-30c:1",
+   "categoria": "bateria",
+   "forma": "caixa",
+   "fabricante": "Gens Ace",
+   "modelo": "Soaring 1300mAh 3S 30C",
+   "codigo": "GEA133S30X6GT",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "Gens ace 1300mAh 3S 30C 11.1V Lipo Battery | XT60 Plug | Soaring",
+     "url": "https://www.gensace.de/products/gens-ace-g-tech-soaring-1300mah-11-1v-30c-3s1p-lipo-battery-pack-with-xt60-plug",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "LiPo",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Lipo Battery"
+    },
+    "comprimento": {
+     "v": 71.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "LxWxH 71.5x35x21mm",
+     "aprox": true
+    },
+    "largura": {
+     "v": 35,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "LxWxH 71.5x35x21mm",
+     "aprox": true
+    },
+    "altura": {
+     "v": 21,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "LxWxH 71.5x35x21mm",
+     "aprox": true
+    },
+    "massa": {
+     "v": 114,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "approx. 114g",
+     "aprox": true
+    },
+    "capacidade": {
+     "v": 1300,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1300mAh"
+    },
+    "celulas": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3S"
+    },
+    "tensaoNominal": {
+     "v": 11.1,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "11.1V"
+    },
+    "descargaC": {
+     "v": 30,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "30C"
+    },
+    "conector": {
+     "v": "XT60",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "XT60 Plug"
+    },
+    "celulasParalelo": {
+     "v": 1,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3S1P"
+    }
+   }
+  },
+  {
+   "id": "bateria:gens-ace:soaring-2200-3s-30c:1",
+   "categoria": "bateria",
+   "forma": "caixa",
+   "fabricante": "Gens Ace",
+   "modelo": "Soaring 2200mAh 3S 30C",
+   "codigo": "GEA223S30X6GT",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "Gens ace 2200mAh 3S 30C 11.1V Lipo Battery | XT60 Plug | Soaring",
+     "url": "https://www.gensace.de/products/gens-ace-g-tech-soaring-2200mah-11-1v-30c-3s1p-lipo-battery-pack-with-xt60-plug",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "LiPo",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Lipo Battery"
+    },
+    "comprimento": {
+     "v": 106.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "LxWxH 106.5x35x21.5mm",
+     "aprox": true
+    },
+    "largura": {
+     "v": 35,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "LxWxH 106.5x35x21.5mm",
+     "aprox": true
+    },
+    "altura": {
+     "v": 21.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "LxWxH 106.5x35x21.5mm",
+     "aprox": true
+    },
+    "massa": {
+     "v": 174,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "approx. 174g",
+     "aprox": true
+    },
+    "capacidade": {
+     "v": 2200,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2200mAh"
+    },
+    "celulas": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3S"
+    },
+    "tensaoNominal": {
+     "v": 11.1,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "11.1V"
+    },
+    "descargaC": {
+     "v": 30,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "30C"
+    },
+    "conector": {
+     "v": "XT60",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "XT60 Plug"
+    },
+    "celulasParalelo": {
+     "v": 1,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3S1P"
+    }
+   }
+  }
+ ]
+}
