@@ -18,6 +18,11 @@ import type { FeatureAeronave } from "../aeronave/tipos";
 import { semPrefixo } from "../aeronave/painelCarenagem";
 import { ICONES } from "../icones";
 import type { Campo, ContextoFormulario, Esquema } from "./formulario";
+import { entradasIniciais, type MassaPontual } from "../aeronave/assistente";
+import { lerDadosAssistente, type DadosAssistente } from "../aeronave/dadosAssistente";
+import { asaPrincipal, type ParteAsa } from "../aeronave/modelos";
+import { abrirAssistente } from "./assistenteAeronave";
+import { atualizarPrevis, blocoDaPrevia, previaDoGrupo, registrarAtualizacao } from "./previsAeronave";
 import "./painelAeronave.css";
 
 /** O que o painel pede ao app. Nada aqui é feito pelo painel: ele só propõe. */
@@ -36,6 +41,11 @@ export interface OpcoesAeronave {
   aplicarModelo(ponto: PontoDePartida, partes: Parte[]): void;
   /** troca de cauda: `mudanca.partes` é a lista nova do grupo (sem `id` = nova); o app confirma se houver `removidas` */
   trocarPartes(mudanca: MudancaDeCauda): void | Promise<boolean>;
+  /** resultado do assistente: cria ou troca as partes (o app confirma se há partes) e guarda os dados no grupo */
+  aplicarAssistente?(partes: Parte[], dados: DadosAssistente): Promise<boolean>;
+  /** massas pontuais do centro de massa, guardadas no grupo */
+  gravarMassas?(massas: MassaPontual[]): void;
+  massaDaPeca?(): Promise<MassaPontual | null>;
 }
 
 interface Estado {
@@ -200,6 +210,35 @@ function blocoDoModelo(f: FormAeronave, o: OpcoesAeronave): HTMLElement {
   return box;
 }
 
+// ---------- assistente ----------
+
+/** O que o assistente calculou antes e os perfis que estão nas partes; sem nada, os valores de fábrica. */
+function iniciaisDoAssistente(grupo: FeatureAeronave, partes: ParteDoGrupo[]) {
+  const dados = lerDadosAssistente(grupo.assistente), e = { ...entradasIniciais(), ...dados?.campos };
+  const perfilDa = (a: ParteAsa | undefined) => {
+    const p = a?.perfis.find((x) => x.id === a.estacoes[0]?.perfil);
+    return p && { nome: p.nome, extradorso: p.extradorso, intradorso: p.intradorso };
+  };
+  if (dados) {
+    const asas = partes.filter((p) => p.tipo === "asa") as unknown as ParteAsa[];
+    e.perfilAsa = perfilDa(asaPrincipal(asas) as ParteAsa | undefined);
+    e.perfilCauda = perfilDa(asas.find((a) => a.papel === "estabilizador"));
+  }
+  return e;
+}
+
+function blocoDoAssistente(f: FormAeronave, o: OpcoesAeronave): HTMLElement {
+  const box = document.createElement("div");
+  const b = botao("Assistente de aeronave…", "Dimensionar um aeromodelo pela massa e pelas velocidades", () => void abrirAssistente({
+    iniciais: iniciaisDoAssistente(f.grupo, o.partes()),
+    temPartes: o.partes().length > 0,
+    aplicar: (partes, dados) => o.aplicarAssistente!(partes, dados),
+  }), !o.aplicarAssistente);
+  b.className = "largo destaque aer-largo";
+  box.append(b, paragrafo("dica", "Pré-dimensiona um aeromodelo convencional pela massa e pelas velocidades."));
+  return box;
+}
+
 // ---------- vistas ----------
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -215,7 +254,17 @@ const toques = new WeakMap<HTMLElement, (id: string) => void>();
 
 /** As três vistas na mesma escala e os volumes de cauda; o app chama de novo a cada tecla (`aoMudar(false)`). */
 export function preencherVistasAeronave(box: HTMLElement, f: FormAeronave, o: OpcoesAeronave, tocar?: (id: string) => void) {
-  if (tocar) toques.set(box, tocar);
+  if (tocar) {
+    toques.set(box, tocar);
+    // as marcas do ponto neutro chegam depois da resposta do Worker
+    registrarAtualizacao(box, () => desenharVistas(box, f, o));
+  }
+  desenharVistas(box, f, o);
+  // digitar num campo não redesenha o painel: os números do pré-dimensionamento acompanham por aqui
+  if (!tocar) atualizarPrevis();
+}
+
+function desenharVistas(box: HTMLElement, f: FormAeronave, o: OpcoesAeronave) {
   const aoTocar = toques.get(box);
   box.replaceChildren();
   const partes = o.partes();
@@ -235,17 +284,31 @@ export function preencherVistasAeronave(box: HTMLElement, f: FormAeronave, o: Op
     ALTO_MAXIMO / Math.max(...VISTAS.map(([v]) => vao(v))),
   );
   const escolhida = f.parte?.id;
+  const r = previaDoGrupo(f.grupo, partes)?.r, previa = r?.ok ? r.numeros : null;
   for (const [v, rotulo] of VISTAS) {
     const [v0, v1] = faixa(pontos(v), 1), alto = Math.max(20, Math.ceil((v1 - v0) * k) + 8);
     const px = (u: number) => (LARGURA - (eixo[v][1] - eixo[v][0]) * k) / 2 + (u - eixo[v][0]) * k;
     const py = (w: number) => alto / 2 + (w - (v0 + v1) / 2) * k;
     const s = no("svg", { viewBox: `0 0 ${LARGURA} ${alto}`, class: "aer-vista", "data-vista": v, role: "img", "aria-label": `Aeronave: ${rotulo}` });
+    const marcas: SVGElement[] = [];
+    if (previa && v !== "frente") {
+      const n = previa, linha = (classe: string, x: number, texto: string, y: number) => {
+        marcas.push(no("line", { class: classe, x1: px(x).toFixed(2), y1: 0, x2: px(x).toFixed(2), y2: alto }));
+        const t = no("text", { class: "aer-marca", x: (px(x) + 3).toFixed(2), y });
+        t.textContent = texto;
+        marcas.push(t);
+      };
+      if (v === "cima") marcas.push(no("line", { class: "aer-corda", x1: px(n.xCordaMedia).toFixed(2), x2: px(n.xCordaMedia + n.cordaMedia).toFixed(2), y1: py(n.zCordaMedia).toFixed(2), y2: py(n.zCordaMedia).toFixed(2) }));
+      linha("aer-pn", n.xNeutro, "PN", 11);
+      linha("aer-cg", n.xCg, "CM", alto - 3);
+    }
     for (const d of desenhos) {
       const grupo = no("g", { class: d.id === escolhida ? "aer-desenho escolhida" : "aer-desenho", "data-parte": d.id });
       for (const pol of d.poligonos[v]) grupo.append(no("polygon", { points: pol.map(([u, w]) => `${px(u).toFixed(2)},${py(w).toFixed(2)}`).join(" ") }));
       if (aoTocar) grupo.addEventListener("click", () => aoTocar(d.id));
       s.append(grupo);
     }
+    s.append(...marcas);
     const r = document.createElement("span");
     r.className = "campo-rotulo";
     r.textContent = rotulo;
@@ -271,6 +334,9 @@ export function esquemaAeronave(f: FormAeronave, o: OpcoesAeronave): Esquema<For
     elemento((x) => blocoDoModelo(x, o)),
   ];
   return { titulo: "Aeronave", caixas: [
+    { titulo: "Assistente", campos: [elemento((x) => blocoDoAssistente(x, o))] },
+    ...(lerDadosAssistente(f.grupo.assistente) ? [{ titulo: "Pré-dimensionamento", campos: [elemento((x) =>
+      blocoDaPrevia({ grupo: x.grupo, partes: o.partes, gravarMassas: (m) => o.gravarMassas?.(m), massaDaPeca: o.massaDaPeca }))] }] : []),
     ...(partes.length ? [] : [{ titulo: "Ponto de partida", campos: medidas }]),
     { titulo: "Partes", campos: [elemento((x, ctx) => lista(x, o, ctx))] },
     { titulo: "Vistas", campos: [elemento((x, ctx) => {

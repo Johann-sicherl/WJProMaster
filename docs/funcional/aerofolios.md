@@ -511,6 +511,17 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 
 **Depois, se eu pedir:** asa voadora, planador, VTOL, hidrofólio, aerofólio de carro, hélice por estações, longarinas, nervuras, alívio interno e encaixes entre partes da asa para a mesa da impressora. Registrar como ⏸, não implementar.
 
+### 9.2 Como ficou a tela (F8, 27/12/2026)
+
+- **Onde:** painel da Aeronave (Toolbox → Aeronave), caixa **Assistente** → **Assistente de aeronave…**. A janela (`src/ui/assistenteAeronave.ts`) tem entradas à esquerda e resultado à direita; no celular, uma coluna. "Mais opções" guarda os campos avançados. Os dois perfis abrem no seletor (o da cauda, só simétricos).
+- **Calcular:** erro no próprio campo. A polar e a conferência pela malha de vórtices rodam em Worker, sem travar a tela. Mexer em um campo desliga **Criar** até calcular de novo.
+- **Resultado:** cartões (área, envergadura, estol, centro de massa, margem, ponto neutro pela fórmula e pela malha, cauda), avisos, todos os números e hipóteses, com o rótulo fixo do §9. A margem usa o ponto neutro **mais à frente dos dois** (§9.1).
+- **Criar as partes / Trocar as partes:** com partes na Aeronave pede confirmação, e as massas informadas ficam. Um ↶ depois do ✓ desfaz o que o painel fez.
+- **Pré-dimensionamento no painel** (`src/ui/previsAeronave.ts`): os números saem das partes como estão agora e acompanham cada edição, sem refazer o assistente; mudou muito o Reynolds ou o perfil, pede outra polar. Nas vistas de cima e de lado, ponto neutro (**PN**), centro de massa (**CM**) e a corda média.
+- **Massas:** "+ Massa" (nome, g, x em mm) e "+ Massa da Peça" (volume × densidade do material, um ponto no centro). A massa da Peça leva embaixo **"Estimativa, não é peso medido"** e a origem da conta; sem material, **1 g/cm³ e corpo maciço** (13 kg no exemplo, que tem 1,5 kg de massa em voo). Digitar outro valor tira o aviso. Sem massa informada, o x mostrado é onde o centro deve ficar.
+- **Guardado no grupo** (`src/aeronave/dadosAssistente.ts`): os campos, a condição, a polar usada e as massas; a janela reabre preenchida.
+- **Testes:** `scripts/teste-assistente.ts` e `scripts/roteiro-assistente-aeronave.cjs` (tablet, celular e computador). Falta o Johann experimentar no aparelho.
+
 ---
 
 ## 10. Critérios de aceite
@@ -563,9 +574,9 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 | **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares: [perfil-por-missao.md](perfil-por-missao.md) | Opus | F6a |
 | **F5b-2** ✅ | Loft com perfis (§7.3) | Opus | F5a-2 |
 | **F7** ✅ | Motor do assistente (§9.1), com testes; sem tela | Opus | F4, F6a |
-| **F8** | Interface do assistente dentro da Aeronave, na Peça | Sonnet | F7 |
+| **F8** ✅ | Interface do assistente dentro da Aeronave, na Peça (§9.2) | Sonnet | F7 |
 
-Ordem do que falta (central, 26/12/2026): F6c → F8 (F6a, F6b, F5b-2 e F7 prontas).
+Ordem do que falta (central, 26/12/2026): F6c (F6a, F6b, F5b-2, F7 e F8 prontas).
 
 As fatias mexem em `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts`: nunca em paralelo entre si.
 Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras/wjcad.md`.

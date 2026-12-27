@@ -7,6 +7,7 @@ import {
   analisar, centroDeMassa, conferirPelaMalha, deflexaoNaCauda, dimensionar, dimensionarComPolares, entradasIniciais, GRANDEZAS,
   inclinacaoAsa, pontoNeutro, ROTULO_ASSISTENTE, type Analise, type Dimensionamento, type EntradasAssistente, type NumerosAssistente, type PolarDoEstol,
 } from "../src/aeronave/assistente";
+import { lerDadosAssistente } from "../src/aeronave/dadosAssistente";
 import { partesDoModelo, trocarCauda, type Parte, type ParteAsa } from "../src/aeronave/modelos";
 import { erroSecoes } from "../src/aeronave/fuselagem";
 import { montarAsa, valoresAsa } from "../src/aerofolios/asa";
@@ -51,13 +52,13 @@ const ESPERADO: Partial<Record<keyof NumerosAssistente, number>> = {
   envergadura: 1198, alongamento: 5.9951, cordaRaiz: 249.7873, cordaPonta: 149.8724, cordaMedia: 203.993, xCordaMedia: 10.98167,
   zCordaMedia: 274.5417, cargaAlar: 62.65764, reEstol: 119425.5, reCruzeiro: 199042.5, mach: 0.0437022, clCruzeiro: 0.4536,
   cdInduzido: 0.01365557, arrastoInduzido: 0.4428419, areaH: 3.989936, areaV: 1.874552, bracoH: 611.979, bracoV: 611.979,
-  vh: 0.5, vv: 0.04, aAsa: 4.527493, aCauda: 3.883222, deflexao: 0.4807746, hNeutro: 45.04024,
+  vh: 0.5, vv: 0.04, aAsa: 4.527493, aCauda: 3.883222, deflexao: 0.4807746, hNeutro: 45.04024, hNeutroFormula: 45.04024,
   xNeutro: 102.8606, xCg: 82.46129, margem: 10, xCgMin: 72.26164, xCgMax: 92.66094,
 };
 // posições em x: 0,05 mm, porque o enflechamento da asa é guardado com duas casas de grau; o resto, 0,03 %
 for (const [k, v] of Object.entries(ESPERADO)) igual(`aeromodelo: ${GRANDEZAS[k as keyof NumerosAssistente].rotulo}`, base.numeros[k as keyof NumerosAssistente], v!, k.startsWith("x") ? 0.05 / v! : 3e-4);
 {
-  const resto = (Object.keys(GRANDEZAS) as (keyof NumerosAssistente)[]).filter((k) => ESPERADO[k] === undefined);
+  const resto = (Object.keys(GRANDEZAS) as (keyof NumerosAssistente)[]).filter((k) => ESPERADO[k] === undefined && k !== "hNeutroMalha"); // sem malha, não há o número dela
   verdade("todos os números do aeromodelo foram conferidos", resto.length === 0, resto.join(", "));
   verdade("sem centro de massa informado: recomendado, na margem desejada", base.cg === "recomendado" && !base.instavel && temAviso(base, "ainda não informado"));
   verdade("quatro partes, na ordem da Aeronave", base.partes.map((p) => p.nome).join() === "Fuselagem,Asa,Estabilizador,Deriva");
@@ -181,6 +182,27 @@ async function polares() {
   const b = readFileSync(new URL(arquivo, pasta)), rede = lerPesos(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer)!;
   const real = certo(await dimensionarComPolares(entradas(), (p, c) => calcularPolar(rede, p, c)));
   verdade("NACA 2412 pela rede: Cl máximo e área plausíveis", real.numeros.clMaxPerfil > 1.1 && real.numeros.clMaxPerfil < 1.5 && real.numeros.area > 22 && real.numeros.area < 31, `${real.numeros.clMaxPerfil} ${real.numeros.area} dm²`);
+}
+
+// ---------- a margem usa o ponto neutro mais à frente ----------
+{
+  const r = certo(dimensionar(entradas(), polarFixa(1.4))), c = r.condicao, f = r.numeros.hNeutroFormula;
+  const frente = certo(analisar(r.partes, c, undefined, f - 3)), atras = certo(analisar(r.partes, c, undefined, f + 3));
+  igual("malha à frente: vale a malha", frente.numeros.hNeutro, f - 3, 1e-9);
+  igual("malha à frente: o outro número continua o da fórmula", frente.numeros.hNeutroFormula, f, 1e-9);
+  igual("malha à frente: ponto neutro em mm anda 3 % da corda", r.numeros.xNeutro - frente.numeros.xNeutro, 0.03 * r.numeros.cordaMedia, 1e-9);
+  igual("sem centro de massa: o recomendado anda junto", r.numeros.xCg - frente.numeros.xCg, 0.03 * r.numeros.cordaMedia, 1e-9);
+  igual("malha atrás: vale a fórmula", atras.numeros.hNeutro, f, 1e-9);
+  verdade("malha atrás: os dois números à mostra", atras.numeros.hNeutroMalha === f + 3 && atras.hipoteses.some((h) => h.includes("mais à frente entre")));
+  const comCg = certo(analisar(r.partes, c, { x: r.numeros.xCg }, f - 15));
+  verdade("com o centro de massa informado, a malha à frente pode tornar instável", comCg.instavel && temAviso(comCg, "Instável"));
+}
+
+// ---------- massa estimada guardada no grupo (tela, §9.2) ----------
+{
+  const condicao = certo(dimensionar(entradas(), polarFixa(1.4))).condicao;
+  const lidas = lerDadosAssistente({ condicao, massas: [{ nome: "Peça", massa: 13, x: 10, estimativa: "Estimativa" }, { massa: 0.1, x: 0, estimativa: 3 }] })!.massas;
+  verdade("o aviso de estimativa volta com o documento; valor que não é texto sai", lidas[0].estimativa === "Estimativa" && !("estimativa" in lidas[1]), JSON.stringify(lidas));
 }
 
 // ---------- fórmulas fechadas × malha de vórtices ----------
