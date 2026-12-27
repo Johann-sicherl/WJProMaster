@@ -605,7 +605,7 @@ function rascunharFenda(env: Envoltoria, s: Superficie): Rascunho {
   const cortes = ts.map((t) => cortar(env, eixo, t)), fuga = (c: Corte) => c.ext[n][0];
   const onde = (t: number) => (t > comprimento / 2 ? "perto da ponta" : "perto da raiz");
   const fino = (t: number) => new Error(`o perfil é fino demais ${onde(t)} do trecho: o nariz, a folga e ${mm(SOBRA_MINIMA)} de lábio não cabem. Aumente a espessura do perfil ou a corda da superfície, ou diminua a folga.`);
-  const DIVIDA = "a asa muda de forma no meio do trecho e a fenda reta sai do lugar no perfil. Divida em duas superfícies, uma de cada lado da estação.";
+  const DIVIDA = "a asa muda de forma no meio do trecho e a fenda reta sai do lugar no perfil. Divida em duas superfícies" + (ts.length === N + 2 ? ", uma de cada lado da estação." : " ou diminua o trecho.");
 
   const labio = s.tipo === "flapFowler" || s.tipo === "flapFenda" ? LABIO[s.tipo] : null;
   // onde o teto termina, medido para trás do centro do nariz
@@ -727,12 +727,15 @@ function avisosDeSaida(env: Envoltoria, r: Rascunho, ext: [Extremo, Extremo]): s
     if (ext[i].tipo === "plano") return [];
     const t = i * eixo.comprimento, z = eixo.origem[2] + t * eixo.a[2], reto = cortar(env, eixo, t);
     // com parede a ponta da móvel é perpendicular à articulação; é também a que ela teria mudando o trecho
-    const comParede = passa(reto, t, i, (p) => z + p[0] * eixo.e1[2] + p[1] * eixo.e2[2]);
+    const naPonta = (p: P2) => z + p[0] * eixo.e1[2] + p[1] * eixo.e2[2], comParede = passa(reto, t, i, naPonta);
+    // o canto da abertura também precisa caber (`foraDaAsa`)
+    const canto = Math.max(...[-(r.tipo.frente ? (r.fenda as Fenda).frente : Math.max(r.ini.r, r.fim.r) + sup.folga), r.alcance].map((x) => (i ? 1 : -1) * (naPonta([x, 0]) - i * semi)));
+    const muda = Math.max(comParede, canto);
     const naBorda = secaoEm(env, i * semi), plana = (l: Vec3[]) => l.map((p): P2 => { const d = soma(p, eixo.origem, -1); return [esc(d, eixo.e1), esc(d, eixo.e2)]; });
     const d = ext[i].tipo === "parede" ? comParede : passa({ ext: plana(naBorda.ext), int: plana(naBorda.int) }, t, i, () => i * semi);
     if (d < PASSA_AVISO) return [];
     const quanto = `${tituloSuperficie(sup)}: ao sair, passa ${mm(Math.round(10 * d) / 10)} d`;
-    return [i ? `${quanto}a ponta. Para ficar dentro da asa, termine o trecho em até ${mm(Math.floor(sup.ate - comParede))}.` : `${quanto}a raiz, onde costuma ficar a fuselagem. Para ficar dentro da asa, comece o trecho a partir de ${mm(Math.ceil(sup.de + comParede))}.`];
+    return [i ? `${quanto}a ponta. Para ficar dentro da asa, termine o trecho em até ${mm(Math.floor(sup.ate - muda))}.` : `${quanto}a raiz, onde costuma ficar a fuselagem. Para ficar dentro da asa, comece o trecho a partir de ${mm(Math.ceil(sup.de + muda))}.`];
   });
 }
 
@@ -743,7 +746,8 @@ function ferramentas(env: Envoltoria, r: Rascunho, ext: [Extremo, Extremo]): Pic
   const montar = (abertura: boolean): Ferramenta => {
     const planos: Plano[] = [];
     const t = ext.map((x, i): number => {
-      const s = i ? -1 : 1, base = i * eixo.comprimento;
+      // vizinhas com cordas diferentes: o plano comum cruza o eixo de cada uma longe do fim dele
+      const s = i ? -1 : 1, base = x.tipo === "plano" ? esc(x.n as Vec3, soma(x.p as Vec3, eixo.origem, -1)) / esc(x.n as Vec3, eixo.a) : i * eixo.comprimento;
       if (x.tipo === "parede" || (x.tipo === "plano" && paralelos(x.n as Vec3, eixo.a))) return base + (abertura ? 0 : s * g);
       const n = (x.tipo === "plano" ? (x.n as Vec3).map((v) => v * s) : [0, 0, s]) as Vec3, cos = Math.abs(esc(n, eixo.a));
       if (x.tipo === "plano") planos.push({ n, y: (x.p as Vec3)[1], d: esc(n, x.p as Vec3) + (abertura ? 0 : g + avancoAoGirar(r, n)) });

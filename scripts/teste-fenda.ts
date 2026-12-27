@@ -7,7 +7,7 @@ import { makeCompound, measureDistanceBetween, setOC, type AnyShape, type Shape3
 import { createRequire } from "node:module";
 import { perfilNaca } from "../src/aerofolios/perfil";
 import { idEstacao, montarAsa, paramAsaPadrao, usarPerfil } from "../src/aerofolios/asa";
-import { envoltoria, prepararSuperficies } from "../src/aeronave/superficies";
+import { envoltoria, giro, nomeSuperficie, prepararSuperficies, tituloSuperficie } from "../src/aeronave/superficies";
 import type { Superficie, TipoSuperficie } from "../src/aeronave/tipos";
 import type { EstacaoAsa, ParamAsa } from "../src/model";
 import { solidoAsa, type FaceDaAsa } from "../src/kernel/asa";
@@ -47,12 +47,12 @@ const juntar = (l: FaceDaAsa[]): AnyShape => makeCompound(l.map((f) => f.face.cl
 /** Faces `prefixo:papel` de uma lista. */
 const faces = (l: FaceDaAsa[], prefixo: string, papeis: string[]) => l.filter((f) => papeis.some((x) => f.entidade === `${prefixo}:${x}`));
 
-/** Corta, confere sólidos e volumes e mede cada fresta em `passos` + 1 posições. `avisa` = o único aviso esperado. */
-function conferir(nome: string, p: ParamAsa, passos = 6, avisa?: RegExp): AsaCortada | undefined {
+/** Corta, confere sólidos e volumes e mede cada fresta em `passos` + 1 posições. `avisam` = superfícies que avisam de propósito. */
+function conferir(nome: string, p: ParamAsa, passos = 6, avisam: string[] = []): AsaCortada | undefined {
   if (!nome.includes(filtro)) return undefined;
   const a = solidoAsa({ ...p, pose: undefined }), antes = volumeFino(a.solido), t = performance.now(), c = cortarAsa(p, a), ms = performance.now() - t;
   const lista = p.superficies as Superficie[], comMovel = lista.filter((s) => s.tipo !== "slot").length * (p.inteira ? 2 : 1);
-  verdade(`${nome}: ${comMovel} móveis, nenhuma falha ${avisa ? "e um aviso" : "nem aviso"}`, c.moveis.length === comMovel && !c.falhas.length && c.avisos.length === (avisa ? 1 : 0) && (!avisa || avisa.test(c.avisos[0])), `(${ms.toFixed(0)} ms) ${texto(c.falhas)} ${c.avisos.join(" | ")}`);
+  verdade(`${nome}: ${comMovel} móveis, nenhuma falha, ${avisam.length || "nenhum"} aviso`, c.moveis.length === comMovel && !c.falhas.length && c.avisos.length === avisam.length && avisam.every((a) => c.avisos.some((x) => x.startsWith(a))), `(${ms.toFixed(0)} ms) ${texto(c.falhas)} ${c.avisos.join(" | ")}`);
   verdade(`${nome}: asa e móveis válidas, um corpo cada`, [c.solido, ...c.moveis.map((m) => m.solido)].every(boa));
   // a folga teórica vem das áreas dos cortes: conta independente das booleanas
   const soma = (l: { volumeAbertura: number; volumeMovel: number }[]) => l.reduce((s, x) => s + x.volumeAbertura - x.volumeMovel, 0);
@@ -78,7 +78,7 @@ function conferir(nome: string, p: ParamAsa, passos = 6, avisa?: RegExp): AsaCor
     // quanto ela passa da raiz ou da ponta, medido, é o que o aviso diz
     const zs = giradas.flatMap((x) => x.mesh({ tolerance: 0.05, angularTolerance: 0.2 }).vertices.filter((_, i) => i % 3 === 2)), semi = p.estacoes[p.estacoes.length - 1].posicao;
     const fora = Math.max(...(p.inteira ? [] : [zs.reduce((q, z) => Math.max(q, -z), 0)]), p.ponta === "reta" ? zs.reduce((q, z) => Math.max(q, Math.abs(z) - semi), 0) : 0);
-    const dito = Number(/passa ([\d,]+) mm/.exec(c.avisos.join(" "))?.[1].replace(",", ".") ?? 0);
+    const dito = Number(/passa ([\d,]+) mm/.exec(c.avisos.find((x) => x.startsWith(tituloSuperficie(s))) ?? "")?.[1].replace(",", ".") ?? 0);
     verdade(`${nome}: ${m.prefixo} passa da raiz ou da ponta o que o aviso diz`, dito ? Math.abs(fora - dito) < 0.2 : fora < 1.1, `(${fora.toFixed(2)} mm; aviso ${dito})`);
     // a fresta calculada nos cortes é a que o kernel mede
     const calc = posicao!.frestas, medidas = [d[0], d[ks.indexOf(passos / 2)] ?? calc[1], d[d.length - 1]];
@@ -96,22 +96,64 @@ function conferir(nome: string, p: ParamAsa, passos = 6, avisa?: RegExp): AsaCor
 const reta: Linha[] = [{ corda: 200, posicao: 0 }, { corda: 120, posicao: 500, recuo: 20 }];
 
 // ---------- cada tipo na asa simples ----------
-for (const tipo of ["flapFenda", "flapFowler", "slat", "slot"] as const) conferir(tipo, asa(reta, [sup(1, tipo, 50, 250)]), 8);
+for (const tipo of ["flapFenda", "flapFowler", "slat", "slot"] as const) conferir(`simples ${tipo}`, asa(reta, [sup(1, tipo, 50, 250)]), tipo === "flapFowler" ? 8 : 4);
 
 // ---------- casos difíceis ----------
 const flecha: Linha[] = [{ corda: 200, posicao: 0 }, { corda: 120, posicao: 500, recuo: 220 }];
 const inversa: Linha[] = [{ corda: 200, posicao: 0 }, { corda: 120, posicao: 500, recuo: -120 }];
 const torcida: Linha[] = [{ corda: 200, posicao: 0, torcao: 3 }, { corda: 120, posicao: 500, recuo: 20, altura: 70, torcao: -4 }];
 const tres: Linha[] = [{ corda: 200, posicao: 0 }, { corda: 180, posicao: 250, recuo: 8, altura: 5 }, { corda: 120, posicao: 500, recuo: 40, altura: 25, naca: "0012" }];
-for (const tipo of ["flapFenda", "flapFowler", "slat", "slot"] as const) {
-  conferir(`flecha ${tipo}`, asa(flecha, [sup(1, tipo, 80, 300)]), 4);
-  conferir(`torcida ${tipo}`, asa(torcida, [sup(1, tipo, 60, 440)]), 4);
-  conferir(`raiz ${tipo}`, asa(reta, [sup(1, tipo, 0, 200)]), 4);
-  conferir(`flecharaiz ${tipo}`, asa(flecha, [sup(1, tipo, 0, 200)]), 4, tipo.startsWith("flap") ? /da raiz/ : undefined);
-  conferir(`inversaraiz ${tipo}`, asa(inversa, [sup(1, tipo, 0, 200)]), 4, /flapFenda|slat/.test(tipo) ? /da raiz/ : undefined);
-  conferir(`inversaponta ${tipo}`, asa(inversa, [sup(1, tipo, 300, 500)]), 4, tipo.startsWith("flap") ? /da ponta/ : undefined);
-  conferir(`flechaponta ${tipo}`, asa(flecha, [sup(1, tipo, 300, 500)]), 4, tipo === "slat" ? /da ponta/ : undefined);
-  conferir(`ponta ${tipo}`, asa(reta, [sup(1, tipo, 300, 500)]), 4, tipo === "flapFowler" ? /da ponta/ : undefined);
+// a móvel anda na perpendicular da articulação: na flecha o flap entra na raiz e o slat sai na ponta
+conferir("flecha", asa(flecha, [sup(1, "flapFowler", 0, 200), sup(2, "flapFenda", 230, 420), sup(3, "slat", 300, 500)]), 4, ["Flap Fowler 1", "Slat 3"]);
+conferir("flecha inversa", asa(inversa, [sup(1, "flapFowler", 300, 500), sup(2, "slot", 80, 260)]), 2, ["Flap Fowler 1"]);
+conferir("torção e diedro", asa(torcida, [sup(1, "flapFowler", 60, 440), sup(2, "slat", 60, 440)]), 4);
+conferir("ponta arredondada", asa(reta, [sup(1, "flapFenda", 0, 180), sup(2, "flapFenda", 300, 500), sup(3, "slat", 300, 500)], { ponta: "arredondada" }), 2);
+conferir("suave", asa(tres, [sup(1, "flapFowler", 100, 240), sup(2, "slat", 280, 460)], { transicao: "suave" }), 4);
+// com o lábio do Fowler, o degrau sai do perfil atrás do bordo de fuga
+conferir("espelho", asa(torcida, [sup(1, "flapFowler", 0, 200), sup(2, "slot", 150, 350)], { inteira: true }), 2);
+conferir("vizinhas", asa(flecha, [sup(1, "flapFenda", 60, 200), sup(2, "flapFowler", 200, 380), sup(3, "aileron", 380, 500), sup(4, "slat", 60, 200), sup(5, "slat", 200, 380)]), 2);
+
+// ---------- avanço e descida digitados ----------
+const digitada = conferir("digitados", asa(reta, [sup(1, "flapFowler", 50, 250, { avanco: 20, descida: 8 }), sup(2, "slat", 50, 250, { avanco: 9, descida: 3 })]), 4);
+for (const m of digitada?.moveis ?? []) {
+  const { eixo, sup: s, faixa } = m.geometria, o = eixo.origem, d = giro(m.geometria, faixa[1]).map((l, i) => l[0] * o[0] + l[1] * o[1] + l[2] * o[2] + l[3] - o[i]);
+  const [x, y] = [eixo.e1, eixo.e2].map((e) => e.reduce((q, v, i) => q + v * d[i], 0));
+  verdade(`digitados: ${m.prefixo} estendida, o nariz anda o avanço e a descida pedidos`, Math.abs(x - (s.tipo === "slat" ? -1 : 1) * (s.avanco as number)) < 1e-6 && Math.abs(y + (s.descida as number)) < 1e-6, `(${n2([x, y])} mm)`);
+}
+
+// ---------- recusas e sugestões, só a conta ----------
+const conta = (linhas: Linha[], ...l: Superficie[]) => { const p = asa(linhas, l); return prepararSuperficies(envoltoria(p, montarAsa(p)), l, false); };
+const num = (t: string, re: RegExp) => Number(re.exec(t)?.[1].replace(",", ".").replace("−", "-")); // o menos pode vir dos dois jeitos
+if ("recusas".includes(filtro)) {
+  const fina = reta.map((l) => ({ ...l, corda: l.corda / 2, naca: "0006" }));
+  const recusas: [string, RegExp, Linha[], ...Superficie[]][] = [
+    ["perfil fino", /fino demais perto da ponta.*Aumente a espessura/, fina, sup(1, "flapFenda", 50, 450)],
+    ["estação no meio", /muda de forma no meio do trecho.*Divida em duas/, tres, sup(1, "flapFenda", 150, 350)],
+    ["slot de ponta a ponta", /solta o bordo de ataque/, reta, sup(1, "slot", 0, 500)],
+    ["slot com deflexão", /é fixo: não tem deflexão/, reta, sup(1, "slot", 50, 250, { deflexao: 10 })],
+    ["Fowler além do limite", /a deflexão vai de 0° a 40°/, reta, sup(1, "flapFowler", 50, 250, { deflexao: 45 })],
+    ["canto além da raiz", /além da raiz/, flecha, sup(1, "flapFowler", 10, 200)],
+    ["trechos sobrepostos", /ocupa o mesmo lugar que o flap com fenda 1 no trecho de 150 mm a 250 mm/, reta, sup(1, "flapFenda", 50, 250), sup(2, "flapFowler", 150, 350)],
+    ["slot e slat juntos", /ocupa o mesmo lugar/, reta, sup(1, "slat", 50, 250), sup(2, "slot", 200, 350)],
+    ["avanço demais", /o avanço vai de 1 mm a/, reta, sup(1, "flapFowler", 50, 250, { avanco: 90 })],
+    ["descida demais", /a descida vai de/, reta, sup(1, "slat", 50, 250, { avanco: 9, descida: 30 })],
+  ];
+  for (const [nome, motivo, linhas, ...l] of recusas) {
+    const { falhas: f, prontas } = conta(linhas, ...l);
+    verdade(`recusas: ${nome}`, f.length === 1 && f[0].id === l[l.length - 1].id && motivo.test(f[0].motivo) && prontas.length === l.length - 1, texto(f));
+  }
+  // o limite que a recusa diz é aceito
+  for (const tipo of ["flapFowler", "slat"] as const) {
+    const avanco = num(texto(conta(reta, sup(1, tipo, 50, 250, { avanco: 90 })).falhas), /avanço vai de 1 mm a ([\d,]+)/);
+    const descidas = [/descida vai de ([-−\d,]+)/, /descida vai de [-−\d,]+ mm a ([-−\d,]+)/].map((re) => num(texto(conta(reta, sup(1, tipo, 50, 250, { avanco, descida: 99 })).falhas), re));
+    const rs = descidas.map((descida) => conta(reta, sup(1, tipo, 50, 250, { avanco, descida })));
+    verdade(`recusas: ${tipo} aceita os limites ditos e a fresta só abre`, rs.every(({ falhas: f, prontas: [x] }) => !f.length && !!x && !x.avisos.length && Math.min(...x.posicao!.frestas) > 0.95 * x.sup.folga), `(avanço ${avanco}; descida ${n2(descidas)}; ${rs.map((q) => texto(q.falhas) || n2(q.prontas[0].posicao!.frestas)).join(" | ")})`);
+  }
+  // mudar o trecho para onde o aviso diz acaba com ele
+  for (const [linhas, tipo, de, ate] of [[flecha, "flapFenda", 0, 200], [flecha, "flapFowler", 0, 200], [flecha, "slat", 300, 500], [inversa, "slat", 0, 200], [inversa, "flapFowler", 300, 500], [reta, "flapFowler", 300, 500]] as const) {
+    const s = sup(1, tipo, de, ate), a = conta(linhas, s).prontas[0].avisos.join(" "), x = num(a, /(?:partir de|em até) ([\d,]+) mm/), novo = conta(linhas, { ...s, ...(de ? { ate: x } : { de: x }) });
+    verdade(`recusas: ${nomeSuperficie(s)} de ${de} a ${ate}, a sugestão do aviso resolve`, x > 0 && !novo.falhas.length && !novo.prontas[0].avisos.length, `(${a} → ${texto(novo.falhas)}${novo.prontas[0]?.avisos ?? ""})`);
+  }
 }
 
 console.log(`${falhas ? `${falhas} FALHA(S)` : "tudo ok"} em ${((performance.now() - inicio) / 1000).toFixed(1)} s`);
