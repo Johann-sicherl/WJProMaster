@@ -53,6 +53,7 @@ import { aeronaveDe, avisoSemAeronave, estaSuprimida, idDaAeronave } from "../ae
 import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDaReconstrucao, type ContagemPartes, type ParteCalculada } from "./partes";
 import { solidoFuselagem } from "./fuselagem";
 import { arquivoDaAeronave, corposParaSair, juntarCorpos as juntarSaida, toleranciaDosOutros, unirNaPeca, type AeronavesDaPeca, type CorposDaPeca, type GrupoDaUniao, type PecaDaUniao } from "./ligacao-uniao";
+import { comumSolidos, cortarSolido, soltar, unirSolidos } from "./booleanas";
 import { fazerCasca } from "./casca";
 import { solidoCarenagem, type SolidoCarenagem } from "./carenagem";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
@@ -298,7 +299,7 @@ export const FOLGA_NUMERICA = 1e-3;
  * ferramenta ficou solta (mais corpos que antes), tenta de novo colando só o ruído numérico.
  */
 export function fundir(peca: Shape3D, tool: Shape3D): Shape3D {
-  const r = peca.fuse(tool);
+  const r = unirSolidos(peca, tool);
   const n = listarSolidos(r).length;
   if (n <= Math.max(1, listarSolidos(peca).length)) return r;
   const c = fundirComFolga(peca, tool, FOLGA_NUMERICA);
@@ -328,9 +329,7 @@ function fundirComFolga(a: Shape3D, b: Shape3D, folga: number): Shape3D | null {
     if (ehFatal(e)) throw e;
     return null;
   } finally {
-    op.delete();
-    args.delete();
-    ferr.delete();
+    soltar(op, args, ferr);
   }
 }
 
@@ -365,9 +364,10 @@ function avisoCorpoSeparado(peca: Shape3D, nAntes: number): string {
   if (sol.length <= 12) {
     const oc = getOC() as never as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     const minimo = sol.map(() => Infinity);
-    for (let i = 0; i < sol.length; i++) for (let j = i + 1; j < sol.length; j++) {
-      const d = new oc.BRepExtrema_DistShapeShape();
-      try {
+    // um objeto só para todos os pares: cada um apagado prende memória (consulta.ts)
+    const d = new oc.BRepExtrema_DistShapeShape();
+    try {
+      for (let i = 0; i < sol.length; i++) for (let j = i + 1; j < sol.length; j++) {
         d.LoadS1(sol[i].wrapped);
         d.LoadS2(sol[j].wrapped);
         d.Perform();
@@ -375,9 +375,9 @@ function avisoCorpoSeparado(peca: Shape3D, nAntes: number): string {
         const v = d.Value() as number;
         minimo[i] = Math.min(minimo[i], v);
         minimo[j] = Math.min(minimo[j], v);
-      } finally {
-        d.delete();
       }
+    } finally {
+      d.delete();
     }
     const folga = Math.max(...minimo.filter(Number.isFinite));
     if (Number.isFinite(folga)) {
@@ -394,7 +394,7 @@ function aplicar(ctx: Ctx, id: string, ferramentas: Ferramenta[], mesclar = true
     // "Mesclar resultado" desmarcado: o ressalto vira um corpo separado (multicorpo)
     if (f.op === "adicionar" && !mesclar && ctx.peca) ctx.peca = makeCompound([...listarSolidos(ctx.peca), f.tool] as never) as unknown as Shape3D;
     else if (f.op === "adicionar") ctx.peca = ctx.peca ? fundir(ctx.peca, f.tool) : f.tool;
-    else ctx.peca = exigirPeca(ctx, "O corte").cut(f.tool);
+    else ctx.peca = cortarSolido(exigirPeca(ctx, "O corte"), f.tool);
   }
   ctx.ferramentas.set(id, ferramentas);
   if (ctx.chapa) ctx.opsAposChapa.push(...ferramentas);
@@ -735,7 +735,7 @@ function faixaAberta(pl: P2[], fora: number, dentro: number): Drawing {
   let nivel = pedacos.map((D) => (D.sketchOnPlane("XY") as Sketch).extrude(1) as Shape3D);
   while (nivel.length > 1) {
     const prox: Shape3D[] = [];
-    for (let k = 0; k < nivel.length; k += 2) prox.push(k + 1 < nivel.length ? nivel[k].fuse(nivel[k + 1]) : nivel[k]);
+    for (let k = 0; k < nivel.length; k += 2) prox.push(k + 1 < nivel.length ? unirSolidos(nivel[k], nivel[k + 1]) : nivel[k]);
     nivel = prox;
   }
   const uniao = nivel[0].simplify();
@@ -923,7 +923,7 @@ function prismaDirecao(
   const lim = limiteDa(cond, inicio, d, ctx, op, centro);
   let t = noPlano(D, r, s0).extrude(sentido * lim.comp);
   t = aplicarInclinacao(t, inc, r, inicio, d);
-  if (lim.aparar) t = t.intersect(semiespaco(lim.aparar, inicio, lim.comp));
+  if (lim.aparar) t = comumSolidos(t, semiespaco(lim.aparar, inicio, lim.comp));
   return t;
 }
 
@@ -993,12 +993,12 @@ function extrusao(f: FeatureExtrusao, ctx: Ctx): Ferramenta[] {
       }
     });
     if (!lados.length) throw new Error("Não há material para atravessar.");
-    tool = lados.length === 2 ? lados[0].fuse(lados[1]) : lados[0];
+    tool = lados.length === 2 ? unirSolidos(lados[0], lados[1]) : lados[0];
   } else {
     tool = prismaDirecao(D, r, s0, sentido, cond, f.inclinacao, ctx, f.operacao, centro2);
     if (f.direcao2?.ativa && cond.tipo !== "planoMedio") {
       const t2 = prismaDirecao(D, r, s0, sentido === 1 ? -1 : 1, f.direcao2.condicao, f.direcao2.inclinacao, ctx, f.operacao, centro2);
-      tool = tool.fuse(t2);
+      tool = unirSolidos(tool, t2);
     }
   }
   nomear(tool);
@@ -1031,7 +1031,7 @@ function revolucao(f: FeatureRevolucao, ctx: Ctx): Ferramenta[] {
   if (f.planoMedio && ang < 360) tool = tool.rotate((-sentido * ang) / 2, eixo.origem, eixo.dir);
   else if (f.direcao2?.ativa && ang < 360 && f.direcao2.angulo > 0) {
     const t2 = sk().revolve(mul3(eixo.dir, -sentido), { origin: eixo.origem, angle: Math.min(360 - ang, f.direcao2.angulo) });
-    tool = tool.fuse(t2);
+    tool = unirSolidos(tool, t2);
   }
   return [{ tool, op: f.operacao }];
 }
@@ -1063,8 +1063,8 @@ function exigirChapaDobrada(ctx: Ctx, oque: string): ModeloChapa {
 /** Peça = chapa (+ corpo anterior) com os recursos comuns que vieram depois reaplicados. */
 function reconstruirChapa(ctx: Ctx) {
   let p = ctx.chapa!.solido();
-  if (ctx.corpoAntesChapa) p = ctx.corpoAntesChapa.fuse(p);
-  for (const f of ctx.opsAposChapa) p = f.op === "adicionar" ? p.fuse(f.tool) : p.cut(f.tool);
+  if (ctx.corpoAntesChapa) p = unirSolidos(ctx.corpoAntesChapa, p);
+  for (const f of ctx.opsAposChapa) p = f.op === "adicionar" ? unirSolidos(p, f.tool) : cortarSolido(p, f.tool);
   ctx.peca = p;
 }
 
@@ -2185,7 +2185,7 @@ function nervura(f: FeatureNervura, ctx: Ctx): Ferramenta[] {
     const faixa = poligonoDesenho([...deslocarPolilinha(pl, t / 2), ...deslocarPolilinha(pl, -t / 2).reverse()]);
     tool = noPlano(faixa, r).extrude((f.inverterMaterial ? -1 : 1) * L);
   }
-  tool = tool.intersect(makeBox(cx.min, cx.max));
+  tool = comumSolidos(tool, makeBox(cx.min, cx.max));
   return [{ tool, op: "adicionar" }];
 }
 
@@ -2241,7 +2241,7 @@ function furo(f: FeatureFuro, ctx: Ctx): Ferramenta[] {
     const plano = new Plane(o, ux, n);
     const sk = poligonoDesenho(perfil).sketchOnPlane(plano) as unknown as Sk;
     const t = sk.revolve(baixo, { origin: o, angle: 360 });
-    tool = tool ? tool.fuse(t) : t;
+    tool = tool ? unirSolidos(tool, t) : t;
   }
   return [{ tool: tool!, op: "cortar" }];
 }
@@ -2277,7 +2277,7 @@ function uniaoEmArvore(ts: Shape3D[]): Shape3D {
   let lista = ts;
   while (lista.length > 1) {
     const prox: Shape3D[] = [];
-    for (let k = 0; k < lista.length; k += 2) prox.push(k + 1 < lista.length ? lista[k].fuse(lista[k + 1]) : lista[k]);
+    for (let k = 0; k < lista.length; k += 2) prox.push(k + 1 < lista.length ? unirSolidos(lista[k], lista[k + 1]) : lista[k]);
     lista = prox;
   }
   return lista[0];
@@ -2332,7 +2332,7 @@ function chanfroDeVertice(peca: Shape3D, f: Extract<Feature, { tipo: "chanfro" }
     });
     const [a, b, c] = pts;
     const tetra = makeSolid([makePolygon([p, a, b]), makePolygon([p, b, c]), makePolygon([p, c, a]), makePolygon([a, b, c])]);
-    res = res.cut(tetra as unknown as Shape3D);
+    res = cortarSolido(res, tetra as unknown as Shape3D);
   }
   return res;
 }
@@ -2654,7 +2654,7 @@ function corposDaMalha(ctx: Ctx, inicio: number): InfoCorpo[] {
 function materialRemovido(antes: Shape3D | null, depois: Shape3D | null, tolerancia: number): MalhaSimples | null {
   if (!antes || !depois || antes === depois) return null;
   try {
-    const r = antes.cut(depois);
+    const r = cortarSolido(antes, depois);
     let v = 0;
     try {
       v = measureVolume(r);
@@ -3034,7 +3034,7 @@ function moverCorpo(f: FeatureMoverCorpo, ctx: Ctx) {
   }
   for (let k = 1; k <= n; k++) {
     const c2 = corpo(k);
-    if (c2) ctx.peca = (ctx.peca as Shape3D).fuse(c2);
+    if (c2) ctx.peca = unirSolidos(ctx.peca as Shape3D, c2);
     ctx.malhas = [...ctx.malhas, ...malhaK(k)];
   }
 }
@@ -3133,7 +3133,7 @@ function rosca(f: FeatureRosca, ctx: Ctx): { tool: Shape3D; estimado: number; av
     const centro = soma3(base, soma3(mul3(sentido, 0.5 * f.passo), mul3(ru, rTeste)));
     const rb = 0.15 * f.passo;
     const esfera = makeSphere(rb).translate(centro) as unknown as Shape3D;
-    return measureVolume(peca.intersect(esfera)) > 0.5 * (4 / 3) * Math.PI * rb ** 3;
+    return measureVolume(comumSolidos(peca, esfera)) > 0.5 * (4 / 3) * Math.PI * rb ** 3;
   };
   const fimP = soma3(inicio, mul3(dir, comp));
   const apararInicio = temMaterialAlem(inicio, mul3(dir, -1));
@@ -3142,7 +3142,7 @@ function rosca(f: FeatureRosca, ctx: Ctx): { tool: Shape3D; estimado: number; av
     // cilindro que cobre só o trecho da rosca nas pontas com material (raio com folga para o perfil)
     const ini = apararInicio ? inicio : soma3(inicio, mul3(dir, -2 * f.passo));
     const ate = apararFim ? fimP : soma3(fimP, mul3(dir, 2 * f.passo));
-    tool = tool.intersect(makeCylinder(a.raio + 3 * f.passo, esc3(sub3(ate, ini), dir), ini, dir) as unknown as Shape3D);
+    tool = comumSolidos(tool, makeCylinder(a.raio + 3 * f.passo, esc3(sub3(ate, ini), dir), ini, dir) as unknown as Shape3D);
   }
   // volume aproximado do sulco: triângulo do V dentro do material × desenvolvimento da hélice
   const rm = a.raio + (interna ? 0.5 : -0.5) * prof;
@@ -3221,12 +3221,12 @@ function combinar(f: FeatureCombinar, ctx: Ctx) {
     const tirar = usados.filter((i) => i !== p);
     if (!tirar.length) throw new Error("Combinar: escolha os corpos a subtrair.");
     res = solidos[p];
-    for (const i of tirar) res = res.cut(solidos[i]);
+    for (const i of tirar) res = cortarSolido(res, solidos[i]);
     usados = [p, ...tirar];
   } else {
     if (usados.length < 2) throw new Error("Combinar: escolha pelo menos dois corpos.");
     res = solidos[usados[0]];
-    for (const i of usados.slice(1)) res = f.operacao === "adicionar" ? res.fuse(solidos[i]) : res.intersect(solidos[i]);
+    for (const i of usados.slice(1)) res = f.operacao === "adicionar" ? unirSolidos(res, solidos[i]) : comumSolidos(res, solidos[i]);
     if (f.operacao === "comum" && !(measureVolume(res) > 1e-9)) throw new Error("Combinar: os corpos não têm volume em comum.");
   }
   ctx.peca = juntarSolidos([...solidos.filter((_, i) => !usados.includes(i)), ...listarSolidos(res)]);
@@ -3254,7 +3254,7 @@ function cortarPorFaces(s0: Shape3D, faces: { wrapped: unknown }[]): Shape3D[] {
     if (!sp.IsDone() || sp.HasErrors()) throw new Error("Dividir: o kernel não conseguiu cortar este corpo.");
     partes = listarSolidos(cast(sp.Shape()) as unknown as Shape3D);
   } finally {
-    for (const x of [sp, args, ferr, prog]) x.delete();
+    soltar(sp, args, ferr, prog);
   }
   const v0 = volumeFino(s0);
   const vols = partes.map((p) => volumeFino(p));
