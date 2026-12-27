@@ -176,6 +176,7 @@ async function polares() {
   recusado("polar sem Cl máximo", await dimensionarComPolares(entradas(), () => ({ resumo: { clMax: null } })), "perfilAsa", "não tem Cl máximo");
   verdade("polar de outro Reynolds avisa", temAviso(certo(dimensionar(entradas(), { ...polarFixa(1.4), polar: { re: 500000, avisos: [] } })), "recalcule a polar"));
   verdade("estol fora da faixa da polar avisa", temAviso(certo(dimensionar(entradas(), polarFixa(1.4, true))), "não apareceu na polar"));
+  verdade("e diz que a área pode faltar, não sobrar", temAviso(certo(dimensionar(entradas(), polarFixa(1.4, true))), "a área pode faltar"));
 
   const pasta = new URL("../public/polares/", import.meta.url), arquivo = existsSync(pasta) && readdirSync(pasta).find((f) => f.endsWith(".bin"));
   if (!arquivo) return console.warn("AVISO: assistente não testado com a rede: faltam os pesos (rode `pnpm pesos`).");

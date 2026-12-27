@@ -245,7 +245,7 @@ export function criarPainelMissao(ctx: ContextoMissao): PainelMissao {
       <span class="pm-pos">${p.posicao}</span>
       <span class="pm-nome">${ctx.favoritos.has(p.id) ? "★ " : ""}${esc(p.nome)}</span>
       <span class="pm-nota" title="Nota de 0 a 100">${inteiro(p.nota)}</span>
-      <span class="pm-numeros">Cd ${fixo(p.cd, 4)} · folga ${p.clMaxPiso ? "≥ " : ""}${inteiro(100 * p.folgaEstol)} % · nariz ${fixo(p.anguloNariz, 1)}° (perfil ${fixo(p.alfaPerfil, 1)}°) · t ${fixo(p.espessura, 1)} %</span>
+      <span class="pm-numeros">Cd ${fixo(p.cd, 4)} · folga ${p.clMaxPiso ? "≈ " : ""}${inteiro(100 * p.folgaEstol)} % · nariz ${fixo(p.anguloNariz, 1)}° (perfil ${fixo(p.alfaPerfil, 1)}°) · t ${fixo(p.espessura, 1)} %</span>
       <span class="pm-motivo">${p.confiancaBaixa ? `<i class="pm-selo">confiança baixa</i> ` : ""}${p.formaAproximada ? `<i class="pm-selo">forma aproximada</i> ` : ""}${esc(p.motivo)}</span>
     </button>
     <button type="button" class="destaque" data-usar="${esc(p.id)}">Usar este perfil</button>

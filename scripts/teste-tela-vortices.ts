@@ -9,6 +9,7 @@ import {
 import { dominioDe, eliptica, graficosDaCurva, graficosDaEnvergadura } from "../src/aerofolios/graficosVortices";
 import { malhaVortices, resolverVortices, superficieDaAsa } from "../src/aerofolios/vortices";
 import { propriedadesAr } from "../src/comum/ar";
+import { perfilNaca } from "../src/aerofolios/perfil";
 import * as op from "../src/esboco/operacoes";
 import { novaFeature, novoEsboco, type Feature, type FeatureAsa, type FeatureEsboco, type ParamAsa } from "../src/model";
 
@@ -59,6 +60,13 @@ console.log("# Contra o motor chamado direto");
 
   const alto = rodar(entrada({ altitude: 3000 })).p;
   verdade("em altitude o ar é mais fino: menos força", alto.sustentacaoN < p.sustentacaoN * 0.8, `${alto.sustentacaoN.toFixed(2)} N`);
+  const calor = rodar(entrada({ temperatura: 35 })).p;
+  verdade("sem temperatura = 20 °C, igual a antes", rodar(entrada({ temperatura: 20 })).p.sustentacaoN === p.sustentacaoN && p.rho === ar.rho);
+  perto("35 °C ao nível do mar: ρ = p/(R·T)", calor.rho, 101325 / (287.05 * 308.15), 1e-9);
+  perto("35 °C: 4,9 % menos força que a 20 °C", calor.sustentacaoN / p.sustentacaoN, 293.15 / 308.15, 1e-4);
+  perto("e os coeficientes não mudam", calor.CL, p.CL, 1e-4);
+  recusa("temperatura fora", () => rodar(entrada({ temperatura: 80 })), "−60 a 60 °C");
+  recusa("temperatura em branco", () => rodar(entrada({ temperatura: NaN })), "−60 a 60 °C");
   const rapido = rodar(entrada({ velocidade: 30 })).p;
   perto("dobro da velocidade: cerca de 4 × a força", rapido.sustentacaoN / p.sustentacaoN, 4, 0.02);
 }
@@ -109,6 +117,8 @@ console.log("\n# Meia asa, malha e recusas");
   const dois = rodar(entrada({ asas: [meia] })).p, um = rodar(entrada({ asas: [meia], somarOutroLado: false })).p;
   perto("somando o outro lado = asa inteira", dois.CL, rodar(entrada()).p.CL, 1e-12);
   verdade("sem somar: metade da área e menos sustentação por área", Math.abs(um.area - dois.area / 2) < 1e-6 && um.CL < dois.CL);
+  const arqueada = (d: string, malha: "normal" | "fina" = "normal") => montarConfig([asa("Asa", { perfis: [{ ...perfilNaca(d), id: "n" }], estacoes: paramAsaPadrao().estacoes.map((e) => ({ ...e, perfil: "n" })) })], true, 0, malha).config.superficies[0].nCorda;
+  verdade("perfil muito arqueado ganha 12 painéis na corda; o comum fica com 6", [arqueada("0012"), arqueada("2412"), arqueada("4412"), arqueada("6409"), arqueada("4412", "fina")].join() === "6,6,12,12,12", [arqueada("0012"), arqueada("2412"), arqueada("4412"), arqueada("6409"), arqueada("4412", "fina")].join());
   const fina = rodar(entrada({ malha: "fina" })).p;
   verdade("malha fina: 4 × os painéis, CL a menos de 1 %", fina.paineis === 4 * dois.paineis && Math.abs(fina.CL / dois.CL - 1) < 0.01, `${dois.paineis} → ${fina.paineis}`);
   recusa("corda zero", () => rodar(entrada({ asas: [asa("Asa", { estacoes: paramAsaPadrao().estacoes.map((e) => ({ ...e, corda: 0 })) })] })), "corda");
