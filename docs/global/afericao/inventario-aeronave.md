@@ -50,3 +50,57 @@ sinal/tendência; **MISTO** = parte de cada; **—** = sem teste. "Faixa" é a q
 
 Os eixos das polares só têm o nome do eixo X; o nome do eixo Y está no título da figura.
 
+## Frente 2 — Asa: malha de vórtices e valores da planta
+
+Método da malha: anéis de vórtice (frente a 1/4 do painel, controle a 3/4), linha média só na normal, esteira reta na
+direção de α, Prandtl-Glauert, Trefftz para o CDi. Limite escrito na tela: "asa fina em ar sem atrito: não vê estol,
+viscosidade, espessura do perfil nem fuselagem; arrasto só o induzido; não há CL máximo". Winglet e superfícies
+móveis ficam fora. Janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`).
+
+| # | Grandeza [unidade] | Onde aparece | Arquivo:linha · função | Fórmula / hipóteses | Faixa declarada | Teste |
+|---|---|---|---|---|---|---|
+| 2.1 | Ângulo de ataque [°] (digitado ou achado para o CL) | cartão | `contaVortices.ts:158` `paraCL` | até 4 correções α += (CL − CL_r)/(dCL/dα) | \|α\| ≤ 45; aviso de estol > 12° | IND (confirma no motor) `teste-tela-vortices.ts` |
+| 2.2 | CL [-] | cartão, gráficos | `vortices.ts:560` `resolverVortices` | força Kutta-Joukowski F/q = 2Γ(V×l) nos lados presos; ref. = área da 1ª superfície | Mach ≤ 0,7; ≤ 3000 painéis | **IND**: Glauert, Helmbold, Jones, Bertin 45°, Warren 12, perfil fino (`teste-vortices.ts`) |
+| 2.3 | Sustentação [N e kgf] | cartão | `contaVortices.ts:171` `contaVortices` | q·S·CL, q = ½ρV²; **ρ com ar a 20 °C fixo** (`TEMPERATURA`) e pressão da altitude; kgf = N/9,80665 | altitude −500 a 11 000 m; V > 0 | PRÓPRIA (q·S·CL; 2×V ≈ 4×F) |
+| 2.4 | CDi [-] | cartão, gráfico CL×CDi | `vortices.ts:560` (plano de Trefftz) | Σ Γ·(velocidade induzida)·L / S, metade do ângulo da esteira distante | idem | IND: elíptica e Glauert (via Oswald); `CDiPaineis` como conferência interna |
+| 2.5 | Arrasto induzido [N] | cartão | `contaVortices.ts:171` | q·S·CDi | idem | PRÓPRIA |
+| 2.6 | CL/CDi [-] | sob o cartão Oswald | `malhaVortices.ts:73` `cartoes` | CL/CDi (só induzido) | CDi > 0 | — |
+| 2.7 | Fator de Oswald e [-] | cartão | `vortices.ts` (fim de `resolverVortices`) | e = CL_Trefftz²·S/(π·b²·CDi) | null sem sustentação | **IND**: elíptica e ≈ 1 ± 0,002; Glauert |
+| 2.8 | Cm [-] (+ nariz para cima) | cartão, gráfico | idem | −Mz/(S·c̄), momento no ¼ da corda média da principal | — | **IND**: 2412 perfil fino; Warren 12 Cmα |
+| 2.9 | Momento [N·m] | cartão | `contaVortices.ts:171` | q·S·c̄·Cm | — | PRÓPRIA |
+| 2.10 | x do ponto do momento [mm] | sob o Cm | `vortices.ts:239` `referenciaDe` | ¼ da corda média em planta | — | PRÓPRIA (igual ao painel da Asa) |
+| 2.11 | Ponto neutro [mm] | cartão | `vortices.ts` `resolverVortices` | x_ref − c̄·Cmα/CNα; "—" se \|CNα\| ≤ 0,01 | sem fuselagem | **IND**: asa reta A = 20 → 25 % c; delta/Jones; Warren 12; MISTO p/ asa+cauda (só tendência) |
+| 2.12 | Ponto neutro [% c̄] | sob o ponto neutro | `malhaVortices.ts:73` | 25 + 100·(x_pn − x_ref)/c̄ | — | — |
+| 2.13 | CL por grau e Cm por grau [1/°] | cartão | `resolverVortices` | diferença central Δ = 0,01 rad | — | **IND**: os mesmos casos do 2.2 |
+| 2.14 | Área de referência [dm²], c̄ e envergadura [mm] | cartão | `referenciaDe:239` | integral dos trapézios em planta; c̄ = ∫c²/∫c; envergadura com pose/giro | — | PRÓPRIA (igual ao painel da Asa) |
+| 2.15 | CL e Cm por superfície [-] | tabela "Por superfície" | `resolverVortices` (`superficies`) | parcela da força nos painéis sobre a ref. principal | — | PRÓPRIA (soma = total) |
+| 2.16 | cl local por faixa [-] | gráfico | `resolverVortices` (`faixas`) | 2Γ/(V·c) | — | PRÓPRIA (simetria, tendências com flecha/torção) |
+| 2.17 | Carga cl·c/c̄ [-] | gráfico | idem | 2Γ/(V·c̄) | — | MISTO (soma = CL; elíptica de mesma área) |
+| 2.18 | Elíptica de comparação | gráfico de carga | `graficosVortices.ts:47` `eliptica` | k·√(1−(2z/b)²), k = 4·CL_princ·S/(π·b·c̄) | só principal deitada e simétrica | IND (área = sustentação, 0,3 %) |
+| 2.19 | Nº de painéis; tempo [s]; km/h | rodapé, sob a velocidade | `malhaVortices.ts` | normal 6×20, fina 12×40; km/h = 3,6·V | 3000 | PRÓPRIA (fina = 4×, CL < 1 %) |
+
+### Valores da Asa no painel do recurso (`src/ui/painelAsa.ts:201` `preencherValoresAsa`)
+
+| # | Grandeza [unidade] | Arquivo:linha · função | Fórmula | Teste |
+|---|---|---|---|---|
+| 2.20 | Envergadura [mm] | `src/aerofolios/asa.ts:503` `valoresDaPlanta` | 2·z da ponta (asa inteira) | PRÓPRIA/à mão (`teste-asa.ts:227-257`) |
+| 2.21 | Área [dm²] | idem | 2·Σ d·(c₁+c₂)/2, em projeção na planta (sem diedro) | à mão: trapezoidal (IND geométrica) |
+| 2.22 | Alongamento | idem | b²/S | à mão |
+| 2.23 | Corda média aerodinâmica [mm] | idem | ∫c²dz/∫c dz | IND: 8c₀/3π na elíptica; à mão |
+| 2.24 | ¼ da corda média, x [mm] | idem | médias ponderadas por c, sem torção/incidência | à mão |
+| 2.25 | Afilamento | idem | c_ponta/c_raiz | à mão |
+| 2.26 | Enflechamento [°] | idem | atan2(x¼ponta − x¼raiz, z_ponta): só raiz → ponta (quebras não entram) | à mão |
+| 2.27 | Reynolds raiz · média · ponta [mil] | idem + `voo.ts:21` | V·c/ν na condição da janela de perfis | PRÓPRIA/aprox. |
+| 2.28 | Desvio das curvas [mm] e nº de estações (asa por curvas) | `asaCurvas.ts`; nota do painel | desvio máximo às curvas guia | PRÓPRIA (`teste-asa-curvas.ts`) |
+
+### Gráficos da frente 2 (`malhaVortices.ts:52` `svgGrafico`; dados em `graficosVortices.ts`)
+
+| Gráfico | Eixos | Teste |
+|---|---|---|
+| G2.1 CL × α | α (°) × CL; −4 a 12° (de 4 em 4 com > 800 painéis), ponto pedido marcado | PRÓPRIA (`teste-tela-vortices.ts`); SVG só em `roteiro-vortices-tela.cjs` |
+| G2.2 CL × CDi | CDi × CL (polar só com o induzido) | idem |
+| G2.3 Cm × α | α (°) × Cm | idem |
+| G2.4 Carga na envergadura (cl·c/c̄) + elíptica | envergadura (mm) × cl·c/c̄ | idem |
+| G2.5 cl local na envergadura | envergadura (mm) × cl | idem |
+| G2.6 Desenho da asa em planta no painel | mm × mm | `painelAsa.ts` `desenhoDaAsa`: — |
+
