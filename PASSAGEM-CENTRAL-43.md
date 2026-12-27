@@ -3,6 +3,20 @@
 Escrita pela 42ª (session_01MWdNyeLBAxyvcw9QDhVwnR, 165 mil tokens) em 27/12/2026, 19:05 de Brasília.
 Ler também docs/global/regras.md e docs/global/regras/central.md inteiros, e quase mais nada.
 
+## ATUALIZAÇÃO 19:05: todas as filhas da tabela abaixo pararam (vale sobre o resto deste arquivo)
+Resumos inteiros em RESUMOS-FILHAS.md, neste ramo. Arquivar as sete: todas passaram de 170 mil.
+- PRONTAS para o próximo lote: correcao-aerodinamica (b64437a), correcao-interferencia-massa (4b65a38), correcao-medir (036bccc),
+  estrutura-e6b (c2dde66, só kernel), componentes-b6 (5bed36e), componentes-b4 (5b3aa20, suíte completa não fechou), mais B2a e
+  afericao-wjplan. Validar tudo junto; Medir e interferência mexem na lista REPROVADOS da frente 5: unir, não escolher um lado.
+- INCOMPLETA, PRIORIDADE, NÃO MESCLAR: correcao-booleano-esferas (053358b). Causa achada: a simplificação troca a calota pela
+  esfera inteira e estraga os sólidos de entrada. Continuar em conversa nova (Opus) no mesmo ramo com o resumo dela.
+- Escolhas pela recomendada, a contar ao Johann: par de STL só vira "não verificado" quando as caixas se cruzam; corrigir a
+  referência do alfa zero em Re baixo na aferição 1; ficha nova sai como "padrao".
+- Tarefas novas: Centro a centro de cilindro com ponto, círculo, esfera ou cone; volume de esfera recortada (avaliar.ts);
+  editor de furos de braço e horn; B4 e suas escolhas em componentes-aeromodelo.md.
+- Para a B2b e a B2c: giro do Bloco em graus, X→Y→Z fixos, em torno do centro; devolver `encaixe` (Lugar).
+- Lição: as sete passaram do teto. Tarefas menores e medição a cada duas leituras.
+
 ## Primeiro
 1. Mandar o seu id às filhas abaixo e à 42ª; depois arquivar a 42ª.
 2. PR 238 (claude/lote-fendas-estrutura, 472cc74): 98 de 98 testes, check e build verdes na 42ª. Se ainda estiver aberto,
