@@ -70,9 +70,14 @@ for (const [tipo] of TIPOS_CAUDA) {
   valida(tipo, partes);
   conferirCauda(tipo, partes);
   verdade(`${tipo}: asa e fuselagem iguais (os mesmos objetos)`, papel(partes, "asa") === papel(base, "asa") && fus(partes).find((f) => !f.espelhar) === fus(base)[0]);
-  // a fuselagem convencional não é alongada: no V e no V invertido a fuga da raiz passa da ponta dela
-  if (tipo === "v" || tipo === "vInvertido") verdade(`${tipo}: avisa que a fuga da raiz passa da ponta`, avisos.length === 1 && /fuga da raiz da cauda passa 14,1 mm/.test(avisos[0]), avisos.join(" | "));
-  else verdade(`${tipo}: sem aviso`, !avisos.length, avisos.join(" | "));
+  verdade(`${tipo}: sem aviso`, !avisos.length, avisos.join(" | "));
+  if (tipo === "v" || tipo === "vInvertido") {
+    // fuselagem que acaba na fuga do estabilizador (a de fábrica até 27/12/2026): a fuga da raiz do V passa da ponta
+    const curta = base.map((p) => (p.tipo === "fuselagem" ? { ...p, secoes: p.secoes.map((s, i, l) => (i === l.length - 1 ? { ...s, x: 612.05 } : s)) } : p)), t = trocarCauda(curta, tipo);
+    const c = papel(partes, "v"), fuga = c.pose!.x + c.estacoes[0].corda;
+    verdade(`${tipo}: a fuga da raiz cabe na fuselagem de fábrica`, perto(fuga, 626.11, 0.05) && fuga < fus(base)[0].secoes.at(-1)!.x, `(${fuga.toFixed(2)} mm)`);
+    verdade(`${tipo}: com a fuselagem até 612,05 mm, avisa que a fuga passa da ponta`, t.avisos.length === 1 && /fuga da raiz da cauda passa 14,1 mm/.test(t.avisos[0]), t.avisos.join(" | "));
+  }
   if (tipo === "t") {
     const h = papel(partes, "estabilizador"), d = papel(partes, "deriva");
     verdade("T: estabilizador na ponta da deriva", perto(h.pose!.y, d.pose!.y + d.estacoes[1].posicao) && perto(quarto(h, 0), quarto(d, 1)) && d.pose!.giro === 90);
@@ -99,7 +104,14 @@ for (const [tipo] of TIPOS_CAUDA) {
   }
 }
 
-// ponto de partida em V: só ele alonga a fuselagem, até além da fuga da raiz do V
+// convencional: 0,25 corda além da fuga do estabilizador; a cauda em T, que não tem carenagem ali, acaba na fuga
+for (const envergadura of [250, 1000, 2000]) {
+  const p = partesDoModelo("convencional", { envergadura }), h = papel(p, "estabilizador"), corda = h.estacoes[0].corda, fuga = h.pose!.x + corda;
+  const fim = fus(p)[0].secoes.at(-1)!.x, t = fus(partesDoModelo("caudaT", { envergadura }))[0].secoes.at(-1)!.x;
+  verdade(`convencional de fábrica, ${envergadura} mm: fuselagem vai 0,25 corda além da fuga do estabilizador; a da cauda em T acaba nela`, perto(fim, fuga + 0.25 * corda, 0.02) && perto(t, fuga, 0.02), `(${fim} e ${t} mm)`);
+}
+
+// ponto de partida em V: alonga mais, até além da fuga da raiz do V
 for (const envergadura of [250, 1000, 2000]) {
   const p = partesDoModelo("caudaV", { envergadura }), f = fus(p)[0], c = papel(p, "v");
   const fim = f.secoes.at(-1)!.x, corda = c.estacoes[0].corda, conv = fus(partesDoModelo("convencional", { envergadura }))[0];
