@@ -299,3 +299,157 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 7. **Exportar registros próprios** em CSV e JSON. Excel fica para depois.
 
 Alvos de 44 px ou mais, ✓, ✕ e ↶ como nos painéis da Aeronave. Nomes de fabricante e modelo aparecem só como dado da ficha, sem logo nem cor de marca (§8).
+
+## 5. Amparo
+
+### 5.1 Contrato (`src/aeronave/estrutura/tipos.ts`, §4.3 da estrutura)
+
+```ts
+export type TipoAmparo = "bercoServo" | "paredeDeFogo" | "nacele" | "bandejaBateria" | "bandejaEsc" | "apoioReceptor";
+/** Em `EstruturaDaParte.amparos`: só o que foi mexido à mão. O resto sai da regra. */
+export interface AjusteAmparo {
+  componente: string;
+  lado?: 1 | -1;
+  ligar?: "casca" | "caverna" | "nervura" | "longarina";
+  folga?: number;
+  parede?: number;
+  fixacao?: "parafuso" | "inserto" | "cinta";
+  suprimido?: boolean;
+}
+// em EstruturaDaParte: amparos?: AjusteAmparo[];   ausente = tudo automático
+```
+
+O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está preso; sem `em`, na parte que contém o assento. Como nas nervuras, só o que foi mexido à mão é gravado.
+
+### 5.2 Os seis
+
+| Amparo | Forma | Fixação | Carga considerada |
+|---|---|---|---|
+| **Berço de servo** | moldura em volta do corpo, dois montantes sob as abas, tampa na pele com rasgo do braço, canal do fio | parafuso do próprio servo; tampa com 4 parafusos | haste, nos dois sentidos |
+| **Parede de fogo** | placa com a furação do motor, furo central, passagem de fio e ar, saia e nervuras até a pele | parafuso com porca ou inserto metálico | empuxo, torque e peso |
+| **Nacele** | casca de revolução em volta do motor, com parede de fogo, e sela na longarina e em duas nervuras | como a parede de fogo | empuxo, torque e peso, com o braço até a longarina |
+| **Bandeja de bateria** | berço com rasgos de cinta e **batente na frente**; trilho para ajustar o centro de massa | cinta | desaceleração para a frente |
+| **Bandeja de ESC** | apoio em nervuras, com vão por baixo e entrada e saída de ar | cinta | peso |
+| **Apoio de receptor** | bandeja com borda baixa e saída de antena | fita ou cinta | peso |
+
+- **Folga em volta [escolha, a ensaiar]:** 0,3 mm por lado no servo e no motor; 1 mm na bateria, que incha; 3 mm no ESC, por causa do ar.
+- **Acesso:** o caminho de retirada (`acesso`) precisa estar livre. Sem ele, avisa e sugere uma tampa. O amparo cria a própria abertura, sem depender das aberturas à mão da E9.
+
+### 5.3 Ligação à casca, à longarina e à caverna
+
+1. Lança do amparo um raio até cada candidato: caverna ou nervura mais próxima, alma ou tubo, pele.
+2. **Motor:** sempre à pele, em todo o contorno. **Servo na asa:** duas nervuras vizinhas ou a longarina; só a pele apenas se nada estiver a menos de meio passo, com aviso. **Bateria:** duas cavernas ou a pele em linha contínua, nunca em pontos.
+3. Une por perna em rampa, corta o que passar da pele externa e subtrai o volume do componente com folga, furos e passagens.
+4. Confere: um pedaço só, zero aresta aberta, interferência zero com o componente, passagem livre.
+
+**Ordem na malha:** parte inteira → une amparos → subtrai vãos → corta em partes → confere. A parte inteira, antes do amparo, fica guardada: mudar um servo refaz o amparo e os cortes, e não o oco nem as nervuras.
+**Cortes:** o trecho do amparo entra como faixa proibida, como a caverna já é (luva + 5 mm). Se não couber corte, a parte diz qual componente impede.
+
+### 5.4 Quando fica desatualizado
+
+- A chave da parte na estrutura ganha: `Apoio`, posição **relativa à parte** e ajustes de cada componente amparado nela.
+- **Desatualiza:** mover, girar, trocar a ficha, mudar folga, incluir, excluir ou suprimir componente amparado. **Não desatualiza:** mudar massa, nome ou componente sem amparo.
+- Nunca refaz sozinho (decisão 8). O componente aparece sempre na posição nova; a parte some da vista e mostra "Estrutura desatualizada → Atualizar", como na E6.
+- Falha de um amparo não derruba a parte: ela sai sem ele, com o motivo.
+
+### 5.5 Regras geométricas de impressão
+
+**Todas são escolha nossa, a ensaiar em peça de teste; nenhuma fonte foi conferida aqui.**
+
+| Regra | Valor inicial |
+|---|---|
+| Parede | múltiplo inteiro do filete; no amparo, no mínimo 2 (0,9 mm); parede de fogo com 8 (3,6 mm) |
+| Raio na raiz do reforço | 2 mm ou a espessura, o maior |
+| Rampa sob apoio | altura × 1,4, a regra já medida na estrutura |
+| Furo de parafuso | nominal + 0,3 mm; parede em volta de pelo menos 4 filetes |
+| Inserto metálico | Ø e profundidade do fabricante do inserto, digitados; sem o dado, oferece porca |
+| Furo na horizontal da impressão | topo em gota, para sair sem suporte |
+| Tamanho | mesa e altura úteis da P1S ou da Kobra 3, com a margem de 10 mm da estrutura |
+
+**Orientação.** As partes são impressas em pé: na fuselagem as camadas ficam perpendiculares ao empuxo. Por isso:
+
+- **A parede de fogo é peça separada [escolha]**, impressa deitada, colocada por trás contra um batente do nariz. O empuxo a aperta contra o batente, em vez de puxá-la para fora.
+- **O batente e a pele ainda recebem tração entre camadas.** Conta de ordem de grandeza: 20 N numa seção de 120 × 100 mm com parede de 0,9 mm dá cerca de 0,06 MPa em média. A média é baixa; o risco está no canto do batente, na vibração e no pouso de nariz, que a conta não vê. Opção: parafusos passantes até a primeira caverna.
+- Motor empurrando (pusher): o batente troca de lado.
+- **Berço na asa:** a asa é impressa com a envergadura na vertical; as faces de baixo do berço ganham rampa.
+
+### 5.6 Estimativa de carga, à parte
+
+- Empuxo e torque vêm do ensaio da ficha, com a condição; sem ensaio, o usuário digita. Peso × fator de carga, mostrado e editável.
+- Resultado: tensão média na seção e força por parafuso, com hipóteses escritas. **Nunca "aprovado"** nem comparação com limite de material que não tenha fonte.
+- O aviso fixo da estrutura continua à vista.
+
+### 5.7 Dependências
+
+- **Fuselagem** (motor, bateria, ESC, receptor, servos da cauda): depende da E6b, que ainda não existe.
+- **Asa** (servo de aileron e flap, nacele): depende da **E5**, porque a estrutura recusa hoje asa com superfícies móveis ou winglet. A nacele também precisa da longarina na raiz.
+- **Antes disso** o componente já pode ser posto na asa, com peso e avisos; o amparo mostra "a estrutura ainda não aceita asa com superfície móvel".
+
+## 6. Entrega em WJPDM_ENTRADA
+
+- **O que vai:** um `.wjcad` por registro **conferido** da 1ª leva, sólido e editável, com variáveis nomeadas (`Comprimento`, `EntreFuros`…), feito pela saída 2 da receita e seguindo [modelagem-wjcad.md](modelagem-wjcad.md).
+- **Nome:** `<Categoria> <Fabricante> <Modelo>.wjcad`, sem `/ : * ? " < > |`; polegada vira `pol`. Ex. de forma: `Helice Fabricante 10x6 pol 2 pas.wjcad`. Mesmo nome de outra revisão ganha ` rev2`.
+- **Pastas:** `WJPDM_ENTRADA/Componentes aeromodelo/<Categoria>/`, criada pela central [escolha].
+- **Propriedades:** fabricante, modelo, código, massa, `id` do registro, revisão, fontes com data e a lista das medidas "≈". Sem peso, a propriedade fica vazia.
+- **Índice:** `LEIA-ME componentes AAAA-MM-DD.csv` com arquivo, medidas, fontes e pendências.
+- **Limite da autorização:** só a central grava, **só arquivos novos**. Já existe com esse nome: não grava e relata. Não apaga nem altera nada.
+- O Johann importa por **WJPDM › Importar arquivos…**. Para usar na Aeronave não precisa importar nada: a base já está no app.
+- **Não entra no repositório** nenhum `.wjcad` gerado; entram o gerador e o teste.
+
+## 7. Fatias
+
+Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Teste novo entra no `pnpm teste` e no mapa.
+
+| Fatia | Conteúdo e arquivos | Modelo | Depende | Aceite e teste |
+|---|---|---|---|---|
+| **B1** | Contrato, campos, unidades, conferência e busca: `src/componentes/{tipos,campos,unidades,base}.ts` | Opus | **nada** | todos os parâmetros do pedido em `CAMPOS`; recusa `id` repetido, valor sem fonte, torque sem tensão; ida e volta de unidades; `scripts/teste-componentes-base.ts` |
+| **B2a** | Receita → malha e fichas de exemplo do teste: `src/componentes/{receita,malha}.ts` | Opus | B1 | malha fechada, volume contra a conta, furo no lugar; `teste-componentes-malha.ts` |
+| **B2b** | Servo, motor, hélice: `src/componentes/geradores/{servo,motorEletrico,helice}.ts` | Opus | B2a | medidas da ficha a 0,01 mm, simetria em Z, teto de triângulos, falta de medida diz qual; `teste-geradores-1.ts` |
+| **B2c** | ESC, bateria, receptor, braço, horn: arquivos próprios em `geradores/` | Opus | B2a | o mesmo; `teste-geradores-2.ts` |
+| **B3a–h** | Dados, um arquivo por categoria: `src/componentes/dados/<categoria>.json` | Sonnet | B1 e a conferência de fontes e licenças | cada valor com fonte, data e tipo; amostra de 10 % relida por outra conversa; teste da B1 verde |
+| **B4** | Posição, espelho, massa, colisão, fora da casca: `src/componentes/{lugar,avisos}.ts` | Opus | B1 | espelho = matriz, sinal dos giros, caixas giradas contra casos à mão, massa ausente não soma; `teste-componentes-lugar.ts` |
+| **B5** | Recurso no documento: `src/model.ts`, `src/kernel/regenerar.ts`, `src/aeronave/{grupo,edicao,painel}.ts`, ícone e rótulo | Opus | B1, B4 e **E6b mesclada** | salvar e abrir, arquivo antigo igual, campo torto lido, kernel com a mesma malha com e sem componentes; `teste-componentes-documento.ts` |
+| **B6** | Tela da base, módulo isolado: `src/ui/painelComponentes.ts` e `.css` | Sonnet | B1 | buscar, filtrar, comparar, ficha e editar próprio em 1280×800, celular e computador; `roteiro-componentes.cjs` |
+| **B7a** | Ligação: `src/main.ts`, `src/viewport.ts`, `src/ui/{arrasteAeronave,camadaComponentes}.ts` | Opus | B2b, B2c, B5, B6; **em fila com a E7** | pôr, mover, copiar, espelhar, excluir, desfazer; 60 componentes; tempo no tablet registrado |
+| **B7b** | Anel de giro, massa no painel, avisos na árvore, CSV e JSON, fichas no cofre | Sonnet | B7a | roteiro no tablet |
+| **B8** | `.wjcad` pela receita e índice: `src/componentes/documento.ts`, `scripts/gerar-componentes.ts` | Opus | B2b, B2c, B3 | sólido válido no kernel, volume = malha a 1 %, reabre; a central grava |
+| **B9** | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |
+| **B10a** | Malha da parede de fogo: `amparo/motor.ts` | Opus | B9 | 1 pedaço, fechada, furos, balanço ≤ 1 %, cabe na mesa |
+| **B10b** | Malha das bandejas, do receptor e do berço na fuselagem: `amparo/{bandejas,servo}.ts` | Opus | B9 | o mesmo, com retirada livre |
+| **B11** | Amparo na estrutura: `src/kernel/estrutura.ts`, `estrutura/{tipos,partes,cortes}.ts`, `src/model.ts` | Opus | E6b, B5, B10a, B10b | mover o servo refaz só aquela parte; falha isolada; STL relido fechado |
+| **B12** | Tela do amparo: `src/ui/painelAmparo.ts`, `src/main.ts` | Sonnet | B11, B7a, E7 | gerar, ajustar e atualizar no tablet |
+| **B13** | Berço e nacele na asa: `amparo/{servoAsa,nacele}.ts` | Opus | **E5**, B11 | asa com aileron, servo e haste sem tocar a móvel |
+| **B14** | Combustão e turbinas: 2 geradores e dados | Opus, Sonnet | B8 | como B2 e B3; consumo sempre com condição |
+| **B15** | Compatibilidade e cinemática servo–braço–haste–horn: `src/componentes/cinematica.ts` | Opus | B7b | mecanismo de 4 barras contra solução à parte; pontos de travamento |
+| **B16** | Dimensionamento: propulsão, autonomia, servo | Opus | B15 | cada resultado com hipóteses; sem dado suficiente, diz isso |
+
+**Podem começar já, sem esperar a E6:** B1; logo depois, em paralelo, **B2a, B4, B6 e B3** (esta com as fontes conferidas); em seguida **B2b, B2c e B9** em paralelo, e depois B10a e B10b.
+**Sem tocar os mesmos arquivos:** as fatias paralelas acima. Todas acrescentam linha em `package.json` e no mapa: edição pontual, e a central junta.
+**Em fila** (`src/model.ts`, `src/main.ts`, `src/kernel/regenerar.ts`): E6b → B5 → E7 → B7a → B11 → B12. A E5 roda em paralelo até a B13.
+**Primeira entrega útil para o Johann:** B7a, com uma dezena de fichas conferidas por categoria. **Primeira com impressão:** B12.
+
+**Peça de teste antes de confiar no amparo:** berço de um servo e parede de fogo de um motor que o Johann tenha, impressos na P1S e na Kobra 3.
+
+## 8. Riscos e onde discordo do pedido
+
+| Pedido | Posição | Motivo |
+|---|---|---|
+| PostgreSQL, Supabase, Next.js, Python | Não usar | O app é estático e offline; servidor traz custo, login e tela parada sem rede. As 26 tabelas viram um contrato e JSON por categoria |
+| "Todas as combinações de hélices dos catálogos" | Crescer por uso | São milhares, lidas à mão. Começar pelo que ele usa; o que faltar entra como ficha própria |
+| Todos os parâmetros listados | Campos existem, vazios quando faltar | Obrigar o preenchimento empurraria para inventar |
+| Histórico completo, duplicados, validação | Sim, mas no próprio registro | O Git já guarda toda mudança; tela de administração não ajuda a voar |
+| Amparo "já com os reforços necessários" | Reforço geométrico, sem promessa | Sem ensaio não há como dizer que basta |
+| Amparo na asa já | Depois da E5 | A estrutura recusa a asa com superfície móvel |
+| Nome de fabricante na tela | **Precisa da palavra do Johann** | `regras.md` §2 proíbe nome registrado na UI, e o pedido exige fabricante e modelo. Recomendo permitir só como dado da ficha, sem logo, e registrar a exceção |
+
+| Risco | O que fazer |
+|---|---|
+| Dado errado vira furo errado | Selo e fonte por medida; "≈" nunca vira furo; medir o servo real antes de imprimir |
+| Levantamento manual atrasa tudo | Tela e geradores não esperam a B3; lote pequeno por categoria |
+| Uma parte com muitos amparos fica lenta | Guardar a parte antes do amparo; medir na B11, no tablet |
+| Amparo perto da ponta fina ou do corte | Recusa com o motivo e distância mínima |
+| Caixa acusa colisão que não existe | Texto "podem se tocar" e invasão em mm |
+| Fatias da estrutura e desta base no mesmo arquivo | A fila acima; `amparo/` em pasta própria |
+| Componente ausente na Montagem | Dizer na tela; usar o `.wjcad` do cofre |
+
+**Não verificado aqui:** fontes, licenças e medidas de produto; desempenho e memória no tablet; se mudar só componentes dispara reconstrução; tipo de arquivo da ficha no cofre; qualquer impressão ou resistência.
