@@ -63,9 +63,6 @@ valores de planta da asa (frentes 2 e 4); folgas dentro de recursos (não há co
    padrão erra até 2,7 % no volume em perfil fino. [suposto] a área de asa/fuselagem em B-spline pode ter erro parecido.
 6. 5.21 — [lido] a fibra extrema é amostrada em 17 pontos por aresta; [suposto] em borda curva W pode sair até ~2 % alto.
 
-## Frente 6 — WJFlow: **pendente** (não lida)
+## Frente 6 — WJFlow
 
-A conversa parou antes por falta de espaço de contexto. Ponto de partida, sem leitura do conteúdo: `src/flow/lbm.ts`
-(solver e forças), `src/flow/estudo.ts`, `src/flow/campo.ts`, `src/flow/geometria.ts`, `src/flow/main.ts` (o que a tela
-mostra), `docs/global/wjflow.md`, `scripts/teste-flow.ts`. Inclui conferir o ar de `src/comum/ar.ts` (item 1.11). Afere
-só o que o WJFlow já faz (W1–W4 segue suspenso).
+Inventário em `docs/global/afericao/inventario-frente-6.md`.
