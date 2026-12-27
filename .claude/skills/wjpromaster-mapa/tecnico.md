@@ -789,6 +789,7 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
   - `VolumePropertiesGK` na peça inteira com centro e inércia: > 6 s numa asa de 40 painéis, e não termina em 60 s numa cônica de 40 dentes; só nas faces de extrusão;
   - cada forma é medida a partir da **média dos vértices dela**: medidas de faces soltas não se somam. Cada grupo leva os contornos dos outros (mesmos vértices → mesmo ponto) e aí `GProp_GProps.Add` vale;
   - `BRepBuilderAPI_NurbsConvert` só aparece em comentário do `.d.ts`: **não está ligada** no kernel.
+- **Limite da medida única em B-spline aparada** (27/12/2026): o 1e-3 da B-spline sem pesos só é exato na face inteira. Aparada por curva de interseção (carenagem na fuselagem), errou até 91 mm³ por face, −0,007 a −0,01 % da aeronave de 1.000 mm. Para comparar poucos mm³ entre dois corpos, integrar com 1e-7 (≈ 1,5 s por aeronave), como `volumeConvergido` em `scripts/teste-uniao-ligacao.ts`.
 
 ## Aerofólios — polares (F6a, 26/12/2026)
 
