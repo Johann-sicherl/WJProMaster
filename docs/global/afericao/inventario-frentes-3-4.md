@@ -88,7 +88,7 @@ margem dinâmica, CG em y/z no assistente nem lista de massas que alimente o CG 
    no cruzeiro" / "X % acima": o percentual sobre o arrasto da asa (com induzido) seria menor.
 4. `src/aerofolios/missao.ts:388-391` — o Cd 2D é lido no Cl do perfil = CL da asa, enquanto no estol se usa CL/0,9 (`:168`): tratamentos diferentes.
 5. `src/aeronave/assistente.ts:239` e `missao.ts:169` — induzido com `e` digitado, não o Oswald da malha; o Assist. mostra só o induzido, apesar de ter as polares.
-6. `src/aeronave/assistente.ts:103` — ponto neutro sem a fuselagem (que o leva à frente): margem pode ser otimista; conferir se o texto das hipóteses diz isso.
+6. `src/aeronave/assistente.ts:103` — ponto neutro sem a fuselagem: margem otimista. A hipótese está escrita (`:276`); falta conferir se a tela a mostra.
 7. `src/kernel/uniao-aeronave.ts:269` — massa = volume × uma densidade; asa em espuma e peças diferentes dão massa e CG distantes do real.
 
 ### 5 de maior risco (ordem)
