@@ -113,3 +113,67 @@ tipo de furo). Testes: `scripts/teste-biblioteca.ts`.
 - `biblioteca/gerar.ts:288`: arruela de pressão com altura 2·s (altura livre); apertada fica ≈ s — comprimento sugerido maior.
 - `biblioteca/dados.ts:92-187`: tabelas sem edição de norma citada; DIN 127 e DIN 6798 são normas retiradas (conferir valores).
 - `biblioteca/encaixe.ts:211`: folga de rosca aceita é janela fixa em mm, larga para M2 e apertada para M30.
+
+## Frente 9 — WJSlicer3D (tempo, material, purga, custo)
+
+Telas: painel de resultado (`slicer/main.ts:875-881`, `:1098-1110`), tempo calibrado (`:1261-1265`, `:1439-1442`), janela
+de orçamento (`orcamentoUi.ts`), proposta (`proposta.ts`). Testes: `teste-slicer.ts`, `teste-orcamento.ts`,
+`teste-multimaterial.ts`, `teste-matriz-purga.ts`, `teste-abas.ts`. **Os testes NÃO foram abertos nesta passada** (teto de
+contexto): a coluna "Teste / ref." traz o arquivo provável, a classificar `indep.`/`própria`.
+
+| Grandeza (unidade) | Onde | Arquivo:linha · função | Fórmula e hipóteses | Faixa | Teste / ref. | Gráfico |
+|---|---|---|---|---|---|---|
+| Tempo de movimento (s) | resultado | planejador.ts:24 `tempoTrapezio` | trapézio/triângulo com aceleração; junção por jerk; `a2d` para Klipper | — | teste-slicer (classificar); sem comparação com impressão real citada | — |
+| Tempo mínimo de camada e tempo total (s) | resultado | planejador.ts:1-21; fatiar.ts:684-685 | desacelera a extrusão para resfriar; preparo da máquina à parte (`preparoMin`) | por material/máquina | classificar | — |
+| Tempo calibrado (s) | resultado, orçamento | main.ts:875, :1261, :1442 | tempo × fator = real/estimado informado, um fator por máquina | — | classificar | — |
+| Volume extrudado (mm³) | resultado | fatiar.ts:293, :427 | L · espaçamento(w,h) · h · fluxo do recurso · fluxo do material | — | classificar | vista 3D/camadas |
+| Comprimento de filamento (m) | resultado | fatiar.ts:667-670 | V/(π·0,875²)/1000; Ø1,75 fixo | — | classificar | — |
+| Massa por cor e total (g) | resultado | fatiar.ts:669 | V/1000·ρ do material | — | classificar | — |
+| Custo do filamento (R$) | resultado | fatiar.ts:670; main.ts:881 | massa/1000·R$/kg | preço ≥ 0 | classificar | — |
+| Trocas, purga e aproveitada (nº, mm³) | tabela por par | fatiar.ts:504-512, :674-678 | matriz de purga × multiplicador − aproveitada (preenchimento/objetos/suporte) | até 4 cores | teste-matriz-purga (classificar) | tabela |
+| Tempo de troca (s) | idem | fatiar.ts:515 | tempo fixo da troca + purga/vazão de purga | vazão ≥ 0,1 | classificar | — |
+| Torre de purga (mm³, lado mm) | resultado, mesa | fatiar.ts:576-640 | anel + borda + linhas (volume por troca); cresce se não couber | — | teste-multimaterial (classificar) | vista |
+| Linha do orçamento: custo, preço, lucro (R$) | janela de custos | orcamento.ts:366 `contaDaLinha` | q·custo; preço = custo·(1 + lucro%) (marcação, não margem) | — | teste-orcamento (classificar) | tabela |
+| Preço unitário, final, lucro bruto/líquido (R$) | orçamento, proposta | orcamento.ts:380-397 `calcular`/`fechar` | unitário arredondado para cima; líquido = bruto·(1 − oferta%) | qtd ≥ 1 | conta da MATRIZ_V01 (regra de 16/11); classificar se os valores vêm da planilha | — |
+| Faixas de preço, % matriz, valor/hora | orçamento | orcamento.ts:433-448 `tabelaFaixas` | custo × fator da faixa | — | classificar | tabela |
+| Horas da mesa/pedido, rateio em centavos | orçamento | orcamento.ts:374, :452-459 | dias·24 + h; rateio proporcional | — | classificar | — |
+
+**Suspeitas a conferir (WJSlicer3D)**
+
+- `slicer/fatiar.ts:157`, `:667`: Ø1,75 fixo no comprimento (inclui a Kobra/P1S; sem opção 2,85).
+- `slicer/orcamento.ts:390-397`: preço final = unitário arredondado × quantidade, mas o lucro sai de `precoLinhas − custo`
+  (sem o arredondamento): lucro mostrado pode não fechar com preço − custo.
+- `slicer/orcamento.ts:439-442`: nas faixas o líquido não é arredondado como o bruto/valor do pedido.
+- `slicer/main.ts:1442`: calibração por uma única impressão substitui o fator; um tempo digitado errado afeta todos os
+  resultados da máquina (conferir se há limite).
+
+## Totais
+
+| Parte | Grandezas (linhas de tabela) | Sem teste (`—`) | A conferir/classificar |
+|---|---|---|---|
+| 8.1 engrenagens | 24 | 4 | várias |
+| 8.2 chapa | 13 | 3 | 4 |
+| 8.3 fixação | 9 | 0 | 4 |
+| 9 WJSlicer3D | 14 | 0 medido | 14 |
+| **Total** | **60** | **7 ou mais** | — |
+
+Contagem por linha (uma linha pode juntar várias grandezas). Gráficos de curva: nenhum nestas frentes (só cotas, tabelas e
+vistas 3D/camadas).
+
+**Sem teste:** ponta fina/dente pontudo, x_min, parede furo–raiz, larguras sugeridas (engrenagens); tabela de dobra, massa
+do planificado (chapa); partes marcadas "—" dentro de linhas com teste (coroa da/df, εα, flanco evolvente, leitura do DXF
+por outro programa).
+
+## Cinco de maior risco
+
+1. Tempo de impressão (`slicer/planejador.ts:24`, `fatiar.ts:684`): vira preço; sem referência real citada.
+2. Área e massa do planificado (`kernel/dxf.ts:151-153`): errada com mais de um contorno.
+3. BA/recuo/comprimento de flange (`kernel/chapa.ts:807-821`): peça cortada errada; só 90° testado, contra a própria fórmula.
+4. Preço e lucro do orçamento (`slicer/orcamento.ts:366-448`): vai ao cliente; arredondamentos a fechar.
+5. Par de engrenagens com deslocamento (`biblioteca/engrenagens.ts:473-485`): αw e distância aceitam argumento inválido.
+
+## Passagem (27/12/2026)
+
+Frentes 8 e 9 inventariadas por amostras (grep e trechos). **Falta:** abrir os testes do WJSlicer3D e classificar
+`indep.`/`própria`; conferir as células "conferir"; `slicer/cores.ts`, `perfis.ts` (valores dos materiais e máquinas) e
+`docs/global/regras/wjslicer3d.md`/`wjcad.md` não foram lidos nesta passada. Frentes 10 e 11 seguem sem inventário.
