@@ -45,11 +45,9 @@ export function conferirEmWorker(partes: readonly Parte[], condicao: CondicaoAss
     worker.postMessage({ id, partes: [...partes], condicao } satisfies PedidoConferencia);
   }).then((r) => {
     andando.delete(chave);
-    // poucas versões bastam: desfazer e refazer voltam na hora
-    if (!("erro" in r)) {
-      if (feitos.size > 20) feitos.delete(feitos.keys().next().value!);
-      feitos.set(chave, r);
-    }
+    // poucas versões bastam: desfazer e refazer voltam na hora. A recusa também fica, para a tela não pedir em laço
+    if (feitos.size > 20) feitos.delete(feitos.keys().next().value!);
+    feitos.set(chave, r);
     return r;
   });
   andando.set(chave, p);
