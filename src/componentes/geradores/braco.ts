@@ -1,9 +1,10 @@
-// Gerador do braço de servo (docs/global/componentes-aeromodelo.md §2.2). Origem no eixo do servo, na face de baixo do cubo; braços no plano XZ.
-// Cada furo vem um a um da ficha (`furos`, uso "acionamento", em x e z); o contorno em volta deles é proporção de desenho.
-import { numero, semAcento } from "../base";
-import { CAMPOS, faltaPara, valoresDe } from "../campos";
+// Gerador do braço de servo (docs/global/componentes-aeromodelo.md §2.2). Origem no eixo do servo, na face do cubo que encaixa no servo; braços no plano XZ.
+// Cada furo vem um a um da ficha (`furos`, uso "acionamento"): x e z dão o lugar e y, a face da placa voltada ao servo. O contorno em volta deles é proporção de desenho.
+import { semAcento } from "../base";
+import { valoresDe } from "../campos";
 import { circulo, type Gerador, type P2, type PecaDaReceita } from "../receita";
 import type { Bloco, Furo, V3 } from "../tipos";
+import { exigir, medidasDe } from "./medidas";
 
 /** Material em volta de um furo, na proporção de desenho (mm). */
 export const emVolta = (d: number): number => Math.max(1, 0.7 * d);
@@ -41,10 +42,12 @@ function uniao(polis: P2[][]): P2[] {
 }
 
 export const gerarBraco: Gerador = (r) => {
-  const falta = faltaPara(r, "forma");
-  if (falta.length) return { falta };
-  const n = (k: string) => numero(r, k), esp = n("espessura")!, util = n("comprimentoUtil")!, C = n("comprimento"), L = n("largura");
-  const rotulo = (k: string) => CAMPOS.braco[k].rotulo, ilustrativas = ["Contorno em volta dos furos"];
+  const m = medidasDe(r);
+  if ("falta" in m) return m;
+  const esp = m.de("espessura"), util = m.de("comprimentoUtil"), C = m.tem("comprimento"), L = m.tem("largura"), { ilustrativas } = m;
+  // sem o total, as pontas e a largura dos braços saem de proporção
+  if (C === undefined) ilustrativas.push("comprimento");
+  if (L === undefined) ilustrativas.push("largura");
   const todos = r.furos!.v, furos = todos.filter((f) => f.uso === "acionamento"), forma = semAcento(r.forma).replace(/^braco/, "");
   const redondo = /^circul/.test(forma) || (forma === "padrao" && /circular/.test(semAcento(String(valoresDe(r, "tipo")[0]?.v ?? ""))));
   const dist = (f: Furo) => Math.hypot(f.x, f.z), perto = Math.min(...furos.map((f) => dist(f) - f.d / 2));
@@ -62,18 +65,21 @@ export const gerarBraco: Gerador = (r) => {
   maior.longe = Math.max(maior.longe, util);
   const pede = forma === "duplo" ? [0, 180] : forma === "cruz" ? [0, 90, 180, 270] : forma === "estrela" && bracos.length < 3 ? [0, 60, 120, 180, 240, 300] : [];
   for (const a of pede) junta(a, maior.longe, maior.d, false);
-  if (!redondo && bracos.some((b) => !b.real)) ilustrativas.push("Braços sem furo na ficha");
-  if (forma === "deslocado" && furos.every((f) => Math.abs(f.z) < 1e-6)) ilustrativas.push(rotulo("offset"));
+  const semFuro = !redondo && bracos.some((b) => !b.real);
+  if (forma === "deslocado" && furos.every((f) => Math.abs(f.z) < 1e-6)) ilustrativas.push("offset");
 
-  // cubo: anel com o furo da estria, sob a placa
-  const cuboD = n("cuboDiametro"), estria = n("estriasDiametro"), so = bracos.length <= 2;
-  if (cuboD === undefined) ilustrativas.push(rotulo("cuboDiametro"));
+  // cubo: anel com o furo da estria, abaixo e acima da placa
+  const cuboD = m.tem("cuboDiametro"), estria = m.tem("estriasDiametro"), so = bracos.length <= 2;
+  if (cuboD === undefined) ilustrativas.push("cuboDiametro");
   const cubo = cuboD ?? (so && L !== undefined && !redondo ? L : estria !== undefined ? estria / 0.65 : Math.max(2, Math.min(0.5 * util, 9, 2 * (perto - 0.3))));
-  const eixo = todos.find((f) => f.uso === "eixo")?.d ?? estria;
-  if (eixo === undefined) ilustrativas.push(rotulo("estriasDiametro"));
-  const furoEixo = eixo ?? Math.min(0.6 * cubo, 2 * Math.max(0.3, perto - 0.6));
-  if (n("altura") === undefined) ilustrativas.push(rotulo("altura"));
-  const alto = Math.max(esp, n("altura") ?? 2 * esp), y0 = alto - esp, miolo = Math.max(cubo, so && !redondo ? (L ?? 0) : 0) / 2;
+  // sem o diâmetro na ficha, o cubo sai sem furo: furo nunca é inventado
+  const furoEixo = todos.find((f) => f.uso === "eixo")?.d ?? estria ?? 0;
+  const y0 = furos[0].y, y1 = y0 + esp;
+  exigir(furos.every((f) => Math.abs(f.y - y0) < 0.01), "os furos de acionamento estão em alturas (y) diferentes, e a placa é uma só.");
+  exigir(y0 >= 0, "a placa fica abaixo do cubo.");
+  const alto = m.ou("altura", y1);
+  exigir(y1 <= alto + 0.01, "a placa passa do topo do cubo.");
+  const miolo = Math.max(cubo, so && !redondo ? (L ?? 0) : 0) / 2;
 
   // alcance: a ficha manda no comprimento (X) e na largura (Z) totais; o resto sobra igual em cada ponta
   const em = (a: number) => bracos.find((b) => Math.abs(b.a - a) < 0.5)?.longe;
@@ -89,10 +95,12 @@ export const gerarBraco: Gerador = (r) => {
   const R = (C ?? 2 * (maior.longe + maior.d / 2 + emVolta(maior.d))) / 2;
   const contorno = redondo ? circulo(0, 0, 2 * R).map(([x, z]): P2 => [x, L === undefined ? z : (z * L) / (2 * R)]) : uniao([circulo(0, 0, 2 * miolo), ...varas.map((v) => v.poli)]);
 
-  const oco = furoCom(0, 0, furoEixo, 8), fora = circulo(0, 0, cubo), anel = y0 > 1e-6 ? 4 * (fora.length + oco.length) : 0;
-  const s = ladosQueCabem(furos.length, 700 - anel - 4 * contorno.length - 36);
-  const pecas: PecaDaReceita[] = [{ nome: "placa", cor: 0xe8e8e4, p: { tipo: "extrusao", eixo: "y", contorno, furos: [oco, ...furos.map((f) => furoCom(f.x, f.z, f.d, s))], de: y0, ate: alto } }];
-  if (anel) pecas.push({ nome: "cubo", cor: 0xdcdcd8, ...(cuboD === undefined ? { ilustrativa: true as const } : {}), p: { tipo: "extrusao", eixo: "y", contorno: fora, furos: [oco], de: 0, ate: y0 } });
+  const ocos = furoEixo > 0 ? [furoCom(0, 0, furoEixo, 8)] : [], fora = circulo(0, 0, cubo);
+  const aneis = ([["cubo", 0, y0], ["cubo acima da placa", y1, alto]] as const).filter(([, de, ate]) => ate - de > 0.01);
+  const custo = aneis.length * 4 * (fora.length + (ocos[0]?.length ?? 0));
+  const s = ladosQueCabem(furos.length, 700 - custo - 4 * contorno.length - 36);
+  const pecas: PecaDaReceita[] = [{ nome: "placa", cor: 0xe8e8e4, ...(semFuro ? { ilustrativa: true as const } : {}), p: { tipo: "extrusao", eixo: "y", contorno, furos: [...ocos, ...furos.map((f) => furoCom(f.x, f.z, f.d, s))], de: y0, ate: y1 } }];
+  for (const [nome, de, ate] of aneis) pecas.push({ nome, cor: 0xdcdcd8, ...(cuboD === undefined ? { ilustrativa: true as const } : {}), p: { tipo: "extrusao", eixo: "y", contorno: fora, furos: ocos, de, ate } });
 
   const x0 = Math.min(...contorno.map((p) => p[0])), x1 = Math.max(...contorno.map((p) => p[0])), z1 = Math.max(...contorno.map((p) => Math.abs(p[1])));
   const giraTudo = Math.max(...contorno.map((p) => Math.hypot(...p))), atras = !redondo && bracos.length === 1 ? Math.max(miolo, -x0) : giraTudo, ym = y0 + esp / 2;
@@ -105,15 +113,15 @@ export const gerarBraco: Gerador = (r) => {
   // centro de massa da placa e do cubo, só pelos contornos
   let area = 0, mxA = 0, mzA = 0;
   contorno.forEach((p, i) => { const q = contorno[(i + 1) % contorno.length], k = (p[0] * q[1] - q[0] * p[1]) / 2; area += k; mxA += (k * (p[0] + q[0])) / 3; mzA += (k * (p[1] + q[1])) / 3; });
-  const vp = Math.abs(area) * esp, vc = Math.max(0, (Math.PI * (cubo ** 2 - furoEixo ** 2) * y0) / 4), t = vp + vc;
+  const secao = Math.max(0, (Math.PI * (cubo ** 2 - furoEixo ** 2)) / 4), vp = Math.abs(area) * esp, vb = secao * y0, vc = secao * Math.max(0, alto - y1), t = vp + vb + vc;
   const zero = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x), simetrico = furos.every((f) => furos.some((g) => Math.abs(g.x - f.x) + Math.abs(g.z + f.z) + Math.abs(g.d - f.d) < 1e-3));
   const soma = furos.reduce((k, f) => k + f.z, 0), alvo = furos.reduce((a, b) => (dist(b) > dist(a) ? b : a)), da = dist(alvo) || 1;
   return {
     pecas,
-    centroDeMassa: [zero((mxA / area) * (vp / t)), (vp * ym + (vc * y0) / 2) / t, zero((mzA / area) * (vp / t))],
+    centroDeMassa: [zero((mxA / area) * (vp / t)), (vp * ym + (vb * y0) / 2 + (vc * (y1 + alto)) / 2) / t, zero((mzA / area) * (vp / t))],
     apoio: {
       blocos,
-      furos: todos.map((f) => (f.uso === "acionamento" ? { ...f, y: ym } : f)),
+      furos: todos,
       assento: { ponto: [0, 0, 0], normal: [0, 1, 0] },
       acesso: { direcao: [0, 1, 0], curso: alto },
       saidas: [],

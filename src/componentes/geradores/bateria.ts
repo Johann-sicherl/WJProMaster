@@ -1,8 +1,9 @@
 // Gerador da bateria (docs/global/componentes-aeromodelo.md §2.2): caixa (LiPo) ou feixe de células cilíndricas. Medidas do conjunto, sem os cabos.
-import { numero, semAcento } from "../base";
-import { CAMPOS, faltaPara, valoresDe } from "../campos";
+import { semAcento } from "../base";
+import { valoresDe } from "../campos";
 import type { Gerador, P2, PecaDaReceita } from "../receita";
 import type { V3 } from "../tipos";
+import { medidasDe } from "./medidas";
 
 /** Espaço para os cabos saírem e curvarem (mm). [escolha] */
 const CABO_LIVRE = 20;
@@ -42,28 +43,27 @@ function arranjo(C: number, L: number, A: number, total?: number) {
 }
 
 export const gerarBateria: Gerador = (r) => {
-  const falta = faltaPara(r, "forma");
-  if (falta.length) return { falta };
-  const n = (k: string) => numero(r, k), C = n("comprimento")!, L = n("largura")!, A = n("altura")!, S = n("celulas");
-  const rotulo = (k: string) => CAMPOS.bateria[k].rotulo, tipo = semAcento(String(valoresDe(r, "tipo")[0]?.v ?? ""));
-  const ilustrativas: string[] = [], pecas: PecaDaReceita[] = [];
+  const m = medidasDe(r);
+  if ("falta" in m) return m;
+  const C = m.de("comprimento"), L = m.de("largura"), A = m.de("altura"), S = m.tem("celulas"), { ilustrativas } = m;
+  const tipo = semAcento(String(valoresDe(r, "tipo")[0]?.v ?? ""));
+  const pecas: PecaDaReceita[] = [];
   if (r.forma === "cilindrica" || (r.forma !== "caixa" && /nimh|nicd|li-?ion/.test(tipo))) {
-    if (S === undefined) ilustrativas.push(rotulo("celulas"));
-    ilustrativas.push("Arranjo das células");
-    const { eixo, nu, nv } = arranjo(C, L, A, S === undefined ? undefined : S * (n("celulasParalelo") ?? 1));
+    if (S === undefined) ilustrativas.push("celulas");
+    const { eixo, nu, nv } = arranjo(C, L, A, S === undefined ? undefined : S * m.ou("celulasParalelo", 1));
     const contorno = feixe(eixo === "x" ? A : C, eixo === "x" ? L : A, eixo === "x" ? nv : nu, eixo === "x" ? nu : nv);
     pecas.push({ nome: "feixe de células", cor: 0x2f5d8a, p: eixo === "x"
       ? { tipo: "extrusao", eixo, contorno: contorno.map(([y, z]): P2 => [y + A / 2, z]), de: -C / 2, ate: C / 2 }
       : { tipo: "extrusao", eixo, contorno: contorno.map(([x, y]): P2 => [x, y + A / 2]), de: -L / 2, ate: L / 2 } });
   } else {
-    ilustrativas.push("Raio dos cantos");
     pecas.push({ nome: "corpo", cor: 0x2f5d8a, p: { tipo: "caixa", centro: [0, A / 2, 0], meia: [C / 2, A / 2, L / 2], raio: Math.min(3, 0.1 * Math.min(C, L)) } });
   }
 
-  const awg = n("caboBitola"), cabe = Math.min(0.1 * L, 0.4 * A), raio = Math.min(cabe, awg === undefined ? 0.6 * cabe : 0.8 * 0.127 * 92 ** ((36 - awg) / 39));
-  ilustrativas.push(awg === undefined ? rotulo("caboBitola") : "Diâmetro externo dos cabos", "Posição dos cabos");
+  const awg = m.tem("caboBitola"), cabe = Math.min(0.1 * L, 0.4 * A), raio = Math.min(cabe, awg === undefined ? 0.6 * cabe : 0.8 * 0.127 * 92 ** ((36 - awg) / 39));
+  if (awg === undefined) ilustrativas.push("caboBitola");
+  ilustrativas.push("saidaDoFio"); // nenhum campo diz por onde os cabos saem
   // entra no corpo além do vale entre as células
-  const coto = Math.min(COTO, n("caboComprimento") ?? COTO), dentro = C / 2 - Math.min(C / 2, A / 4 + 1);
+  const coto = Math.min(COTO, m.tem("caboComprimento") ?? COTO), dentro = C / 2 - Math.min(C / 2, A / 4 + 1);
   if (coto > 0) {
     for (const [nome, cor, z] of [["cabo +", 0xb3261e, 0.3 * L], ["cabo −", 0x15171a, -0.3 * L]] as const)
       pecas.push({ nome, cor, ilustrativa: true, p: { tipo: "cilindro", de: [dentro, A / 2, z], ate: [C / 2 + coto, A / 2, z], raio } });
@@ -82,7 +82,7 @@ export const gerarBateria: Gerador = (r) => {
       assento: { ponto: [0, 0, 0], normal: [0, 1, 0] },
       acesso: { direcao: [0, 1, 0], curso: A },
       saidas: [{ que: "fio", ponto: [C / 2, A / 2, 0], direcao: [1, 0, 0], largura: 0.6 * L + 2 * raio, altura: 2 * raio }],
-      cargas: [{ que: "peso", direcao: [0, -1, 0], ponto: centroDeMassa }],
+      cargas: [], // o peso não entra: a direção dele depende da posição na aeronave
       ilustrativas, podeFicarFora: false,
     },
   };
