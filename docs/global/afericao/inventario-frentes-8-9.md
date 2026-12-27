@@ -89,3 +89,27 @@ Validação (`regenerar.ts:1079-1081`): t > 0, r ≥ 0, 0 ≤ K ≤ 1.
   dos lados é interno.
 - `model.ts:1077-1081`: tabela de dobra sem fonte nem ferramenta (V, punção); é sugestão, a tela não diz isso (conferir).
 - `kernel/regenerar.ts:1081`: K = 0 e K = 1 aceitos (fora de qualquer chapa real; sem aviso).
+
+### 8.3 Fixação (`biblioteca/dados.ts`, `gerar.ts`, `encaixe.ts`)
+
+Telas: Biblioteca (cotas, designação, peça 3D) e inserção na Montagem (`montagem/main.ts:1841-1860`, comprimento sugerido e
+tipo de furo). Testes: `scripts/teste-biblioteca.ts`.
+
+| Grandeza (unidade) | Onde | Arquivo:linha · função | Fórmula e hipóteses | Faixa | Teste / ref. | Gráfico |
+|---|---|---|---|---|---|---|
+| Cotas por norma (s, k, dk, t, m, d1, d2, h…) (mm) | Biblioteca, sólido | dados.ts:92-187 (tabelas `SEXT`…`CILINDRICO`) | digitadas: ISO 4017/4762/10642/7380-1/4026/4032/7040/7089/8752/2338/15977/1051, DIN 938/935/315/127 B/6798 A | tamanhos de cada tabela | poucos pontos (M8 sextavado, M8 escareado…): indep.; restante: — | — |
+| Faixas de comprimento lmin–lmax (mm) | lista de comprimentos | dados.ts:73-91; gerar.ts:59 `comprimentosDoPadrao` | filtro da lista `LISTA_COMPRIMENTOS` (:43) | por tamanho | conferir | — |
+| Passo grosso e finos (mm) | designação, furo | dados.ts:46, :50 | tabela ISO 261 digitada | M2–M30 | conferir (usado nos testes, não conferido linha a linha) | — |
+| Diâmetro do furo de rosca da porca (mm) | sólido | gerar.ts:273 `furoDaPorca` | d − 1,0825·P (diâmetro menor D1) | — | volume ISO 4032 M8: própria | — |
+| Geometria das peças (volume, mm³) | sólido | gerar.ts:164 `construir` | sem rosca modelada (haste cilíndrica); formas simplificadas | — | 7 famílias contra solução exata da própria forma: indep. para o sólido, não para a norma | 3D |
+| Massa do fixador (g) | Biblioteca | gerar.ts:345 `massaEmGramas` | volume·ρ/1000 | — | M8x30, M6x20, M8 arruela contra "tabela comercial" (sem fonte): indep., tolerância 3–5 % | — |
+| Altura de apoio / pilha (mm) | Montagem | gerar.ts:282; encaixe.ts:159 | cabeça k, porca m, arruela h, pressão 2·s | — | 1,6 e 0 (:284-286): indep. | — |
+| Comprimento mínimo sugerido (mm) | Montagem | encaixe.ts:198; main.ts:1841 | espessura + pilha + (porca + 2P) ou 1,5·d em furo roscado, qualquer material | — | 17,2 e outro (:302, :305): própria/à mão | — |
+| Compatibilidade do furo (folga/roscado/…) | Montagem (aviso) | encaixe.ts:207 | broca = d − 1,0825P; folga até 1,15d + 1,2; roscado broca −0,25/+0,45 | — | conferir | — |
+
+**Suspeitas a conferir (fixação)**
+
+- `biblioteca/encaixe.ts:200`: rosca no material = 1,5·d sempre (aço costuma 1·d, alumínio 2·d); a tela não diz a hipótese.
+- `biblioteca/gerar.ts:288`: arruela de pressão com altura 2·s (altura livre); apertada fica ≈ s — comprimento sugerido maior.
+- `biblioteca/dados.ts:92-187`: tabelas sem edição de norma citada; DIN 127 e DIN 6798 são normas retiradas (conferir valores).
+- `biblioteca/encaixe.ts:211`: folga de rosca aceita é janela fixa em mm, larga para M2 e apertada para M30.
