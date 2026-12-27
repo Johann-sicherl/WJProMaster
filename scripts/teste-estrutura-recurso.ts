@@ -85,6 +85,15 @@ verdade("suprimir a estrutura e o grupo esconde; ativar devolve", !ver(trocar("e
   verdade("parte com erro no modelo: texto, e a outra continua", y.e.partes[0].motivo === "Asa está com erro. A estrutura dela volta quando ele for corrigido." && y.e.partes[1].estado === "pronta");
 }
 
+for (const [nome, lista, quer] of [
+  ["em dia", fs, 2], ["uma parte suprimida", trocar("fus", { suprimida: true }), 1], ["uma parte desatualizada", trocar("asa", { incidencia: 9 }), 1],
+  ["estrutura suprimida", trocar("e", { suprimida: true }), 0], ["fora do documento", [AERONAVE], 0],
+] as [string, Feature[], number][]) {
+  ver();
+  ver(lista);
+  verdade(`malha da vista, ${nome}: ficam ${quer} de 2, e o cálculo continua guardado`, g.comVista === quer && g.quantas === 2, String(g.comVista));
+}
+
 // ---------- recusas com texto ----------
 const mensagem = async (f: () => Promise<unknown>) => { try { await f(); return ""; } catch (x) { return (x as Error).message; } };
 ver();
