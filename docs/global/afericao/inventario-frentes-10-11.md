@@ -1,0 +1,42 @@
+# Aferição — Etapa 0, inventário: frentes 10 e 11
+
+> Plano em `docs/global/pedidos/afericao-calculos.md`. Só leitura do código (27/12/2026).
+> **Nada foi aferido, medido nem corrigido.** "Suspeita a conferir" é leitura de código, sem caso rodado.
+> Mesmas convenções de `inventario-outras-faces.md`: `indep.` = tabela, solução exata ou conta à mão diferente do código ·
+> `própria` = o teste repete a fórmula do código · `—` = sem teste. "indep." não quer dizer aferido.
+> Caminhos a partir de `src/`. Gráfico: indica se o número também vira desenho.
+
+## Frente 10 — WJGoldDiamond
+
+Testes em `scripts/teste-joia.ts`.
+
+| Grandeza (unidade) | Onde | Arquivo:linha · função | Fórmula e hipóteses | Faixa | Teste / ref. | Gráfico |
+|---|---|---|---|---|---|---|
+| Ø interno por tamanho (mm) | painel, ficha | joia/regras.ts:68 `diametroInterno` | BR (40+t)/π; ISO t/π; EUA 11,63+0,8128·t | limites do tamanho só na validação do documento | BR 16, US 7, ISO 52: indep. | geometria do aro |
+| Tamanho equivalente BR/ISO/EUA | painel | joia/regras.ts:77 `tamanhos` | inversa da anterior | — | ida e volta BR: própria; ISO/EUA: — | — |
+| Densidade das ligas e gemas (g/cm³) | escolha de liga/material | joia/regras.ts:85 `LIGAS`, :96, :98 `MATERIAIS` | tabela fixa "típica; confirmar com o fornecedor" (aviso só no comentário) | — | — | — |
+| Proporções da gema (coroa, cintura, pavilhão, total, mm) | geometria, quilates | joia/regras.ts:143 `proporcoes` | frações fixas por lapidação da largura menor; cintura 3 % | — | — | malha da gema |
+| Quilates por gema (ct) | ficha, painel | joia/regras.ts:151 `quilates` | k·C·L·profundidade (redonda k·D²·p) × ρ/3,52 | 8 lapidações; fator único por lapidação | redonda 6,5 mm ≈ 1 ct: indep. (tol. 0,03); demais lapidações: —; rubi > diamante: só desigualdade | — |
+| Ø pela quilatagem digitada (mm) | campo ct da redonda | joia/regras.ts:159 `diametroPorQuilates`; main.ts:1159 | ∛(ct/(0,0061·0,61)); arredonda a 0,01 mm | só redonda | 1 ct ≈ 6,5 mm: indep. | — |
+| Seção do aro ao longo do dedo (w, t, mm) | geometria, verificação | joia/regras.ts:276 `secao`; :282-336 perfis | interpolação (1+cos θ)/2 entre topo e base | — | aliança reta (volume exato): indep.; outros perfis: só desigualdade | geometria |
+| Volume do metal (mm³) | ficha, painel | joia/geometria.ts:530 `medidas`; final.ts `construirMalha`; uniao.ts:24 (com esculturas) | B-rep OpenCascade, ou união de malhas `manifold-3d`; se a união falha, NaN | — | aliança reta π((R+t)²−R²)·w: indep.; anel modelo 2,5–3,5 g: faixa | — |
+| Área de polimento (mm²) | painel | joia/geometria.ts:531; uniao.ts:51 | área total da casca (inclui assentos e interior) | — | — | — |
+| Peso do metal (g) | destaque, barra, ficha | joia/regras.ts:819 `ficha`; main.ts:752 | V/1000·ρ | volume final | só a faixa do anel modelo; conta: — | — |
+| Peso com perda (g) | painel, ficha | joia/regras.ts:819 `ficha` | peso·(1+perda/100) | — | — | — |
+| Peso do modelo em resina (g) | painel, ficha | joia/regras.ts:96, `ficha` | V/1000·1,15 | — | — | — |
+| Quilates total e por linha; nº de pedras | destaque, ficha | joia/regras.ts:819 `ficha` | soma por chave material+lapidação+medidas (2 casas) | — | cópias somam: própria | — |
+| Custo do metal, das gemas e total (R$) | painel, ficha | joia/regras.ts:819 `ficha` | peso com perda·cotação; ct·preço por quilate; + mão de obra | preço único por quilate para todas as gemas | — | — |
+| Preço de venda (R$) | painel, ficha | joia/regras.ts `ficha` | custo·(1+margem/100) (acréscimo sobre o custo) | — | — | — |
+| Contração da fundição (%) | exportação "fundição" | joia/geometria.ts:525 `paraFabricar`; final.ts:72 | escala 1+c/100 a partir do centro | aviso fora de 0–5 % (regras.ts:801) | — | — |
+| Canais de alimentação (nº, Ø, comprimento) | exportação | joia/geometria.ts:513-523; final.ts:84 | cilindros na base | — | — | — |
+| Canal interno (ocar): parede e profundidade (mm) | peso | joia/geometria.ts:484 | só nas zonas livres; recusa se prof < 0,3 ou larg. < 0,5 | avisa | — | — |
+| Zonas livres do aro (°) | ocar, texturas, frisos | joia/regras.ts:651 `intervalosLivres`, :675 `zonasOcupadas` | intervalos angulares | mínimo 10° | conferir no teste (não verificado) | — |
+| Avisos de fabricação (espessura, garra, parede, gravação) | painel Verificação | joia/regras.ts:778 `verificar` | limites fixos por liga (`garraMin`, `aroMin`) | — | garra fina e gema livre: própria; demais: — | — |
+| Posição do pavé e das gemas livres, colisão, folga e apoio (mm) | vista, avisos | joia/regras.ts:399 `montar`; gemasLivres.ts:136-362 | geometria analítica; avisos de colisão/apoio | apoio até 1,5 mm | vários casos à mão: indep.; pavé sem colisão | vista 3D |
+| Área da seção do fio (mm²) e volume do fio | peso dos ornamentos | joia/fios.ts:44 `areaSecao`, :183 `volumeComSinal` | π·l·h/4 (elípticas) ou l·h/2 (faca); polígono escalado à área exata | — | seção e volume ≈ área × comprimento: indep. | — |
+| Volume da folha (mm³) | peso | joia/folhas.ts:161 `malhaFolha`, :211 `volumeEsperado` | integral numérica (2000 partes) da seção | — | malha × `volumeEsperado`: própria | — |
+| Espessura local da malha (mm) | aviso de parede fina (concordância) | joia/concordancia.ts:332 `espessuras` | raio para dentro a partir do vértice | mínimo dado | folha: indep. | — |
+| Acréscimo da concordância (volume) | status/avisos | joia/concordancia.ts:118 `enchimento` | enchimento por voxels | — | só > 0 | — |
+| Volume de esculturas (mm³) | peso, avisos | joia/escultura.ts `volumeMalha`; uniao.ts:56 | divergência da malha | malha fechada | esfera 4π/3: indep. | — |
+| Escala da foto de referência (mm/px) | guia de modelagem | joia/referencia.ts:78 `escalaPorMedida` | mm/distância entre 2 toques | d > 0,5 px | 8 mm / 400 px: indep. | foto na vista |
+
