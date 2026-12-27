@@ -17,7 +17,6 @@ import {
   drawRectangle,
   makeBox,
   makeCylinder,
-  makeOffset,
   makePolygon,
   makeSolid,
   makeSphere,
@@ -54,6 +53,7 @@ import { aeronaveDe, avisoSemAeronave, estaSuprimida, idDaAeronave } from "../ae
 import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDaReconstrucao, type ContagemPartes, type ParteCalculada } from "./partes";
 import { solidoFuselagem } from "./fuselagem";
 import { arquivoDaAeronave, corposParaSair, juntarCorpos as juntarSaida, toleranciaDosOutros, unirNaPeca, type AeronavesDaPeca, type CorposDaPeca, type GrupoDaUniao, type PecaDaUniao } from "./ligacao-uniao";
+import { fazerCasca } from "./casca";
 import { solidoCarenagem, type SolidoCarenagem } from "./carenagem";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
 import {
@@ -3445,36 +3445,7 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
         if (r.tipo !== "face") throw new Error("Selecione faces.");
         return acharFace(peca, r.ass);
       });
-      // Parede que não cabe: o kernel pode devolver a peça cheia, válida e sem erro. Compara com o volume de antes
-      // (para fora também sobra só a parede, então o volume pode cair ou subir; só não pode ficar igual).
-      const v0 = volumeFino(peca);
-      const conferida = (r: Shape3D) => {
-        const v = volumeFino(r), folga = v0 * 1e-9;
-        if (f.paraFora ? Math.abs(v - v0) > folga : v < v0 - folga) return r;
-        const t = `${String(f.espessura).replace(".", ",")} mm`;
-        throw new Error(f.paraFora
-          ? `A casca de ${t} para fora não foi feita: a peça voltou cheia. Motivo provável: vão mais estreito que duas paredes ou canto arredondado encostado na face removida. Diminua a espessura, faça os filetes depois da casca ou escolha outra face.`
-          : `A casca de ${t} não foi feita: a peça voltou cheia. Motivo provável: a parede não cabe em alguma parte (trecho mais fino que duas paredes, como a fuga de uma asa, ou raio menor que a parede). Diminua a espessura ou engrosse a parte fina.`);
-      };
-      if (!faces.length) {
-        // casca fechada: oca por dentro, parede de espessura constante em toda a volta
-        // (sólido deslocado para dentro e subtraído; "para fora" desloca para fora e tira o original)
-        type ComSolidos = { solids: Shape3D[] };
-        const solidos = (peca as unknown as ComSolidos).solids;
-        if (!solidos.length) throw new Error("A casca precisa de um sólido.");
-        let res: Shape3D | null = null;
-        for (const s of solidos) {
-          const desloc = makeOffset(s as unknown as Face, f.paraFora ? f.espessura : -f.espessura) as Shape3D;
-          const parte = f.paraFora ? desloc.cut(s.clone()) : s.clone().cut(desloc);
-          res = res ? res.fuse(parte) : parte;
-        }
-        if (!res || !(measureVolume(res) > 0)) throw new Error("Não foi possível fazer a casca (espessura grande demais para a peça?).");
-        ctx.peca = conferida(res);
-        return;
-      }
-      type Ff = { inList(l: Face[]): Ff };
-      const t = f.paraFora ? -f.espessura : f.espessura;
-      ctx.peca = conferida(peca.shell(t, (fi) => (fi as unknown as Ff).inList(faces) as never));
+      ctx.peca = fazerCasca(peca, faces, f.espessura, !!f.paraFora, ehFatal);
       return;
     }
 

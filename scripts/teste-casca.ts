@@ -39,10 +39,10 @@ function recusada(nome: string, c: ReturnType<typeof casca>, texto: RegExp) {
 }
 const CHEIA = /não foi feita: a peça voltou cheia.*Diminua a espessura/;
 
-function bloco(w: number, h: number, altura: number, n: number): Feature[] {
+function bloco(w: number, h: number, altura: number, n: number, x = 0, solto = false): Feature[] {
   const e = novoEsboco(n, { tipo: "plano", plano: "XY", deslocamento: 0 }) as FeatureEsboco;
-  op.retangulo(e, op.ponto(e, { x: -w / 2, y: -h / 2 }), op.ponto(e, { x: w / 2, y: h / 2 }));
-  return [e, { ...novaFeature("extrusao", n), esboco: e.id, profundidade: altura } as Feature];
+  op.retangulo(e, op.ponto(e, { x: x - w / 2, y: -h / 2 }), op.ponto(e, { x: x + w / 2, y: h / 2 }));
+  return [e, { ...novaFeature("extrusao", n), esboco: e.id, profundidade: altura, ...(solto ? { mesclar: false } : {}) } as Feature];
 }
 function filetada(fs: Feature[], raio: number, arestas: (a: { a: number[]; b: number[] }) => boolean): Feature[] {
   const itens = regenerar(copia(fs)).topologia!.arestas.filter((a) => arestas(a as never)).map((ass) => ({ tipo: "aresta", ass }));
@@ -73,6 +73,36 @@ const todas = filetada(caixa, 2, () => true);
 recusada("caixa toda filetada, para fora: recusa", casca(todas, 1, para(1), true), CHEIA);
 const verticais = casca(filetada(caixa, 2, (a) => Math.abs(a.a[2] - a.b[2]) > 5), 1, para(1), true);
 verdade("só as verticais filetadas, para fora: faz", !verticais.erro && verticais.depois < 0.5 * verticais.antes, mm3(verticais));
+
+// ---------- volume errado que passava calado: cilindro de raio 10 (parede 11 saía com 9 mm, 9365 mm³) ----------
+const eCil = novoEsboco(1, { tipo: "plano", plano: "XY", deslocamento: 0 }) as FeatureEsboco;
+op.circulo(eCil, op.ponto(eCil, { x: 0, y: 0 }), 10);
+const cilindro = [eCil, { ...novaFeature("extrusao", 1), esboco: eCil.id, profundidade: 30 } as Feature];
+feita("cilindro de raio 10, parede 9", casca(cilindro, 9, para(1)), Math.PI * (3000 - 21));
+for (const t of [11, 15]) recusada(`cilindro de raio 10, parede ${t}: recusa com o raio`, casca(cilindro, t, para(1)), /raio de 10 mm, que não passa da parede/);
+
+// ---------- filete encostado na face removida: o kernel não fazia as paredes da boca (sólido inválido) ----------
+// certo = peça − oco fechado − boca de 1 mm de altura
+const q = 1 - Math.PI / 4, noTopo = (a: { a: number[]; b: number[] }) => a.a[2] > 9.99 && a.b[2] > 9.99;
+const umLado = casca(filetada(caixa, 2, (a) => noTopo(a) && a.a[0] > 19 && a.b[0] > 19), 1, para(1));
+feita("um filete na borda removida", umLado, 8000 - q * 4 * 20 - (38 * 18 * 8 - q * 18) - 37 * 18);
+const topo = casca(filetada(caixa, 2, noTopo), 1, para(1)), toda = casca(todas, 1, para(1)), fechada = casca(todas, 1, null);
+verdade("borda removida toda filetada: válida", topo.valida, mm3(topo));
+feita("borda removida toda filetada", topo, 1875.711, 1e-6);
+feita("caixa toda filetada = a fechada menos a boca de 36 × 16", toda, fechada.depois - 36 * 16);
+verdade("caixa toda filetada: válida", toda.valida);
+recusada("filete de 0,5 com parede de 1: recusa com o raio", casca(filetada(caixa, 0.5, (a) => Math.abs(a.a[2] - a.b[2]) > 5), 1, para(1)), /raio de 0,5 mm.*antes do filete/);
+
+// ---------- dois corpos: só o da face escolhida ----------
+for (const [nome, x] of [["soltos", 50], ["encostados", 30]] as [string, number][]) {
+  const dois = [...caixa, ...bloco(20, 20, 20, 2, x, true)];
+  const corpos = () => (pecaAtual() as unknown as { solids: Parameters<typeof volumeFino>[0][] }).solids;
+  const c = casca(dois, 1, para(1, 10)), l = corpos();
+  feita(`dois corpos ${nome}, topo do primeiro`, c, 8000 - 38 * 18 * 9 + 8000);
+  verdade(`dois corpos ${nome}: o outro sai igual`, l.length === 2 && l[1].faces.length === 6 && Math.abs(volumeFino(l[1]) - 8000) < 1e-6);
+  casca(dois, 1, null);
+  verdade(`dois corpos ${nome}, fechada: continuam dois`, corpos().length === 2);
+}
 
 // ---------- asa afilada 230 → 140 (fuga de 0,8 e de 3 mm) ----------
 function asa(fugaMinima: number): Feature[] {
