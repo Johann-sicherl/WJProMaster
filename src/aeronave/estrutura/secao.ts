@@ -102,14 +102,20 @@ function meiaSecao(f: FormaFuselagem, x: number, n: number): { p: P2[]; d: P2[] 
   return { p, d };
 }
 
-/** Tangentes da meia seção (+Z), de cima para baixo, recuadas para a parede `t`: [nz, ny, distância ao centro]. */
-function tangentes(f: FormaFuselagem, x: number, t: number): [number, number, number][] {
-  const { p, d } = meiaSecao(f, x, 200), centro = f.pele.secaoEm(x).centroY, out: [number, number, number][] = [];
+/** [nz, ny, distância ao centro, quanto a pele anda para fora por mm de eixo] */
+type Tangente = [number, number, number, number];
+
+/**
+ * Tangentes da meia seção (+Z), de cima para baixo, recuadas para a parede `t`. `mais` recua além dela sem compensar onde
+ * a pele engorda: é o que a luva pede (`contornoDoTunel`).
+ */
+function tangentes(f: FormaFuselagem, x: number, t: number, mais = 0): Tangente[] {
+  const { p, d } = meiaSecao(f, x, 200), centro = f.pele.secaoEm(x).centroY, out: Tangente[] = [];
   for (let i = 1; i < p.length; i++) {
     const a = p[i - 1], b = p[i], c = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (c < 1e-9) continue;
     const nz = (a[1] - b[1]) / c, ny = (b[0] - a[0]) / c, g = ((d[i - 1][0] + d[i][0]) * nz + (d[i - 1][1] + d[i][1]) * ny) / 2;
-    out.push([nz, ny, nz * a[0] + ny * (a[1] - centro) - t * Math.hypot(1, g)]);
+    out.push([nz, ny, nz * a[0] + ny * (a[1] - centro) - t * Math.hypot(1, g) - mais * Math.hypot(1, Math.min(0, g)), g]);
   }
   return out;
 }
@@ -142,11 +148,43 @@ export function anelInterno(f: FormaFuselagem, x: number, t: number, n = PONTOS_
  * oco cabe. Seção fechada (nariz em ponta) dá todos os pontos iguais.
  */
 export function contornoDaFuselagem(f: FormaFuselagem, x: number, t: number, n = PONTOS_FUSELAGEM): P2[] {
-  const s = f.pele.secaoEm(x), v: P2[] = [];
+  const s = f.pele.secaoEm(x);
   if (Math.min(s.meiaAltura, s.meiaLargura) < 1e-6) return Array.from({ length: n }, (): P2 => [0, s.centroY]);
+  return repartir(tangentes(f, x, t), s.centroY, n);
+}
+
+/** Distância entre as seções que limitam o túnel da luva (mm). */
+const PASSO_TUNEL = 2;
+
+/**
+ * Contorno, na estação `x`, do túnel por onde a luva entra pela boca `c` andando reto no eixo: o que cabe, com parede
+ * `t`, em todas as seções da boca até ali. Onde a fuselagem afina ele segue a pele; onde ela engorda fica reto, senão a
+ * luva seria mais larga que a boca. `mais` = recuo a partir do túnel (a folga e a parede da luva). Antes da boca, a pele.
+ */
+export function contornoDoTunel(f: FormaFuselagem, c: number, x: number, t: number, mais: number, n = PONTOS_FUSELAGEM): P2[] {
+  const { centroY } = f.pele.secaoEm(x);
+  if (x <= c) return contornoDaFuselagem(f, x, t + mais, n);
+  const l = tangentes(f, x, t, mais);
+  for (let s = c; s < x - 1e-6; s += PASSO_TUNEL) {
+    const sobe = f.pele.secaoEm(s).centroY - centroY;
+    // o túnel é reto a partir da seção `s`: ali o recuo é medido no plano dela
+    for (const [nz, ny, q] of tangentes(f, s, t)) l.push([nz, ny, q + ny * sobe - mais, 0]);
+  }
+  return repartir(l.sort((a, b) => Math.atan2(a[0], a[1]) - Math.atan2(b[0], b[1])), centroY, n);
+}
+
+/** Quanto a pele anda para fora, por mm de eixo, na estação `x`: o menor e o maior valor em volta (negativo = afina). */
+export function inclinacaoDaPele(f: FormaFuselagem, x: number): [number, number] {
+  const g = tangentes(f, x, 0).map((q) => q[3]);
+  return [Math.min(...g), Math.max(...g)];
+}
+
+/** O que sobra dentro das tangentes (em ordem de giro, com a distância ao centro), em `n` pontos (z, y). */
+function repartir(retas: Tangente[], centroY: number, n: number): P2[] {
+  const v: P2[] = [];
   // as tangentes já vêm em ordem de giro: basta tirar as que ficaram para fora das vizinhas; z ≥ 0 abre e fecha a volta
-  const l: [number, number, number][] = [[-1, 0, 0]];
-  for (const r of [...tangentes(f, x, t), [-1, 0, 0] as [number, number, number]]) {
+  const l: Tangente[] = [[-1, 0, 0, 0]];
+  for (const r of [...retas, [-1, 0, 0, 0] as Tangente]) {
     while (v.length && r[0] * v[v.length - 1][0] + r[1] * v[v.length - 1][1] > r[2]) { v.pop(); l.pop(); }
     const u = l[l.length - 1], det = u[0] * r[1] - u[1] * r[0];
     // mesma direção: fica a de dentro
@@ -166,7 +204,7 @@ export function contornoDaFuselagem(f: FormaFuselagem, x: number, t: number, n =
     meio.push([v[i - 1][0] + (v[i][0] - v[i - 1][0]) * u, v[i - 1][1] + (v[i][1] - v[i - 1][1]) * u]);
   }
   meio.push([0, v[v.length - 1][1]]);
-  const volta = meio.map(([z, y]): P2 => [z, s.centroY + y]);
+  const volta = meio.map(([z, y]): P2 => [z, centroY + y]);
   return [...volta, ...volta.slice(1, -1).reverse().map(([z, y]): P2 => [-z, y])];
 }
 

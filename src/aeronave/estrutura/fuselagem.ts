@@ -9,7 +9,7 @@ import type { M, OficinaMalha, V3 } from "./malha";
 import type { PlanoDaParte } from "./plano";
 import { paredeAoLongo, type Caverna, type Nervura } from "./posicoes";
 import { ErroEstrutura } from "./regras";
-import { contornoDaFuselagem, trechosOcos } from "./secao";
+import { contornoDaFuselagem, contornoDoTunel, trechosOcos } from "./secao";
 
 /** Distância máxima entre anéis; quanto a reta entre dois deles pode fugir da curva; e o passo em que se desiste (mm). */
 const PASSO = 10, FLECHA = 0.01, PASSO_MINIMO = 0.05;
@@ -23,10 +23,10 @@ function ateSegmento(p: V3, a: V3, b: V3): number {
   return Math.hypot(a[1] + k * uy - p[1], a[2] + k * uz - p[2]);
 }
 
-/** Anéis de `de` a `ate`, passando por `quebras`: mais juntos só onde a forma curva ao longo do eixo. */
-function aneis(f: FormaFuselagem, de: number, ate: number, t: (x: number) => number, quebras: number[] = []): V3[][] {
+/** Anéis `em(x)` de `de` a `ate`, passando por `quebras`: mais juntos só onde a forma curva ao longo do eixo. */
+function aneis(em: (x: number) => V3[], de: number, ate: number, quebras: number[] = []): V3[][] {
   const xs = [de, ...quebras.filter((q) => q > de + PASSO_MINIMO && q < ate - PASSO_MINIMO).sort((a, b) => a - b), ate].filter((x, i, l) => !i || x - l[i - 1] > 1e-6);
-  const em = (x: number) => anel(f, x, t(x)), out = [em(xs[0])];
+  const out = [em(xs[0])];
   const ligar = (a: V3[], b: V3[]) => {
     const passo = b[0][0] - a[0][0], m = em((a[0][0] + b[0][0]) / 2);
     // Desvio do meio até o contorno, e não até o ponto par, que pode só ter corrido ao longo dele. Vale o perpendicular à
@@ -42,13 +42,17 @@ function aneis(f: FormaFuselagem, de: number, ate: number, t: (x: number) => num
 }
 
 /** Fuselagem maciça, com a forma de fora. */
-export const peleDaFuselagem = (k: OficinaMalha, f: FormaFuselagem): M => k.deAneis(aneis(f, f.de, f.ate, () => 0));
+export const peleDaFuselagem = (k: OficinaMalha, f: FormaFuselagem): M => k.deAneis(aneis((x) => anel(f, x, 0), f.de, f.ate));
 
 /** O que fica dentro da parede `t(x)`, nos `trechos` em que cabe; null = nenhum. `quebras`: onde `t` muda de inclinação. */
 export function ocoDaFuselagem(k: OficinaMalha, f: FormaFuselagem, trechos: [number, number][], t: (x: number) => number, quebras: number[] = []): M | null {
   if (!trechos.length) return null;
-  return k.escopo((g) => k.unir(trechos.map(([de, ate]) => g(k.deAneis(aneis(f, de, ate, t, quebras))))));
+  return k.escopo((g) => k.unir(trechos.map(([de, ate]) => g(k.deAneis(aneis((x) => anel(f, x, t(x)), de, ate, quebras))))));
 }
+
+/** De `a` a `b`, o túnel por onde a luva entra pela boca `c`, recuado `mais` (`contornoDoTunel`). */
+export const tunelDaLuva = (k: OficinaMalha, f: FormaFuselagem, c: number, a: number, b: number, parede: number, mais: number): M =>
+  k.deAneis(aneis((x) => contornoDoTunel(f, c, x, parede, mais).map(([z, y]): V3 => [x, y, z]), a, b, [c]));
 
 /** Fuselagem inteira em casca, com as cavernas e nervuras do plano. Quem chama libera a malha. */
 export function malhaDaFuselagem(k: OficinaMalha, p: PlanoDaParte): M {
