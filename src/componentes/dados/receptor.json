@@ -1,0 +1,760 @@
+{
+ "formato": "wjcomponentes",
+ "versao": 1,
+ "categoria": "receptor",
+ "data": "2026-12-27",
+ "registros": [
+  {
+   "id": "receptor:spektrum:ar410:1",
+   "categoria": "receptor",
+   "forma": "caixa",
+   "fabricante": "Spektrum",
+   "modelo": "AR410",
+   "codigo": "SPMAR410",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "Spektrum AR410 DSMX 4-Channel Sport Receiver",
+     "url": "https://www.horizonhobby.com/product/ar410-dsmx-4-channel-sport-receiver/SPMAR410.html",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 45.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.78 in (45.2mm)"
+    },
+    "largura": {
+     "v": 20.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.79 in (20.0mm)"
+    },
+    "altura": {
+     "v": 13.9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.55 in (13.9mm)"
+    },
+    "massa": {
+     "v": 7,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.25 oz (7 g)"
+    },
+    "tensaoMin": {
+     "v": 3.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.5-9V"
+    },
+    "tensaoMax": {
+     "v": 9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.5-9V"
+    },
+    "canais": {
+     "v": 4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4"
+    },
+    "frequencia": {
+     "v": 2400,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.4GHz"
+    },
+    "failsafe": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Failsafe: Yes"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Telemetry: Integrated"
+    },
+    "resolucao": {
+     "v": 2048,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2048"
+    },
+    "protocolo": {
+     "v": "DSMX; DSM2",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DSMX/DSM2 compatibility"
+    }
+   }
+  },
+  {
+   "id": "receptor:spektrum:ar620:1",
+   "categoria": "receptor",
+   "forma": "caixa",
+   "fabricante": "Spektrum",
+   "modelo": "AR620",
+   "codigo": "SPMAR620",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "Spektrum AR620 DSMX 6-Channel Sport Receiver",
+     "url": "https://www.horizonhobby.com/product/ar620-6-channel-sport-receiver/SPMAR620.html",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 32.1,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.26 in (32.1mm)"
+    },
+    "largura": {
+     "v": 26.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.04 in (26.4mm)"
+    },
+    "altura": {
+     "v": 17.9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.71 in (17.9mm)"
+    },
+    "massa": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.28 oz (8g)"
+    },
+    "tensaoMin": {
+     "v": 3.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.5-9V"
+    },
+    "tensaoMax": {
+     "v": 9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.5-9V"
+    },
+    "canais": {
+     "v": 6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6"
+    },
+    "frequencia": {
+     "v": 2400,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.4GHz"
+    },
+    "failsafe": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Failsafe: Yes"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Telemetry: Integrated"
+    },
+    "resolucao": {
+     "v": 2048,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2048"
+    },
+    "protocolo": {
+     "v": "DSMX; DSM2",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DSMX/DSM2 compatibility"
+    }
+   }
+  },
+  {
+   "id": "receptor:spektrum:ar630:1",
+   "categoria": "receptor",
+   "forma": "caixa",
+   "fabricante": "Spektrum",
+   "modelo": "AR630+",
+   "codigo": "SPM-1030",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "Spektrum AR630+ 6 Channel AS3X+ Receiver",
+     "url": "https://www.horizonhobby.com/product/ar630-dsmx-6-channel-as3x-and-safe-receiver/SPM-1030.html",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 47,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.85\" (47 mm)"
+    },
+    "largura": {
+     "v": 25,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.98\" (25 mm)"
+    },
+    "altura": {
+     "v": 13,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.51\" (13 mm)"
+    },
+    "massa": {
+     "v": 9.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.34 oz (9.5 g)"
+    },
+    "tensaoMin": {
+     "v": 3.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.5-9V"
+    },
+    "tensaoMax": {
+     "v": 9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.5-9V"
+    },
+    "canais": {
+     "v": 6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6"
+    },
+    "frequencia": {
+     "v": 2400,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.4GHz"
+    },
+    "failsafe": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Failsafe: Yes"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Telemetry: Yes"
+    },
+    "resolucao": {
+     "v": 2048,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2048"
+    },
+    "protocolo": {
+     "v": "DSMX; DSM2",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Modulation: DSMX/DSM2"
+    },
+    "srxl2": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Serial Out: SRXL2"
+    },
+    "estabilizacao": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "AS3X+ and SAFE stabilization"
+    }
+   }
+  },
+  {
+   "id": "receptor:radiomaster:er4:1",
+   "categoria": "receptor",
+   "forma": "caixa",
+   "fabricante": "RadioMaster",
+   "modelo": "ER4",
+   "codigo": "HP0157.RX-ER4",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "ER4 2.4GHz ELRS PWM Receiver",
+     "url": "https://radiomasterrc.com/products/er4-2-4ghz-elrs-pwm-receiver",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 30,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "30*15*5mm"
+    },
+    "largura": {
+     "v": 15,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "30*15*5mm"
+    },
+    "altura": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "30*15*5mm"
+    },
+    "massa": {
+     "v": 3.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.0 grams"
+    },
+    "tensaoMin": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DC 4.5 - 8.4V"
+    },
+    "tensaoMax": {
+     "v": 8.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DC 4.5 - 8.4V"
+    },
+    "canais": {
+     "v": 4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4CH PWM"
+    },
+    "saidasPwm": {
+     "v": 4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4CH PWM"
+    },
+    "frequencia": {
+     "v": 2400,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.4GHz"
+    },
+    "protocolo": {
+     "v": "ExpressLRS",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Wireless protocol: ExpressLRS"
+    },
+    "expressLrs": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ExpressLRS"
+    },
+    "pwm": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4CH PWM"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "voltage telemetry"
+    },
+    "antenaComprimento": {
+     "v": 150,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "15cm"
+    },
+    "conector": {
+     "v": "2,54 mm",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "High quality 2.54 mm connector"
+    }
+   }
+  },
+  {
+   "id": "receptor:radiomaster:er6:1",
+   "categoria": "receptor",
+   "forma": "caixa",
+   "fabricante": "RadioMaster",
+   "modelo": "ER6",
+   "codigo": "HP0157.RX-ER6",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "ER6 2.4GHz ELRS PWM Receiver",
+     "url": "https://radiomasterrc.com/products/er6-2-4ghz-elrs-pwm-receiver",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 43,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "43*25*15mm"
+    },
+    "largura": {
+     "v": 25,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "43*25*15mm"
+    },
+    "altura": {
+     "v": 15,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "43*25*15mm"
+    },
+    "massa": {
+     "v": 14.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "14.5 grams"
+    },
+    "tensaoMin": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DC 4.5 - 8.4V"
+    },
+    "tensaoMax": {
+     "v": 8.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DC 4.5 - 8.4V"
+    },
+    "canais": {
+     "v": 6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6CH PWM"
+    },
+    "saidasPwm": {
+     "v": 6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6CH PWM"
+    },
+    "frequencia": {
+     "v": 2400,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.4GHz"
+    },
+    "protocolo": {
+     "v": "ExpressLRS",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Wireless protocol: ExpressLRS"
+    },
+    "expressLrs": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ExpressLRS"
+    },
+    "pwm": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6CH PWM"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "voltage telemetry"
+    },
+    "antenaComprimento": {
+     "v": 200,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "20cm"
+    },
+    "conector": {
+     "v": "2,54 mm",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "High quality 2.54 mm connector"
+    },
+    "crsf": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Serial Output: CRSF / Sbus"
+    },
+    "sbus": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Serial Output: CRSF / Sbus"
+    },
+    "antenas": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "dual antenna"
+    }
+   }
+  },
+  {
+   "id": "receptor:radiomaster:er8:1",
+   "categoria": "receptor",
+   "forma": "caixa",
+   "fabricante": "RadioMaster",
+   "modelo": "ER8",
+   "codigo": "HP0157.RX-ER8",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "ER8 2.4GHz ELRS PWM Receiver",
+     "url": "https://radiomasterrc.com/products/er8-2-4ghz-elrs-pwm-receiver",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 43,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "43*30*15mm"
+    },
+    "largura": {
+     "v": 30,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "43*30*15mm"
+    },
+    "altura": {
+     "v": 15,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "43*30*15mm"
+    },
+    "massa": {
+     "v": 16.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "16.5 grams"
+    },
+    "tensaoMin": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DC 4.5 - 8.4V"
+    },
+    "tensaoMax": {
+     "v": 8.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DC 4.5 - 8.4V"
+    },
+    "canais": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8CH PWM"
+    },
+    "saidasPwm": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8CH PWM"
+    },
+    "frequencia": {
+     "v": 2400,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.4GHz"
+    },
+    "protocolo": {
+     "v": "ExpressLRS",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Wireless protocol: ExpressLRS"
+    },
+    "expressLrs": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ExpressLRS"
+    },
+    "pwm": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8CH PWM"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "voltage telemetry"
+    },
+    "antenaComprimento": {
+     "v": 200,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "20cm"
+    },
+    "conector": {
+     "v": "2,54 mm",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "High quality 2.54 mm connector"
+    },
+    "crsf": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Serial Output: CRSF / Sbus"
+    },
+    "sbus": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Serial Output: CRSF / Sbus"
+    }
+   }
+  },
+  {
+   "id": "receptor:futaba:r3008sb:1",
+   "categoria": "receptor",
+   "forma": "caixa",
+   "fabricante": "Futaba",
+   "modelo": "R3008SB",
+   "codigo": "01102204-1",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "R3008SB (T-FHSS/S.Bus2) – FutabaUSA",
+     "url": "https://futabausa.com/product/r3008sb/",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 47.3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "47.3 mm",
+     "nota": "a fonte dá \"24.9 mm x 47.3 mm x 14.3 mm\" sem nomear os eixos; comprimento = a maior"
+    },
+    "largura": {
+     "v": 24.9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "24.9 mm",
+     "nota": "a fonte não nomeia os eixos"
+    },
+    "altura": {
+     "v": 14.3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "14.3 mm",
+     "nota": "a fonte não nomeia os eixos"
+    },
+    "massa": {
+     "v": 10.1,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "10.1 g",
+     "nota": "a tabela da loja na mesma página traz 2 oz, de embalagem"
+    },
+    "tensaoMin": {
+     "v": 4.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DC 4.0V~8.4V"
+    },
+    "tensaoMax": {
+     "v": 8.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "DC 4.0V~8.4V"
+    },
+    "canais": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8-Channel"
+    },
+    "protocolo": {
+     "v": "T-FHSS",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "T-FHSS"
+    },
+    "sbus": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "S.Bus"
+    },
+    "sbus2": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "S.Bus2"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "T-FHSS Telemetry System"
+    }
+   }
+  }
+ ]
+}
