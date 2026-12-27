@@ -413,6 +413,7 @@ Se a decisão 2 for aprovada:
   - `varrer(ids do catálogo, condição, { aoLote, sinal, lote? })` → `true` completa, `false` cancelada;
   - `PesosAusentes` traz a mensagem pronta para a tela. `lerPolarTexto(texto, arquivo)` lê a polar importada, no mesmo formato.
 - **Valores (`resumo`):** saem do **trecho reto** (4° de maior subida de Cl), não de Cl = 0: em perfil muito arqueado o Cl = 0 cai no estol negativo. Estol = primeiro pico seguido de queda real; sem pico até 22°, vale a regra do item seguinte. Perfil sem trecho reto subindo (60 % de espessura) volta vazio, sem inventar.
+- **dCl/dα (27/12/2026):** reta por mínimos quadrados de α de Cl = 0 até 6° acima (ou até 2° antes do pico). Antes saía dos 4° mais íngremes, que em Re baixo são o degrau da bolha laminar: o 0012 em Re 200 mil mostrava 0,151 e mostra 0,117, igual ao XFOIL.
 - **Cl máximo sem pico (27/12/2026):** em Re baixo o Cl de muitos perfis nunca cai: segue subindo devagar com o ar já descolado (o XFOIL faz o mesmo). O maior valor lido **não** é usado. Critério, do lado seguro (`noLimite`):
   1. **patamar** (`patamar`): primeiro ângulo, a partir de α de Cl = 0 + 6°, em que o Cl sobe nos 2° seguintes menos de **20 %** do que a reta da curva subiria; ele também vale como α de estol;
   2. sem patamar até **12°**: o Cl em 12° e estol vazio. Sem pico, nunca se conta com Cl acima de 12°.

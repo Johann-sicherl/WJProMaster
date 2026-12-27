@@ -64,7 +64,7 @@ export interface ResumoPolar {
   alfaEstol: number | null;
   alfaClZero: number | null;
   melhor: { eficiencia: number; alfa: number; cl: number; cd: number } | null;
-  /** por grau, no trecho reto da curva */
+  /** por grau, na reta de Cl = 0 a 6° acima */
   dClDalfa: number | null;
   /** Cm no ¼ da corda com Cl = 0 e no α de melhor Cl/Cd */
   cmClZero: number | null;
@@ -134,29 +134,23 @@ export function resumirPolar({ alfa, cl, cd, cm }: CurvasPolar): ResumoPolar {
     if (cl[i] > cl[m]) m = i;
     else caiu = cl[m] - cl[i] > Math.max(0.01, 0.015 * cl[m]);
   }
-  // dCl/dα: mínimos quadrados no trecho reto, alargado enquanto a subida local não cai abaixo de 80 % da dele
-  const local = (i: number, j: number) => (cl[j] - cl[i]) / (alfa[j] - alfa[i]);
-  let de = r0, ate = r1;
-  while (de > 0 && local(de - 1, Math.min(de + 1, n - 1)) >= 0.8 * subida) de--;
-  while (ate < m && local(Math.max(ate - 1, 0), ate + 1) >= 0.8 * subida) ate++;
-  let sa = 0, sc = 0, sac = 0, saa = 0;
-  const k = ate - de + 1;
-  for (let i = de; i <= ate; i++) {
-    const x = alfa[i] - meio;
-    sa += x;
-    sc += cl[i];
-    sac += x * cl[i];
-    saa += x * x;
-  }
-  const dClDalfa = (k * sac - sa * sc) / (k * saa - sa * sa);
+  // dCl/dα: reta por mínimos quadrados de Cl = 0 a 6° acima (ou até 2° antes do pico). Não os 4° mais íngremes: em
+  // Re baixo eles são o degrau da bolha laminar, não a inclinação da curva.
+  const zero = alfaClZero ?? alfa[r0], fimDaReta = zero + RETA;
+  const ateOnde = caiu ? Math.min(fimDaReta, alfa[m] - 2) : fimDaReta;
+  let naReta = alfa.map((_, i) => i).filter((i) => alfa[i] >= zero - 1e-9 && alfa[i] <= ateOnde + 1e-9);
+  if (naReta.length < 3) naReta = alfa.map((_, i) => i).slice(r0, r1 + 1);
+  const media = (v: readonly number[]) => naReta.reduce((t, i) => t + v[i], 0) / naReta.length;
+  const am = media(alfa), clm = media(cl);
+  const dClDalfa = naReta.reduce((t, i) => t + (alfa[i] - am) * (cl[i] - clm), 0) / naReta.reduce((t, i) => t + (alfa[i] - am) ** 2, 0);
   // sem queda: em Re baixo o Cl segue subindo devagar com o escoamento já descolado, e o maior valor lido não é
   // sustentação com que se conte. Vale o começo do patamar, passada a reta; sem patamar até ALFA_SEM_ESTOL, o Cl ali.
   let patamar = false;
   if (!caiu) {
     const minima = FRACAO_PATAMAR * (dClDalfa > 0 ? dClDalfa : subida) * JANELA_PATAMAR;
-    const fimDaReta = Math.max(alfa[r1], (alfaClZero ?? alfa[r0]) + RETA);
+    const depoisDaReta = Math.max(alfa[r1], fimDaReta);
     const achata = (i: number) => {
-      const depois = alfa[i] < fimDaReta ? null : interpolar(alfa, cl, alfa[i] + JANELA_PATAMAR);
+      const depois = alfa[i] < depoisDaReta ? null : interpolar(alfa, cl, alfa[i] + JANELA_PATAMAR);
       return depois !== null && depois - cl[i] < minima;
     };
     m = r1;

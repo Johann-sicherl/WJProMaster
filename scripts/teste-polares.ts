@@ -74,6 +74,9 @@ for (const d of ["0012", "4415", "6409", "23012"]) {
   const corte = alfa.findIndex((a) => a > 9);
   const sem = resumirPolar({ ...c, alfa: alfa.slice(0, corte), cl: cl.slice(0, corte), cd: cd.slice(0, corte), cm: null });
   verdade("estol fora da faixa: Clmáx marcado como limite", sem.alfaEstol === null && sem.clMax?.noLimite === true && sem.cmClZero === null);
+  // degrau da bolha laminar: 0,08/° com um salto de 0,3 entre 4° e 6°; a reta não pode ser a do salto (0,23/°)
+  const bolha = resumirPolar({ ...c, cl: alfa.map((a) => 0.08 * (a + 2) + (a < 4 ? 0 : a > 6 ? 0.3 : 0.15 * (a - 4)) - (a > 13 ? 0.2 * (a - 13) : 0)) });
+  verdade("degrau da bolha laminar não vira a inclinação da curva", bolha.dClDalfa! < 0.1, String(bolha.dClDalfa));
   // sem pico: reta 0,1/° até 6°, depois sobe devagar até o fim da faixa
   const semPico = (depois: number) => ({ ...c, cl: alfa.map((a) => (a < 6 ? 0.1 * (a + 2) : 0.8 + depois * (a - 6))) });
   const pat = resumirPolar(semPico(0.015)), sobe = resumirPolar(semPico(0.03));
@@ -160,6 +163,7 @@ if (!existsSync(caminho)) {
   const baixo = calcularPolar(rede, perfilNaca("2412"), { re: 4e4, mach: 0.4 });
   verdade("Reynolds menor: Clmáx e Cl/Cd menores", baixo.resumo.clMax!.cl < p24.resumo.clMax!.cl && baixo.resumo.melhor!.eficiencia < p24.resumo.melhor!.eficiencia);
   verdade("avisos de Reynolds baixo e de Mach", baixo.polar.avisos.some((a) => a.includes("Reynolds")) && baixo.polar.avisos.some((a) => a.includes("Mach")) && !p24.polar.avisos.some((a) => /Reynolds|Mach/.test(a)));
+  perto("0012 em Re 200 mil: dCl/dα do XFOIL (0,117), não o degrau da bolha (0,151)", calcularPolar(rede, perfilNaca("0012"), { re: 2e5 }).resumo.dClDalfa, 0.117, 0.004);
   // XFOIL: 0,82 a 10,5° e 0,87 a 14°, depois cai; a rede segue subindo até 1,06 a 22° (docs/global/afericao/frente-1.md)
   for (const alfas of [undefined, ALFAS_VARREDURA]) {
     const { clMax } = calcularPolar(rede, perfilNaca("4415"), { re: 5e4, alfas }).resumo;
