@@ -1,0 +1,58 @@
+# Aferição — Etapa 0, inventário B2: frentes 8 e 9
+
+> Plano em `docs/global/pedidos/afericao-calculos.md`. Só leitura do código (ramo `claude/afericao-inventario-b`, 27/12/2026).
+> **Nada foi aferido, medido nem corrigido.** "Suspeita a conferir" é leitura de código, sem caso rodado.
+
+## Como ler
+
+- **Teste / referência:** `indep.` = valor de tabela, solução exata ou conta à mão diferente do código · `própria` = o teste
+  repete a fórmula do código (ou compara o motor com ele mesmo) · `—` = sem teste.
+  "indep." não quer dizer aferido: nenhum teste citado traz fonte com edição e página.
+- **Faixa:** só a declarada (no código ou na tela); `não declarada` quando não há.
+- Linhas como `arquivo:linha`, caminhos a partir de `src/`.
+
+## Frente 8 — Engrenagens, chapa e fixação
+
+### 8.1 Engrenagens (`biblioteca/engrenagens.ts`, `kernel/engrenagem.ts`)
+
+Telas: painel "Engrenagens" da Biblioteca (`painelEngrenagens.ts:134`, valores e avisos), cotas de Ø sobre o modelo e no
+Desenho (`cotasEngrenagem.ts`, `desenhoCotasEngrenagem.ts`), painel do par na Montagem (`montagem/main.ts:1633-1640`).
+Testes: `scripts/teste-engrenagens.ts` e `teste-cotas-engrenagem.ts`. Entradas validadas em `geometria` (:84).
+
+| Grandeza (unidade) | Onde | Arquivo:linha · função | Fórmula e hipóteses | Faixa | Teste / ref. | Gráfico |
+|---|---|---|---|---|---|---|
+| inv α e inversa (rad) | interno | engrenagens.ts:29, :31 `invInversa` | tan α − α; Newton a partir de ∛(3v) | v ≥ 0 (comentário, sem trava) | inv 20° de tabela: indep.; ida e volta: própria | — |
+| Cilíndrica: d, da, df, db (mm) | painel, cotas | :84 `geometria` | d = z·mt; da = d + 2mn(1+x); df = d − 2mn(1,25−x); db = d·cos αt | z 4–400; \|x\| ≤ 1,5; 0 < α < 45° | m2 z20 e x = 0,3: indep. | cotas de Ø |
+| mt, αt, β, passo pt (mm, °) | painel | :84 | mt = mn/cos β; αt = atan(tan αn/cos β); pt = π·mt | β 0–45° | mt, d, da, αt: própria (mesma fórmula); passo 2π: indep. | — |
+| Espessura do dente st e no raio ρ (mm) | painel, perfil | :84, :159 `meioAngulo`, :165 | st = mt(π/2 + 2x·tan αn); ψ(ρ) = st/2r + inv αt − inv αρ | ρ ≥ rb | no primitivo (fórmula e medida no sólido): própria; fora do primitivo: — | — |
+| Interna: da, df, aro (mm) | painel, cotas | :84 | da = d − 2mn(1+x); df = d + 2mn(1,25−x); aro = df + 6mn ou digitado | z ≥ 12; aro > df + mn | m2 z60: indep. | cotas |
+| Perfil evolvente (pontos) | sólido | :182 `pontosEvolvente`, :199 `contornoDentado`, :284 | evolvente exata amostrada em t uniforme (n = 24); sem trocoide nem rebaixo na raiz | — | espessura medida no sólido e volume = área × b: própria; forma do flanco contra pontos de referência: — | — |
+| Sem-fim: d1, da1, df1, γ, pz, avanço (mm, °) | painel, cotas | :84, :50 `anguloAvanco`, :224 `contornoSemFim` | d1 = q·m; ra = r+m; rf = r−1,2m; γ = atan(z1/q); avanço = z1·π·m; flanco reto na seção axial | z1 1–8; q 4–30 | m2 q10: indep.; perfil: — | — |
+| Coroa: d2, da, df, αn, x (mm) | painel | :84 | helicoidal com β = γ; d2 = z2·m; sem garganta (sem côncavo) | q 4–30 | d2, β: indep./própria; da e df: — | — |
+| Cônica: δ, Re (mm, °) | painel | :84 | δ = atan(sin Σ/(z2/z + cos Σ)); Re = r/sin δ | Σ 10–170°; b ≤ Re/2; z2 ≥ 4 | 20/40 a 90°: indep.; Σ ≠ 90°: — | — |
+| Cônica: perfil (Tredgold), Ø externo teórico e na face plana, zv | painel, cotas | :254 `raioNaFaceConica`, :259 `contornoConica`, :415-417 | engrenagem virtual rv = r/cos δ; projeção pelo vértice no plano da face maior | método aproximado (declarado no comentário) | espessura no primitivo: própria; Ø da face plana: conferir em teste-cotas (própria) | cotas |
+| Cremalheira: perfil, altura do dente, nº de dentes (mm) | painel | :324 `perfilCremalheira`, :370 | ha = mn, hf = 1,25mn, flancos a αt; nº = ⌊L/pt⌋ | L ≥ 2π·mt; H > 2,25mn | volume = perfil × b: própria; perfil: — | — |
+| Ponta fina (aviso) e dente pontudo (erro) | painel | :150 `conferirDente`, :420 | sa = 2ρψ(ra); aviso se < 0,25·m | — | — (conferir) | — |
+| Deslocamento mínimo x_min (aviso de rebaixo) | painel | :168 `deslocamentoMinimo`, :423 | 1 − z_eq·sin²αt/(2 cos β); supõe ferramenta com ha = 1·m | não vale para coroa e interna | — (conferir) | — |
+| Chaveta DIN 6885 b × h, t2 (mm) | painel, sólido | :347 tabela, :355 | tabela digitada no código | furo 6–150 (rever limite real da tabela) | volume com 6×6: indep. para Ø20; demais linhas: — | — |
+| Parede entre furo e raiz (aviso) | painel | :430 | r_furo + t2 > raiz − 1·mn | — | — | — |
+| Sólido: furo, cubo, rasgo | modelo | kernel/engrenagem.ts:116 | corte/união de cilindro e caixa; rasgo medido do raio do furo + t2 | recusa furo ≥ raiz | volume: indep. | — |
+| Sólido helicoidal/sem-fim (torção) | modelo | kernel/engrenagem.ts:59-82 | extrusão torcida de φ = b·tan β/r | — | cremalheira helicoidal: própria; ângulo de hélice medido no sólido: conferir | — |
+| Par externo: a, αw, i, εα (mm, °) | Montagem | engrenagens.ts:453, :473-475 | inv αw = inv αt + 2tan αn(x1+x2)/(z1+z2); a = (z1+z2)mt cos αt/(2cos αw); εα transversal | aviso εα < 1,1 | a = 60 e razão: indep.; αw: própria; εα: — | — |
+| Par interno: a, αw, i | Montagem | :485 | mesma com z2−z1 e x1+x2 | — | x = 0: indep.; com x: — | — |
+| Cremalheira + pinhão: distância, avanço/volta (mm) | Montagem | :453-512 | r + x·m; 2πr | — | x = 0: indep. | — |
+| Cônicas, sem-fim + coroa: a, i | Montagem | :453-512 | a = r1 + r2 + x·m; i = z2/z1 | dentesPar e q conferidos | a = 50, i = 20: indep. | — |
+| Pose do par (posição e fase dos dentes) | Montagem | :548 `poseDoPar` | posição pela distância; fase de meio passo | — | conferir interferência: ver teste-engrenagens (própria) | 3D |
+| Cotas de Ø (externo, primitivo, interno) e texto | modelo, Desenho | cotasEngrenagem.ts:49, :54, :76 | 2·ra, 2·r (interna: aro, d, da; cônica: face plana) | — | teste-cotas-engrenagem: própria | linhas de cota |
+| Larguras sugeridas (mm) | ao trocar o tipo | painelEngrenagens.ts:67, :72, :75 | sem-fim: m(11+0,06·40) + πm; coroa: 2m√(q+1); cônica: 5m | z2 = 40 fixo | — | — |
+
+**Suspeitas a conferir (engrenagens)**
+
+- `biblioteca/engrenagens.ts:473` e `:485` + `:31`: com x1+x2 (ou o termo interno) muito negativo, v < 0 entra em `invInversa`,
+  que só promete v ≥ 0; αw sai negativo e o cosseno esconde o erro (deveria ser recusado).
+- `biblioteca/engrenagens.ts:475`: εα só transversal; helicoidal não soma εβ = b·sin β/(π·mn) e pode avisar "recobrimento baixo"
+  sem motivo; par interno, cônico e sem-fim não têm recobrimento.
+- `biblioteca/engrenagens.ts:453-500`: não se vê conferência de interferência de ponta (interna com z2−z1 pequeno) nem do
+  círculo de início da evolvente.
+- `biblioteca/painelEngrenagens.ts:67`: comprimento do sem-fim sugerido usa z2 = 40 fixo, qualquer que seja a coroa.
+- `biblioteca/engrenagens.ts:84` (coroa): roda sem garganta; o "Ø externo" não é o de uma coroa de catálogo (limite a escrever na tela).
