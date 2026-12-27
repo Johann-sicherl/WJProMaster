@@ -1,6 +1,6 @@
 // Recurso Estrutura no documento (docs/funcional/estrutura-aeronave.md §10.9): guarda, estados, erros, Cancelar, pane e
-// leitura do arquivo; e o lugar de cada cópia contra a casca do kernel, por 26 direções e não só pela caixa.
-// Rodar: pnpm exec tsx scripts/teste-estrutura-recurso.ts [--mutar=pose|inteira|espelhar]
+// leitura do arquivo. O lugar das cópias é do teste-estrutura-lugar.ts.
+// Rodar: pnpm exec tsx scripts/teste-estrutura-recurso.ts
 import { abrirMalha, type OficinaMalha } from "../src/aeronave/estrutura/malha";
 import { estruturaDaPartePadrao, estruturaNeutra } from "../src/aeronave/estrutura/regras";
 import type { FeatureEstrutura } from "../src/aeronave/estrutura/tipos";
