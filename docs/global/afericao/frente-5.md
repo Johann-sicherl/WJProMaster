@@ -106,7 +106,7 @@ Passam agora, com as mesmas tolerâncias: **1.16, 4.5, 4.6, 4.7, 4.8 e 4.9** (12
 - Massa: malha fechada somada; o que fica fora é citado pelo nome. Peça com sólido e STL: soma os dois, inércia por Steiner.
 - Aeronave: unida ao abrir Propriedades de massa da Montagem, uma vez por conteúdo. No convencional de 1000 mm, no Node: cerca de 8 s,
   mais 6 s se outra peça foi calculada depois dela.
-- **Continua errado:** 1.8, 1.17 e 1.18 (booleano com esferas). No 1.17 o kernel devolve volume 0 sem erro, e o par aparece como conferido.
+- 1.8, 1.17 e 1.18 (booleano com esferas): corrigidos depois, no §8.
 
 ## 5. Não verificado
 
@@ -274,3 +274,37 @@ aprovado reprovar; os reprovados estão em `REPROVADOS` e avisam quando passarem
 | 8.4 | Distância mínima entre cilindros reversos R5 e R8, eixos a 30 | 17 mm | 17 mm | 0.00000 | 0.0006 mm | sim |
 | 8.5 | Distância de ponto a face inclinada (12,5 na normal) | 12.5 mm | 12.5 mm | 0.00000 | 0.0006 mm | sim |
 | 8.6 | Faces paralelas a 20 mm num bloco girado em 50 posições: quantas mostram a distância normal | 42 de 50 | 50 de 50 | -8.00000 | 0 de 50 | **não** |
+
+## 8. Booleano com faces curvas (27/12/2026, ramo `claude/correcao-booleano-esferas`)
+
+Passam agora, com as mesmas tolerâncias: **1.8, 1.17 e 1.18**. Continuam reprovados só o 1.13 e o 5.2b (medida de superfície livre). Código:
+`src/kernel/booleanas.ts`; teste: `scripts/teste-booleanas.ts` (26 verificações; 18 falhavam antes).
+
+**Causas, medidas contra a fórmula da lente e uma integral própria:**
+
+1. **Quase sempre o resultado bruto do kernel está certo e a simplificação o estraga.** Não é só a calota de esfera: acontece com toro,
+   cone e cilindros cruzados (volume errado, sólido inválido, volume negativo), e a peça de entrada fica estragada para a operação seguinte.
+   Num toro inteiro ela apaga a borda da face: volume certo, malha com 0 triângulos (some da tela e do STL).
+2. **Mais raro, a interseção se perde já no bruto:** círculo tangente à emenda, ou laço de interseção inteiro dentro de uma face.
+3. Uma operação perdida muda as entradas e estraga as seguintes.
+
+**Correção:** a simplificação é ensaiada numa cópia e só vale se o sólido sair válido, com o mesmo volume e com borda em todas as faces; senão
+fica o bruto (mais faces, forma certa). Em par de faces curvas arriscado, o resultado é comparado com as entradas por raios e por volume, sem
+booleana; reprovado, tenta de novo com a emenda da esfera noutro lugar e com deslocamentos de até 0,00005 mm. Sem saída, o recurso dá erro.
+
+**Medido:** varredura ao acaso, 10 pares de sólidos, 1.824 operações: nenhum volume errado; 4 recusadas com erro, todas com toro.
+
+| Tempo por operação (ms, no Node) | Antes | Depois |
+|---|---|---|
+| Bloco − cilindro | 4,4 | 2,4 |
+| Placa de 40 furos − furo | 21 | 15 |
+| Bloco furado − furo cruzado | 73 | 51 a 62 |
+| Esfera − esfera | 30 | 46 a 58 |
+| Placa de 40 furos − esfera | 17 | 28 a 33 |
+| Placa de 40 furos − furo transversal | 220 | 223 a 277 |
+
+O ganho nas comuns vem de não calcular duas vezes: o construtor com dois sólidos já faz a conta, e o `Build()` seguinte a repetia.
+
+**Limites conhecidos:** toro inteiro com cilindro ou esfera, quando o laço fica dentro da face, ainda pode ser recusado (cerca de 2 em cada mil
+operações da varredura); mudar 0,01 mm não resolve. Superfície livre (asa, loft) não entra na conferência. A medida de volume comum
+(`avaliar.ts`) ainda erra até 0,03 % em esfera recortada, mais em toro recortado: é da medida, não da forma.

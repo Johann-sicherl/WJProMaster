@@ -5,7 +5,7 @@
 // Confere também volume, nº de faces e nº de nomes de face, iguais aos de antes das correções.
 //   tsx scripts/teste-memoria-kernel.ts [nome do caso] [repetições]     GRAVAR=arquivo.json guarda as assinaturas
 import opencascade from "replicad-opencascadejs";
-import { makeBox, makeCylinder, makeVertex, setOC, type Shape3D } from "replicad";
+import { makeBox, makeCylinder, makeSphere, makeVertex, setOC, type Shape3D } from "replicad";
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { setFlagsFromString } from "node:v8";
@@ -141,6 +141,11 @@ for (const [nome, c] of Object.entries(CASOS)) {
 if (!soCaso) {
   await direto("união, corte e comum", 200, 15, () => {
     const a = makeBox([0, 0, 0], [40, 20, 10]) as unknown as Shape3D, b = makeCylinder(3, 30, [20, 10, -5], [0, 0, 1]) as unknown as Shape3D;
+    return () => { for (const op of [unirSolidos, cortarSolido, comumSolidos]) op(a, b).delete(); };
+  });
+  // faces curvas: cópias, malhas e tentativas da conferência
+  await direto("união, corte e comum de esferas", 60, 15, () => {
+    const a = makeSphere(20) as unknown as Shape3D, b = makeSphere(15).translate([20, -15, 0]) as unknown as Shape3D;
     return () => { for (const op of [unirSolidos, cortarSolido, comumSolidos]) op(a, b).delete(); };
   });
   await direto("consulta de distância", 8000, 15, () => {
