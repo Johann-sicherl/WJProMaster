@@ -49,10 +49,16 @@ export interface Juncao {
   volume: number;
   /** quanto do tamanho pedido coube no ponto mais apertado (1 = tudo) */
   coube: number;
+  /** mm de carenagem que cabem atrás da fuga até a ponta da fuselagem (Infinity = a ponta não atrapalha) */
+  ponta: number;
 }
 
 /** Recusa que não vale para as outras cópias: a asa nem chega nesta fuselagem. */
 export class ForaDaFuselagem extends Error {}
+/** Não cabe a menor aba; `ponta` como em `Juncao`. */
+class SemEspaco extends Error {
+  constructor(texto: string, readonly ponta: number) { super(texto); }
+}
 
 const mm = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mm`;
 const soma = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
@@ -158,20 +164,27 @@ const CURVA_MAXIMA = 40;
 /**
  * Anda `comprimento` mm na pele a partir de `b`, na direção de `d`. Para antes num canto, na ponta da fuselagem ou ao
  * chegar no meio dela (`sobra` mm até lá): com a asa alta, as duas carenagens se cruzariam no topo e o kernel erra a
- * união sem acusar.
+ * união sem acusar. Até a ponta ficam `folga` vezes o que andou: a entrada na fuselagem cresce com a aba (0,33 dela).
  */
-function andarNaPele(a: Alvo, b: Vec3, d: Vec3, comprimento: number, folga: number, sobra: (p: Vec3) => number): { q: Vec3; dir: Vec3; andou: number } {
+function andarNaPele(a: Alvo, b: Vec3, d: Vec3, comprimento: number, folga: number, sobra: (p: Vec3) => number): { q: Vec3; dir: Vec3; andou: number; naPonta: boolean } {
   const n0 = a.normal(b), N = 30, h = comprimento / N, minimo = Math.cos((CURVA_MAXIMA * Math.PI) / 180);
   const tangente = (v: Vec3, n: Vec3) => unir(soma(v, n, -esc(v, n)));
-  let q = b, dir = tangente(d, n0), andou = 0;
-  for (let i = 0; i < N; i++) {
-    const r = naPele(a, soma(q, dir, h)), n = a.normal(r), x = a.x(r);
-    if (esc(n, n0) < minimo || x < a.x0 + folga || x > a.x1 - folga || sobra(r) < 0.4 * (andou + h)) break;
+  let q = b, dir = tangente(d, n0), andou = 0, naPonta = false;
+  const passo = (p: number): boolean => {
+    const r = naPele(a, soma(q, dir, p)), n = a.normal(r), x = a.x(r), f = folga * (andou + p) + 0.02;
+    if (x < a.x0 + f || x > a.x1 - f) { naPonta = true; return false; }
+    if (esc(n, n0) < minimo || sobra(r) < 0.4 * (andou + p)) return false;
     dir = tangente(dir, n);
     q = r;
-    andou += h;
+    andou += p;
+    return true;
+  };
+  for (let i = 0; i < N; i++) if (!passo(h)) {
+    // junto da ponta cada décimo conta: usa o resto do passo
+    if (naPonta) for (let p = h / 2, k = 0; k < 5; k++, p /= 2) passo(p);
+    break;
   }
-  return { q, dir, andou };
+  return { q, dir, andou, naPonta };
 }
 
 // ---------- tamanhos ----------
@@ -306,8 +319,8 @@ function juncao(asa: LeitorAsa, alvo: Alvo, lado: 1 | -1, raio: number, cauda: n
   });
 
   const B = P.map((p, i) => soma(p, G[i], sai.z[i] - corte));
-  const folga = 0.5, sobra = (i: number) => (p: Vec3) => lado * (p[2] - sai.meio[i]);
-  const pele = afasta.map((d, i) => andarNaPele(alvo, B[i], d, Math.hypot(...d), folga, sobra(i)));
+  const sobra = (i: number) => (p: Vec3) => lado * (p[2] - sai.meio[i]);
+  const pele = afasta.map((d, i) => andarNaPele(alvo, B[i], d, Math.hypot(...d), 0.45, sobra(i)));
   // onde não coube tudo, encolhe também a vizinhança, para a borda continuar lisa
   const razao = pele.map((q, i) => q.andou / Math.hypot(...afasta[i])), coube = Math.min(...razao);
   let fator = razao.map(() => 1);
@@ -318,8 +331,10 @@ function juncao(asa: LeitorAsa, alvo: Alvo, lado: 1 | -1, raio: number, cauda: n
       return r + (1 - r) * t * t * (3 - 2 * t);
     })));
   }
-  if (coube * raio < MINIMO) throw new Error(`Carenagem: não há espaço na pele da fuselagem para o ${nomeRaio} nesta posição (cabem ${mm(coube * raio)}). Diminua o raio ou aproxime a asa do centro.`);
-  const pe = fator.map((f, i) => (f < 1 ? andarNaPele(alvo, B[i], afasta[i], f * Math.hypot(...afasta[i]), 0, sobra(i)) : pele[i]));
+  const ponta = Math.min(...[0, N - 1].map((i) => (pele[i].naPonta ? pele[i].andou : Infinity)));
+  if (ponta < MINIMO) throw new SemEspaco(`Carenagem: a fuselagem acaba junto da fuga da asa e só cabem ${mm(ponta)} de carenagem atrás dela. Alongue a fuselagem ou leve a asa para a frente.`, ponta);
+  if (coube * raio < MINIMO) throw new SemEspaco(`Carenagem: não há espaço na pele da fuselagem para o ${nomeRaio} nesta posição (cabem ${mm(coube * raio)}). Diminua o raio ou aproxime a asa do centro.`, ponta);
+  const pe = fator.map((f, i) => (f < 1 ? andarNaPele(alvo, B[i], afasta[i], f * Math.hypot(...afasta[i]), 0.4, sobra(i)) : pele[i]));
 
   // o plano de dentro fica entre o eixo e o ponto em que a asa sai primeiro
   const meio = lado * Math.max(...sai.meio.map((z) => lado * z));
@@ -368,7 +383,7 @@ function juncao(asa: LeitorAsa, alvo: Alvo, lado: 1 | -1, raio: number, cauda: n
       retalhos.push({ nome, polos: [x.polos[x.polos.length - 1], y.polos[y.polos.length - 1]], grauU: 1, nosU: [0, 1], grauV: x.grauV, nosV: x.nosV });
     }
   }
-  return { lado, retalhos, corte, dentro, volume: volumeDosRetalhos(retalhos, corte, dentro, lado), coube };
+  return { lado, retalhos, corte, dentro, volume: volumeDosRetalhos(retalhos, corte, dentro, lado), coube, ponta };
 }
 
 // ---------- volume ----------
@@ -486,22 +501,38 @@ export function calcularCarenagem(
     if (!j.length) throw new ForaDaFuselagem("Carenagem: a asa fica inteira dentro da fuselagem. Aumente a envergadura.");
     return j;
   };
+  const encolheu = (coube: number) => `A carenagem encolheu até ${Math.round(100 * coube)} % do tamanho pedido onde a fuselagem faz canto, termina ou chega ao meio dela.`;
   if (c.automatica) {
     const q = asa.em(0), corda = Math.hypot(...soma(entre(q.ext[q.ext.length - 1], q.int[q.int.length - 1], 0.5), q.ext[0], -1));
     const m = medidasAutomaticas(corda);
-    // encolhe até caber sem aperto
-    let erro: unknown;
-    for (const k of [1, 0.75, 0.55, 0.4, 0.3, 0.2]) {
-      const [raio, cauda] = [k * m.raio, k * m.cauda];
+    const tamanhos = [1, 0.75, 0.55, 0.4, 0.3, 0.2];
+    let erro: unknown, ponta = Infinity, ultima: CarenagemCalculada | null = null;
+    /** `null` = não coube inteira; guarda o motivo e quanto cabe até a ponta da fuselagem */
+    const tentar = (raio: number, cauda: number, avisos: string[] = []): CarenagemCalculada | null => {
       try {
-        const juncoes = dois(raio, cauda);
-        if (k > 0.2 && Math.min(...juncoes.map((j) => j.coube)) < 0.99) continue;
-        return { juncoes, raio, cauda, avisos: [] };
+        const juncoes = dois(raio, cauda), coube = Math.min(...juncoes.map((j) => j.coube));
+        ponta = Math.min(ponta, ...juncoes.map((j) => j.ponta));
+        ultima = { juncoes, raio, cauda, avisos: coube < 0.99 ? [encolheu(coube)] : avisos };
+        return coube < 0.99 ? null : ultima;
       } catch (e) {
         if (e instanceof ForaDaFuselagem) throw e;
+        if (e instanceof SemEspaco) ponta = Math.min(ponta, e.ponta);
         erro = e;
+        return null;
       }
+    };
+    // encolhe até caber sem aperto; pula o que passaria da ponta da fuselagem
+    for (const k of tamanhos) {
+      const r = k * m.cauda < 1.2 * ponta && tentar(k * m.raio, k * m.cauda);
+      if (r) return r;
     }
+    // a fuselagem acaba logo atrás da fuga: encurta só a cauda, para o raio não sumir junto
+    if (ponta >= MINIMO && ponta < Infinity) for (const k of tamanhos) {
+      const raio = k * m.raio, cauda = Math.min(k * m.cauda, Math.max(0.1 * raio, 0.95 * ponta));
+      const r = tentar(raio, cauda, [`A carenagem ficou com raio de ${mm(raio)} e cauda de ${mm(cauda)}, porque a fuselagem acaba logo atrás da asa. Alongue a fuselagem para ela sair no tamanho cheio.`]);
+      if (r) return r;
+    }
+    if (ultima) return ultima;
     throw erro;
   }
   if (!(c.raio > 0 && Number.isFinite(c.raio))) throw new Error("Carenagem: o raio precisa ser maior que zero.");
@@ -509,6 +540,6 @@ export function calcularCarenagem(
   const avisos: string[] = [], minima = 0.1 * c.raio, cauda = Math.max(minima, c.cauda);
   if (c.cauda < minima) avisos.push(`A cauda da carenagem ficou com ${mm(minima)}, o mínimo para este raio.`);
   const juncoes = dois(c.raio, cauda), coube = Math.min(...juncoes.map((j) => j.coube));
-  if (coube < 0.99) avisos.push(`A carenagem encolheu até ${Math.round(100 * coube)} % do tamanho pedido onde a fuselagem faz canto, termina ou chega ao meio dela.`);
+  if (coube < 0.99) avisos.push(encolheu(coube));
   return { juncoes, raio: c.raio, cauda, avisos };
 }
