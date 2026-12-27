@@ -127,6 +127,8 @@ regras por face"). Decisão nova vai no arquivo do assunto, no mesmo PR.
 - **Permitido**: conceitos genéricos (árvore, planos, tríade, cotas, relações, fator K…) e
   importar/exportar formatos abertos (STEP, STL, DXF, PDF, HTML, Markdown, CSV, XML MSPDI).
 - Ícones: SVG próprios. Nomes da UI: nossos, em português.
+- **Base de componentes de aeromodelo (27/12/2026):** nome de fabricante e de modelo aparece **só como dado da ficha**, sem logo
+  nem cor de marca (o pedido exige os dois; escolha pela opção recomendada, contada ao Johann).
 - Nomes das faces são decisão do Johann (tabela no `CLAUDE.md`).
 
 ## 3. Aparelhos e entrada
