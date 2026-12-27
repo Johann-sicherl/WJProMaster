@@ -1777,7 +1777,6 @@ function opcoesAeronave(grupo: string): OpcoesAeronave {
       guardarPassoDoComando();
       salvarAutosave();
       comando.ultima = fotografar(doc);
-      renderizarComando();
     },
     massaDaPeca: async () => {
       try {

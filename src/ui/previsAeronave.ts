@@ -115,8 +115,16 @@ export function blocoDaPrevia(o: OpcoesPrevia): HTMLElement {
     for (const d of numeros.querySelectorAll("details")) d.ontoggle = () => (d.open ? abertos.add(d.dataset.d!) : abertos.delete(d.dataset.d!));
   };
 
+  // o painel não é redesenhado (quem passa de um campo ao outro não perde o que digita): só os números e as marcas
+  const atuais = () => lerDadosAssistente(o.grupo.assistente)?.massas ?? [];
+  const gravar = (novas: MassaPontual[], refazerLinhas: boolean) => {
+    o.gravarMassas(novas);
+    if (refazerLinhas) linhas();
+    atualizarPrevis();
+  };
+
   const linhas = () => {
-    const lista = lerDadosAssistente(o.grupo.assistente)?.massas ?? [];
+    const lista = atuais();
     massas.innerHTML = `<span class="campo-rotulo">Massas (bateria, motor, estrutura…)</span>`;
     lista.forEach((m, i) => {
       const l = document.createElement("div");
@@ -131,9 +139,9 @@ export function blocoDaPrevia(o: OpcoesPrevia): HTMLElement {
         const erro = !(g >= 0) || !Number.isFinite(g) ? massa : !Number.isFinite(mm) || x.value.trim() === "" ? x : null;
         massa.setAttribute("aria-invalid", String(erro === massa));
         x.setAttribute("aria-invalid", String(erro === x));
-        if (!erro) o.gravarMassas(lista.map((v, k) => (k === i ? { nome: nome.value, massa: g / 1000, x: mm } : v)));
+        if (!erro) gravar(atuais().map((v, k) => (k === i ? { nome: nome.value, massa: g / 1000, x: mm } : v)), false);
       };
-      l.querySelector("button")!.onclick = () => o.gravarMassas(lista.filter((_, k) => k !== i));
+      l.querySelector<HTMLButtonElement>(":scope > button")!.onclick = () => gravar(atuais().filter((_, k) => k !== i), true);
       massas.append(l);
     });
     const botoes = document.createElement("div");
@@ -146,11 +154,11 @@ export function blocoDaPrevia(o: OpcoesPrevia): HTMLElement {
       botoes.append(b);
       return b;
     };
-    botao("+ Massa", () => o.gravarMassas([...lista, { nome: "Massa", massa: 0.1, x: 0 }]));
+    botao("+ Massa", () => gravar([...atuais(), { nome: "Massa", massa: 0.1, x: 0 }], true));
     if (o.massaDaPeca) {
       const b = botao("+ Massa da Peça", () => {
         b.disabled = true;
-        void o.massaDaPeca!().then((m) => (m ? o.gravarMassas([...lista, m]) : (b.disabled = false)));
+        void o.massaDaPeca!().then((m) => (m ? gravar([...atuais(), m], true) : (b.disabled = false)));
       });
       b.title = "Volume da peça vezes a densidade do material, como um só ponto";
     }
