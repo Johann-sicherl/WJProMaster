@@ -450,6 +450,56 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 - Rótulo fixo: **"Pré-dimensionamento. Não substitui ensaio nem verificação estrutural."**
 - Usar o app só para aeromodelo, drone e estudo; nada de aeronave tripulada.
 
+### 9.1 Como ficou o motor (F7, 26/12/2026; sem tela)
+
+`src/aeronave/assistente.ts`, puro (sem DOM nem kernel). Teste: `scripts/teste-assistente.ts`.
+
+**API para a F8**
+- `entradasIniciais()` e `CAMPOS_ASSISTENTE`: rótulo, unidade, valor inicial e limites de cada campo. `validarEntradas(e)` devolve uma mensagem por campo, ou null.
+- `dimensionarComPolares(e, polarDe)`: `polarDe = (perfil, c) => motorPolares.polar(perfil, c)`. Pede a polar no Reynolds do estol e repete até a corda assentar (2 polares nos exemplos). `dimensionar(e, polar)` é o mesmo com a polar já pronta.
+- A resposta é `{ ok: true, partes, numeros, avisos, hipoteses, cg, instavel, condicao }` ou `{ ok: false, erros }`, com o motivo no campo que resolve. As partes saem sem `id` nem `aeronave`, como em `partesDoModelo`.
+- `analisar(partes, condicao, cg?)`: os mesmos números lidos das partes **como estão agora**. É o que a tela chama depois de cada edição, sem refazer o assistente. O Cl máximo guardado em `condicao` é o do Reynolds do dimensionamento: mudou muito a corda ou o perfil, pedir outra polar.
+- `centroDeMassa(itens)`: soma a Peça e as massas pontuais (kg, x em mm). `GRANDEZAS`: rótulo e unidade de cada número. `ROTULO_ASSISTENTE` e `USO_ASSISTENTE`: textos fixos.
+- `conferirPelaMalha(partes, condicao)`: fórmulas ao lado da malha de vórtices; centenas de ms, chamar em Worker.
+
+**Como dimensiona**
+- Área pelo estol. Envergadura = √(alongamento desejado × área), até a máxima, em mm inteiros. Cauda pelos volumes pedidos, com o braço de 3 cordas médias de `modelos.ts`.
+- Vh inicial 0,5 e **Vv 0,04** (§9). Fora do assistente, a Aeronave continua com Vv 0,035: **trocar o tipo de cauda depois volta para 0,50 e 0,035**.
+- Sem centro de massa informado, `cg` = "recomendado": o x onde ele deve ficar para a margem desejada (10 %), com a faixa de 5 a 15 %. A margem mostrada nesse caso é a meta, não uma medida.
+- Margem ≤ 0 = instável, com quantos mm e até onde levar a massa.
+- Recusas: campo vazio ou fora do limite (massa até 25 kg), estol ≥ cruzeiro, envergadura pequena demais (com três saídas calculadas), área fora de 2 a 500 dm², perfil sem Cl máximo ou sem polar, falta de asa, estabilizador ou deriva, asa guiada por curvas.
+- **Escolhas da sessão, sem fonte:** alongamento desejado 6 (o da missão), afilamento 0,6, recusa abaixo de alongamento 3 e aviso abaixo de 4,5, margem desejada 10 %, incidência 0.
+
+**Exemplo passo a passo** (critério 13; calculado à parte e escrito no teste): 1,5 kg, cruzeiro 15 m/s, estol 9 m/s, 20 °C ao nível do mar, Cl máximo do perfil 1,4.
+
+| Passo | Conta | Valor |
+|---|---|---|
+| Ar e peso | ρ = p/(R·T); W = 1,5 · 9,80665 | 1,2041 kg/m³; 14,710 N |
+| CL máximo da asa | 0,9 · 1,4 | 1,26 |
+| Área | 2 · 14,710 / (1,2041 · 9² · 1,26) | 23,94 dm² |
+| Envergadura | √(6 · 0,2394) = 1,1985 m, em mm inteiros | 1.198 mm; alongamento 5,995 |
+| Cordas | raiz 2S/(b · 1,6); ponta 0,6 · raiz; média aerodinâmica | 249,8; 149,9; 204,0 mm |
+| CL de cruzeiro | 1,26 · (9/15)² | 0,4536 |
+| CD induzido | 0,4536² / (π · 0,8 · 5,995) | 0,01366 (0,443 N) |
+| Inclinações | asa (5,995) e estabilizador (4) | 4,527 e 3,883 /rad |
+| Deflexão na cauda | 2 · 4,527 / (π · 5,995) | 0,4808 |
+| Ponto neutro | 0,25 + 0,9 · 0,5 · (3,883/4,527) · (1 − 0,4808) | 45,04 % da corda; x = 102,9 mm |
+| Centro de massa a 10 % | 102,9 − 0,10 · 204,0 | x = 82,5 mm (72,3 a 92,7) |
+
+**Fórmulas × malha de vórtices** (asa e estabilizador, sem fuselagem, η = 1 e e = 1 nas duas):
+
+| | Alongamento 6 | Alongamento 10 |
+|---|---|---|
+| Inclinação da asa (/rad) | 4,53 × 4,29 (+5,5 %) | 5,15 × 4,94 (+4,2 %) |
+| CD induzido | 0,01092 × 0,01098 (−0,5 %) | 0,00655 × 0,00665 (−1,5 %) |
+| Ponto neutro (% da corda) | 47,3 × 44,9 (**2,4 mais atrás**) | 50,3 × 45,9 (**4,5 mais atrás**) |
+
+- **A fórmula do ponto neutro é otimista** nesses alongamentos: mostra margem maior que a da malha. Com alongamento 3,2 o sinal inverte (a malha dá 2,3 % mais atrás).
+- Cerca de um terço a dois terços da diferença vem de a fórmula dividir só pela inclinação da asa. Com a do conjunto (asa + cauda), dá 45,7 % e 48,4 %.
+- **Recomendação:** manter as fórmulas para a conta ao vivo e, na F8, mostrar também o ponto neutro da malha (em Worker) e usar o **mais à frente dos dois** na margem. A malha não vê fuselagem nem hélice, que levam o ponto neutro ainda mais à frente. Por ora o aviso está nas hipóteses.
+
+**No kernel** (prova avulsa, não versionada): 5 aeromodelos de 0,3 a 20 kg, todos com sólido válido e união para exportar. Em 3 deles a **carenagem do estabilizador foi recusada** com aviso (a ponta da fuselagem de fábrica é fina) e a peça sai sem ela. Engrossar a ponta de 18 para 22, 26 ou 32 % não resolveu em geral: a falha muda de caso. Fica para a fatia da carenagem.
+
 **Depois, se eu pedir:** asa voadora, planador, VTOL, hidrofólio, aerofólio de carro, hélice por estações, longarinas, nervuras, alívio interno e encaixes entre partes da asa para a mesa da impressora. Registrar como ⏸, não implementar.
 
 ---
@@ -503,7 +553,7 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 | **F6b** ✅ | Tela das polares (§8.2): gráficos, valores, avisos, importar polar | Sonnet | F6a |
 | **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares: [perfil-por-missao.md](perfil-por-missao.md) | Opus | F6a |
 | **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
-| **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
+| **F7** ✅ | Motor do assistente (§9.1), com testes; sem tela. Adiantada à F5b-2: não depende dela | Opus | F4, F6a |
 | **F8** | Interface do assistente dentro da Aeronave, na Peça | Sonnet | F7 |
 
 Ordem do que falta (central, 26/12/2026): F6c → F5b-2 → F7 → F8 (F6a e F6b prontas).
