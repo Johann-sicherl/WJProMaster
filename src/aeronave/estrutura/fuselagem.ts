@@ -1,0 +1,80 @@
+// Malha da fuselagem da Estrutura no tipo casca: corpo = pele − (oco − reforços). O quê e onde vêm do plano
+// (plano.ts); aqui só se liga em anéis. Eixo X, do nariz para a cauda. Semimonocoque e treliça ficam para a E3b.
+//
+// - Caverna: não é peça à parte. O oco é uma superfície só, com a parede engrossando em rampa (`paredeAoLongo`).
+// - Nervura: placa a 45°, só na faixa entre a parede e o miolo livre.
+
+import type { FormaFuselagem } from "./forma";
+import type { M, OficinaMalha, V3 } from "./malha";
+import type { PlanoDaParte } from "./plano";
+import { paredeAoLongo, type Caverna, type Nervura } from "./posicoes";
+import { ErroEstrutura } from "./regras";
+import { contornoDaFuselagem, trechosOcos } from "./secao";
+
+/** Distância máxima entre anéis; quanto a reta entre dois deles pode fugir da curva; e o passo em que se desiste (mm). */
+const PASSO = 10, FLECHA = 0.01, PASSO_MINIMO = 0.05;
+
+/** Contorno recuado de `t` na estação `x`. */
+const anel = (f: FormaFuselagem, x: number, t: number) => contornoDaFuselagem(f, x, t).map(([z, y]): V3 => [x, y, z]);
+
+/** Distância de `p` ao segmento a–b, no plano da seção. */
+function ateSegmento(p: V3, a: V3, b: V3): number {
+  const uy = b[1] - a[1], uz = b[2] - a[2], k = Math.max(0, Math.min(1, ((p[1] - a[1]) * uy + (p[2] - a[2]) * uz) / (uy * uy + uz * uz || 1)));
+  return Math.hypot(a[1] + k * uy - p[1], a[2] + k * uz - p[2]);
+}
+
+/** Anéis de `de` a `ate`, passando por `quebras`: mais juntos só onde a forma curva ao longo do eixo. */
+function aneis(f: FormaFuselagem, de: number, ate: number, t: (x: number) => number, quebras: number[] = []): V3[][] {
+  const xs = [de, ...quebras.filter((q) => q > de + PASSO_MINIMO && q < ate - PASSO_MINIMO).sort((a, b) => a - b), ate].filter((x, i, l) => !i || x - l[i - 1] > 1e-6);
+  const em = (x: number) => anel(f, x, t(x)), out = [em(xs[0])];
+  const ligar = (a: V3[], b: V3[]) => {
+    const passo = b[0][0] - a[0][0], m = em((a[0][0] + b[0][0]) / 2);
+    // Desvio do meio até o contorno, e não até o ponto par, que pode só ter corrido ao longo dele. Vale o perpendicular à
+    // pele: onde ela inclina, o desvio no plano da seção é maior que o real.
+    const foge = m.some((p, i) => {
+      const q: V3 = [p[0], (a[i][1] + b[i][1]) / 2, (a[i][2] + b[i][2]) / 2], n = m.length;
+      return Math.min(ateSegmento(q, m[(i + n - 1) % n], p), ateSegmento(q, p, m[(i + 1) % n])) * passo > FLECHA * Math.hypot(passo, b[i][1] - a[i][1], b[i][2] - a[i][2]);
+    });
+    if (passo > PASSO || (foge && passo > 2 * PASSO_MINIMO)) { ligar(a, m); ligar(m, b); } else out.push(b);
+  };
+  for (let i = 1; i < xs.length; i++) ligar(out[out.length - 1], em(xs[i]));
+  return out;
+}
+
+/** Fuselagem maciça, com a forma de fora. */
+export const peleDaFuselagem = (k: OficinaMalha, f: FormaFuselagem): M => k.deAneis(aneis(f, f.de, f.ate, () => 0));
+
+/** O que fica dentro da parede `t(x)`, nos `trechos` em que cabe; null = nenhum. `quebras`: onde `t` muda de inclinação. */
+export function ocoDaFuselagem(k: OficinaMalha, f: FormaFuselagem, trechos: [number, number][], t: (x: number) => number, quebras: number[] = []): M | null {
+  if (!trechos.length) return null;
+  return k.escopo((g) => k.unir(trechos.map(([de, ate]) => g(k.deAneis(aneis(f, de, ate, t, quebras))))));
+}
+
+/** Fuselagem inteira em casca, com as cavernas e nervuras do plano. Quem chama libera a malha. */
+export function malhaDaFuselagem(k: OficinaMalha, p: PlanoDaParte): M {
+  const f = p.forma;
+  if (f.tipo !== "fuselagem") throw new ErroEstrutura("Esta parte não é fuselagem.");
+  const cavernas = p.itens.filter((i): i is Caverna => i.tipo === "caverna"), nervuras = p.itens.filter((i): i is Nervura => i.tipo === "nervura");
+  if (cavernas.length + nervuras.length < p.itens.length) throw new ErroEstrutura("Semimonocoque e treliça ainda não são geradas na fuselagem: use a casca com reforço.", true);
+  return k.escopo((g) => {
+    const pele = g(peleDaFuselagem(k, f)), parede = paredeAoLongo(p.parede, cavernas), oco = ocoDaFuselagem(k, f, p.ocos, parede.em, parede.quebras);
+    if (!oco) return pele;
+    g(oco);
+    if (!nervuras.length) return pele.subtract(oco);
+    const { min, max } = pele.boundingBox(), sobra = 5;
+    // x = em + sentido·z, contendo Y; só do tamanho que cruza a parte, para as placas não se cortarem fora dela
+    const placa = (n: Nervura) => {
+      const [de, ate] = n.trecho, x = (de + ate) / 2;
+      return g(k.placa([x, (min[1] + max[1]) / 2, n.sentido * (x - n.em)], [(ate - de) * Math.SQRT2 + 2 * (n.espessura + sobra), max[1] - min[1] + 2 * sobra, n.espessura], [0, -45 * n.sentido, 0]));
+    };
+    const faixas = new Map<number, Nervura[]>();
+    // altura ausente = de um lado ao outro
+    for (const n of nervuras) faixas.set(n.altura ?? Infinity, [...(faixas.get(n.altura ?? Infinity) ?? []), n]);
+    const reforcos = [...faixas].map(([altura, ns]) => {
+      const placas = g(k.unir(ns.map(placa)));
+      const t = p.parede + altura, miolo = Number.isFinite(altura) ? ocoDaFuselagem(k, f, trechosOcos(f, t), () => t) : null;
+      return miolo ? g(placas.subtract(g(miolo))) : placas;
+    });
+    return pele.subtract(g(oco.subtract(g(k.unir(reforcos)))));
+  });
+}

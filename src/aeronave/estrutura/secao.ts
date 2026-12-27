@@ -102,6 +102,18 @@ function meiaSecao(f: FormaFuselagem, x: number, n: number): { p: P2[]; d: P2[] 
   return { p, d };
 }
 
+/** Tangentes da meia seção (+Z), de cima para baixo, recuadas para a parede `t`: [nz, ny, distância ao centro]. */
+function tangentes(f: FormaFuselagem, x: number, t: number): [number, number, number][] {
+  const { p, d } = meiaSecao(f, x, 200), centro = f.pele.secaoEm(x).centroY, out: [number, number, number][] = [];
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1], b = p[i], c = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (c < 1e-9) continue;
+    const nz = (a[1] - b[1]) / c, ny = (b[0] - a[0]) / c, g = ((d[i - 1][0] + d[i][0]) * nz + (d[i - 1][1] + d[i][1]) * ny) / 2;
+    out.push([nz, ny, nz * a[0] + ny * (a[1] - centro) - t * Math.hypot(1, g)]);
+  }
+  return out;
+}
+
 /**
  * Oco da fuselagem na estação `x` com parede `t` (também nas tampas do nariz e da cauda): `n` pontos (z, y) em volta,
  * começando em cima e descendo por +Z. A seção é convexa, então o oco é o que sobra dentro de todas as tangentes
@@ -109,13 +121,7 @@ function meiaSecao(f: FormaFuselagem, x: number, n: number): { p: P2[]; d: P2[] 
  */
 export function anelInterno(f: FormaFuselagem, x: number, t: number, n = PONTOS_FUSELAGEM): P2[] | null {
   if (x < f.de + t - 1e-9 || x > f.ate - t + 1e-9) return null;
-  const { p, d } = meiaSecao(f, x, 200), s = f.pele.secaoEm(x), planos: [number, number, number][] = [];
-  for (let i = 1; i < p.length; i++) {
-    const a = p[i - 1], b = p[i], c = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (c < 1e-9) continue;
-    const nz = (a[1] - b[1]) / c, ny = (b[0] - a[0]) / c, g = ((d[i - 1][0] + d[i][0]) * nz + (d[i - 1][1] + d[i][1]) * ny) / 2;
-    planos.push([nz, ny, nz * a[0] + ny * (a[1] - s.centroY) - t * Math.hypot(1, g)]);
-  }
+  const s = f.pele.secaoEm(x), planos = tangentes(f, x, t);
   const meio: P2[] = [];
   for (let k = 0; k <= n / 2; k++) {
     const a = (2 * Math.PI * k) / n, uz = k === n / 2 ? 0 : s.meiaLargura * Math.sin(a), uy = s.meiaAltura * Math.cos(a);
@@ -127,6 +133,41 @@ export function anelInterno(f: FormaFuselagem, x: number, t: number, n = PONTOS_
   const altura = meio[0][1] - meio[n / 2][1], largura = 2 * Math.max(...meio.map((q) => q[0]));
   if (altura < OCO_MINIMO || largura < OCO_MINIMO) return null;
   return [...meio, ...meio.slice(1, -1).reverse().map(([z, y]): P2 => [-z, y])];
+}
+
+/**
+ * Contorno da fuselagem recuado de `t` (0 = a própria pele), para a malha: `n` pontos (z, y) em volta, na ordem de
+ * `anelInterno`, metade repartida pelo comprimento e metade pelo giro. A quina fica exata, com vários pontos iguais se
+ * for viva; em raios de ângulo igual, como em `anelInterno`, a reta de um ponto ao outro a cortaria. Só vale onde o
+ * oco cabe. Seção fechada (nariz em ponta) dá todos os pontos iguais.
+ */
+export function contornoDaFuselagem(f: FormaFuselagem, x: number, t: number, n = PONTOS_FUSELAGEM): P2[] {
+  const s = f.pele.secaoEm(x), v: P2[] = [];
+  if (Math.min(s.meiaAltura, s.meiaLargura) < 1e-6) return Array.from({ length: n }, (): P2 => [0, s.centroY]);
+  // as tangentes já vêm em ordem de giro: basta tirar as que ficaram para fora das vizinhas; z ≥ 0 abre e fecha a volta
+  const l: [number, number, number][] = [[-1, 0, 0]];
+  for (const r of [...tangentes(f, x, t), [-1, 0, 0] as [number, number, number]]) {
+    while (v.length && r[0] * v[v.length - 1][0] + r[1] * v[v.length - 1][1] > r[2]) { v.pop(); l.pop(); }
+    const u = l[l.length - 1], det = u[0] * r[1] - u[1] * r[0];
+    // mesma direção: fica a de dentro
+    if (Math.abs(det) < 1e-9) { if (l.length < 2 || r[2] >= u[2]) continue; l.pop(); v.pop(); const w = l[l.length - 1], e = w[0] * r[1] - w[1] * r[0]; v.push([(w[2] * r[1] - w[1] * r[2]) / e, (w[0] * r[2] - w[2] * r[0]) / e]); l.push(r); continue; }
+    v.push([(u[2] * r[1] - u[1] * r[2]) / det, (u[0] * r[2] - u[2] * r[0]) / det]);
+    l.push(r);
+  }
+  // l[i] chega a v[i], l[i + 1] sai dele
+  const giro = v.map((_, i) => (i && i < v.length - 1 ? Math.abs(Math.atan2(l[i][0] * l[i + 1][1] - l[i][1] * l[i + 1][0], l[i][0] * l[i + 1][0] + l[i][1] * l[i + 1][1])) : 0));
+  const lado = v.map((q, i) => (i ? Math.hypot(q[0] - v[i - 1][0], q[1] - v[i - 1][1]) : 0)), L = lado.reduce((a, b) => a + b, 0) || 1, G = giro.reduce((a, b) => a + b, 0) || 1;
+  const meio: P2[] = [[0, v[0][1]]];
+  let i = 1, antes = 0;
+  for (let k = 1; k < n / 2; k++) {
+    const alvo = (4 * k) / n;
+    while (i < v.length - 1 && antes + lado[i] / L + giro[i] / G < alvo) { antes += lado[i] / L + giro[i] / G; i++; }
+    const u = Math.max(0, Math.min(1, ((alvo - antes) * L) / (lado[i] || 1)));
+    meio.push([v[i - 1][0] + (v[i][0] - v[i - 1][0]) * u, v[i - 1][1] + (v[i][1] - v[i - 1][1]) * u]);
+  }
+  meio.push([0, v[v.length - 1][1]]);
+  const volta = meio.map(([z, y]): P2 => [z, s.centroY + y]);
+  return [...volta, ...volta.slice(1, -1).reverse().map(([z, y]): P2 => [-z, y])];
 }
 
 /** Cabe oco com parede `t` na posição `s` da parte? */
