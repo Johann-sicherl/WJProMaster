@@ -22,7 +22,8 @@ Janela flutuante (não bloqueia o modelo), resultados atualizam a cada clique.
     - **Ângulo** (0°–90°): face × face, aresta × aresta e **face × aresta, medido com a face** (paralela 0°, perpendicular 90°)
     - **Distância normal**: duas faces planas paralelas (até 0,01°, como a barra de status)
     - **Centro a centro**: dois cilindros paralelos = perpendicular entre os eixos (coaxiais = 0); bordas circulares =
-      no espaço entre os centros; esfera, inteira ou em parte = centro da superfície
+      no espaço entre os centros; esfera, inteira ou em parte = centro da superfície; cilindro com ponto, borda circular, esfera ou outro
+      centro = distância ao eixo; cilindro × cone = eixo com eixo
     - **Menor distância entre eixos**: dois cilindros de eixos não paralelos
   - **Barra de status** ✅ (03/12/2026): com duas faces planas paralelas selecionadas (mesmo sem abrir o Medir) a barra embaixo mostra "Distância X mm" (e "Ângulo X°", 0°–90° como o Medir, se não forem paralelas) (`src/distanciaFaces.ts`, conta pura sem o kernel).
 - **Distância entre arcos/círculos**: Centro a centro · **Mínima** · **Máxima** · Personalizada
