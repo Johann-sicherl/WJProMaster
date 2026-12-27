@@ -8,11 +8,11 @@ import { inserirCarenagens } from "./juncoes";
 import type { Parte } from "./modelos";
 import type { ParteOuNova } from "./painel";
 
-/** Logo depois da última parte do grupo (ou dele), sem passar da barra de retrocesso. */
+/** Logo depois da última parte do grupo (ou dele), antes da estrutura e sem passar da barra de retrocesso. */
 function posicao(doc: Documento, grupo: string): number {
   const limite = doc.retrocesso ?? doc.features.length;
   let pos = limite;
-  for (let i = 0; i < limite; i++) if (doc.features[i].id === grupo || idDaAeronave(doc.features[i]) === grupo) pos = i + 1;
+  for (let i = 0; i < limite; i++) if (doc.features[i].id === grupo || (doc.features[i].tipo !== "estrutura" && idDaAeronave(doc.features[i]) === grupo)) pos = i + 1;
   return pos;
 }
 
@@ -41,7 +41,7 @@ export function aplicarTroca(doc: Documento, grupo: string, lista: ParteOuNova[]
 }
 
 const retrato = (features: Feature[]) =>
-  JSON.stringify(features.filter((f) => f.tipo === "aeronave" || (f.tipo !== "carenagem" && idDaAeronave(f))));
+  JSON.stringify(features.filter((f) => f.tipo === "aeronave" || (f.tipo !== "carenagem" && f.tipo !== "estrutura" && idDaAeronave(f))));
 
 /**
  * Carenagem automática no passo que está sendo gravado: só quando um grupo ou parte mudou desde o passo anterior

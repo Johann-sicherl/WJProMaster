@@ -412,7 +412,7 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 - **Escolhas da sessão:** `REGRAS.luva` é o lugar único de comprimento, base, espessura e inclinação, para a asa e a fuselagem; corte onde a pele inclina mais de 19° é recusado, com a frase pronta.
 - **Não medido:** impressão, tempo no tablet, fuselagem por revolução cortada, plano com cavernas cortado e a asa deslizando na montagem (medida avulsa, com só 5 direções testadas, inconclusiva: até ~0,07 mm³ na torcida e na enflechada e ~0,4 mm³ em 3 estações com diedro).
 
-### 10.9 Desenho da E6 (27/12/2026; **nada implementado**: trocar por "Como ficou a E6" ao entregar)
+### 10.9 Desenho da E6 (27/12/2026; **só o recurso no documento está pronto, ver o fim**: trocar por "Como ficou a E6" ao entregar)
 
 Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 
@@ -429,3 +429,13 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **`tsc`:** `ICONE_FEATURE` (`src/ui/iconeRecurso.ts`) e `ROTULO_TIPO` (`src/model.ts`) exigem o tipo novo.
 - **Decisões de 27/12 conferidas no código:** semimonocoque na cauda com alma inteira e aviso já está no plano (a malha dele não existe); margem de 10 mm no total na altura e na mesa, e pontas maciças com aviso, sim; asa com superfícies móveis ou winglet recusada com o motivo, sim.
 - **A decidir na E6:** material da massa (o contrato não tem campo; o §3.5 usou PLA a 1,26 g/cm³) e a carenagem, que não entra na estrutura até a E5.
+
+**Pronto na E6a (passo 1, 27/12/2026):** o recurso no documento (`src/model.ts`; `estruturaNeutra` e `lerEstrutura` em `regras.ts`), painel e edição da Aeronave sem tomar a estrutura por parte, e `descarregarManifold` em `src/joia/uniao.ts`. Sem teste próprio ainda. **Falta o motor `src/kernel/estrutura.ts` e o teste**, decididos assim (nada escrito):
+
+- **Guardar malha solta** (`Malha`, em JS) e não objeto do manifold: sobrevive à recarga e nada fica preso no wasm. Uma entrada por `estrutura#parte`, com a chave, a malha local, `naPeca`, avisos e motivo.
+- **Chave:** `dadosDoRecurso` sem `pose`, `espelhar` e `inteira` + pontos das curvas + tipo valendo para a parte, `impressora`, `filete`, `paredes`, `folga` + a linha da parte (sem linha = `estruturaDaPartePadrao`). `massaTotal` e `fatorCarga` ficam fora.
+- **Ordem por parte:** ler a forma (asa com móveis ou winglet para aqui, sem oferecer a casca) → recusar semimonocoque e treliça com `oferecerCasca` → `planejarParte` → malha → cortar → medir. Entre as etapas, `setTimeout` para o worker ouvir o Cancelar; dentro do corte não dá para parar. Pedido novo cancela o anterior; o que terminou antes do cancelamento fica.
+- **Pane:** `WebAssembly.RuntimeError` ou exceção numérica → `descarregarManifold` e seguir com a próxima parte. `cortarEmPartes` engole o erro de cada peça em `erro`: havendo algum, descarregar também. Parte com falha é sempre tentada de novo ao gerar.
+- **Lugar:** pose `x + px`, `c·y + s·z + py`, `−s·y + c·z + pz`; inverter os triângulos quando o determinante do mapa for negativo (`naPeca` com `lado` −1 também espelha). `inteira` e `espelhar` juntos: o kernel já recusa a asa.
+- **Estado por parte:** a que está em dia continua na vista; some só a de chave mudada. Suprimida não aparece, mas fica guardada; libera-se só o que saiu do documento.
+- **Linha para a central em `src/main.ts` (`opcoesAeronave`):** `const partes = () => partesDe(grupo, doc.features).filter((f) => f.tipo !== "estrutura") as ParteDoGrupo[];`
