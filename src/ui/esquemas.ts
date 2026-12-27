@@ -32,6 +32,8 @@ export interface DadosEsquema {
   regioesDividir?(f: Feature, ctx: ContextoFormulario): HTMLElement;
   /** Asa por curvas: estações geradas na última reconstrução */
   asaCalculada?: AsaCalculada;
+  /** Asa: botão "Sustentação e arrasto…" */
+  sustentacao?: () => void;
   /** Fuselagem: recusa e avisos do motor e a escolha do esboço da extrusão */
   fuselagem?: OpcoesFuselagem;
   /** corpos de malha (STL) antes do recurso: id do recurso importado, nome e nº de triângulos (0 = não sei) */
@@ -244,7 +246,7 @@ function esquemaBase(f: Feature, d: DadosEsquema): Esquema<Feature> {
     case "carenagem": // painel na próxima etapa da A7
       return { titulo: "Carenagem", caixas: [] };
     case "asa":
-      return esquemaAsa(f, d.esbocosAntes, d.asaCalculada) as unknown as Esquema<Feature>;
+      return esquemaAsa(f, d.esbocosAntes, d.asaCalculada, d.sustentacao) as unknown as Esquema<Feature>;
     case "linhaParticao":
       return { titulo: "Linha de partição", caixas: [{ titulo: "Seleções", campos: [
         { t: "sel", rot: "Esboço", cam: "esboco", opcoes: () => [["", "(escolha)"], ...d.esbocosAntes] },

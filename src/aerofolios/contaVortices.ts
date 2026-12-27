@@ -16,6 +16,8 @@ export interface AsaParaConta {
   param: ParamAsa;
   /** obrigatória quando `param.guiada` */
   guiada?: AsaGuiada;
+  /** a tela não conseguiu preparar esta asa (curva guia inválida): o motivo vira o erro da conta */
+  recusa?: string;
 }
 
 export type MalhaEscolhida = "normal" | "fina";
@@ -67,6 +69,7 @@ export const ehMeiaAsa = (p: ParamAsa) => giroDa(p) % 180 !== 90 && !p.inteira &
 
 function superficie(a: AsaParaConta): { s: SuperficieVortices; origem: Vec3; vertical: boolean } {
   const p = a.param;
+  if (a.recusa) throw new ErroAerofolio(`${a.nome}: ${a.recusa}`);
   if (p.guiada && !a.guiada) throw new ErroAerofolio(`${a.nome}: a asa guiada por curvas ainda não entra na conta por aqui.`);
   const giro = giroDa(p), vertical = giro % 180 === 90;
   if (p.inteira && giro % 90) throw new ErroAerofolio(`${a.nome}: é uma asa inteira girada ${graus(p.pose?.giro ?? 0)}°, com um lado para cima e o outro para baixo, e a conta só vale com os dois lados iguais. Para a cauda em V, desligue Asa inteira e ligue Espelhar.`);

@@ -2,13 +2,15 @@
 // chamado direto. Rodar: pnpm exec tsx scripts/teste-tela-vortices.ts
 
 import { paramAsaPadrao } from "../src/aerofolios/asa";
+import { asasDaPeca } from "../src/aerofolios/asasDaPeca";
 import {
   ANGULOS_CURVA, contaVortices, ehMeiaAsa, montarConfig, type AsaParaConta, type EntradaConta, type PontoCurva, type PontoEscolhido,
 } from "../src/aerofolios/contaVortices";
 import { dominioDe, eliptica, graficosDaCurva, graficosDaEnvergadura } from "../src/aerofolios/graficosVortices";
 import { malhaVortices, resolverVortices, superficieDaAsa } from "../src/aerofolios/vortices";
 import { propriedadesAr } from "../src/comum/ar";
-import type { ParamAsa } from "../src/model";
+import * as op from "../src/esboco/operacoes";
+import { novaFeature, novoEsboco, type Feature, type FeatureAsa, type FeatureEsboco, type ParamAsa } from "../src/model";
 
 let falhas = 0;
 const verdade = (nome: string, ok: boolean, extra = "") => {
@@ -120,6 +122,39 @@ console.log("\n# Meia asa, malha e recusas");
 {
   const grande = rodar(entrada({ asas: [asa("Asa"), asa("Estabilizador", { pose: { x: 600, y: 40, z: 0, giro: 0 } })], malha: "fina" }));
   verdade("malha grande: curva de 4 em 4 graus", grande.curva.map((c) => c.alfa).join() === "-4,0,4,8,12", `${grande.p.paineis} painéis`);
+}
+
+console.log("\n# Asas da peça (botão e Toolbox)");
+{
+  // esboço no plano Superior (XZ): x do esboço = x da peça, y do esboço = −z da peça
+  const esboco = (i: number, x0: number, x1: number): FeatureEsboco => {
+    const e = novoEsboco(i, { tipo: "plano", plano: "XZ", deslocamento: 0 });
+    op.linha(e, op.ponto(e, { x: x0, y: 0 }), op.ponto(e, { x: x1, y: -500 }));
+    return e;
+  };
+  const ataque = esboco(1, 0, 60), fuga = esboco(2, 200, 160);
+  const nova = (i: number, mais: Partial<FeatureAsa> = {}) => ({ ...(novaFeature("asa", i) as FeatureAsa), ...mais }) as FeatureAsa;
+  const guiada = nova(1, { guiada: true, curvaAtaque: { tipo: "esboco", id: ataque.id }, curvaFuga: { tipo: "esboco", id: fuga.id } });
+  const comum = nova(2), semCurva = nova(3, { guiada: true }), oculta = nova(4, { suprimida: true });
+  const arvore: Feature[] = [ataque, fuga, guiada, comum, semCurva, oculta];
+  const { asas, guiadas } = asasDaPeca(arvore, arvore);
+  verdade("entram as três ativas; a suprimida fica fora", asas.map((a) => a.id).join() === [guiada.id, comum.id, semCurva.id].join());
+  verdade("só a guiada com curvas ganha estações", Object.keys(guiadas).join() === guiada.id && guiadas[guiada.id].estacoes.length >= 8);
+  verdade("guiada sem curva escolhida vale a tabela", asas[2].guiada === false && !asas[2].recusa);
+  const est = guiadas[guiada.id].estacoes;
+  perto("corda na raiz vem das curvas", est[0].corda, 200, 1e-6);
+  perto("corda na ponta vem das curvas", est.at(-1)!.corda, 100, 1e-6);
+  const conta = (a: (typeof asas)[number]) => rodar(entrada({ asas: [{ nome: "Asa", param: a, guiada: guiadas[a.id], recusa: a.recusa }] })).p;
+  perto("área da conta = planta das curvas (dm²)", conta(asas[0]).area / 1e4, 15, 0.01);
+  verdade("asa comum calcula", conta(asas[1]).CL > 0);
+  const antes = asasDaPeca([guiada, ataque, fuga], arvore);
+  verdade("esboço depois da asa não vale (como no kernel)", !antes.guiadas[guiada.id] && antes.asas[0].guiada === false);
+  const fechada = { ...ataque, geos: [{ id: "c", tipo: "circulo" as const, c: ataque.pontos[0].id, r: 10 }] };
+  const ruim = asasDaPeca([fechada, fuga, guiada], arvore);
+  recusa("curva fechada recusada com o motivo", () => conta(ruim.asas[0]), "a curva é fechada");
+  const v = (i: number, giro: number) => nova(i, { espelhar: false, inteira: false, pose: { x: 600, y: 40, z: 0, giro } });
+  const lados = asasDaPeca([comum, v(5, 35), v(6, 145)], []).asas;
+  recusa("os dois lados do V como partes separadas", () => rodar(entrada({ asas: lados.map((a) => ({ nome: a.nome, param: a })) })), "dois lados da mesma superfície");
 }
 
 console.log("\n# Gráficos");

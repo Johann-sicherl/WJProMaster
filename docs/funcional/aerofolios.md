@@ -582,9 +582,9 @@ Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpr
 
 ---
 
-## 13. Malha de vórtices (V1, 26/12/2026): motor, sem tela
+## 13. Malha de vórtices (V1, 26/12/2026)
 
-Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/aerofolios/vortices.ts`, sem dependência nova, ainda **sem ligação com o app**. Teste: `scripts/teste-vortices.ts`.
+Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/aerofolios/vortices.ts`, sem dependência nova; a tela está na §13.1. Teste: `scripts/teste-vortices.ts`.
 
 - **Método:** anéis de vórtice, frente a 1/4 do painel e ponto de controle a 3/4; esteira reta na direção do ar a partir da fuga; sistema linear próprio (LU). Anéis em vez de ferraduras: os lados acompanham torção, incidência e diedro. A linha média do perfil entra na inclinação da normal.
 - **Eixos:** os da peça (§7.1): x para a fuga, y para cima, z na envergadura, mm. Ângulo positivo = nariz para cima, ar em (cos α, sen α, 0). Cm positivo = nariz para cima.
@@ -626,15 +626,15 @@ Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/ae
 
 ### 13.1 Como ficou a tela (26/12/2026)
 
-- **Onde:** janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`), aberta por `abrirMalhaVortices(asas, { selecionada })`. **O botão no app ainda não existe.**
+- **Onde:** janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`), aberta pelo botão **Sustentação e arrasto…** do painel da Asa (caixa "Planta e valores calculados"; vale a asa em edição) e da **Toolbox** (abre na asa selecionada na árvore; senão, na primeira asa). Entram as asas ativas (até a barra de retrocesso, sem as suprimidas); nas guiadas por curvas, `src/aerofolios/asasDaPeca.ts` lê os esboços e monta as estações. Texto fixo das hipóteses: ar a 20 °C, momento em 1/4 da corda média, meia asa soma o outro lado, curva de −4° a 12°, winglet e superfícies móveis fora da conta.
 - **Entradas:** asa principal (referência) e as outras marcadas (as da mesma aeronave já vêm marcadas); ângulo de ataque **ou** CL desejado (o ângulo é calculado); velocidade (m/s, com km/h ao lado), altitude, ar a 20 °C; malha Normal (6 × 20) ou Fina (12 × 40). Meia asa na peça: "Somar o outro lado" (marcada).
 - **Saídas:** CL, sustentação em N e kgf, CDi e arrasto induzido em N, Cm (e N·m, em torno de 1/4 da corda média), Oswald, ponto neutro (mm e % da corda média), CL e Cm por grau, CL e Cm por superfície; carga (cl·c/c̄, com a elíptica de mesma sustentação) e cl ao longo da envergadura; CL × α, CL × CDi e Cm × α. Toque lê os gráficos.
 - **Conta:** no Worker (`src/aerofolios/vorticesWorker.ts`); o ponto pedido aparece primeiro, depois a curva de −4° a 12° de 2 em 2 (**de 4 em 4 acima de 800 painéis**). Mudar uma entrada ou tocar em Cancelar encerra o Worker.
 - **Posição na aeronave:** vale o deslocamento da pose; giro 90° = deriva; os outros giros (cauda em V) entram desde 27/12/2026 (§13.2). Deriva no plano de simetria fica de fora, com aviso.
-- **Não entram (com aviso na tela):** winglet e deflexão das superfícies de comando. Asa guiada por curvas precisa de `guiadas[id]` (`asaPorCurvas`); sem isso é recusada.
+- **Não entram (com aviso na tela):** winglet e deflexão das superfícies de comando. Asa guiada sem nenhuma curva escolhida vale pela tabela; curva inválida (fechada, ramificada) recusa a conta com o motivo.
 - **Aviso fixo** com os limites do método em linguagem simples.
 - **Tempo** no Chromium do computador de teste (não medido no tablet): asa de fábrica, ponto e 9 ângulos, 0,1 a 0,2 s; três superfícies em malha fina (1.440 painéis), modo CL, 21 s.
-- **Testes:** `scripts/teste-tela-vortices.ts` (contra o motor direto) e `scripts/roteiro-vortices-tela.cjs` (tablet, celular, computador).
+- **Testes:** `scripts/teste-tela-vortices.ts` (contra o motor direto e asas da peça), `scripts/roteiro-vortices-tela.cjs` (janela no tablet, celular, computador) e `scripts/roteiro-vortices-botao.cjs` (botão e Toolbox no tablet).
 
 ### 13.2 Giro em torno do eixo da fuselagem: cauda em V (27/12/2026)
 
