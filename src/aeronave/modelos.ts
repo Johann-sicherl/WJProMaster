@@ -69,7 +69,7 @@ export const CAUDA = {
   /** meia distância entre os booms, em envergaduras da asa */
   booms: 0.2,
   /** pontos de partida convencional e em V: ponta da fuselagem além da fuga da raiz do estabilizador ou do V, em cordas
-   *  dessa raiz, para a carenagem ter onde fechar (cheia no convencional, a 75 % no V) */
+   *  dessa raiz, para a carenagem ter onde fechar (cheia no convencional, a 75 % no V e no alongamento 12 do assistente) */
   folgaFuga: 0.25,
 } as const;
 
