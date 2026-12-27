@@ -85,7 +85,7 @@ Construção: "Impressão 3D primeiro". Porte: "aeromodelo/drone". Ele não esco
 ### 3.4 Partes e encaixe
 
 - **Corte:** meia asa em 3 partes, fuselagem em 4, de até 232 mm com a luva. Mesas, dos perfis do WJSlicer3D: P1S 256 × 256 × 250 mm; Kobra 3 255 × 255 × 260 mm.
-- **Luva:** macho de 1,2 mm de parede e 12 mm de comprimento, com o contorno da própria peça. Folga pedida 0,20 → medida **0,191 na asa e 0,199 na fuselagem**; interferência 0 mm³.
+- **Luva:** macho de 1,2 mm de parede (o da prova; **hoje o app usa 0,9 mm**, §10.6) e 12 mm de comprimento, com o contorno da própria peça. Folga pedida 0,20 → medida **0,191 na asa e 0,199 na fuselagem**; interferência 0 mm³.
 - **Casca e semimonocoque só.** Na treliça as partes foram cortadas, mas **sem encaixe**.
 - **Pedaços soltos aparecem de verdade:** lasca de nervura cortada pela folga; barras quando o corte cai no meio da janela; luva do tubo sem apoio entre nervuras vazadas (resolvida com uma alma no plano do tubo). O gerador precisa contar pedaços.
 - **Armadilha:** `Manifold.compose` perdeu as cavidades fechadas e a parte saiu maciça (204 em vez de 70 cm³). Subtrair os restos, não recompor.
@@ -219,6 +219,8 @@ Alvos de 44 px ou mais; painel à esquerda. Aviso fixo: **"Disposição por regr
 | Losangos | 40 × 36 mm, barra de 3 mm | **Escolha nossa**; ângulo pela regra dos 45° |
 | Folga da luva | 0,2 mm por lado | **Escolha nossa**; peça de teste antes. Guias falam em 0,4 a 0,5 mm entre peças, a conferir |
 | Comprimento da luva | 12 mm | **Escolha nossa** |
+| Parede da luva | 0,9 mm (dois filetes de 0,45) | Decisão de 27/12/2026 (a prova do §3.4 usou 1,2). **Resistência não medida**: ensaiar com a peça impressa |
+| Base da luva | 12 mm fundidos na parede da parte de trás, mais a rampa | Decisão de 27/12/2026 |
 | Tamanho da parte | 240 mm com a luva | Perfis do app, com 10 mm de margem na P1S |
 | Corte longe da raiz, articulação e caverna | Pelo menos luva + 5 mm | **Escolha nossa** |
 
@@ -285,6 +287,9 @@ Começam depois da Aeronave completa (A12 de [aeronave.md](aeronave.md) §6). Ca
 5. **A asa sai da fuselagem para transporte:** duas meias asas no tubo, presas com parafuso. A fixação ainda não foi medida: entra na E5.
 6. **Tubos de carbono:** lista de 4, 6, 8, 10 e 12 mm e valor livre.
 7. **Peça de teste da luva e uma parte de asa impressas** na P1S e na Kobra 3, antes de fixar folga e parede.
+   - **Gerar:** `pnpm exec tsx scripts/gerar-peca-teste-luva.ts /pasta/fora/do/repositorio` → 6 STL (macho e fêmea de 0,1, 0,2 e 0,3 mm por lado, com 1, 2 e 3 entalhes), iguais para a P1S e a Kobra 3. São a seção inteira da asa (~176 × 21,5 mm), com 30 mm (macho, ~15 g) e 18 mm (fêmea, ~4 g) de altura; ~58 g ao todo.
+   - **Imprimir:** PLA, o mesmo filamento da asa; bico 0,4, camada 0,2, linha 0,45; como o STL abre (em pé, base na mesa), sem girar, sem suporte e sem mudar a escala; borda de 5 mm se soltar. Sem compensação de XY, e a mesma regra de "pé de elefante" nas duas máquinas.
+   - **Medir:** por par e por impressora, se o macho entra os 12 mm até encostar, à mão, sem abrir a fêmea; folga sentida (presa, justa ou solta) e se sobra lugar para a cola; rebarba na base; espessura da luva no paquímetro (pedida 0,9). Anotar a menor folga que entra. Só o encaixe é testado: **resistência não medida**.
 8. **Mudou a forma:** a estrutura mostra "desatualizada" e um botão para atualizar; não refaz sozinha.
 
 ## 10. Como ficou a E1 (27/12/2026)
@@ -368,7 +373,7 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 | Interferência entre as partes montadas | até 0,00000000001 mm³ (limite do teste: 0,000001) |
 | Volume fora das luvas contra a asa inteira | igual, a 0,001 % |
 | Massa e centro contra a integração em fatias | até 0,1 % e 0,05 mm |
-| Peso das duas luvas na meia asa afilada, parede de 0,45 | 95,6 → 115,5 cm³ (+21 %, ~25 g de PLA) |
+| Peso das duas luvas na meia asa afilada, parede de 0,45 | 95,6 → 110,9 cm³ (+16 %, ~19 g de PLA), com a luva de 0,9 |
 
 - **Armadilha:** a malha guarda os anéis em 32 bits. O que precisa acabar no corte é aparado com `trimByPlane` no mesmo plano do corpo; acabar por um anel deixa a peça até 0,00001 mm além dele.
 - Mutações, cada uma derrubando o teste: folga 0,05 mm maior, luva que não contorna a luva do tubo, parte sem um trecho de 0,5 mm e luva sem a apara no plano do corte.
@@ -404,10 +409,51 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 | STL relido, 8 casos (os 4 modelos prontos e a Convencional na P1S e na Kobra 3; um com cortes à mão) | Resultado |
 |---|---|
 | Arestas abertas e pedaços | 0 e 1 em todas as partes |
-| Folga pedida de 0,2 e de 0,3 | 0,194 a 0,207 e 0,297 a 0,303 |
+| Folga pedida de 0,2 e de 0,3 | 0,194 a 0,207 e 0,297 a 0,303 (na Convencional: 0,199 a 0,203 e 0,297 a 0,303) |
+| Começo no ar criado pelo corte | nenhum: 0 nas partes dos 8 casos |
 | Entra reto em X (12 posições até soltar) | até 5e-8 mm³ em comum |
-| Massa e centro contra a integração em fatias | até 0,03 % e ~0,01 mm |
+| Massa e centro contra a integração em fatias | até 0,03 % e 0,02 mm |
 | Balanço por parte | até 0,99 % da área; exceção: 4,0 % na parte 1 do corte à mão a 60 mm, que a fuselagem inteira já tinha |
 
+- **Começo no ar** (contador do teste): mínimo da malha, fora da mesa, **sem material logo abaixo**; o fundo de um vão não conta. A soma das normais não servia: no fundo inclinado o sinal mudava com a triangulação. O teste prova o contador com uma ponta solta e um vão, retos e inclinados.
 - **Escolhas da sessão:** `REGRAS.luva` é o lugar único de comprimento, base, espessura e inclinação, para a asa e a fuselagem; corte onde a pele inclina mais de 19° é recusado, com a frase pronta.
 - **Não medido:** impressão, tempo no tablet, fuselagem por revolução cortada, plano com cavernas cortado e a asa deslizando na montagem (medida avulsa, com só 5 direções testadas, inconclusiva: até ~0,07 mm³ na torcida e na enflechada e ~0,4 mm³ em 3 estações com diedro).
+
+### 10.9 Desenho da E6 (27/12/2026; **só o recurso no documento está pronto, ver o fim**: trocar por "Como ficou a E6" ao entregar)
+
+Saiu da leitura do código; nenhuma linha foi escrita nem testada.
+
+- **Dois passos, pela decisão 8** ("não refaz sozinha"): `regenerar` só confere a chave e mostra o que está guardado; o cálculo é um pedido à parte, assíncrono (`gerarEstrutura(id, { aoProgredir, cancelado })`), que refaz só as partes de chave mudada e depois reconstrói. Assim cabem progresso e Cancelar da E7, e o arraste não paga nada. Sem recurso `estrutura`, o manifold nem é carregado.
+- **Arquivo novo** `src/kernel/estrutura.ts`: guarda por `estrutura#parte` a malha local de cada parte cortada, avisos e falhas. A última fica guardada: desfazer a mudança a traz de volta. Liberar quando o recurso ou a parte sai do documento, como em `PartesDaReconstrucao.terminar`.
+- **Chave:** `dadosDoRecurso` da parte sem `pose` e `espelhar`, os pontos das curvas da asa guiada, os campos gerais da estrutura e a linha da parte. Mover a parte não refaz a malha: só muda o lugar dela.
+- **Lugar na peça:** asa por `forma.naPeca`; `inteira` = também o espelho em Z local **antes** da pose; depois a pose (matriz em `src/kernel/pose.ts`); `espelhar` = cópia em −Z **depois** da pose. Espelhou: inverter a ordem dos triângulos.
+- **No `Ctx`, lista própria, fora de `ctx.malhas`:** Dividir e Combinar recusam peça com corpo de malha, e a massa somaria a estrutura ao sólido cheio. Entra só no fim, em `juntarMalhas` e `corpos` (`malha: { id: <estrutura>, copia: n }`). O retorno sem sólido (`!peca`) também precisa dela.
+- **Resultado novo** `estruturas[id]`: estado (não gerada, desatualizada, pronta) e, por parte, motivo, `oferecerCasca`, avisos e as peças com número, lado, erro, volume, massa, centro e tamanho. Massa separada da massa da peça.
+- **Tipo não pronto:** recusar antes da malha, com o motivo e `oferecerCasca`. `planejarParte` aceita semimonocoque e treliça; só `malhaDaAsa` e `malhaDaFuselagem` os recusam, a da asa sem oferecer a casca.
+- **Falha isolada:** o cálculo roda fora de `regenerarBruto`. Um erro do manifold lá dentro passaria por `ehFatal` e reiniciaria o OpenCascade, culpando o recurso. Depois de pane, recarregar o manifold (`carregarManifold` guarda a instância).
+- **`unir: "sempre"`:** `porGrupo` tem de pular a estrutura; senão a união passa para depois dela.
+- **Grupo:** com o campo `aeronave`, a estrutura já entra em `partesDe` e segue a supressão do grupo. Mas `src/aeronave/painel.ts` (`deAsaOuFuselagem`), `opcoesAeronave` em `main.ts` e `retrato` em `edicao.ts` a tomariam por asa ou fuselagem, e `posicao` em `edicao.ts` poria partes novas depois dela. A árvore também usa `partesDe`: tirar a estrutura dali a esconderia.
+- **`tsc`:** `ICONE_FEATURE` (`src/ui/iconeRecurso.ts`) e `ROTULO_TIPO` (`src/model.ts`) exigem o tipo novo.
+- **Decisões de 27/12 conferidas no código:** semimonocoque na cauda com alma inteira e aviso já está no plano (a malha dele não existe); margem de 10 mm no total na altura e na mesa, e pontas maciças com aviso, sim; asa com superfícies móveis ou winglet recusada com o motivo, sim.
+- **A decidir na E6:** material da massa (o contrato não tem campo; o §3.5 usou PLA a 1,26 g/cm³) e a carenagem, que não entra na estrutura até a E5.
+
+**Pronto na E6a (passo 1, 27/12/2026):** o recurso no documento (`src/model.ts`; `estruturaNeutra` e `lerEstrutura` em `regras.ts`), painel e edição da Aeronave sem tomar a estrutura por parte, e `descarregarManifold` em `src/joia/uniao.ts`. Sem teste próprio ainda. **Falta o motor `src/kernel/estrutura.ts` e o teste**, decididos assim (nada escrito):
+
+- **Guardar malha solta** (`Malha`, em JS) e não objeto do manifold: sobrevive à recarga e nada fica preso no wasm. Uma entrada por `estrutura#parte`, com a chave, a malha local, `naPeca`, avisos e motivo.
+- **Chave:** `dadosDoRecurso` sem `pose`, `espelhar` e `inteira` + pontos das curvas + tipo valendo para a parte, `impressora`, `filete`, `paredes`, `folga` + a linha da parte (sem linha = `estruturaDaPartePadrao`). `massaTotal` e `fatorCarga` ficam fora.
+- **Ordem por parte:** ler a forma (asa com móveis ou winglet para aqui, sem oferecer a casca) → recusar semimonocoque e treliça com `oferecerCasca` → `planejarParte` → malha → cortar → medir. Entre as etapas, `setTimeout` para o worker ouvir o Cancelar; dentro do corte não dá para parar. Pedido novo cancela o anterior; o que terminou antes do cancelamento fica.
+- **Pane:** `WebAssembly.RuntimeError` ou exceção numérica → `descarregarManifold` e seguir com a próxima parte. `cortarEmPartes` engole o erro de cada peça em `erro`: havendo algum, descarregar também. Parte com falha é sempre tentada de novo ao gerar.
+- **Lugar:** pose `x + px`, `c·y + s·z + py`, `−s·y + c·z + pz`; inverter os triângulos quando o determinante do mapa for negativo (`naPeca` com `lado` −1 também espelha). `inteira` e `espelhar` juntos: o kernel já recusa a asa.
+- **Estado por parte:** a que está em dia continua na vista; some só a de chave mudada. Suprimida não aparece, mas fica guardada; libera-se só o que saiu do documento.
+- **Linha para a central em `src/main.ts` (`opcoesAeronave`):** `const partes = () => partesDe(grupo, doc.features).filter((f) => f.tipo !== "estrutura") as ParteDoGrupo[];`
+
+**Passo 2 da E6a (27/12/2026): `src/kernel/estrutura.ts` escrito e testado (medições no fim); falta ligar na E6b.** Pontos de ligação para a E6b:
+
+- Uma `EstruturasGuardadas(urlDoManifoldWasm)` por worker. No fim de `regenerarBruto`, `conferir(features, ctx.prontas)` devolve `{ estruturas, corpos }`: `estruturas` vai para o resultado novo; `corpos` (`MalhaStl` com `idCorpo` e `copia`) entra em `juntarMalhas` e nos corpos, nunca em `ctx.malhas`. `avisosDaEstrutura(r)` dá os textos do recurso na árvore.
+- Pedido à parte no worker: `await gerar(id, { aoProgredir, cancelado })` → `{ cancelado, refeitas }`; depois, reconstruir. Só lança sem manifold ou sem a estrutura (inexistente ou suprimida). Trocou de documento: `esvaziar()`.
+- `case "estrutura"` em `regenerarFeature` não faz nada; `porGrupo` (`unir: "sempre"`) pula a estrutura.
+- **Mudou em relação ao desenho:** o kernel recebe a árvore já cortada no retrocesso e não o distingue de apagar; o que saiu do documento fica guardado até `LIMITE_FORA` (2 milhões de triângulos), para voltar sem recalcular. Qualquer erro que não seja `ErroEstrutura` ou `ErroMalha` conta como pane e recarrega o manifold.
+- **Testado:** `teste-estrutura-recurso.ts` (guarda, estados, recusas, Cancelar, pane, leitura) e `teste-estrutura-lugar.ts` (13 casos contra o sólido do kernel em 26 direções: pior desvio 0,011 mm, tolerância 0,1 fixada antes; normais, centro de massa e lado). Sete mutações do motor, todas acusadas.
+- **Medido no caso de fábrica de 1 m** (convencional com cauda, em Node): 4 partes, 13 corpos, 179 mil triângulos guardados (244 mil na vista, com as cópias), 864,5 g com luvas; 3,4 s para gerar, 0,12 s na primeira conferência e 0,3 ms nas seguintes; processo em 233 MB (106 antes de gerar). Falta medir no tablet.
+- **`LIMITE_FORA` fica em 2 milhões:** a guarda gasta 18 bytes por triângulo; cheia até o limite (11 aeronaves de 1 m) são 36 MB, soltos ao trocar de documento.
+- **Sem limite, por ora:** o que continua no documento. A malha da vista (84 bytes por triângulo e cópia) da parte suprimida ou desatualizada também fica: cerca de 20 MB no caso de 1 m.

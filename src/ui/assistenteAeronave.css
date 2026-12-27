@@ -1,0 +1,35 @@
+/* janela do Assistente de aeronave: reaproveita a da malha de vórtices (colunas; no celular, uma só) */
+.dialogo-assistente .as-rotulo { margin: 0 0 8px; padding: 8px 10px; font-size: 13px; background: var(--painel-2); border-left: 3px solid #d18b00; border-radius: 4px; }
+.as-erro-campo { margin: 0; font-size: 13px; color: var(--erro); }
+.dialogo-assistente .pf-campo input[aria-invalid="true"] { border-color: var(--erro); border-width: 2px; }
+.dialogo-assistente details > summary { min-height: var(--toque); display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.dialogo-assistente details[open] { display: grid; gap: 10px; }
+.as-perfil { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.as-perfil b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dialogo-assistente .as-principal { font-weight: 700; padding: 0 16px; }
+.as-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.as-tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.as-tabela th { text-align: left; font-weight: normal; color: var(--texto-2); padding: 2px 8px 2px 0; }
+.as-tabela td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 2px 0; }
+.as-lista { margin: 4px 0; padding-left: 18px; font-size: 13px; color: var(--texto-2); }
+
+/* bloco "Pré-dimensionamento" no painel da Aeronave */
+.aer-previs .as-rotulo { margin: 0 0 6px; padding: 6px 8px; font-size: 13px; background: var(--painel-2); border-left: 3px solid #d18b00; border-radius: 4px; }
+/* no painel estreito a unidade longa quebra depois do valor, em vez de passar da borda */
+.aer-previs .as-tabela td { white-space: normal; }
+.aer-previs summary { min-height: var(--toque); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+/* cada massa em duas linhas (o painel é estreito): nome e ✕; massa e x */
+.aer-massa { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; align-items: flex-end; }
+.aer-massa label { display: grid; font-size: 12px; color: var(--texto-2); min-width: 0; flex: 1 1 calc(50% - 4px); order: 2; }
+.aer-massa label:first-child { flex-basis: calc(100% - var(--toque) - 4px); order: 0; }
+#painel-comando .aer-massa input { width: 100%; min-width: 0; min-height: var(--toque); font-size: 15px; padding: 0 6px; border: 1px solid var(--linha-forte); border-radius: 6px; box-sizing: border-box; }
+#painel-comando .aer-massa input[aria-invalid="true"] { border-color: var(--erro); border-width: 2px; }
+.aer-massa .calc-envolve { display: flex; gap: 4px; min-width: 0; }
+.aer-massa .calc-envolve input { flex: 1; }
+.aer-massa .aer-estimativa { order: 3; flex: 1 1 100%; margin: 0; color: var(--texto); border-left: 3px solid #d18b00; padding-left: 6px; }
+.aer-massa > button { order: 1; min-height: var(--toque); min-width: var(--toque); padding: 0; }
+#painel-comando .aer-previs .aer-novos button { flex: 1 1 auto; min-width: 0; white-space: normal; }
+.aer-pn { stroke: var(--acento); stroke-width: 1.5; }
+.aer-cg { stroke: #d18b00; stroke-width: 1.5; stroke-dasharray: 5 3; }
+.aer-corda { stroke: var(--texto); stroke-width: 2.5; }
+.aer-marca { font-size: 11px; fill: var(--texto); paint-order: stroke; stroke: var(--painel, #fff); stroke-width: 3; }

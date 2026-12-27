@@ -1,6 +1,7 @@
 // Roteiro das caixas "Superfícies móveis" e "Winglet" do painel da Asa (A10/A11, tela) no tablet (1280×800, toque),
 // no celular e no computador: criar, editar, recusar e remover superfícies; variável global e calculadora; formas de
-// winglet com os campos de cada uma; desenho em planta; ↶; e a asa de uma Aeronave.
+// winglet com os campos de cada uma; desenho em planta; ↶; e a asa de uma Aeronave; e os quatro tipos com
+// fenda (A5b). SO=fendas roda só essa parte.
 //   pnpm dev --port 5199 e depois: node scripts/roteiro-asa-superficies.cjs [pasta-das-capturas]
 const { chromium } = require("playwright");
 const URL = process.env.URL_WJCAD ?? "http://localhost:5199/cad/";
@@ -185,6 +186,148 @@ async function completo(b, perfil) {
   await s.ctx.close();
 }
 
+/** Superfícies com fenda (A5b): criar os quatro tipos, avanço e descida calculados e digitados, frestas, recusa, aviso, ↶, salvar e reabrir. */
+async function fendas(b, perfil) {
+  const s = await sessao(b, perfil);
+  const { p, painel, asa, caixa, campo, digitar, botao, foto, pronto } = s;
+  const sup = "Superfícies móveis";
+  await s.criarAsa();
+  await s.abrirCaixa(sup);
+  const mais = async (nome) => botao(caixa(sup).locator(".asa-sup-mais").getByText(nome, { exact: true }));
+  const erros = () => painel.locator("[data-sup] .prop-erro").allInnerTexts();
+  const geral = () => painel.locator(":scope > .prop-erro, :scope > .prop-aviso").allInnerTexts();
+  const esperar = async () => {
+    await pronto();
+    await pronto();
+  };
+  const rotulos = async (t) => (await caixa(t).locator(".campo .campo-rotulo").allInnerTexts()).join("|");
+  const entrada = (t, k) => caixa(t).locator(`input[data-cam$=".${k}"]`);
+  const semRolagem = async (quando) => {
+    const d = await painel.evaluate((e) => {
+      const fim = e.getBoundingClientRect().right + 1;
+      const fora = [...e.querySelectorAll(".pc-caixa, .pc-caixa *")].filter((x) => x.getBoundingClientRect().width && !(x instanceof SVGElement && x.tagName !== "svg") && x.getBoundingClientRect().right > fim);
+      // e nada que role de lado, do painel até a página
+      let rola = 0;
+      for (let x = e; x; x = x.parentElement) {
+        const antes = x.scrollLeft;
+        x.scrollLeft = 1000;
+        rola += x.scrollLeft;
+        x.scrollLeft = antes;
+      }
+      return [fora.length, rola];
+    });
+    ok(`${perfil}: sem rolagem lateral (${quando})`, !d[0] && !d[1], JSON.stringify(d));
+  };
+  const alvos = async (t) => {
+    if (!s.toque) return;
+    const baixos = await caixa(t).locator("button:visible, input:visible:not([type=checkbox]), select:visible").evaluateAll((l) => l.map((e) => [e.textContent || e.dataset.cam || e.tagName, e.getBoundingClientRect().height]).filter(([, h]) => h < 43.5));
+    ok(`${perfil}: alvos de 44 px (${t})`, !baixos.length, JSON.stringify(baixos));
+  };
+
+  for (const n of ["+ Flap com fenda", "+ Flap Fowler", "+ Slat", "+ Slot"]) ok(`${perfil}: o "+" oferece ${n.slice(2)}`, (await caixa(sup).locator(".asa-sup-mais").getByText(n, { exact: true }).count()) === 1);
+
+  // ---------- flap com fenda ----------
+  await mais("+ Flap com fenda");
+  let t = "Flap com fenda 1";
+  await esperar();
+  let a = await asa();
+  ok(`${perfil}: flap com fenda criado sem recusa`, a.superficies?.[0].tipo === "flapFenda" && !(await erros()).length && !(await geral()).length, `${await erros()} ${await geral()}`);
+  ok(`${perfil}: flap com fenda sem avanço nem descida`, !/Avanço|Descida/.test(await rotulos(t)), await rotulos(t));
+  ok(`${perfil}: faixas do flap com fenda`, /de 0° a \+?40°/.test(await caixa(t).innerText()));
+  await digitar(entrada(t, "deflexao"), 30);
+  await esperar();
+  ok(`${perfil}: frestas fechada, no meio e estendida`, /Fresta: [\d,]+ mm fechada · [\d,]+ mm no meio do curso · [\d,]+ mm estendida/.test(await caixa(t).innerText()));
+  await botao(caixa(t).locator("button", { hasText: /^Remover$/ }));
+
+  // ---------- Fowler ----------
+  await mais("+ Flap Fowler");
+  t = "Flap Fowler 1";
+  await esperar();
+  const calc = async (k) => entrada(t, k).evaluate((e) => [e.value, e.placeholder]);
+  let av = await calc("avanco"), de = await calc("descida");
+  ok(`${perfil}: Fowler com o calculado à vista e o campo vazio`, av[0] === "" && /^[\d,]+$/.test(av[1]) && de[0] === "" && /^[\d,]+$/.test(de[1]) && !(await erros()).length, `${av} ${de}`);
+  const inteiro = await entrada(t, "avanco").evaluate((e) => {
+    const c = document.createElement("canvas").getContext("2d"), st = getComputedStyle(e);
+    c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    return [c.measureText(e.placeholder).width, e.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight)];
+  });
+  ok(`${perfil}: o calculado cabe inteiro no campo`, inteiro[0] <= inteiro[1] + 1, JSON.stringify(inteiro.map(Math.round)));
+  await digitar(entrada(t, "deflexao"), 30);
+  await esperar();
+  await caixa(t).scrollIntoViewIfNeeded();
+  await alvos(t);
+  await semRolagem("Fowler");
+  await foto("f1-fowler");
+  const calculado = Number(av[1].replace(",", "."));
+  await digitar(entrada(t, "avanco"), String(Math.round(calculado * 0.8)));
+  a = await asa();
+  ok(`${perfil}: avanço digitado gravado`, a.superficies[0].avanco === Math.round(calculado * 0.8), `${a.superficies[0].avanco}`);
+  await botao(p.locator("#btn-desfazer, [title^='Desfazer']").first());
+  ok(`${perfil}: ↶ volta ao avanço calculado`, (await asa()).superficies[0].avanco === undefined && (await calc("avanco"))[0] === "");
+  await digitar(entrada(t, "avanco"), "999");
+  ok(`${perfil}: recusa do avanço ao lado do campo, com o limite`, /o avanço vai de/.test((await caixa(t).locator("[data-campo='avanco'] .prop-erro").allInnerTexts()).join()), (await erros()).join());
+  await caixa(t).locator("[data-campo='avanco']").scrollIntoViewIfNeeded();
+  await foto("f2-recusa-avanco");
+  await digitar(entrada(t, "avanco"), "");
+  ok(`${perfil}: apagar o campo volta ao calculado`, !("avanco" in (await asa()).superficies[0]) && !(await erros()).length);
+  await botao(caixa(t).locator(".campo", { hasText: "Avanço" }).locator(".num button", { hasText: "+" }).first());
+  a = await asa();
+  ok(`${perfil}: o + parte do calculado`, Math.abs(a.superficies[0].avanco - calculado - 1) < 0.1, `${calculado} → ${a.superficies[0].avanco}`);
+  await digitar(entrada(t, "avanco"), "");
+  // o aviso só aparece com a ponta afilada: corda 120 e recuo 20 (a asa de fábrica é reta)
+  const daPonta = (rot) => caixa("Estação 2 \\(ponta\\)").locator("label.campo", { hasText: new RegExp(`^\\s*${rot}`) }).locator("input");
+  await s.abrirCaixa("Estação 2 \\(ponta\\)");
+  await digitar(daPonta("Corda"), 120);
+  await digitar(daPonta("Recuo do bordo de ataque"), 20);
+  await s.abrirCaixa(t);
+  await digitar(entrada(t, "de"), 260);
+  await digitar(entrada(t, "ate"), 500);
+  const avisos = await caixa(t).locator("[data-sup] .prop-aviso").allInnerTexts();
+  ok(`${perfil}: aviso do motor com o trecho a que pertence`, avisos.some((x) => /ao sair, passa .* da raiz|ao sair, passa .* da ponta/.test(x)), avisos.join() || (await erros()).join() || JSON.stringify([(await asa()).superficies, (await asa()).estacoes.map((e) => [e.corda, e.recuo, e.posicao])]));
+  await caixa(t).locator("[data-sup] .prop-aviso").first().scrollIntoViewIfNeeded().catch(() => {});
+  await foto("f3-aviso");
+
+  // ---------- slat ----------
+  await digitar(entrada(t, "de"), 60);
+  await digitar(entrada(t, "ate"), 260);
+  await mais("+ Slat");
+  t = "Slat 2";
+  await esperar();
+  ok(`${perfil}: slat sem recusa, com texto do sinal`, !(await erros()).length && /positivo = nariz para baixo/.test(await rotulos(t)), `${await erros()} ${await rotulos(t)}`);
+  ok(`${perfil}: faixas do slat`, /de 0° a \+?25°/.test(await caixa(t).innerText()) && (await entrada(t, "avanco").evaluate((e) => e.placeholder))!== "");
+  await digitar(entrada(t, "deflexao"), 20);
+  await esperar();
+  await caixa(t).scrollIntoViewIfNeeded();
+  await foto("f4-slat");
+
+  // ---------- slot ----------
+  await mais("+ Slot");
+  t = "Slot 3";
+  await esperar();
+  const doSlot = await rotulos(t);
+  ok(`${perfil}: slot sem deflexão, avanço, descida nem outro lado`, !/Deflexão \(|Avanço|Descida|Do outro lado/.test(doSlot) && /Fenda fixa/.test(await caixa(t).innerText()), doSlot);
+  await s.abrirCaixa(t);
+  await alvos(t);
+  await caixa(t).scrollIntoViewIfNeeded();
+  await semRolagem("slot");
+  await foto("f5-slot");
+  await alvos(sup);
+  await caixa(sup).scrollIntoViewIfNeeded();
+  await foto("f6-lista");
+  ok(`${perfil}: sem recusa nem aviso no alto com os três`, !(await erros()).length && !(await geral()).some((x) => /recusad/i.test(x)), `${await erros()} ${await geral()}`);
+
+  // ✓, salvar e reabrir
+  await botao(painel.locator(".pc-ok"));
+  await esperar();
+  const antes = await asa();
+  await foto("f7-peca");
+  const texto = await p.evaluate(() => JSON.stringify(window.__cad.doc()));
+  await p.evaluate((x) => window.__cad.abrir(JSON.parse(x)), texto);
+  await esperar();
+  ok(`${perfil}: reaberto, igual`, JSON.stringify(await asa()) === JSON.stringify(antes) && antes.superficies.map((x) => x.tipo).join() === "flapFowler,slat,slot");
+  await s.ctx.close();
+}
+
 /** Com o motor: sólidos na tela, deflexão mudando a peça, winglet, os dois, espelhada, salvar e reabrir. */
 async function solidos(b) {
   const s = await sessao(b, "tablet");
@@ -275,6 +418,14 @@ async function naAeronave(b) {
   await s.abrirCaixa("Superfícies móveis");
   await s.botao(caixa("Superfícies móveis").locator(".asa-sup-mais button", { hasText: "+ Aileron" }));
   await foto("8-aeronave");
+  await s.botao(caixa("Superfícies móveis").locator(".asa-sup-mais button", { hasText: "+ Slat" }));
+  await pronto();
+  const nomes = await painel.locator("[data-sup] .prop-erro").allInnerTexts();
+  ok("aeronave: slat na asa de dentro da Aeronave, sem recusa", !nomes.length && (await painel.locator(".asa-sup-item", { hasText: "Slat" }).count()) === 1, nomes.join());
+  await s.botao(painel.locator(".pc-ok"));
+  await pronto();
+  ok("aeronave: ✓ grava o slat", await p.evaluate(() => window.__cad.doc().features.some((f) => f.superficies?.some((x) => x.tipo === "slat"))));
+  await foto("8b-aeronave-slat");
   await s.ctx.close();
 }
 
@@ -282,6 +433,7 @@ async function naAeronave(b) {
   const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   const so = process.env.SO;
   for (const perfil of ["tablet", "celular", "computador"]) if (!so || so === perfil) await completo(b, perfil);
+  for (const perfil of ["tablet", "celular", "computador"]) if (!so || so === "fendas" || so === `fendas-${perfil}`) await fendas(b, perfil);
   if (!so || so === "solidos") await solidos(b);
   if (!so || so === "aeronave") await naAeronave(b);
   await b.close();

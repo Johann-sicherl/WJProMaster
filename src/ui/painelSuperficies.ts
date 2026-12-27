@@ -4,7 +4,7 @@
 
 import type { CursoSuperficie } from "../kernel/regenerar";
 import type { AsaCalculada } from "../aerofolios/asa";
-import { conferirNaTela, ehChapa, limitesDoTipo, cordaDoTipo, mudarTipo, nomeDoTipo, novaSuperficie, semiEnvergadura, textoDaFaixa, tiposOferecidos, FOLGA_MIN, type Conferencia } from "../aeronave/telaSuperficies";
+import { conferirNaTela, ehChapa, fechaAoContrario, usaAvanco, limitesDoTipo, cordaDoTipo, mudarTipo, nomeDoTipo, novaSuperficie, semiEnvergadura, textoDaFaixa, tiposOferecidos, FOLGA_MIN, type Conferencia } from "../aeronave/telaSuperficies";
 import { FOLGA_MAX } from "../aeronave/superficies";
 import type { Superficie, TipoSuperficie } from "../aeronave/tipos";
 import type { FeatureAsa } from "../model";
@@ -50,7 +50,7 @@ export const tituloDaCaixa = (s: Pick<Superficie, "tipo" | "id">) => `${nomeDoTi
 
 // ---------- equações ----------
 
-const CAMPOS_COM_EQUACAO = ["de", "ate", "corda", "posicao", "folga", "deflexao"] as const;
+const CAMPOS_COM_EQUACAO = ["de", "ate", "corda", "posicao", "folga", "deflexao", "avanco", "descida"] as const;
 
 /** Tira a superfície `i`; as equações das que vêm depois sobem uma posição junto. */
 export function removerSuperficie(f: FeatureAsa, i: number, ctx: ContextoFormulario) {
@@ -67,7 +67,10 @@ export function removerSuperficie(f: FeatureAsa, i: number, ctx: ContextoFormula
 // ---------- o que aparece ao lado de cada campo ----------
 
 /** Em qual campo da superfície a mensagem do motor mora. */
-export function campoDaMensagem(t: string): "ate" | "corda" | "folga" | "deflexao" {
+export function campoDaMensagem(t: string): "ate" | "corda" | "folga" | "deflexao" | "avanco" | "descida" {
+  // a da descida também fala em avanço e em encostar: vem primeiro
+  if (/a descida vai/.test(t)) return "descida";
+  if (/o avanço vai/.test(t)) return "avanco";
   if (/a folga vai|Aumente a folga/.test(t)) return /encosta/.test(t) ? "deflexao" : "folga";
   if (/deflexão|encosta na asa/.test(t)) return "deflexao";
   if (/a corda|a corda da superfície|articulação do freio|perfil tem só|perfil é fino/.test(t)) return "corda";
@@ -76,15 +79,35 @@ export function campoDaMensagem(t: string): "ate" | "corda" | "folga" | "deflexa
 
 const textoDoCurso = (l: [number, number]) => `Gira sem encostar de ${fmt(Math.ceil(l[0]))}° a ${fmt(Math.floor(l[1]))}°.`;
 
-/** Recusas, avisos e curso nos lugares deles; chamada a cada tecla. */
+const medida = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 }).replace("-", "−");
+
+/** Avanço e descida vazios valem o calculado: ele aparece dentro do campo e serve de partida ao − e +. */
+function preencherCalculados(painel: HTMLElement, f: FeatureAsa, c: Conferencia | null) {
+  for (const [i, s] of (f.superficies ?? []).entries()) {
+    if (!usaAvanco(s.tipo)) continue;
+    for (const k of ["avanco", "descida"] as const) {
+      const inp = painel.querySelector<HTMLInputElement>(`input[data-cam="superficies.${i}.${k}"]`);
+      if (!inp) continue;
+      const v = c?.posicoes.get(s.id)?.[k];
+      // só o número: entre o −, o + e a calculadora não cabe mais que isso no tablet
+      inp.placeholder = v !== undefined ? v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }).replace("-", "−") : "";
+      if (v !== undefined) inp.dataset.calculado = String(Math.round(v * 100) / 100);
+      else delete inp.dataset.calculado;
+    }
+  }
+}
+
+/** Recusas, avisos, curso, frestas e valores calculados nos lugares deles; chamada a cada tecla. */
 export function preencherMensagens(painel: HTMLElement, f: FeatureAsa, t: TelaDaAsa) {
   const lugares = [...painel.querySelectorAll<HTMLElement>("[data-sup]")];
   if (!lugares.length) return;
   const c = conferirNaTela(f, t.guiada);
+  preencherCalculados(painel, f, c);
   for (const e of lugares) {
     const id = Number(e.dataset.sup), campo = e.dataset.campo!;
     e.replaceChildren();
     if (!c) {
+      if (campo === "frestas") e.append(paragrafo("Asa guiada por curvas: avanço, descida e frestas são calculados na reconstrução e não aparecem aqui.", "dica"));
       if (campo !== "curso") continue;
       const curso = t.cursos?.find((x) => x.id === id)?.livre;
       e.append(paragrafo(curso ? textoDoCurso(curso) : "Asa guiada por curvas: o curso livre aparece depois da reconstrução, se a superfície couber (senão, o motivo sai no alto do painel).", "dica"));
@@ -95,6 +118,8 @@ export function preencherMensagens(painel: HTMLElement, f: FeatureAsa, t: TelaDa
     for (const a of c.avisos.get(id) ?? []) if (campoDaMensagem(a) === campo) e.append(paragrafo(a, "prop-aviso"));
     const livre = c.livres.get(id);
     if (campo === "curso" && livre) e.append(paragrafo(textoDoCurso(livre), "dica"));
+    const p = c.posicoes.get(id);
+    if (campo === "frestas" && p) e.append(paragrafo(`Fresta: ${medida(p.frestas[0])} mm fechada · ${medida(p.frestas[1])} mm no meio do curso · ${medida(p.frestas[2])} mm estendida.`, "dica asa-sup-frestas"));
   }
   marcarLista(painel, c);
 }
@@ -117,7 +142,7 @@ function lista(f: FeatureAsa, ctx: ContextoFormulario, t: TelaDaAsa): HTMLElemen
   box.append(desenho);
   const espelha = f.inteira || f.espelhar;
   for (const s of f.superficies ?? []) {
-    const lado = espelha ? `dois lados, ${s.ladoOposto === "igual" ? "iguais" : ehChapa(s.tipo) ? "um fechado" : "contrários"}` : "um lado";
+    const lado = espelha ? `dois lados, ${s.tipo === "slot" || s.ladoOposto === "igual" ? "iguais" : fechaAoContrario(s.tipo) ? "um fechado" : "contrários"}` : "um lado";
     const b = botao("", `Ir para ${tituloDaCaixa(s)}`, () => irParaCaixa(tituloDaCaixa(s), ctx));
     b.className = "asa-sup-item";
     b.dataset.item = String(s.id);
@@ -154,7 +179,7 @@ const vaga = (s: Superficie, campo: string): C => ({ t: "elemento", criar: () =>
 
 function caixaDaSuperficie(f: FeatureAsa, s: Superficie, i: number, t: TelaDaAsa): Caixa<FeatureAsa> {
   const c = (k: string) => `superficies.${i}.${k}`, chapa = ehChapa(s.tipo), lim = limitesDoTipo(s.tipo), corda = cordaDoTipo(s.tipo);
-  const tipos = tiposOferecidos(f);
+  const tipos = tiposOferecidos(f), slot = s.tipo === "slot", comFrestas = !slot && (usaAvanco(s.tipo) || s.tipo === "flapFenda");
   if (!tipos.includes(s.tipo)) tipos.push(s.tipo);
   const semi = Math.round(semiEnvergadura(f, t.calculada) * 10) / 10;
   const campos: (C | false)[] = [
@@ -167,11 +192,17 @@ function caixaDaSuperficie(f: FeatureAsa, s: Superficie, i: number, t: TelaDaAsa
     vaga(s, "corda"),
     { t: "num", rot: "Folga", cam: c("folga"), un: "mm", min: FOLGA_MIN, max: FOLGA_MAX, passo: 0.1 },
     vaga(s, "folga"),
-    { t: "num", rot: chapa ? "Abertura" : "Deflexão (positivo = bordo de fuga para baixo)", cam: c("deflexao"), un: "°", min: lim[0], max: lim[1], passo: 5 },
+    !slot && { t: "num", rot: chapa ? "Abertura" : `Deflexão (positivo = ${s.tipo === "slat" ? "nariz" : "bordo de fuga"} para baixo)`, cam: c("deflexao"), un: "°", min: lim[0], max: lim[1], passo: 5 },
     { t: "info", texto: () => textoDaFaixa(s.tipo) },
     vaga(s, "deflexao"),
-    vaga(s, "curso"),
-    !!(f.inteira || f.espelhar) && { t: "sel", rot: "Do outro lado da asa", cam: c("ladoOposto"), opcoes: [["igual", "Deflete igual"], ["contrario", chapa ? "Fica fechado" : "Deflete ao contrário"]] },
+    !slot && vaga(s, "curso"),
+    usaAvanco(s.tipo) && { t: "num", rot: `Avanço na posição estendida (${s.tipo === "slat" ? "para a frente" : "para trás"}; vazio = calculado)`, cam: c("avanco"), un: "mm", passo: 1, vazio: true },
+    usaAvanco(s.tipo) && vaga(s, "avanco"),
+    usaAvanco(s.tipo) && { t: "num", rot: "Descida na posição estendida (vazio = calculada)", cam: c("descida"), un: "mm", passo: 1, vazio: true },
+    usaAvanco(s.tipo) && vaga(s, "descida"),
+    usaAvanco(s.tipo) && { t: "info", texto: () => "Em cinza, no campo vazio: o valor calculado. Digite para mudar; apague para voltar a ele." },
+    comFrestas && vaga(s, "frestas"),
+    !slot && !!(f.inteira || f.espelhar) && { t: "sel", rot: "Do outro lado da asa", cam: c("ladoOposto"), opcoes: [["igual", "Deflete igual"], ["contrario", fechaAoContrario(s.tipo) ? "Fica fechado" : "Deflete ao contrário"]] },
     { t: "elemento", criar: (x, ctx) => {
       const b = botao("Remover", `Remover ${tituloDaCaixa(s)}`, () => removerSuperficie(x, i, ctx));
       b.className = "largo asa-largo";
