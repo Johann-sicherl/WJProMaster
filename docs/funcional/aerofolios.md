@@ -346,6 +346,15 @@ Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, 
 
 Deve funcionar com o Loft atual e esboços que usem a entidade `aerofolio`, sem guia. Com guia ou linha de centro, medir a deformação do perfil: se passar de 0,1 % da corda, avisar no painel e recomendar o recurso Asa. Melhorar aquele caminho fica fora deste pedido.
 
+#### Como ficou (F5b-2, 27/12/2026)
+
+- **Sem guia nem linha de centro:** o Loft usa o contorno exato do esboço. Medido com mesma família, perfis diferentes, cordas diferentes, torção de até 45°, enflechamento, perfil de arquivo e três perfis: pontas a menos de 0,001 % da corda, volume a 0,001 % da fórmula entre dois perfis, sólido válido.
+- **Fuga aberta num perfil e fechada noutro** (corrigido): o sólido saía "válido" com até 99 % a menos de volume, ou o loft falhava. As fugas fechadas agora abrem 0,1 mm só para o loft, como na Asa, com aviso dizendo em quais esboços. O esboço não muda.
+- **Com guia ou linha de centro:** o contorno é refeito com 48 pontos e o perfil perde o nariz e a quina da fuga. O painel avisa acima de 0,1 % da corda, com o valor, e recomenda a Asa. Na prática avisa sempre: guia reta 0,56 %; guia quebrada 1,6 %; linha de centro inclinada 7,6° 7,9 % (a seção fica normal à linha e sai do plano do esboço).
+- **O que a medida conta:** a distância, nos dois sentidos, entre o perfil do esboço e a seção do sólido; com guia, também a mudança de forma das seções do meio, descontados deslocamento, giro e escala.
+- **Limites:** entre três ou mais perfis a superfície é suave e pode sair das retas entre as seções. Torção de 90° ou mais entre dois perfis vizinhos dá volume errado sem aviso: use perfis intermediários.
+- **Testes:** `scripts/teste-loft-perfis.ts` e `scripts/roteiro-loft-perfis.cjs` (tablet com toque).
+
 ---
 
 ### 7.4 Asa guiada por curvas
@@ -552,11 +561,11 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 | **F6a** ✅ | Motor das polares (§8.1): pesos no build, rede em Worker, valores derivados, varredura e leitor de texto; sem tela | Opus | F2 |
 | **F6b** ✅ | Tela das polares (§8.2): gráficos, valores, avisos, importar polar | Sonnet | F6a |
 | **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares: [perfil-por-missao.md](perfil-por-missao.md) | Opus | F6a |
-| **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
-| **F7** ✅ | Motor do assistente (§9.1), com testes; sem tela. Adiantada à F5b-2: não depende dela | Opus | F4, F6a |
+| **F5b-2** ✅ | Loft com perfis (§7.3) | Opus | F5a-2 |
+| **F7** ✅ | Motor do assistente (§9.1), com testes; sem tela | Opus | F4, F6a |
 | **F8** | Interface do assistente dentro da Aeronave, na Peça | Sonnet | F7 |
 
-Ordem do que falta (central, 26/12/2026): F6c → F5b-2 → F7 → F8 (F6a e F6b prontas).
+Ordem do que falta (central, 26/12/2026): F6c → F8 (F6a, F6b, F5b-2 e F7 prontas).
 
 As fatias mexem em `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts`: nunca em paralelo entre si.
 Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras/wjcad.md`.
