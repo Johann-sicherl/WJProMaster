@@ -1,0 +1,449 @@
+{
+ "formato": "wjcomponentes",
+ "versao": 1,
+ "categoria": "helice",
+ "data": "2026-12-27",
+ "registros": [
+  {
+   "id": "helice:master-airscrew:3-blade-10x7:1",
+   "categoria": "helice",
+   "forma": "fixa",
+   "fabricante": "Master Airscrew",
+   "modelo": "3-Blade 10x7",
+   "codigo": "MA.3B10x70N01",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "3-Blade - 10x7 Propeller",
+     "url": "https://www.masterairscrew.com/products/3-blade-10x7-propeller",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "diametro": {
+     "v": 254,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "10\" / 254 mm"
+    },
+    "passo": {
+     "v": 178,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "7\" / 178 mm"
+    },
+    "pas": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3-Blade"
+    },
+    "cuboEspessura": {
+     "v": 12.7,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1/2\" / 12.7 mm"
+    },
+    "furoCentral": {
+     "v": 6.35,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1/4\" / 6.35 mm (adjustable)",
+     "nota": "Ficha: \"adjustable\" com anéis adaptadores incluídos"
+    },
+    "massa": {
+     "v": 26.9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.95 oz / 26.9 g"
+    },
+    "material": {
+     "v": "fibra de vidro",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Glass Fiber R Composite"
+    },
+    "familia": {
+     "v": "3-Blade",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipo": {
+     "v": "passo fixo; tratora",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Normal / Tractor"
+    },
+    "aplicacao": {
+     "v": "elétrico; combustão",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "both for electric motors and glow engines"
+    }
+   }
+  },
+  {
+   "id": "helice:master-airscrew:3-blade-12x6:1",
+   "categoria": "helice",
+   "forma": "fixa",
+   "fabricante": "Master Airscrew",
+   "modelo": "3-Blade 12x6",
+   "codigo": "MA.3B12x60N01",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "3-Blade - 12x6 Propeller",
+     "url": "https://www.masterairscrew.com/products/3-blade-12x6-propeller",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "diametro": {
+     "v": 305,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "12\" / 305 mm"
+    },
+    "passo": {
+     "v": 152,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6\" / 152 mm"
+    },
+    "pas": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3-Blade"
+    },
+    "cuboEspessura": {
+     "v": 14.3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "9/16\" / 14.3 mm"
+    },
+    "furoCentral": {
+     "v": 6.35,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1/4\" / 6.35 mm (adjustable)",
+     "nota": "Ficha: \"adjustable\" com anéis adaptadores incluídos"
+    },
+    "massa": {
+     "v": 47.9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.69 oz / 47.9 g"
+    },
+    "material": {
+     "v": "fibra de vidro",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Glass Fiber R Composite"
+    },
+    "familia": {
+     "v": "3-Blade",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipo": {
+     "v": "passo fixo; tratora",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Normal / Tractor"
+    },
+    "aplicacao": {
+     "v": "elétrico; combustão",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "both for electric motors and glow engines"
+    }
+   }
+  },
+  {
+   "id": "helice:master-airscrew:3-blade-13x8:1",
+   "categoria": "helice",
+   "forma": "fixa",
+   "fabricante": "Master Airscrew",
+   "modelo": "3-Blade 13x8",
+   "codigo": "MA.3B13x80N01",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "3-Blade - 13x8 Propeller",
+     "url": "https://www.masterairscrew.com/products/3-blade-13x8-propeller",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "diametro": {
+     "v": 330,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "13\" / 330 mm"
+    },
+    "passo": {
+     "v": 203,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8\" / 203 mm"
+    },
+    "pas": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3-Blade"
+    },
+    "cuboEspessura": {
+     "v": 17.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "11/16\" / 17.5 mm"
+    },
+    "furoCentral": {
+     "v": 6.35,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1/4\" / 6.35 mm (adjustable)",
+     "nota": "Ficha: \"adjustable\" com anéis adaptadores incluídos"
+    },
+    "massa": {
+     "v": 54.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.92 oz / 54.4 g"
+    },
+    "material": {
+     "v": "fibra de vidro",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Glass Fiber R Composite"
+    },
+    "familia": {
+     "v": "3-Blade",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipo": {
+     "v": "passo fixo; tratora",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Normal / Tractor"
+    },
+    "aplicacao": {
+     "v": "elétrico; combustão",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "both for electric motors and glow engines"
+    }
+   }
+  },
+  {
+   "id": "helice:multiplex:klapp-8x5:1",
+   "categoria": "helice",
+   "forma": "dobravel",
+   "fabricante": "Multiplex",
+   "modelo": "Klapp-Propeller MPX 8 x 5",
+   "codigo": "733193",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "Klapp-Propeller MPX 8 x 5 (1 Paar)",
+     "url": "https://www.multiplex-rc.de/de/2-klappluftschraubenblaetter-8x5-p3787/",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "diametro": {
+     "v": 203.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8\"",
+     "nota": "Ficha: 8\" x5\" (20,3 x 12,7 cm)"
+    },
+    "passo": {
+     "v": 127,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5\""
+    },
+    "pas": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1 Paar"
+    },
+    "tipo": {
+     "v": "dobrável",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Klapp-Propeller"
+    },
+    "familia": {
+     "v": "MPX Klapp-Propeller",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "aplicacao": {
+     "v": "elétrico",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "für Elektrosegler"
+    },
+    "observacoes": {
+     "v": "Só o par de pás; cubo, spinner e adaptador à parte",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "helice:multiplex:klapp-9x6:1",
+   "categoria": "helice",
+   "forma": "dobravel",
+   "fabricante": "Multiplex",
+   "modelo": "Klapp-Propeller MPX 9 x 6",
+   "codigo": "733492",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "Klapp-Propeller MPX 9 x 6 (1 Paar)",
+     "url": "https://www.multiplex-rc.de/de/2-klappluftschraubenblaetter-9x6-z-b-fuer-blizz-p3799/",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "diametro": {
+     "v": 228.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "9\"",
+     "nota": "Ficha: 9\" x 6\" (22,9 x 15,2 cm)"
+    },
+    "passo": {
+     "v": 152.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6\""
+    },
+    "pas": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1 Paar"
+    },
+    "tipo": {
+     "v": "dobrável",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Klapp-Propeller"
+    },
+    "familia": {
+     "v": "MPX Klapp-Propeller",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "aplicacao": {
+     "v": "elétrico",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "für Elektrosegler"
+    },
+    "observacoes": {
+     "v": "Só o par de pás; cubo, spinner e adaptador à parte",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "dimensoesMontagem": {
+     "v": "Blattwurzel = 8mm (largura da raiz da pá)",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Blattwurzel = 8mm"
+    }
+   }
+  },
+  {
+   "id": "helice:multiplex:klapp-10x6:1",
+   "categoria": "helice",
+   "forma": "dobravel",
+   "fabricante": "Multiplex",
+   "modelo": "Klapp-Propeller MPX 10 x 6",
+   "codigo": "733490",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "Klapp-Propeller MPX 10 x 6 (1 Paar)",
+     "url": "https://www.multiplex-rc.de/de/2-klappluftschraubenblaetter-10-x-6-z-b-fuer-eas-p3797/",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "diametro": {
+     "v": 254,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "10\"",
+     "nota": "Ficha: 10\" x 6\" (25,4 x 15,2 cm)"
+    },
+    "passo": {
+     "v": 152.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6\""
+    },
+    "pas": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1 Paar"
+    },
+    "tipo": {
+     "v": "dobrável",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Klapp-Propeller"
+    },
+    "familia": {
+     "v": "MPX Klapp-Propeller",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "aplicacao": {
+     "v": "elétrico",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "für Elektrosegler"
+    },
+    "observacoes": {
+     "v": "Só o par de pás; cubo, spinner e adaptador à parte",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  }
+ ]
+}
