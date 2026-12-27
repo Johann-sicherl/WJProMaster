@@ -40,3 +40,28 @@ Testes em `scripts/teste-joia.ts`.
 | Volume de esculturas (mm³) | peso, avisos | joia/escultura.ts `volumeMalha`; uniao.ts:56 | divergência da malha | malha fechada | esfera 4π/3: indep. | — |
 | Escala da foto de referência (mm/px) | guia de modelagem | joia/referencia.ts:78 `escalaPorMedida` | mm/distância entre 2 toques | d > 0,5 px | 8 mm / 400 px: indep. | foto na vista |
 
+## Frente 10 — WJERP
+
+Testes em `scripts/teste-erp.ts` (casos pequenos com o esperado escrito à mão: indep.).
+
+| Grandeza (unidade) | Onde | Arquivo:linha · função | Fórmula e hipóteses | Faixa | Teste / ref. | Gráfico |
+|---|---|---|---|---|---|---|
+| Saldo por item e armazém (quantidade) | estoque, listas | erp/regras.ts:61 `calcularEstoque`, :107 `saldoDe` | soma em ordem de data; 6 casas | negativo bloqueado, salvo opção | A1, A2, total: indep. | — |
+| Custo médio (R$/un) | estoque, OP, MRP, preço sugerido | erp/regras.ts:61; main.ts:122 `medio` | móvel, **um por item** (todos os armazéns); sem movimento, custo padrão | — | 2 entradas: indep. | — |
+| Valor do estoque (R$) | kardex, painel | erp/regras.ts:61; main.ts:790 | quantidade × médio a 2 casas; zera quando o item acaba | — | valor total de um item: indep.; soma do painel: — | — |
+| Kardex: saldo, valor e médio após cada linha | kardex | erp/regras.ts:61 | idem | — | nº de linhas e um saldo: indep. | — |
+| Total do pedido e do orçamento (R$) | listas, painel | erp/main.ts:142 `linhasTotal`, :804-805 | Σ qtd·preço (sem desconto, frete ou imposto) | — | — | — |
+| Somas no rodapé das listas (R$) | listas | erp/main.ts:567 | soma das colunas somáveis filtradas | — | — | — |
+| Parcelas: valor e vencimento | títulos | erp/regras.ts:111 `parcelas` | divisão em centavos, resto na última; dias corridos em UTC | condição vazia = à vista | 3× e à vista: indep. | — |
+| Numeração de documentos | cadastros | erp/regras.ts:124 `proximoNumero` | maior + 1 | 6 dígitos | 1 caso: indep. | — |
+| Valor faturado ou recebido parcial (R$) | entrega/recebimento | erp/main.ts:404, :419 | Σ quantidade informada·preço | limitada ao saldo na saída | — | — |
+| Quantidade máxima produzível (un) | janela da OP | erp/main.ts:432-433 | mín(falta, saldo do componente/consumo); exibe com 3 casas para baixo | — | — | — |
+| Custo da produção apontada (R$) | entrada do produto | erp/main.ts:448 | Σ consumo × médio dos componentes (sem mão de obra) | — | — | — |
+| Baixa de título: em aberto e pago (R$) | contas | erp/main.ts:466-476 | valor − pago, 2 casas; aceita até aberto + 0,004 | — | — | — |
+| Situação do título e cliente vencido | listas, venda | erp/main.ts:143 `statusTitulo`, :370-371 | vencimento × hoje; em aberto do cliente **por nome** | — | — | — |
+| Nível da estrutura | MRP | erp/regras.ts:131 `niveis` | maior profundidade; detecta ciclo | — | níveis e ciclo: indep. | — |
+| Necessidade, disponível, quantidade e início (MRP) | MRP | erp/regras.ts:168 `mrp`; main.ts:849-898 | (demanda + mínimo) − (saldo + a receber); lote **mínimo** (não múltiplo); data − prazo em dias corridos; demanda do item agrupada na data mais cedo | — | explosão e lote mínimo: indep.; montagem das demandas na tela: — | — |
+| Indicadores: estoque, pedidos em aberto, a receber/pagar 30 dias, vencidos | painel | erp/main.ts:790-809 | somas | 30 dias | — | — |
+| Fluxo de caixa: a receber/pagar por semana, saldo, acumulado | tela Fluxo | erp/main.ts:902 `renderizarFluxo` | 12 semanas a partir de hoje; atrasados fora das barras e do acumulado | 12 semanas | — | **barras** |
+| Dígitos verificadores (CNPJ/CPF) | cadastro | erp/main.ts:76 | módulo 11 | — | — | — |
+
