@@ -10,7 +10,6 @@ import { malhaVortices, resolverVortices } from "../src/aerofolios/vortices";
 
 /** casos que reprovaram na aferição, à espera de correção no app (motivos no documento) */
 const REPROVADOS = new Set<string>([
-  "B2 NACA 4412: Cm no ¼",
   "C1 elíptica A = 8, 4°: CDi",
   "C3 elíptica: maior diferença da carga",
   "D1 retangular: CLα (1/rad)",

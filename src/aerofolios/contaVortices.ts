@@ -26,6 +26,27 @@ export const MALHAS: Record<MalhaEscolhida, { nCorda: number; nEnvergadura: numb
   normal: { nCorda: 6, nEnvergadura: 20 },
   fina: { nCorda: 12, nEnvergadura: 40 },
 };
+/** % da corda: a partir daqui 6 painéis na corda erram o Cm em mais de 4 % (a linha média curva demais entre eles) */
+const ARQUEAMENTO_ALTO = 3;
+const N_CORDA_ARQUEADO = 12;
+
+/** Maior arqueamento das estações (% da corda), pela linha média que o motor usa. */
+function arqueamentoDe({ estacoes }: SuperficieVortices): number {
+  return Math.max(0, ...estacoes.map(({ inclinacao: t = [] }) => {
+    let y = 0, maior = 0;
+    for (let i = 1; i < t.length; i++) {
+      y += ((t[i][1] + t[i - 1][1]) / 2) * (t[i][0] - t[i - 1][0]);
+      maior = Math.max(maior, Math.abs(y));
+    }
+    return 100 * maior;
+  }));
+}
+
+/** Painéis de uma superfície: a malha escolhida, com mais painéis na corda se o perfil é muito arqueado. */
+function paineisDe(s: SuperficieVortices, malha: MalhaEscolhida) {
+  const { nCorda, nEnvergadura } = MALHAS[malha];
+  return { nCorda: arqueamentoDe(s) >= ARQUEAMENTO_ALTO ? Math.max(nCorda, N_CORDA_ARQUEADO) : nCorda, nEnvergadura };
+}
 
 export interface EntradaConta {
   /** a primeira é a principal: dá a área, a corda média e a envergadura de referência */
@@ -101,7 +122,7 @@ export function montarConfig(asas: AsaParaConta[], somarOutroLado: boolean, mach
   }
   if (mach > MACH_MAXIMO) throw new ErroAerofolio(`A velocidade passa de Mach ${String(MACH_MAXIMO).replace(".", ",")}, o limite do método.`);
   return {
-    config: { superficies: usadas.map((u) => ({ ...u.s, ...MALHAS[malha] })), simetria, mach },
+    config: { superficies: usadas.map((u) => ({ ...u.s, ...paineisDe(u.s, malha) })), simetria, mach },
     superficies: usadas.map((u) => ({ nome: u.a.nome, vertical: u.vertical })),
     avisos,
   };

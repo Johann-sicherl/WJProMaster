@@ -651,3 +651,18 @@ O mesmo perfil girado 2° no arquivo: depois da correção do ângulo da corda, 
 | I girado 2°: ângulos casados | 14.00 | 14.00 | 0 | ± 0 | sim |
 | I girado 2°: Cl, pior | 0 | 0 | 0 | ± 0.01000 | sim |
 | I girado 2°: Cd, pior [%] | 0 | 0 | 0 | ± 3.0000 | sim |
+
+## 3. Correções no app (27/12/2026, ramo `claude/correcao-aerodinamica`)
+
+Nenhuma tolerância nem referência mudou; os textos acima descrevem o app de antes.
+
+**453 de 478 dentro da tolerância (eram 440); 25 fora.** Saíram da lista 13 casos: 11 de dCl/dα e os 2 do Cl máximo do 4415 em Re 5e4
+(agora 0,80 a 11,5°). Continuam fora:
+
+- **dCl/dα do 4415 de fuga fechada, Re 1e6:** +6,4 % (limite 6 %), antes +33 %. É diferença da curva da rede, não da extração.
+- **α de Cl = 0 em Re 5e4:** o 0012 agora mostra 0°, o valor certo do simétrico, mas a nossa referência toma o primeiro
+  cruzamento (−1,28°) e o caso segue reprovado; a diferença até aumentou. O 23012 não mudou (−0,43°).
+- Os 19 de painéis, os 2 de Joukowski e o raio do ataque do 6409, pelos motivos de 2.1.
+
+XFOIL rodado à parte em 14 casos (perfis de 9 a 24 %, Re 2e4 a 5e5): também não acha pico em Re baixo com perfil espesso, e o Cl sobe devagar
+como na rede. Por isso a regra não procura o pico: usa o patamar ou o Cl a 12° (`docs/funcional/aerofolios.md` §8.1).

@@ -9,6 +9,7 @@ import {
 import { dominioDe, eliptica, graficosDaCurva, graficosDaEnvergadura } from "../src/aerofolios/graficosVortices";
 import { malhaVortices, resolverVortices, superficieDaAsa } from "../src/aerofolios/vortices";
 import { propriedadesAr } from "../src/comum/ar";
+import { perfilNaca } from "../src/aerofolios/perfil";
 import * as op from "../src/esboco/operacoes";
 import { novaFeature, novoEsboco, type Feature, type FeatureAsa, type FeatureEsboco, type ParamAsa } from "../src/model";
 
@@ -116,6 +117,8 @@ console.log("\n# Meia asa, malha e recusas");
   const dois = rodar(entrada({ asas: [meia] })).p, um = rodar(entrada({ asas: [meia], somarOutroLado: false })).p;
   perto("somando o outro lado = asa inteira", dois.CL, rodar(entrada()).p.CL, 1e-12);
   verdade("sem somar: metade da área e menos sustentação por área", Math.abs(um.area - dois.area / 2) < 1e-6 && um.CL < dois.CL);
+  const arqueada = (d: string, malha: "normal" | "fina" = "normal") => montarConfig([asa("Asa", { perfis: [{ ...perfilNaca(d), id: "n" }], estacoes: paramAsaPadrao().estacoes.map((e) => ({ ...e, perfil: "n" })) })], true, 0, malha).config.superficies[0].nCorda;
+  verdade("perfil muito arqueado ganha 12 painéis na corda; o comum fica com 6", [arqueada("0012"), arqueada("2412"), arqueada("4412"), arqueada("6409"), arqueada("4412", "fina")].join() === "6,6,12,12,12", [arqueada("0012"), arqueada("2412"), arqueada("4412"), arqueada("6409"), arqueada("4412", "fina")].join());
   const fina = rodar(entrada({ malha: "fina" })).p;
   verdade("malha fina: 4 × os painéis, CL a menos de 1 %", fina.paineis === 4 * dois.paineis && Math.abs(fina.CL / dois.CL - 1) < 0.01, `${dois.paineis} → ${fina.paineis}`);
   recusa("corda zero", () => rodar(entrada({ asas: [asa("Asa", { estacoes: paramAsaPadrao().estacoes.map((e) => ({ ...e, corda: 0 })) })] })), "corda");
