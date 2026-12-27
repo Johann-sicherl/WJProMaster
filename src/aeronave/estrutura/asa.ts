@@ -75,6 +75,20 @@ function placaDaNervura(k: OficinaMalha, f: FormaAsa, n: Nervura): M {
   return k.placa([n.x0 + n.sentido * (z - n.em), (y0 + y1) / 2, z], [comprimento, y1 - y0, n.espessura], [0, -45 * n.sentido, 0]);
 }
 
+/** Furos e luvas dos tubos do plano, já passando das bocas; `mais` engrossa a luva (mm no raio e no fundo). */
+export function cilindrosDosTubos(k: OficinaMalha, p: PlanoDaParte, mais = 0): { furos: M[]; luvas: M[] } {
+  const f = p.forma as FormaAsa, furos: M[] = [], luvas: M[] = [];
+  for (const t of p.tubos) {
+    const d = t.ate.map((v, i) => v - t.de[i]) as V3, c = Math.hypot(...d);
+    // na boca o cilindro inclinado precisa passar do plano da seção; no meio da asa ele acaba no lugar pedido
+    const passar = SOBRA + (t.luva / 2) * (Math.hypot(d[0], d[1]) / c), aberta = t.ate[2] > f.ate - 1e-6 && !f.sobra;
+    const ao = (l: number): V3 => t.de.map((v, i) => v + (d[i] * l) / c) as V3;
+    furos.push(k.cilindro(ao(-passar), ao(c + (aberta ? passar : 0)), t.furo / 2));
+    luvas.push(k.cilindro(ao(-passar), ao(c + (aberta ? passar : p.parede + mais)), t.luva / 2 + mais));
+  }
+  return { furos, luvas };
+}
+
 /** Meia asa pronta, num sólido só. O devolvido é de quem chamou. Só o tipo casca; os outros são da E2b. */
 export function malhaDaAsa(k: OficinaMalha, p: PlanoDaParte): M {
   const f = p.forma;
@@ -84,15 +98,9 @@ export function malhaDaAsa(k: OficinaMalha, p: PlanoDaParte): M {
       if (i.tipo !== "nervura" || i.altura !== undefined) throw new ErroEstrutura(`${i.id}: este reforço não existe na asa em casca.`);
       return g(placaDaNervura(k, f, i));
     });
-    const furos: M[] = [];
-    for (const t of p.tubos) {
-      const d = t.ate.map((v, i) => v - t.de[i]) as V3, c = Math.hypot(...d);
-      // na boca o cilindro inclinado precisa passar do plano da seção; no meio da asa ele acaba no lugar pedido
-      const passar = SOBRA + (t.luva / 2) * (Math.hypot(d[0], d[1]) / c), aberta = t.ate[2] > f.ate - 1e-6 && !f.sobra;
-      const ao = (l: number): V3 => t.de.map((v, i) => v + (d[i] * l) / c) as V3;
-      furos.push(g(k.cilindro(ao(-passar), ao(c + (aberta ? passar : 0)), t.furo / 2)));
-      cheios.push(g(k.cilindro(ao(-passar), ao(c + (aberta ? passar : p.parede)), t.luva / 2)));
-    }
+    const { furos, luvas } = cilindrosDosTubos(k, p);
+    furos.forEach(g);
+    cheios.push(...luvas.map(g));
     let corpo = g(peleDaAsa(k, f)), vazio = g(ocoDaAsa(k, f, p.ocos, { em: () => p.parede, quebras: [] }));
     if (cheios.length) vazio = g(k.semRestos(g(vazio.subtract(g(k.unir(cheios)))), CELULA_MINIMA));
     corpo = corpo.subtract(vazio);

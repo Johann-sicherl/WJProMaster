@@ -21,6 +21,8 @@ export interface PlanoDaParte {
   forma: Forma;
   /** mm, perpendicular à pele */
   parede: number;
+  /** do encaixe entre partes, mm por lado */
+  folga: number;
   itens: Item[];
   tubos: TuboPosicionado[];
   /** onde há oco, ao longo do eixo; no resto a parte é maciça */
@@ -70,7 +72,7 @@ export function planejarParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma):
     itens.push(...trelicaDaFuselagem(f, c.partes, (id) => !!r.ajuste(id)?.suprimido));
     avisos.push("Treliça na fuselagem: confira se não sobram barras soltas onde a seção é pequena.");
   }
-  return { parte: p.parte, tipo: m.tipo, forma: f, parede: m.parede, itens, tubos: asa ? tubosDaAsa(f, p.tubos, m.parede, g.filete) : [], ocos, cortes: c.cortes, partes: c.partes, avisos: [...avisos, ...r.avisos, ...c.avisos, ...r.orfaos()] };
+  return { parte: p.parte, tipo: m.tipo, forma: f, parede: m.parede, folga: g.folga, itens, tubos: asa ? tubosDaAsa(f, p.tubos, m.parede, g.filete) : [], ocos, cortes: c.cortes, partes: c.partes, avisos: [...avisos, ...r.avisos, ...c.avisos, ...r.orfaos()] };
 }
 
 export interface FalhaDaParte { parte: string; motivo: string; oferecerCasca: boolean }
