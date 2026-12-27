@@ -28,6 +28,14 @@
      "url": "https://hitecrcd.com/hs-55-economy-feather-servo/",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-55: HS-55.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20683",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -96,6 +104,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "2.0 mm"
+    },
+    "eixoBorda": {
+     "v": 6.01,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em HS-55.stp: paredes do corpo em X = −11,3 e 11,3, eixo de saída em X = 5,29; 11,3 − 5,29 = 6,01 mm. Há um ressalto de 0,3 mm na parede do lado do eixo (até X = 11,6, 3,8 mm de largura), não contado. O corpo do STEP tem 22,6 mm contra 22,8 da ficha: com as cotas do desenho (meia ficha 11,4 menos 5,3) daria 6,1."
     },
     "tensaoMin": {
      "v": 4.8,
@@ -340,6 +354,14 @@
      "url": "https://hitecrcd.com/hs-65mg-metal-gear-analog-micro-servo/",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-65MG: HS-65MG.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20742",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -420,6 +442,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "2.0 mm"
+    },
+    "eixoBorda": {
+     "v": 6.1,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em HS-65MG.stp: paredes do corpo em X = −11,797 e 11,797, eixo de saída em X = 5,7; 11,797 − 5,7 = 6,1 mm. Corpo do STEP 23,6 mm, igual à ficha."
     },
     "tensaoMin": {
      "v": 4.8,
@@ -670,6 +698,14 @@
      "url": "https://hitecrcd.com/hs-82mg-standard-metal-gear-micro-servo/",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-82MG: hs-82mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20834",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -744,6 +780,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 10.23,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-82mg.stp: paredes do corpo em X = −14,9 e 14,9, eixo de saída em X = 4,671; 14,9 − 4,671 = 10,23 mm. Eixo tomado no centro da estria (o ressalto em volta está em X = 4,6). Corpo do STEP 29,8 mm contra 30,0 da ficha."
     },
     "tensaoMin": {
      "v": 4.8,
@@ -989,6 +1031,14 @@
      "url": "https://hitecrcd.com/hs-85mg-premium-metal-gear-micro-servo/",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-85MG: hs-85mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20840",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -1063,6 +1113,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 6.63,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-85mg.stp: paredes do corpo em X = −14,5 e 14,5, eixo de saída em X = 7,87; 14,5 − 7,87 = 6,63 mm. Corpo do STEP 29,0 mm, igual à ficha."
     },
     "tensaoMin": {
      "v": 4.8,
@@ -1306,6 +1362,14 @@
      "url": "https://hitecrcd.com/hs-125mg-slim-metal-gear-wing-servo/",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-125MG: hs-125mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20614",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -1356,6 +1420,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "2.4 mm"
+    },
+    "eixoBorda": {
+     "v": 6.3,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-125mg.stp: paredes do corpo em X = −15 e 15, eixo de saída em X = 8,7; 15 − 8,7 = 6,3 mm. Corpo do STEP 30,0 mm, igual à ficha."
     },
     "tensaoMin": {
      "v": 4.8,
@@ -1599,6 +1669,14 @@
      "url": "https://hitecrcd.com/hs-5085mg-premium-metal-gear-micro-servo/",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-5085MG: hs-5085mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20656",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -1667,6 +1745,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 6.63,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-5085mg.stp: paredes do corpo em X = −14,5 e 14,5, eixo de saída em X = 7,87; 14,5 − 7,87 = 6,63 mm. Corpo do STEP 29,0 mm, igual à ficha. O desenho dá os furos a 25,6 e 9,7 mm do eixo, que colocam o eixo a 7,95 mm do meio (o STEP, a 7,87; a geometria dele é a do HS-85MG)."
     },
     "tensaoMin": {
      "v": 3.5,
@@ -1923,6 +2007,14 @@
      "url": "https://hitecrcd.com/hs-225mg-metal-gear-mighty-mini-servo/",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-225MG: hs-225mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20620",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -1997,6 +2089,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 8.7,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-225mg.stp: paredes do corpo em X = −16,1 e 16,1, eixo de saída em X = 7,4; 16,1 − 7,4 = 8,7 mm. Corpo do STEP 32,2 mm, igual à ficha."
     },
     "tensaoMin": {
      "v": 4.8,
@@ -2275,6 +2373,14 @@
      "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19312",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-311: hs-311.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20623",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -2343,6 +2449,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 10.0,
+     "f": 2,
+     "t": "calculado",
+     "nota": "medido em hs-311.stp: paredes do corpo em X = −20 e 20, eixo de saída em X = 10; 20 − 10 = 10 mm. Corpo do STEP 40,0 mm, igual à ficha; a saliência do cabo (até X = 21,5) não conta."
     },
     "tensaoMin": {
      "v": 4.8,
@@ -2593,6 +2705,14 @@
      "url": "https://hitecrcd.com/hs-425bb-deluxe-ball-bearing-standard-servo/",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-425BB: hs-425bb.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20638",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -2667,6 +2787,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 10.3,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-425bb.stp: paredes do corpo em X = −20,3 e 20,3, eixo de saída em X = 10; 20,3 − 10 = 10,3 mm. Corpo do STEP 40,6 mm, igual à ficha; a saliência do cabo (até X = 21,8) não conta."
     },
     "tensaoMin": {
      "v": 4.8,
@@ -2935,6 +3061,14 @@
      "url": "https://hitecrcd.com/hs-645mg-high-torque-metal-gear-premium-sport-servo/",
      "data": "2026-12-27",
      "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-645MG: hs-645mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20731",
+     "data": "2026-12-27",
+     "oficial": true
     }
    ],
    "p": {
@@ -3015,6 +3149,12 @@
      "f": 1,
      "t": "catalogo",
      "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 10.3,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-645mg.stp: paredes do corpo em X = −20,3 e 20,3, eixo de saída em X = 10; 20,3 − 10 = 10,3 mm. Corpo do STEP 40,6 mm, igual à ficha; a saliência do cabo (até X = 21,8) não conta."
     },
     "tensaoMin": {
      "v": 4.8,

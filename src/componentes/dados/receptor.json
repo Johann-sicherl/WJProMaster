@@ -136,6 +136,12 @@
      "t": "catalogo",
      "orig": "0.71 in (17.9mm)"
     },
+    "ladoConectores": {
+     "v": "ponta",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "end-pin design"
+    },
     "massa": {
      "v": 8,
      "f": 1,
