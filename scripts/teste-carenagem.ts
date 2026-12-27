@@ -7,8 +7,10 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { idEstacao, usarPerfil } from "../src/aerofolios/asa";
 import { perfilNaca } from "../src/aerofolios/perfil";
+import { dimensionar, entradasIniciais, type EntradasAssistente } from "../src/aeronave/assistente";
 import { poseDaAsa } from "../src/aeronave/carenagem";
 import { aplicarPose, desfazerPose, meiaLarguraEm, superficieFuselagem } from "../src/aeronave/fuselagem";
+import type { ParteAsa } from "../src/aeronave/modelos";
 import type { FeatureFuselagem, Pose } from "../src/aeronave/tipos";
 import { solidoAsa } from "../src/kernel/asa";
 import { volumeFino } from "../src/kernel/avaliar";
@@ -17,10 +19,10 @@ import { solidoFuselagem } from "../src/kernel/fuselagem";
 import { listarSolidos } from "../src/kernel/topologia";
 import { novaFeature, type EstacaoAsa, type FeatureAsa, type ParamAsa, type Vec3 } from "../src/model";
 
-// sem argumento, roda os três grupos ao mesmo tempo, cada um com o próprio kernel; "1", "2" ou "3" roda só aquele
+// sem argumento, roda os quatro grupos ao mesmo tempo, cada um com o próprio kernel; "1" a "4" roda só aquele
 const GRUPO = process.argv[2];
 if (!GRUPO) {
-  const t0 = performance.now(), codigos = await Promise.all(["1", "2", "3"].map((g) => new Promise<number>((fim) => {
+  const t0 = performance.now(), codigos = await Promise.all(["1", "2", "3", "4"].map((g) => new Promise<number>((fim) => {
     const p = spawn(process.execPath, [...process.execArgv, process.argv[1], g]);
     let texto = "";
     for (const q of [p.stdout, p.stderr]) q.on("data", (d) => { texto += d; });
@@ -273,6 +275,30 @@ recusa("asa curta demais", () => solidoCarenagem(med(30, 20), asa([{ corda: 150,
 recusa("raio zero", () => solidoCarenagem(med(0, 20), principal(0), fus()), /raio precisa ser maior/);
 recusa("fuselagem por extrusão", () => solidoCarenagem(med(10, 20), principal(0), fus(0, { modo: "extrusao" })), /extrusão/);
 recusa("asa suave com três estações", () => solidoCarenagem(med(10, 20), asa([{ corda: 150, posicao: 0 }, { corda: 120, posicao: 150 }, { corda: 60, posicao: 300 }], { transicao: "suave", pose: pose(230, 0) }), fus()), /suave/);
+
+}
+if (GRUPO === "4") {
+// ---------- estabilizador dos aeromodelos do assistente: a fuselagem acaba na fuga da raiz dele ----------
+const gerado = (o: Partial<EntradasAssistente>) => {
+  const r = dimensionar({ ...entradasIniciais(), massa: 1.5, vEstol: 9, envergaduraMax: 1500, ...o }, { resumo: { clMax: { cl: 1.4, alfa: 14, noLimite: false } } });
+  if (!r.ok) throw new Error(JSON.stringify(r.erros));
+  return { h: r.partes.find((p) => p.tipo === "asa" && p.papel === "estabilizador") as ParteAsa, f: r.partes.find((p) => p.tipo === "fuselagem") as FeatureFuselagem };
+};
+const automatica = med(0, 0, true);
+// o primeiro já saía, com raio de 1,9 mm; os outros três eram recusados
+// a ponta fina do alongamento 12 (19 × 16 mm) só aceita 55 % do raio
+for (const [nome, parte, o] of [
+  ["1,5 kg", 1, {}], ["0,3 kg", 1, { massa: 0.3, vEstol: 6, envergaduraMax: 900 }], ["alongamento 12", 0.55, { alongamento: 12, envergaduraMax: 3000, vh: 0.6, incidencia: 3 }],
+  ["20 kg", 1, { massa: 20, vEstol: 12, vCruzeiro: 25, envergaduraMax: 3500, perfilAsa: perfilNaca("4415") }],
+] as [string, number, Partial<EntradasAssistente>][]) {
+  const { h, f } = gerado(o), c = solidoCarenagem(automatica, h, f), corda = h.estacoes[0].corda;
+  provar(`estabilizador, ${nome}`, [h], f, automatica, 2);
+  verdade(`estabilizador, ${nome}: raio de ${Math.round(100 * parte)} %, cauda curta, com aviso`, Math.abs(c.raio / (0.08 * parte * corda) - 1) < 1e-9 && c.cauda >= 0.3 && c.cauda < 0.02 * corda && c.avisos.length === 1 && /cauda de .* Alongue a fuselagem/.test(c.avisos[0]), c.avisos.join(" "));
+}
+const { h, f } = gerado({}), corda = h.estacoes[0].corda;
+const longa = { ...f, secoes: f.secoes.map((s, i, l) => (i === l.length - 1 ? { ...s, x: s.x + 0.4 * corda } : s)) } as FeatureFuselagem, cheia = solidoCarenagem(automatica, h, longa);
+verdade("fuselagem alongada, como o aviso manda: tamanho cheio e sem aviso", !cheia.avisos.length && Math.abs(cheia.cauda / (0.15 * corda) - 1) < 1e-9, `raio ${cheia.raio.toFixed(1)} mm, cauda ${cheia.cauda.toFixed(1)} mm`);
+recusa("fuga a menos de 0,3 mm da ponta", () => solidoCarenagem(automatica, { ...h, pose: { ...h.pose!, x: h.pose!.x + 1.2 } }, f), /não há espaço atrás da asa.*Alongue a fuselagem/);
 
 }
 console.log(`grupo ${GRUPO}: ${falhas ? `${falhas} falha(s)` : "tudo certo"}`);
