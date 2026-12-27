@@ -310,7 +310,7 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 
 - **Semimonocoque na cauda, divergência resolvida.** A recusa do protótipo não vinha das cavernas nem do passo: com 60 ou 80 mm ela é a mesma. Vinha da faixa de 2,5 mm dos reforçadores (parede + 2,5 = 2,95 mm), que não deixa miolo na ponta de 6,1 a 6,3 mm. Sem essa faixa, ou com 2 mm, a malha do protótipo sai num pedaço só, com 0,1 a 0,2 cm² em balanço, nos dois passos. **Regra:** aceitar; onde as duas faixas se encontram, a alma é inteira, com aviso.
 - **O protótipo afinava a parede em pele inclinada: confirmado.** Ele mede no plano da seção; com o ataque a 45°, a parede cai para 0,71 da pedida. A E1 compensa.
-- **O protótipo ignorava a face da fuga: confirmado.** Com fuga de 3 mm, o oco dele chega a menos de meia parede da face. A E1 recua. As massas do §3.5 (fuga de 0,8 mm, pouca inclinação) não foram refeitas.
+- **O protótipo ignorava a face da fuga: confirmado.** Com fuga de 3 mm, o oco dele quase encosta na face (0,008 mm). A E1 recua. As massas do §3.5 (fuga de 0,8 mm, pouca inclinação) não foram refeitas.
 - Mutações, cada uma derrubando o teste: tirar a compensação na asa e na fuselagem, ignorar a fuga, esquecer a luva na altura, trocar o lado da envergadura e renomear as nervuras com o comprimento.
 
 **Fica para as próximas fatias:** critérios 2, 3, 5 e 6 do §6 e a folga da luva (critério 4), que dependem da malha.
