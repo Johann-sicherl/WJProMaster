@@ -102,7 +102,17 @@ A tela (janelas não abertas no navegador nem no tablet: li o worker e as contas
 booleano pelos recursos da Peça; tabela de densidades; massa por item da lista de materiais; espessura mínima, inclinação e
 curvatura; Verificar; volume por região; lista de corte; área e interferência de fuselagem e asa completas.
 
-## 6. Tabela completa
+## 6. Correções no Medir e na seção (27/12/2026)
+
+Corrigidos em `src/kernel/avaliar.ts`, sem mudar tolerância nem referência: **2.1, 2.2, 2.3, 3.2, 3.3, 3.4, 3.7, 6.4 e 8.6**. Agora
+**132 de 143** passam; os outros 11 continuam em `REPROVADOS` (interferência, booleano e massa). O extremo refinado também aproximou da
+referência o Wu do 5.1 (0,034 → 0,003 %), do 5.2 (0,019 → 0,006 %), do 5.3 (0,341 → 0,007 %) e do 6.5 (0,008 → 0 %). Convenções em
+`regras/wjcad.md`; regressão em `scripts/teste-recursos.ts`; tela em `scripts/roteiro-medir.cjs` (tablet).
+
+**Fora do pedido, ainda igual:** no "Centro a centro" de um cilindro com outra coisa que não cilindro (ponto, borda circular, esfera,
+cone), o centro do cilindro é a origem do eixo, então entra um desvio ao longo dele; cone e toro usam o centro da área da face.
+
+## 7. Tabela completa da aferição (antes das correções)
 
 Gerada por `tsx scripts/afericao-frente-5.ts --tabela`. No `pnpm teste` o arquivo roda sem o 4.9 (demorado) e só falha se um caso
 aprovado reprovar; os reprovados estão em `REPROVADOS` e avisam quando passarem.
