@@ -68,8 +68,9 @@ export const CAUDA = {
   enflechamentoV: 30,
   /** meia distância entre os booms, em envergaduras da asa */
   booms: 0.2,
-  /** só no ponto de partida em V: ponta da fuselagem além da fuga da raiz, em cordas de raiz do V (carenagem a 75 %) */
-  folgaFugaV: 0.25,
+  /** pontos de partida convencional e em V: ponta da fuselagem além da fuga da raiz do estabilizador ou do V, em cordas
+   *  dessa raiz, para a carenagem ter onde fechar (cheia no convencional, a 75 % no V) */
+  folgaFuga: 0.25,
 } as const;
 
 const POSE_ZERO: Pose = { x: 0, y: 0, z: 0, giro: 0 };
@@ -278,12 +279,12 @@ export function partesDoModelo(tipo: PontoDePartida, medidas: MedidasModelo = {}
     const m = montarCauda("sobreBooms", ref, ref.y, null, medidas.volume);
     return [fuselagemDe(cr, r2(1.6 * cr), 0), asa, m.booms!, ...m.cauda];
   }
-  // a fuselagem sai da cauda convencional (trocar o tipo depois não a muda); só no ponto de partida em V ela é
-  // alongada, porque a fuga da raiz do V passa daquela ponta e a carenagem seria recusada
+  // a fuselagem sai da cauda convencional (trocar o tipo depois não a muda) e, no convencional e no V, passa da fuga da
+  // raiz da cauda: acabando nela, a carenagem saía encurtada no estabilizador e era recusada no V
   const conv = montarCauda("convencional", ref, 0, null, medidas.volume);
   const fim = r2(Math.max(...conv.cauda.map((p) => p.pose!.x + p.estacoes[0].corda)));
-  const m = tipo === "convencional" ? conv : montarCauda(tipo === "caudaT" ? "t" : "v", ref, 0, null, medidas.volume);
-  const ate = tipo === "caudaV" ? r2(Math.max(fim, m.cauda[0].pose!.x + (1 + CAUDA.folgaFugaV) * m.cauda[0].estacoes[0].corda)) : fim;
+  const m = tipo === "convencional" ? conv : montarCauda(tipo === "caudaT" ? "t" : "v", ref, 0, null, medidas.volume), raiz = m.cauda[0];
+  const ate = tipo === "caudaT" ? fim : r2(Math.max(fim, raiz.pose!.x + (1 + CAUDA.folgaFuga) * raiz.estacoes[0].corda));
   return [fuselagemDe(cr, ate, 0), asa, ...m.cauda];
 }
 

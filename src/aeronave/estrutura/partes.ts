@@ -2,7 +2,7 @@
 // estrutura-aeronave.md §3.4 e §10.6, E4). `cortarEmPartes` serve à asa (eixo Z) e à fuselagem (eixo X): quem chama dá
 // o corpo, o vão dele e o oco com a parede pedida. A luva sai da parte de trás do corte e entra na da frente:
 //
-//   pele ▏ parede ▏ folga ▏ luva 1,2 ▏ folga ▏ nervuras        antes do corte: luva colada na parede, com rampa por baixo
+//   pele ▏ parede ▏ folga ▏ luva 0,9 ▏ folga ▏ nervuras        antes do corte: luva colada na parede, com rampa por baixo
 //                                                              depois: 12 mm livres, com as nervuras recortadas em volta
 
 import { cilindrosDosTubos, malhaDaAsa, ocoDaAsa } from "./asa";

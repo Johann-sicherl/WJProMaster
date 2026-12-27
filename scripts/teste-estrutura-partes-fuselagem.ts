@@ -36,7 +36,7 @@ function verdade(nome: string, v: boolean, extra = "") {
   if (!v) falhas++;
   console.log(`${v ? "ok  " : "FALHA"} ${nome}${extra ? ` (${extra})` : ""}`);
 }
-const n3 = (v: number) => v.toFixed(3), LUVA = 12, ESP = 1.2, RAMPA = 1.4;
+const n3 = (v: number) => v.toFixed(3), LUVA = 12, ESP = 0.9, RAMPA = 1.4;
 type P2 = [number, number];
 type Tri = [V3, V3, V3];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
