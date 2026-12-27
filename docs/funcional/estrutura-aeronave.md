@@ -470,3 +470,11 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **`esquemas.ts` linha 246:** o caso `estrutura` cai no título "Carenagem"; duplo toque na árvore abriria esse painel vazio. Dar título próprio.
 - **A ver no navegador:** a casca coincide com a face de fora do sólido da asa; pode cintilar com as duas à mostra.
 - **Reabrir o arquivo:** a malha não é salva; a estrutura volta como "não gerada", com aviso.
+
+**Pronto na E6b-1 (27/12/2026): kernel, Worker e cliente ligados.** Os itens do plano acima para `regenerar.ts`, `estrutura.ts`, `worker.ts` e `cliente.ts` estão no código; faltam os de `main.ts`, árvore, campos de corpo e `esquemas.ts` (E6b-2). O que a E6b-2 usa:
+
+- `cliente.gerarEstrutura(id, { aoProgredir?(p: ProgressoEstrutura), sinal?: AbortSignal }): Promise<{ cancelado; refeitas: string[] }>`; rejeita com texto pronto para a tela. **Sempre** chamar `regenerar` depois, também no cancelado e no erro; antes, mandar a reconstrução pendente.
+- `cliente.esquecerEstruturas(): Promise<void>`, antes do `regenerar` do documento novo.
+- `ResultadoRegeneracao.estruturas?: Record<id, ResultadoEstrutura>` (ausente sem o recurso). Os corpos vêm em `corpos` com `recurso` e `malha.id` = id da estrutura e `malha.copia` = `copia` da peça. Os avisos já vêm em `avisos`.
+- Falha ao conferir vira aviso no recurso; `volume`, massa, faces e exportação seguem só do sólido. Componente de montagem e peça inserida não mostram a estrutura.
+- **Testado em Node** (`teste-estrutura-kernel.ts`: `cliente.ts` e `worker.ts` de verdade, com Worker de mentira). **Sem prova:** o Worker real no navegador (endereço do `manifold.wasm` no pacote publicado, Cancelar com a tela respondendo, tempo e memória no tablet).
