@@ -439,3 +439,11 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **Lugar:** pose `x + px`, `c·y + s·z + py`, `−s·y + c·z + pz`; inverter os triângulos quando o determinante do mapa for negativo (`naPeca` com `lado` −1 também espelha). `inteira` e `espelhar` juntos: o kernel já recusa a asa.
 - **Estado por parte:** a que está em dia continua na vista; some só a de chave mudada. Suprimida não aparece, mas fica guardada; libera-se só o que saiu do documento.
 - **Linha para a central em `src/main.ts` (`opcoesAeronave`):** `const partes = () => partesDe(grupo, doc.features).filter((f) => f.tipo !== "estrutura") as ParteDoGrupo[];`
+
+**Passo 2 da E6a (27/12/2026): `src/kernel/estrutura.ts` escrito, passa no `tsc`; falta o teste próprio, a medição de 1 m e a suíte.** Pontos de ligação para a E6b:
+
+- Uma `EstruturasGuardadas(urlDoManifoldWasm)` por worker. No fim de `regenerarBruto`, `conferir(features, ctx.prontas)` devolve `{ estruturas, corpos }`: `estruturas` vai para o resultado novo; `corpos` (`MalhaStl` com `idCorpo` e `copia`) entra em `juntarMalhas` e nos corpos, nunca em `ctx.malhas`. `avisosDaEstrutura(r)` dá os textos do recurso na árvore.
+- Pedido à parte no worker: `await gerar(id, { aoProgredir, cancelado })` → `{ cancelado, refeitas }`; depois, reconstruir. Só lança sem manifold ou sem a estrutura (inexistente ou suprimida). Trocou de documento: `esvaziar()`.
+- `case "estrutura"` em `regenerarFeature` não faz nada; `porGrupo` (`unir: "sempre"`) pula a estrutura.
+- **Mudou em relação ao desenho:** o kernel recebe a árvore já cortada no retrocesso e não o distingue de apagar; o que saiu do documento fica guardado até `LIMITE_FORA` (2 milhões de triângulos), para voltar sem recalcular. Qualquer erro que não seja `ErroEstrutura` ou `ErroMalha` conta como pane e recarrega o manifold.
+- **A testar:** lugar contra o kernel (asa `vertical` com `inteira`, guiada com lado −1, `pose`, `espelhar`), normais para fora, chave, cancelar no meio, pane (o segundo parâmetro do construtor troca a oficina), falha isolada, órfãs, carenagem, `lerEstrutura`, retrocesso.
