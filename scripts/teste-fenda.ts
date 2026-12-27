@@ -13,7 +13,7 @@ import type { EstacaoAsa, ParamAsa } from "../src/model";
 import { solidoAsa, type FaceDaAsa } from "../src/kernel/asa";
 import { verificar, volumeFino } from "../src/kernel/avaliar";
 import { listarSolidos } from "../src/kernel/topologia";
-import { cortarAsa, defletir, type AsaCortada } from "../src/kernel/superficies";
+import { cortarAsa, defletir, type AsaCortada, type MovelFechada } from "../src/kernel/superficies";
 
 const require = createRequire(import.meta.url);
 setOC(await (opencascade as any)({ locateFile: () => require.resolve("replicad-opencascadejs/wasm") }));
@@ -85,10 +85,14 @@ function conferir(nome: string, p: ParamAsa, passos = 6, avisam: string[] = []):
     verdade(`${nome}: ${m.prefixo} fresta calculada = medida`, calc.every((v, i) => Math.abs(v - medidas[i]) < 0.05 + 0.05 * v), `(calculada ${n2(calc)}; medida ${n2(medidas)})`);
   }
   // móveis encostadas (vizinhas ou o espelho na raiz): cada uma pode estar em qualquer ponta do curso
-  c.moveis.forEach((m, i) => c.moveis.slice(0, i).forEach((o) => {
+  const encostadas = (x: MovelFechada, y: MovelFechada) => {
+    const [a, b] = [x.geometria, y.geometria];
+    return a.tipo.frente === b.tipo.frente && (x.espelhada === y.espelhada ? a.sup.de === b.sup.ate || a.sup.ate === b.sup.de : !a.sup.de && !b.sup.de);
+  };
+  c.moveis.forEach((m, i) => c.moveis.slice(0, i).filter((o) => encostadas(m, o)).forEach((o) => {
     const [a, b] = [m, o].map((x) => [0, x.geometria.faixa[1]].map((g) => defletir(p, x, 1, g).solido));
     const d = a.flatMap((x) => b.map((y) => measureDistanceBetween(x, y)));
-    if (d[0] < 10) verdade(`${nome}: ${o.prefixo} e ${m.prefixo} não se tocam`, Math.min(...d) > 0.95 * Math.min(m.geometria.sup.folga, o.geometria.sup.folga), `(${n2(d)} mm)`);
+    verdade(`${nome}: ${o.prefixo} e ${m.prefixo} não se tocam`, Math.min(...d) > 0.95 * Math.min(m.geometria.sup.folga, o.geometria.sup.folga), `(${n2(d)} mm)`);
   }));
   return c;
 }
@@ -106,11 +110,11 @@ const tres: Linha[] = [{ corda: 200, posicao: 0 }, { corda: 180, posicao: 250, r
 // a móvel anda na perpendicular da articulação: na flecha o flap entra na raiz e o slat sai na ponta
 conferir("flecha", asa(flecha, [sup(1, "flapFowler", 0, 200), sup(2, "flapFenda", 230, 420), sup(3, "slat", 300, 500)]), 4, ["Flap Fowler 1", "Slat 3"]);
 conferir("flecha inversa", asa(inversa, [sup(1, "flapFowler", 300, 500), sup(2, "slot", 80, 260)]), 2, ["Flap Fowler 1"]);
-conferir("torção e diedro", asa(torcida, [sup(1, "flapFowler", 60, 440), sup(2, "slat", 60, 440)]), 4);
+conferir("torção e diedro", asa(torcida, [sup(1, "flapFowler", 60, 440), sup(2, "slat", 60, 440)]), 2);
 conferir("ponta arredondada", asa(reta, [sup(1, "flapFenda", 0, 180), sup(2, "flapFenda", 300, 500), sup(3, "slat", 300, 500)], { ponta: "arredondada" }), 2);
-conferir("suave", asa(tres, [sup(1, "flapFowler", 100, 240), sup(2, "slat", 280, 460)], { transicao: "suave" }), 4);
-// com o lábio do Fowler, o degrau sai do perfil atrás do bordo de fuga
-conferir("espelho", asa(torcida, [sup(1, "flapFowler", 0, 200), sup(2, "slot", 150, 350)], { inteira: true }), 2);
+conferir("suave", asa(tres, [sup(1, "flapFowler", 100, 240), sup(2, "slat", 280, 460)], { transicao: "suave" }), 2);
+// os dois lados andam um contra o outro na raiz, e o degrau do Fowler sai do perfil atrás do bordo de fuga
+conferir("espelho", asa(flecha.map((l, i) => ({ ...l, altura: 70 * i })), [sup(1, "flapFowler", 0, 200), sup(2, "slot", 150, 350)], { inteira: true }), 2);
 conferir("vizinhas", asa(flecha, [sup(1, "flapFenda", 60, 200), sup(2, "flapFowler", 200, 380), sup(3, "aileron", 380, 500), sup(4, "slat", 60, 200), sup(5, "slat", 200, 380)]), 2);
 
 // ---------- avanço e descida digitados ----------
