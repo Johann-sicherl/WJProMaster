@@ -741,9 +741,9 @@ body.disp-tablet .esb-ferr-btn, body.disp-celular .esb-ferr-btn { width: 48px; h
 .janela {
   position: absolute;
   z-index: 5;
-  right: clamp(12px, 100% - 392px, 70px); /* área estreita: encosta, para não sair pela esquerda */
+  right: clamp(48px, 100% - 392px, 70px); /* área estreita: até a aba Cofre (44 px no toque), sem sair pela esquerda nem ficar embaixo dela */
   top: 64px;
-  width: min(380px, calc(100% - 24px));
+  width: min(380px, calc(100% - 60px));
   max-height: calc(100% - 90px);
   overflow-y: auto;
   background: var(--painel);
@@ -1055,7 +1055,7 @@ body.disp-tablet .painel-definir button, body.disp-celular .painel-definir butto
 textarea.campo-texto { width: 100%; box-sizing: border-box; font: 14px/1.4 ui-monospace, monospace; padding: 8px; border: 1px solid var(--linha); border-radius: 8px; resize: vertical; }
 
 /* tabela de configurações */
-.janela.larga { width: min(720px, calc(100% - 24px)); left: auto; right: clamp(12px, 100% - 732px, 70px); }
+.janela.larga { width: min(720px, calc(100% - 60px)); left: auto; right: clamp(48px, 100% - 732px, 70px); }
 .tabela-config-wrap { overflow-x: auto; margin: 6px 0 10px; }
 .tabela-config { border-collapse: collapse; font-size: 14px; min-width: 100%; }
 .tabela-config th, .tabela-config td { border: 1px solid var(--linha); padding: 4px 6px; text-align: center; white-space: nowrap; }

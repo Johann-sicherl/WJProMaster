@@ -80,10 +80,10 @@ async function rodar(b, nome) {
   };
   const naTela = async (o) => {
     const r = await p.evaluate(() => {
-      const j = document.querySelector("#janela"), c = j.getBoundingClientRect(), f = document.querySelector("#janela-fechar").getBoundingClientRect();
-      return { dentro: c.left >= 0 && c.right <= innerWidth && c.bottom <= innerHeight, lado: j.scrollWidth <= j.clientWidth, linhas: [...j.querySelectorAll("tr.clicavel")].map((x) => x.getBoundingClientRect().height), fechar: Math.min(f.width, f.height) };
+      const j = document.querySelector("#janela"), c = j.getBoundingClientRect(), f = document.querySelector("#janela-fechar").getBoundingClientRect(), aba = document.querySelector(".wjc-aba")?.getBoundingClientRect();
+      return { dentro: c.left >= 0 && c.right <= innerWidth && c.bottom <= innerHeight && (!aba || c.right <= aba.left), lado: j.scrollWidth <= j.clientWidth, linhas: [...j.querySelectorAll("tr.clicavel")].map((x) => x.getBoundingClientRect().height), fechar: Math.min(f.width, f.height) };
     });
-    conferir(r.dentro && r.lado, `${o}: janela inteira na tela, sem rolar de lado`);
+    conferir(r.dentro && r.lado, `${o}: janela inteira na tela, fora da aba Cofre, sem rolar de lado`);
     if (nome !== "computador") conferir(r.linhas.every((h) => h >= 44) && r.fechar >= 44, `${o}: alvos ≥ 44 px (linhas ${r.linhas.map(Math.round).join("/") || "—"}, fechar ${Math.round(r.fechar)})`);
   };
 
