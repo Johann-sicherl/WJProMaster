@@ -295,10 +295,23 @@ function grupos(a: AeronaveUnida, nomes: Map<string, string>, tolerancia: number
   ];
 }
 
+/** Maior medida (mm) dos sólidos juntos, pela malha: a caixa do kernel em superfície livre pode sair folgada. */
+export function maiorMedida(solidos: Shape3D[]): number {
+  const { min, max } = limites(solidos.map((s) => malhar(s, 1)));
+  return Math.max(...max.map((x, k) => x - min[k]));
+}
+
+/** Corpo que sai no STL com a tolerância dele. */
+export interface CorpoStl { solido: Shape3D; tolerancia: number }
+
+/** STL binário de corpos separados, cada um na tolerância dele. */
+export function stlDeCorpos(corpos: CorpoStl[], antes: GrupoStl[] = []): Blob {
+  return new Blob([stlBinario([...antes, ...corpos.map((c): GrupoStl => ({ nome: "", ...malhar(c.solido, c.tolerancia) }))])], { type: "application/sla" });
+}
+
 /** STL binário da união com as móveis. Sem `tolerancia`, a de `toleranciaStl`; os `outros` corpos da peça têm a deles. */
-export function stlDaAeronave(a: AeronaveUnida, tolerancia = toleranciaStl(a.maior), outros: Shape3D[] = [], tolOutros = 0.01): Blob {
-  const demais = outros.map((s): GrupoStl => ({ nome: "", ...malhar(s, tolOutros) }));
-  return new Blob([stlBinario([...grupos(a, new Map(), tolerancia), ...demais])], { type: "application/sla" });
+export function stlDaAeronave(a: AeronaveUnida, tolerancia = toleranciaStl(a.maior), outros: CorpoStl[] = []): Blob {
+  return stlDeCorpos(outros, grupos(a, new Map(), tolerancia));
 }
 
 /** STL em texto com uma região por parte, para programas de escoamento. `nomes`: `id` da parte → nome da região. */
