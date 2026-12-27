@@ -15,14 +15,6 @@ const REPROVADOS = new Set<string>([
   "C3 elíptica: maior diferença da carga",
   "D1 retangular: CLα (1/rad)",
   "D1 retangular: maior diferença da carga",
-  "J2 ρ a 0 m, dia padrão",
-  "J2 ρ a 500 m, dia padrão",
-  "J2 ρ a 1000 m, dia padrão",
-  "J2 ρ a 2000 m, dia padrão",
-  "J2 ρ a 3000 m, dia padrão",
-  "J3 ρ a 0 m com 0 °C",
-  "J3 ρ a 0 m com 35 °C",
-  "J3 ρ a 1000 m com 30 °C",
 ]);
 
 const RAD = Math.PI / 180, PI = Math.PI;
@@ -320,12 +312,12 @@ const A3 = asa([{ posicao: 0, corda: 250 }, { posicao: 400, corda: 250 }, { posi
   caso("I2", "momento a 4° (N·m)", m.momentoNm, qS * 0.1633333 * m.Cm, 0.1);
 }
 { // J: ar
-  const usada = (h: number) => conferirVoo({ velocidade: 15, altitude: h }).rho;
+  const usada = (h: number, temperatura: number) => conferirVoo({ velocidade: 15, altitude: h, temperatura }).rho;
   for (const h of [0, 500, 1000, 2000, 3000]) {
     caso("J1", `pressão a ${h} m (Pa)`, propriedadesAr(20, h).p, isa(h).p, 0.1);
-    caso("J2", `ρ a ${h} m, dia padrão`, usada(h), isa(h).rho, 1);
+    caso("J2", `ρ a ${h} m, dia padrão`, usada(h, isa(h).T - 273.15), isa(h).rho, 1);
   }
-  for (const [t, h] of [[0, 0], [35, 0], [30, 1000]]) caso("J3", `ρ a ${h} m com ${t} °C`, usada(h), isa(h).p / (287.05287 * (t + 273.15)), 1);
+  for (const [t, h] of [[0, 0], [35, 0], [30, 1000]]) caso("J3", `ρ a ${h} m com ${t} °C`, usada(h, t), isa(h).p / (287.05287 * (t + 273.15)), 1);
 }
 
 // ---------- saída ----------

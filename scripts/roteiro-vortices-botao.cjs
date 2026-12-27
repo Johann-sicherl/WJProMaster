@@ -58,7 +58,8 @@ const ok = (n, c, x = "") => { total++; if (!c) falhas++; console.log(`${c ? "ok
 
   // ---------- asa comum, pelo painel ----------
   await aba();
-  await tocar(p.locator("button", { hasText: /^Asa$/ }).first());
+  await tocar(p.locator('#faixa-comandos button[aria-label="Aeronave: outras opções"]'));
+  await tocar(p.locator(".popover button", { hasText: /^\s*Asa\s*$/ }).first());
   await pronto();
   const painel = p.locator("#painel-comando");
   ok("painel da Asa aberto", (await painel.locator(".pc-titulo").innerText()) === "Asa");
@@ -74,7 +75,7 @@ const ok = (n, c, x = "") => { total++; if (!c) falhas++; console.log(`${c ? "ok
   console.log(`  asa comum, do toque à curva pronta: ${Date.now() - t0} ms; ${await p.locator("[data-tempo]").innerText()}`);
   ok("cinco gráficos", (await p.locator(".pl-grafico").count()) === 5);
   const hip = await p.locator("[data-hipoteses]").innerText();
-  ok("hipóteses em texto curto", ["20 °C", "1/4 da corda", "soma o outro lado", "−4° a 12°", "Winglet e superfícies móveis"].every((t) => hip.includes(t)), hip);
+  ok("hipóteses em texto curto", ["Ar seco", "1/4 da corda", "soma o outro lado", "−4° a 12°", "Winglet e superfícies móveis"].every((t) => hip.includes(t)), hip);
   ok("alvos de 44 px na janela", !(await menores()).length, JSON.stringify(await menores()));
   ok("nada cortado", !(await cortados()).length, JSON.stringify(await cortados()));
   await captura("4-asa-comum");

@@ -59,6 +59,13 @@ console.log("# Contra o motor chamado direto");
 
   const alto = rodar(entrada({ altitude: 3000 })).p;
   verdade("em altitude o ar é mais fino: menos força", alto.sustentacaoN < p.sustentacaoN * 0.8, `${alto.sustentacaoN.toFixed(2)} N`);
+  const calor = rodar(entrada({ temperatura: 35 })).p;
+  verdade("sem temperatura = 20 °C, igual a antes", rodar(entrada({ temperatura: 20 })).p.sustentacaoN === p.sustentacaoN && p.rho === ar.rho);
+  perto("35 °C ao nível do mar: ρ = p/(R·T)", calor.rho, 101325 / (287.05 * 308.15), 1e-9);
+  perto("35 °C: 4,9 % menos força que a 20 °C", calor.sustentacaoN / p.sustentacaoN, 293.15 / 308.15, 1e-4);
+  perto("e os coeficientes não mudam", calor.CL, p.CL, 1e-4);
+  recusa("temperatura fora", () => rodar(entrada({ temperatura: 80 })), "−60 a 60 °C");
+  recusa("temperatura em branco", () => rodar(entrada({ temperatura: NaN })), "−60 a 60 °C");
   const rapido = rodar(entrada({ velocidade: 30 })).p;
   perto("dobro da velocidade: cerca de 4 × a força", rapido.sustentacaoN / p.sustentacaoN, 4, 0.02);
 }
