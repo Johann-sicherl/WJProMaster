@@ -126,10 +126,22 @@ function voltaDaAsa(f: FormaAsa, z: number, parede: number): Trecho[] {
   return out;
 }
 
-/** Volta do oco da fuselagem em `x`, já com a parede descontada; onde não cabe oco, só o ponto do meio. */
-function voltaDaFuselagem(f: FormaFuselagem, x: number, parede: number): Trecho[] {
-  const l = anelInterno(f, x, parede, 192) ?? [[0, f.pele.secaoEm(x).centroY] as P2];
-  return l.map((a, i) => ({ a, b: l[(i + 1) % l.length], r: 0 }));
+/**
+ * Volta (z, y) do oco da fuselagem, já com a parede descontada; onde não cabe oco, só o ponto do meio. Os anéis são
+ * caros: saem de 1 em 1 mm, ficam guardados, e entre dois deles vale a reta.
+ */
+function ocoDaFuselagem(f: FormaFuselagem, em: (s: number) => number): (x: number) => Trecho[] {
+  const aneis = new Map<number, P2[] | null>();
+  const anel = (x: number) => {
+    let l = aneis.get(x);
+    if (l === undefined) aneis.set(x, (l = anelInterno(f, x, em(x), 192)));
+    return l;
+  };
+  return (x) => {
+    const k = Math.floor(x), u = x - k, a = k >= f.de + em(k) ? anel(k) : null, b = a && u && k + 1 <= f.ate - em(k + 1) ? anel(k + 1) : null;
+    const l: P2[] = (a && (u ? b && a.map((p, i): P2 => [p[0] + (b[i][0] - p[0]) * u, p[1] + (b[i][1] - p[1]) * u]) : a)) ?? anel(x) ?? [[0, f.pele.secaoEm(x).centroY]];
+    return l.map((p, i) => ({ a: p, b: l[(i + 1) % l.length], r: 0 }));
+  };
 }
 
 /** Da peça para o sistema da forma. `naPeca` da asa é giro e deslocamento (e espelho, na metade −Z). */
@@ -144,9 +156,10 @@ const limitar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 /** Quanto cada ponto da peça passa do oco da casca (mm); ≤ 0 = dentro. As voltas já feitas ficam guardadas. */
 export function medidorDaCasca({ forma, parede, inteira }: Casca): (p: V3) => number {
   const levar = paraForma(forma), voltas = new Map<number, Trecho[]>(), em = typeof parede === "function" ? parede : () => parede;
+  const volta = forma.tipo === "asa" ? (s: number) => voltaDaAsa(forma, s, em(s)) : ocoDaFuselagem(forma, em);
   const voltaEm = (s: number) => {
     let v = voltas.get(s);
-    if (!v) voltas.set(s, (v = forma.tipo === "asa" ? voltaDaAsa(forma, s, em(s)) : voltaDaFuselagem(forma, s, em(s))));
+    if (!v) voltas.set(s, (v = volta(s)));
     return v;
   };
   const medir = (p: V3) => {
