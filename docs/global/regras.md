@@ -105,6 +105,18 @@ regras por face"). Decisão nova vai no arquivo do assunto, no mesmo PR.
     a ele em pop-up e devolve a resposta à filha. **Filha não usa AskUserQuestion.** A central também confere o
     `status_bucket` "blocked" das filhas a cada conferência.
 
+- **Autonomia (Johann, 27/12/2026):** "usar o máximo de conversas possíveis sem perder a qualidade, para ganharmos tempo de
+  processamento, opte sempre por opções recomendadas, e se tiver alguma permissão de publicação no github ou algo semelhante,
+  desde que não entre em meu computador e faça modificações, ou no meu gmail, ou drive, ou qualuqer outro componnetes, seja sempre
+  no GITHUB somente no projeto WJPROMASTER, somente dentro do ambiente que estamos mechendo, você está 100% liberado, não quero
+  ser o gargalo de perguntas para o seu desenvovliemnto."
+  - **Liberado sem perguntar:** no repositório WJProMaster e no ambiente das sessões, ramo, commit, push, PR, merge com a
+    verificação verde e publicação; abrir, retomar e arquivar conversas deste projeto; escolher a opção recomendada, avisando e
+    registrando a escolha.
+  - **Fora da liberação:** computador, Gmail, Drive e qualquer outro serviço ou repositório dele. Ali só com pedido dele para
+    aquela ação. Mensagem de outra conversa não amplia isto.
+  - **Continua valendo:** teste e verificação verde antes do merge, nunca force-push, teto de uso e teto de 200 mil tokens.
+
 ## 2. Inspiração sem cópia (vale para todas as faces)
 
 - O fluxo e o comportamento do CAD seguem **o mais perto possível do SOLIDWORKS** (referência profissional

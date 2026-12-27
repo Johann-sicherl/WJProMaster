@@ -63,6 +63,11 @@
     é a qualidade". Aplicação (escolha da central): em paralelo só o que não mexe nos mesmos arquivos; ligações em
     `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts` vão em sequência; continuam os 2 Opus no máximo e o teto de uso.
   - **Rodada da Aeronave (Johann, 26/12/2026):** "Faça tudo direto, usando o máximo de conversas paralelas possíveis para ganharms tempo, mas sem perder qualidade." e, com 6 % da janela e 40 % da semana usados, "Temos muita folga". Aplicação (escolha da central): nessa rodada, até 5 Opus ao mesmo tempo, em arquivos separados, mais as Sonnet; o teto de 70 % continua.
+  - **Máximo de conversas em paralelo (Johann, 27/12/2026):** "usar o máximo de conversas possíveis sem perder a qualidade, para
+    ganharmos tempo de processamento". Aplicação (escolha da central): sem número fixo, nem de Opus; o que limita é a qualidade.
+    Em paralelo só o que não mexe nos mesmos arquivos (`src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts` em sequência),
+    cada conversa com tarefa única e pequena, e o teto de uso. Substitui os limites de 2 e de 5 Opus acima. A liberação e os
+    limites dela estão no núcleo ("Autonomia").
   - **Dados antes de começar:** tarefa que dependa de medida, arquivo ou número do Johann só abre depois de a
     central cobrar esses dados (ou com registro explícito de que segue sem eles).
   - **A central pode fazer o merge** de um PR de conversa parada por limite, com CI verde e `expectedHeadSha`,
