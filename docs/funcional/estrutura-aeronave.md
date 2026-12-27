@@ -353,3 +353,23 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 - Mutações, cada uma derrubando o teste: nervura girada para o lado errado, parede 0,08 mm maior, boca da raiz fechada, luva fina demais e anéis só nas estações.
 - **Escolhas da sessão:** célula de menos de 1 mm³ (lasca entre nervura, luva e pele) sai cheia; tubo que acaba no meio da asa tem a luva fechada, com o fundo da espessura da parede; com a ponta arredondada, o oco acaba na última estação e a cúpula sai maciça.
 - **Não medido:** o volume contra o caminho C em sólido (critério 3, como está escrito) e o tempo no tablet.
+
+### 10.6 Como ficou a E4a: partes da asa com luva (`src/aeronave/estrutura/partes.ts`)
+
+- `partesDaAsa(k, plano, corpo?)` → uma `ParteCortada` por parte do plano: `corpo`, ou `erro` com a frase pronta, sem derrubar as outras. `cortarEmPartes` serve também à fuselagem (eixo X), ainda sem teste nela.
+- `pecasDeTeste(k, plano, folgas?, em?)` → par macho e fêmea para 0,1, 0,2 e 0,3 mm, com 1, 2 e 3 entalhes no extradorso. `massaDaParte(malha, densidade)` → volume, massa e centro.
+- **Luva:** sai da parte de trás, fundida na parede por 12 mm mais a rampa, e entra 12 mm na da frente, onde recebe a cola. Contorna o furo e a luva do tubo; a nervura do lugar dela sai.
+
+| Medida no STL relido (8 meias asas de 500 mm na P1S, 2 delas também na Kobra 3) | Resultado |
+|---|---|
+| Arestas abertas e pedaços | 0 e 1 em todas as partes |
+| Folga pedida de 0,2 e de 0,3 | 0,189 a 0,207 e 0,285 a 0,307 |
+| Folga na peça de teste, pedida 0,1 / 0,2 / 0,3 | 0,096 a 0,103 / 0,192 a 0,205 / 0,289 a 0,309 |
+| Interferência entre as partes montadas | até 0,00000000001 mm³ (limite do teste: 0,000001) |
+| Volume fora das luvas contra a asa inteira | igual, a 0,001 % |
+| Massa e centro contra a integração em fatias | até 0,1 % e 0,05 mm |
+| Peso das duas luvas na meia asa afilada, parede de 0,45 | 95,6 → 115,5 cm³ (+21 %, ~25 g de PLA) |
+
+- **Armadilha:** a malha guarda os anéis em 32 bits. O que precisa acabar no corte é aparado com `trimByPlane` no mesmo plano do corpo; acabar por um anel deixa a peça até 0,00001 mm além dele.
+- Mutações, cada uma derrubando o teste: folga 0,05 mm maior, luva que não contorna a luva do tubo, parte sem um trecho de 0,5 mm e luva sem a apara no plano do corte.
+- **Não medido:** encaixe impresso (critério 13), tempo no tablet e o corte na fuselagem.

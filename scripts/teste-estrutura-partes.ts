@@ -111,6 +111,8 @@ const CASOS: [string, ParamAsa, 1 | 2, TuboEstrutura[], number][] = [
   ["torcida −6°, tubo até 50 %", asa([[0, 200, 0], [500, 120, 20, 0, -6]]), 2, [tubo(6, 50)], 0.2],
   ["enflechada 30°, tubo Ø8", asa([[0, 200, 0], [500, 120, 289]]), 1, [tubo(8, 60)], 0.2],
   ["3 estações, diedro e torção", asa([[0, 220, 0], [250, 180, 40, 10], [500, 90, 130, 60, -4]]), 2, [tubo(8, 45)], 0.2],
+  // o tubo grosso encosta na luva, que é recortada em volta da luva dele
+  ["fina, tubo Ø12 encostado", asa([[0, 140, 0], [500, 140, 0]]), 1, [tubo(12)], 0.2],
   ["ponta arredondada", { ...ASA, ponta: "arredondada" } as ParamAsa, 1, [tubo(8)], 0.2],
 ];
 
