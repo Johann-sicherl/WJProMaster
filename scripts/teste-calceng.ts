@@ -390,7 +390,54 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
   igual("∫₀¹ e^(x²) numérica", R("e^(x^2)", "0", "1").numeros.valor, 1.4626517459071817, 1e-9);
   igual("imprópria avisa: ∫₋₁¹ 1/x", R("1/x", "-1", "1").avisos.some((a) => /imprópria/.test(a)), true);
   igual("troca de sinal: área total de sen em [0, 2π]", R("sen(x)", "0", "2pi").numeros.areaTotal, 4, 1e-8);
-  igual("Simpson adaptativo", integralNumerica(Math.exp, 0, 1), Math.E - 1, 1e-10);
+  igual("conta numérica: e^x de 0 a 1", integralNumerica(ler("e^x"), "x", 0, 1).valor, Math.E - 1, 1e-10);
+
+  const V = (f: string, a: string, b: string) => R(f, a, b).numeros.valor;
+  const mostra = (f: string, a: string, b: string) => R(f, a, b).destaques.find((d) => d[0] === "Valor")?.[1];
+  // E1 da aferição: função periódica com os limites em múltiplos do período
+  igual("E1: ∫ sen² em 2 períodos, exato", R("sen(x)^2", "0", "4pi").textos.exato, "2π");
+  igual("E1: ∫ sen² em 2 períodos, sem aviso", R("sen(x)^2", "0", "4pi").avisos.length, 0);
+  igual("E1: ∫ |sen x| de 0 a 4π (sem primitiva)", V("|sen(x)|", "0", "4pi"), 8, 1e-9);
+  igual("E1: área total de sen em 10 períodos", R("sen(x)", "0", "20pi").numeros.areaTotal, 40, 1e-9);
+  let erradas = 0;
+  for (let k = 1; k <= 8; k++) for (let m = 1; m <= 8; m++) for (const fn of ["sen", "cos"]) if (!(Math.abs(V(`${fn}(${k}x)^2`, "0", `${m}pi`) - (m * PI) / 2) < 1e-9 * m)) erradas++;
+  igual("E1: sen² e cos² (kx) de 0 a mπ, k e m de 1 a 8: erradas em 128", erradas, 0);
+  igual("E1: 100 períodos", V("sen(100x)^2", "0", "2pi"), PI, 1e-9);
+  igual("E1: 1.000 períodos", V("|cos(1000x)|", "0", "2pi"), 4, 1e-9);
+  // primitiva que salta (−1/x) num pico estreito: a segunda conta decide, e o aviso diz por quê
+  const salto = R("1/(x^2 + 10^(-30))", "-1", "1");
+  igual("E1: primitiva com salto não vence a conta numérica", salto.numeros.valor, 1e15 * PI, 1e-6);
+  igual("E1: o aviso cita as duas contas", salto.avisos.some((a) => /duas contas numéricas/.test(a)), true);
+
+  // E2: descontinuidade entre os pontos da amostra
+  for (const [f, a, b] of [["1/x^2", "-1", "2"], ["1/x", "-1", "2"], ["tg(x)", "0", "2"], ["sec(x)", "0", "3"], ["1/(x - 1/3)", "0", "1"], ["1/(3x - 1)^2", "0", "1"], ["1/(9x^2 - 6x + 1)", "0", "1"], ["1/(x^2 - 2)", "0", "2"], ["tg(x)", "0", "pi/2"], ["1/(1 - cos(x))", "0", "1"], ["e^(1/x)", "0", "1"], ["1/(x·ln(x))", "1", "2"]]) {
+    const r = R(f, a, b);
+    igual(`E2: ∫ ${f} de ${a} a ${b} diverge e avisa`, `${mostra(f, a, b)} ${Number.isFinite(r.numeros.valor)} ${r.numeros.areaTotal} ${r.avisos.some((q) => /imprópria.*diverge/.test(q))}`, "não existe (diverge) false undefined true");
+  }
+  // o outro lado: função contínua com pico estreito tem valor
+  const pico = (w: number) => (Math.atan(1 / (3 * w)) + Math.atan(2 / (3 * w))) / w;
+  igual("E2: pico de largura 10⁻⁵ fora da amostra", V("1/((x - 1/3)^2 + 10^(-10))", "0", "1"), pico(1e-5), 1e-9);
+  igual("E2: pico de largura 10⁻¹⁰", V("1/((x - 1/3)^2 + 10^(-20))", "0", "1"), pico(1e-10), 1e-6);
+  igual("E2: gaussiana de largura 10⁻⁵", V("e^(-10^10·(x - 1/3)^2)", "0", "1"), Math.sqrt(PI) / 1e5, 1e-9);
+  igual("E2: gaussiana de largura 10⁻⁵, relativo", V("e^(-10^10·(x - 1/3)^2)", "0", "1") / (Math.sqrt(PI) / 1e5), 1, 1e-6);
+  igual("E2: 1/(1,000001 − cos x) em 3 períodos", V("1/(1,000001 - cos(x))", "0", "6pi"), (6 * PI) / Math.sqrt(1.000001 ** 2 - 1), 1e-7);
+  igual("E2: pico mais estreito que a conta não vira divergente", mostra("1/((x - 1/3)^2 + 10^(-32))", "0", "1"), "não foi possível decidir");
+  igual("E2: furo que não altera, sen(x)/x", V("sen(x)/x", "-1", "1"), 1.8921661407343662, 1e-9);
+  igual("E2: furo que não altera, sem aviso de imprópria", R("sen(x)/x", "-1", "1").avisos.some((a) => /imprópria/.test(a)), false);
+  igual("E2: 1/(1 + x²) em intervalo enorme", V("1/(1 + x^2)", "0", "10^6"), Math.atan(1e6), 1e-9);
+  igual("E2: f não definida em parte", /não está definida/.test(mostra("√x", "-1", "1") ?? ""), true);
+  const t0 = performance.now();
+  R("1/(x^2 - 2)", "0", "2");
+  R("sen(1/x)^2/x", "0", "1");
+  igual("E2: conta difícil tem teto (levava 4,7 s)", performance.now() - t0 < 2000, true);
+
+  // E6: imprópria que converge
+  for (const [f, a, b, ref] of [["1/√x", "0", "1", 2], ["1/√x", "1", "0", -2], ["ln(x)", "0", "1", -1], ["1/√|x - 1/3|", "0", "1", 2 * (Math.sqrt(1 / 3) + Math.sqrt(2 / 3))], ["1/√(1 - x^2)", "-1", "1", PI], ["x^(-0,9)", "0", "1", 10], ["ln(sen(x))", "0", "pi", -PI * Math.LN2]] as [string, string, string, number][]) {
+    igual(`E6: ∫ ${f} de ${a} a ${b} converge`, V(f, a, b), ref, 1e-7);
+    igual(`E6: ∫ ${f} avisa que é imprópria e converge`, R(f, a, b).avisos.some((q) => /imprópria.*converge/.test(q)), true);
+  }
+  igual("E6: 1/√x com valor exato", R("1/√x", "0", "1").textos.exato, "2");
+  for (const [f, a, b] of [["1/(x·ln(x))", "0", "0,5"], ["1/(x·ln(x)^2)", "0", "0,5"], ["cos(1/x)/x", "0", "1"], ["e^(x^2)", "0", "50"]]) igual(`E6: ∫ ${f} de ${a} a ${b}: sem conclusão, diz que não decidiu`, mostra(f, a, b), "não foi possível decidir");
 }
 
 // --- editor de equações ---
