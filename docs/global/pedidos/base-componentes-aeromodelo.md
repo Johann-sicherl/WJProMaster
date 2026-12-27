@@ -1211,3 +1211,19 @@ Nem todos os fabricantes disponibilizam todos os parâmetros, desenhos dimension
 Quero poder deslocar e rotacionar todos os modelo, faça uma bibliote com todos os modelos, modele e coloque dentro de WJPDM_ENTRADA, para eu importar para o WJPDM.
 
 Já faça o vículo com AERONAVE
+
+---
+
+# Complemento do Johann (27/12/2026)
+
+"Quero poder posicionar livremente os componentes, usar mais de um motor, mais de um servo, todas as configurações possíveis, quero que implemente já o amparo estrutural para instalar estes componentes, já com os reforços necessários para impressão 3D."
+
+## Leitura da central (não é frase dele)
+
+- **Posição livre:** X, Y, Z e giro nos três eixos, por arraste ou número, em qualquer parte; sem limite de quantidade por tipo; espelhar para o outro lado opcional. A posição sugerida é só o ponto de partida; colisão ou componente para fora da casca avisa, não bloqueia.
+- **Amparo:** cada categoria leva, no próprio dado, o que o apoio precisa: volume ocupado, folga, furação, saída de fio e do braço, sentido da carga e acesso. O apoio nasce do componente e se liga à casca, à longarina ou à caverna mais próxima; mover o componente deixa o apoio desatualizado (decisão 8 da estrutura).
+- **Apoios:** berço de servo com tampa e furos; parede de fogo do motor, com furação e nervuras até a fuselagem; nacele ou suporte de motor na asa; bandeja de bateria com passagem de cinta e batente na frente; apoio de ESC com ventilação; apoio de receptor.
+- **Impressão:** paredes em múltiplos da linha do bico, raio na raiz do reforço, rampas de até 45° para evitar suporte, orientação que não puxe o motor entre camadas, furo para parafuso ou inserto metálico, caber na mesa da P1S e da Kobra 3.
+- **Resistência:** não prometer. Regras geométricas de reforço com fonte; conta de carga (empuxo, torque, peso com fator de carga) como estimativa à parte, dizendo as hipóteses.
+- **Conflito a resolver na especificação:** a decisão 10 da estrutura recusa por enquanto asa com superfícies móveis ou winglet, mas servo de aileron pede justamente essa asa. A E5 (superfícies na estrutura) passa a ser pré-requisito do berço de servo na asa e sobe na fila.
+- **Ordem sugerida:** E6a e E6b (estrutura no documento) → componentes na Aeronave → amparo na fuselagem (motor, bateria, ESC, receptor, servos da cauda) → E5 → amparo na asa (servos, motores na asa).
