@@ -704,6 +704,38 @@ function avancoAoGirar(r: Rascunho, n: Vec3): number {
   return pior;
 }
 
+/** mm a partir dos quais vale avisar que a móvel sai da asa. */
+const PASSA_AVISO = 1;
+/**
+ * Avisos da móvel que, ao sair, passa da raiz ou da ponta: ela anda na perpendicular da articulação, que na asa
+ * enflechada ou afilada não é a direção da corrente. No plano comum não acontece: ali ela já é recuada.
+ */
+function avisosDeSaida(env: Envoltoria, r: Rascunho, ext: [Extremo, Extremo]): string[] {
+  const { eixo, sup } = r, { mov, inicio } = r.fenda as Fenda, semi = env.s[env.s.length - 1];
+  /** quanto a seção `c` da móvel, a `s` da raiz em cada ponto, passa do lado `i` em todo o caminho */
+  const passa = (c: Corte, t: number, i: 0 | 1, s: (p: P2) => number) => {
+    const [d, f] = paredes(r, t).map((x) => noPerfil(c.ext, x, inicio, ordenada)), lado = i ? 1 : -1;
+    const movel = r.tipo.frente ? [...f.corte, ...[...c.ext, ...c.int].filter((p) => p[0] < f.corte[0][0])] : [...d.corte, ...d.pele, ...c.int.filter((p) => p[0] > d.corte[0][0])];
+    let pior = 0;
+    for (let k = 0; k <= 20; k++) for (const p of movel) {
+      const q = mover2D(p, mov, (r.faixa[1] * k) / 20, sentido(r.tipo));
+      pior = Math.max(pior, lado * (s(p) + (q[0] - p[0]) * eixo.e1[2] + (q[1] - p[1]) * eixo.e2[2] - i * semi));
+    }
+    return pior;
+  };
+  return ([0, 1] as const).flatMap((i) => {
+    if (ext[i].tipo === "plano") return [];
+    const t = i * eixo.comprimento, z = eixo.origem[2] + t * eixo.a[2], reto = cortar(env, eixo, t);
+    // com parede a ponta da móvel é perpendicular à articulação; é também a que ela teria mudando o trecho
+    const comParede = passa(reto, t, i, (p) => z + p[0] * eixo.e1[2] + p[1] * eixo.e2[2]);
+    const naBorda = secaoEm(env, i * semi), plana = (l: Vec3[]) => l.map((p): P2 => { const d = soma(p, eixo.origem, -1); return [esc(d, eixo.e1), esc(d, eixo.e2)]; });
+    const d = ext[i].tipo === "parede" ? comParede : passa({ ext: plana(naBorda.ext), int: plana(naBorda.int) }, t, i, () => i * semi);
+    if (d < PASSA_AVISO) return [];
+    const quanto = `${tituloSuperficie(sup)}: ao sair, passa ${mm(Math.round(10 * d) / 10)} d`;
+    return [i ? `${quanto}a ponta. Para ficar dentro da asa, termine o trecho em até ${mm(Math.floor(sup.ate - comParede))}.` : `${quanto}a raiz, onde costuma ficar a fuselagem. Para ficar dentro da asa, comece o trecho a partir de ${mm(Math.ceil(sup.de + comParede))}.`];
+  });
+}
+
 const paralelos = (a: Vec3, b: Vec3) => Math.hypot(...cruz(a, b)) < 1e-6;
 
 function ferramentas(env: Envoltoria, r: Rascunho, ext: [Extremo, Extremo]): Pick<SuperficiePronta, "abertura" | "movel"> {
@@ -827,7 +859,7 @@ export function prepararSuperficies(env: Envoltoria, lista: Superficie[], inteir
       if (tipo.lado === 1) livre[1] = Math.min(livre[1], cursoLivre(c.ext, R));
     }
     if (tipo.forma === "chapa") livre = [0, livre[1]];
-    const aviso = avisoDeCurso(sup, livre, sup.deflexao), avisos = [...r.avisos, ...(aviso ? [aviso] : [])];
+    const aviso = avisoDeCurso(sup, livre, sup.deflexao), avisos = [...r.avisos, ...(aviso ? [aviso] : []), ...(calculada ? avisosDeSaida(env, r, ext) : [])];
     const s = pegada(r, abertura).map((p) => Math.max(0, Math.min(semi, p[1])));
     return {
       sup, nome: nomeSuperficie(sup), tipo, eixo, abertura, movel, livre, faixa: r.faixa, avisos,
