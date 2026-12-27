@@ -55,6 +55,38 @@ for (const tipo of tiposOferecidos(asa())) {
   verdade("corda mora na corda", campoDaMensagem("Flap 1: a corda vai de 5 a 60 % da corda da asa.") === "corda");
   verdade("sem saída extra quando o motor já diz", comSaida("Flap 1: Aumente a folga.") === "Flap 1: Aumente a folga.");
 }
+// com fenda: os quatro tipos, avanço e descida calculados, frestas e recusas no campo certo
+{
+  const oferecidos = tiposOferecidos(asa());
+  verdade("o + oferece os quatro com fenda", ["flapFenda", "flapFowler", "slat", "slot"].every((t) => oferecidos.includes(t as never)));
+  const f = asa();
+  for (const t of ["flap", "aileron", "slat"] as const) f.superficies = [...(f.superficies ?? []), novaSuperficie(f, t)];
+  verdade("slat convive com flap e aileron", !conferirNaTela(f)!.falhas.size, JSON.stringify([...conferirNaTela(f)!.falhas.values()]));
+  const [a] = contornosDasSuperficies({ ...f, superficies: [f.superficies![2]] }, plantaDaAsa(f));
+  const pl = plantaDaAsa(f);
+  verdade("contorno do slat no bordo de ataque", a.pontos[0][1] < pl[0].corda * 0.2, JSON.stringify(a.pontos));
+  for (const tipo of ["flapFowler", "slat"] as const) {
+    const g = asa(), s = novaSuperficie(g, tipo);
+    g.superficies = [s];
+    const p = conferirNaTela(g)!.posicoes.get(s.id)!;
+    verdade(`${tipo}: calculados e três frestas`, s.avanco === undefined && p.avanco > 1 && p.descida > 0 && p.frestas.every((x) => x >= s.folga * 0.95), JSON.stringify(p));
+    s.avanco = Math.round(p.avanco * 5) / 10;
+    const q = conferirNaTela(g)!.posicoes.get(s.id);
+    verdade(`${tipo}: avanço digitado vale`, !!q && Math.abs(q.avanco - s.avanco) < 0.05, JSON.stringify(q));
+    s.avanco = 999;
+    const m = conferirNaTela(g)!.falhas.get(s.id) ?? "";
+    verdade(`${tipo}: avanço demais recusado no campo do avanço`, campoDaMensagem(m) === "avanco", m);
+    s.avanco = q?.avanco;
+    s.descida = 999;
+    const d = conferirNaTela(g)!.falhas.get(s.id) ?? "";
+    verdade(`${tipo}: descida demais recusada no campo da descida`, campoDaMensagem(d) === "descida", d);
+    mudarTipo(s, "flapFenda");
+    verdade(`${tipo} → com fenda: avanço e descida saem`, s.avanco === undefined && s.descida === undefined);
+  }
+  const s: Superficie = { id: 1, tipo: "slat", de: 100, ate: 300, corda: 15, folga: 0.5, deflexao: 20, ladoOposto: "igual" };
+  mudarTipo(s, "slot");
+  verdade("slat → slot: deflexão zera", s.deflexao === 0);
+}
 // mudar o tipo traz os campos para dentro da faixa
 {
   const s: Superficie = { id: 1, tipo: "aileron", de: 0, ate: 100, corda: 58, folga: 0.5, deflexao: -40, ladoOposto: "contrario" };

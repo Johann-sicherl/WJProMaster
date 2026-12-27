@@ -5,7 +5,7 @@ import { mm, montarAsa, planta, tirarPerfisSemUso, type AsaCalculada, type Plant
 import type { PerfilAero } from "../aerofolios/perfil";
 import type { FeatureAsa } from "../model";
 import type { FormaWinglet, Superficie, TipoSuperficie, Winglet } from "./tipos";
-import { envoltoria, FOLGA_MIN, nomeSuperficie, POSICAO_FREIO, prepararSuperficies, TIPOS } from "./superficies";
+import { envoltoria, FOLGA_MIN, nomeSuperficie, POSICAO_FREIO, prepararSuperficies, TIPOS, usaAvanco, type PosicaoCalculada } from "./superficies";
 import { CAMPOS_WINGLET, ESPESSURA_PLACA, inclinacaoFinal, montarWinglet } from "./winglet";
 
 export type AsaDaTela = Pick<FeatureAsa, "estacoes" | "perfis" | "modoEnflechamento" | "modoDiedro" | "inteira" | "vertical" | "ponta" | "fugaMinima" | "incidencia" | "transicao" | "superficies" | "winglet" | "papel" | "espelhar">;
@@ -18,6 +18,8 @@ export interface Conferencia {
   falhas: Map<number, string>;
   /** curso em que a móvel não encosta na asa, em ° */
   livres: Map<number, [number, number]>;
+  /** flap com fenda, Fowler e slat: avanço, descida e frestas */
+  posicoes: Map<number, PosicaoCalculada>;
   avisos: Map<number, string[]>;
 }
 
@@ -38,10 +40,14 @@ export const nomeDoTipo = (t: TipoSuperficie) => {
   return n[0].toUpperCase() + n.slice(1);
 };
 export const ehChapa = (t: TipoSuperficie) => TIPOS[t]?.forma === "chapa";
+/** Chapa e fenda só abrem para um lado: ao contrário, o outro lado da asa fica fechado. */
+export const fechaAoContrario = (t: TipoSuperficie) => TIPOS[t]?.forma !== "articulada";
+/** Slat e slot ficam no bordo de ataque. */
+const naFrente = (t: TipoSuperficie) => !!TIPOS[t]?.frente;
 
 /** Os que o motor faz; a cauda em V só tem a sua na asa de papel "v". */
 export function tiposOferecidos(f: Pick<AsaDaTela, "papel">): TipoSuperficie[] {
-  const todos: TipoSuperficie[] = ["aileron", "flap", "flapBipartido", "profundor", "leme", "freio"];
+  const todos: TipoSuperficie[] = ["aileron", "flap", "flapBipartido", "flapFenda", "flapFowler", "slat", "slot", "profundor", "leme", "freio"];
   if (f.papel === "v") return ["movelV", ...todos];
   const primeiro: TipoSuperficie | undefined = f.papel === "estabilizador" ? "profundor" : f.papel === "deriva" ? "leme" : undefined;
   return primeiro ? [primeiro, ...todos.filter((t) => t !== primeiro)] : todos;
@@ -56,6 +62,10 @@ const PARTIDA: Record<string, { de: number; ate: number; corda: number }> = {
   leme: { de: 0.08, ate: 0.92, corda: 40 },
   movelV: { de: 0.08, ate: 0.92, corda: 35 },
   freio: { de: 0.2, ate: 0.45, corda: 15 },
+  flapFenda: { de: 0.08, ate: 0.52, corda: 25 },
+  flapFowler: { de: 0.08, ate: 0.52, corda: 30 },
+  slat: { de: 0.3, ate: 0.92, corda: 15 },
+  slot: { de: 0.5, ate: 0.92, corda: 15 },
 };
 
 const ladoDeFabrica = (t: TipoSuperficie): Superficie["ladoOposto"] => (t === "aileron" ? "contrario" : "igual");
@@ -67,6 +77,11 @@ export function mudarTipo(s: Superficie, tipo: TipoSuperficie) {
   s.deflexao = Math.min(t.limite[1], Math.max(t.limite[0], s.deflexao));
   if (tipo === "freio") s.posicao ??= POSICAO_FREIO;
   else delete s.posicao;
+  // avanço e descida digitados valem só para o tipo em que foram digitados
+  if (s.tipo !== tipo) {
+    delete s.avanco;
+    delete s.descida;
+  }
   if (s.tipo !== tipo) s.ladoOposto = ladoDeFabrica(tipo);
   s.tipo = tipo;
 }
@@ -103,7 +118,7 @@ const cruzam = (a: Superficie, b: Superficie) => Math.min(a.ate, b.ate) - Math.m
  * a lista inteira de uma vez passa de 1 s.
  */
 export function conferirNaTela(f: AsaDaTela, guiada = false): Conferencia | null {
-  const c: Conferencia = { falhas: new Map(), livres: new Map(), avisos: new Map() }, lista = f.superficies ?? [];
+  const c: Conferencia = { falhas: new Map(), livres: new Map(), posicoes: new Map(), avisos: new Map() }, lista = f.superficies ?? [];
   if (!lista.length) return c;
   if (guiada) return null;
   const boas: Superficie[] = [];
@@ -119,6 +134,7 @@ export function conferirNaTela(f: AsaDaTela, guiada = false): Conferencia | null
     const x = r.prontas.find((x) => x.sup.id === s.id);
     if (!x) continue;
     c.livres.set(s.id, x.livre);
+    if (x.posicao) c.posicoes.set(s.id, x.posicao);
     if (x.avisos.length) c.avisos.set(s.id, x.avisos);
   }
   return c;
@@ -150,7 +166,9 @@ export function novaSuperficie(f: AsaDaTela, tipo: TipoSuperficie, calculada?: A
     ...(tipo === "freio" && { posicao: POSICAO_FREIO }),
   });
   const trechos: [number, number][] = [[d.de * semi, d.ate * semi]];
-  for (const [a, b] of livres(lista, semi)) {
+  // só disputam o trecho as superfícies do mesmo bordo
+  const mesmoBordo = lista.filter((o) => naFrente(o.tipo) === naFrente(tipo));
+  for (const [a, b] of livres(mesmoBordo, semi)) {
     const folga = Math.min(semi * 0.04, (b - a) * 0.08);
     const ini = a <= 0 ? semi * 0.04 : a + folga, fim = b >= semi ? semi * 0.96 : b - folga;
     if (fim > ini) trechos.push([ini, fim]);
@@ -164,7 +182,7 @@ export function novaSuperficie(f: AsaDaTela, tipo: TipoSuperficie, calculada?: A
   }
   const t = TIPOS[tipo]!, cordas = [d.corda, 30, 40].filter((c, i, v) => c >= t.corda[0] && c <= t.corda[1] && v.indexOf(c) === i);
   // o trecho que não encosta em outra superfície dispensa a conta com ela
-  const vago = trechos.filter(([de, ate]) => !lista.some((o) => Math.min(o.ate, ate) - Math.max(o.de, de) > -1));
+  const vago = trechos.filter(([de, ate]) => !mesmoBordo.some((o) => Math.min(o.ate, ate) - Math.max(o.de, de) > -1));
   const candidatos = (vago.length ? vago : trechos).flatMap(([de, ate]) => cordas.map((corda) => base(de, ate, corda)));
   if (!guiada)
     for (const s of candidatos.slice(0, 6)) {
@@ -214,8 +232,8 @@ export function contornosDasSuperficies(f: AsaDaTela, pl: PlantaEstacao[]): Cont
     const de = Math.max(0, Math.min(s.de, s.ate)), ate = Math.min(semi, Math.max(s.de, s.ate));
     if (!(ate > de) || !(s.corda > 0)) return [];
     const zs = [de, ...pl.map((e) => e.z - pl[0].z).filter((z) => z > de && z < ate), ate];
-    const ini = s.tipo === "freio" ? (s.posicao ?? POSICAO_FREIO) : 100 - s.corda;
-    const fim = s.tipo === "freio" ? ini + s.corda : 100;
+    const ini = s.tipo === "freio" ? (s.posicao ?? POSICAO_FREIO) : naFrente(s.tipo) ? 0 : 100 - s.corda;
+    const fim = s.tipo === "freio" ? ini + s.corda : naFrente(s.tipo) ? s.corda : 100;
     const lado = (k: number) => zs.map((z): [number, number] => {
       const c = cordaEm(pl, z);
       return [z, c.x + (c.corda * k) / 100];
@@ -356,6 +374,7 @@ export function desenhoDoWinglet(w: Winglet, ponta: { x: number; corda: number }
 
 /** Curso do freio e das chapas começa em 0; a mensagem da faixa em que a folga vale. */
 export function textoDaFaixa(t: TipoSuperficie): string {
+  if (t === "slot") return "Fenda fixa, sem parte móvel: não tem deflexão.";
   const x = TIPOS[t]!, g = (v: number) => `${v < 0 ? "−" : v > 0 && x.faixa[0] < 0 ? "+" : ""}${Math.abs(v)}°`;
   const fora = x.limite[1] > x.faixa[1] ? ` Até ${x.limite[1]}° o motor aceita, com o nariz da móvel maior.` : "";
   return `Folga garantida de ${g(x.faixa[0])} a ${g(x.faixa[1])}.${fora}`;
@@ -363,4 +382,4 @@ export function textoDaFaixa(t: TipoSuperficie): string {
 
 export const limitesDoTipo = (t: TipoSuperficie) => TIPOS[t]!.limite;
 export const cordaDoTipo = (t: TipoSuperficie) => TIPOS[t]!.corda;
-export { FOLGA_MIN };
+export { FOLGA_MIN, usaAvanco };
