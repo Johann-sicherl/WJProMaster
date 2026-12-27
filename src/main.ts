@@ -4,6 +4,8 @@ import { acrescentarPartes, aplicarTroca, completarCarenagens } from "./aeronave
 import { suprimirEmVezDeExcluir } from "./aeronave/juncoes";
 import type { Parte } from "./aeronave/modelos";
 import type { ParteDoGrupo } from "./aeronave/painel";
+import { lerDadosAssistente } from "./aeronave/dadosAssistente";
+import type { FeatureAeronave } from "./aeronave/tipos";
 import { atualizarExternas } from "./esboco/externas";
 import { abrirCalibracao, lerPxPorMm, pxPorMmAutomatico } from "./esboco/escalaReal";
 import { alternarRegua, reguaAberta } from "./ui/regua";
@@ -1714,6 +1716,7 @@ function atualizarArraste() {
 
 function opcoesAeronave(grupo: string): OpcoesAeronave {
   const partes = () => partesDe(grupo, doc.features) as ParteDoGrupo[];
+  const aeronave = () => doc.features.find((f): f is FeatureAeronave => f.id === grupo && f.tipo === "aeronave");
   const criar = (novas: Parte[]) => {
     if (!partes().length) primeiraRegeneracao = true; // enquadra quando a aeronave aparecer
     acrescentarPartes(doc, grupo, novas);
@@ -1754,6 +1757,39 @@ function opcoesAeronave(grupo: string): OpcoesAeronave {
       criar(novas);
       aoMudarComando(true);
     })(),
+    aplicarAssistente: async (novas, dados) => {
+      const atuais = partes();
+      if (atuais.length && !(await confirmarSaida("Aplicar o assistente", atuais))) return false;
+      const massas = lerDadosAssistente(aeronave()?.assistente)?.massas ?? [];
+      if (atuais.length) excluirRecursos(doc, new Set(atuais.map((p) => p.id)));
+      else primeiraRegeneracao = true;
+      criar(novas);
+      const g = aeronave();
+      if (g) g.assistente = { ...dados, massas };
+      aoMudarComando(true);
+      return true;
+    },
+    // só dados do centro de massa: a geometria não muda, então não reconstrói
+    gravarMassas: (massas) => {
+      const g = aeronave();
+      if (!g?.assistente || !comando) return;
+      g.assistente = { ...g.assistente, massas };
+      guardarPassoDoComando();
+      salvarAutosave();
+      comando.ultima = fotografar(doc);
+    },
+    massaDaPeca: async () => {
+      try {
+        const p = await kernel.massa(), m = doc.material ? MATERIAIS[doc.material] : undefined;
+        const massa = (p.volume * (m?.densidade ?? 1)) / 1e6; // g/cm³ × mm³ → kg
+        if (!(massa > 0)) throw new Error("a peça não tem volume");
+        const origem = m ? `volume maciço × densidade de ${m.nome}` : "sem material definido: 1 g/cm³ e corpo maciço";
+        return { nome: m ? `Peça (${m.nome})` : "Peça (estimada)", massa, x: p.centro[0], estimativa: `Estimativa, não é peso medido (${origem}).` };
+      } catch (e) {
+        avisar(`Massa da peça: ${(e as Error).message}`, 6000);
+        return null;
+      }
+    },
     trocarPartes: async (m) => {
       if (m.removidas.length && !(await confirmarSaida("Trocar a cauda", m.removidas))) return false;
       aplicarTroca(doc, grupo, m.partes, m.removidas.map((p) => p.id));
@@ -4769,6 +4805,7 @@ async function mostrarMassa() {
   ];
   if (p.aeronaveUnida) linhas.unshift(["Aeronave", "partes unidas num corpo só (material comum contado uma vez)"]);
   const avisos = textosDosAvisos(p.avisos ?? []);
+  if (p.malhasAbertas) avisos.push(`${p.malhasAbertas} corpo(s) de malha (STL) aberto(s) ficaram fora da conta: sem volume não há massa.`);
   abrirJanela("Propriedades de massa", `${htmlDosAvisos(avisos)}${tabela(linhas)}
     <div class="prop-rodape"><button id="massa-material">Material…</button><button id="massa-copiar">Copiar</button></div>`);
   $("massa-material").onclick = () => escolherMaterial($("massa-material"));

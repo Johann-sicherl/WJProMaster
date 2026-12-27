@@ -7,8 +7,10 @@ import { getOC, importSTEP, setOC, type Shape3D } from "replicad";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
+import { calcularCarenagem, leitorRegrado, medidasAutomaticas, poseDaAsa } from "../src/aeronave/carenagem";
 import { carenagensQueFaltam } from "../src/aeronave/juncoes";
 import { partesDoModelo, trocarCauda, type Parte } from "../src/aeronave/modelos";
+import type { FeatureFuselagem } from "../src/aeronave/tipos";
 import { asaCompleta, movelNaAsa } from "../src/kernel/asaCompleta";
 import { massa, volumeCentro } from "../src/kernel/avaliar";
 import { contagemPartes } from "../src/kernel/partes";
@@ -209,10 +211,7 @@ if (GRUPO === "7" || GRUPO === "8") {
   const lisa = volumeConvergido(listarSolidos((await importSTEP(exportar("step"))) as Shape3D)), asaLisa = volumeDaAsa();
   Object.assign(asa, { superficies: par(0.3) });
   const n = movel ? 4 : 2, r = rodar(fs), m = await saida(`${nome}, longe da raiz`, 1 + n);
-  // o único aviso é o da cauda curta da carenagem do estabilizador, que é do modelo e não das superfícies
-  const est = chamada(fs, "Estabilizador").id, daCauda = fs.find((f) => f.tipo === "carenagem" && f.asa === est)!.id;
-  const esperado = `${daCauda}: A carenagem ficou com raio de 7,7 mm e cauda de 0,8 mm, porque a fuselagem acaba logo atrás da asa. Alongue a fuselagem para ela crescer.`;
-  verdade(`${nome}, longe da raiz: ${n} móveis à parte, sem erro e só com o aviso da cauda da carenagem do estabilizador`, !r.erros.length && dizer(r.avisos) === esperado && corpos().length >= n, dizer([...r.erros, ...(r.avisos ?? [])]));
+  verdade(`${nome}, longe da raiz: ${n} móveis à parte, sem erro nem aviso`, !r.erros.length && !r.avisos?.length && corpos().length >= n, dizer([...r.erros, ...(r.avisos ?? [])]));
   const unida = volumeConvergido(m.solidos), falta = lisa - unida, vao = asaLisa - volumeDaAsa();
   verdade("  a aeronave perde só o vão das frestas, igual ao que a asa sozinha perde", vao > 0 && Math.abs(falta - vao) < 3e-7 * lisa, `(${falta.toFixed(2)} e ${vao.toFixed(2)} mm³ de ${lisa.toFixed(0)})`);
   verdade("  a massa do app fica a menos de 0,015 % do volume convergido", perto(m.volume, unida, 1.5e-4), `(${(m.volume - unida).toFixed(0)} mm³)`);
@@ -220,6 +219,16 @@ if (GRUPO === "7" || GRUPO === "8") {
   Object.assign(asa, { superficies: par(0.02) });
   const rr = rodar(fs), mr = massaDaPeca(), av = mr.avisos.filter((a) => /invade .*Fuselagem/.test(a.mensagem)).map((a) => a.mensagem.split(" invade")[0]);
   verdade(`${nome}, desde a raiz: une e avisa uma vez por móvel`, !rr.erros.length && !!mr.aeronaveUnida && av.length === n / 2 && mr.avisos.length === av.length, `${av.join(", ")}; ${dizer([...rr.erros, ...rr.avisos!, ...mr.avisos])}`);
+}
+if (GRUPO === "8") {
+  // carenagem do estabilizador: cheia na fuselagem de fábrica; na que acaba na fuga dele (612,05 mm) sai curta e avisa
+  const fs = arvore(conv(1000)), est = chamada(fs, "Estabilizador"), fus = fs.find((f) => f.tipo === "fuselagem") as FeatureFuselagem, daCauda = fs.find((f) => f.tipo === "carenagem" && f.asa === est.id)!;
+  const so = (f: FeatureFuselagem) => rodar([fs[0], f, est, daCauda]), curta = { ...fus, secoes: fus.secoes.map((s, i, l) => (i === l.length - 1 ? { ...s, x: 612.05 } : s)) };
+  const c = calcularCarenagem({ raio: 0, cauda: 0, automatica: true }, leitorRegrado(est), poseDaAsa(est), fus), m = medidasAutomaticas(est.estacoes[0].corda);
+  verdade("carenagem do estabilizador de fábrica: raio e cauda cheios, sem aviso", !c.avisos.length && perto(c.raio, m.raio, 1e-3) && perto(c.cauda, m.cauda, 1e-3) && c.juncoes.every((j) => j.coube >= 0.99), `${c.raio.toFixed(2)} e ${c.cauda.toFixed(2)} mm ${c.avisos.join(" | ")}`);
+  const rf = so(fus), rc = so(curta);
+  verdade("  na árvore também não avisa", !rf.erros.length && !rf.avisos?.length, dizer([...rf.erros, ...(rf.avisos ?? [])]));
+  verdade("  com a fuselagem até 612,05 mm, avisa que a cauda saiu curta", !rc.erros.length && dizer(rc.avisos) === `${daCauda.id}: A carenagem ficou com raio de 7,7 mm e cauda de 0,8 mm, porque a fuselagem acaba logo atrás da asa. Alongue a fuselagem para ela crescer.`, dizer([...rc.erros, ...(rc.avisos ?? [])]));
 }
 if (GRUPO === "5" || GRUPO === "6") {
   // tolerância do STL em 1.000 mm: 0,05 mm (÷ 20 000) na aeronave, unida ou não; 0,01 mm em todo outro corpo

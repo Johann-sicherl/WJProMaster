@@ -28,7 +28,7 @@ import { capturarAtiva, limparConfiguracoes } from "../configuracoes";
 import { Viewport, type Entidade, type EstiloExibicao, type TipoEntidade, type Vista } from "../viewport";
 import { documentoImportado, fotografiaLeve, revelarFotografia, MATERIAIS, validarDocumento, type Documento, type Referencia, type Vec3 } from "../model";
 import {
-  aplicarPadroes, compor, embutirPeca, excluirComponentes, excluirPadrao, explosaoAutomatica, girarEmTorno, massaDaMontagem, posesExplodidas, IDENTIDADE, inserirComponente, marcaDe, montagemVazia, novoIdM, quantidades, quatDeEuler,
+  aplicarPadroes, compor, embutirPeca, excluirComponentes, excluirPadrao, explosaoAutomatica, girarEmTorno, massaDaMontagem, posesExplodidas, resumoInterferencia, IDENTIDADE, inserirComponente, marcaDe, montagemVazia, novoIdM, quantidades, quatDeEuler,
   aplicarPonto, inverter as inverterT, quatEixoAngulo, rotuloComponente, validarMontagem, type ComponenteMontagem, type DocumentoMontagem, type PecaEmbutida, type Posicionamento,
   type PadraoComponentes, type RefMontagem, type TipoPosicionamento, type Transformacao,
 } from "./modelo";
@@ -2754,40 +2754,67 @@ function renderizarExplodir() {
 
 // ---------- interferência, massa, medir ----------
 
-/** Pedidos ao kernel que usam os sólidos guardados: se o kernel recarregou, recalcula e tenta de novo. */
-async function comSolidos<T>(f: () => Promise<T>): Promise<T> {
+/**
+ * Pedidos ao kernel que usam os sólidos guardados: se o kernel recarregou, recalcula e tenta de novo. `ultima` = segunda
+ * tentativa: a peça que continuar faltando volta com o motivo, sem impedir as outras.
+ */
+async function comSolidos<T>(f: (ultima: boolean) => Promise<T>): Promise<T> {
   try {
-    return await f();
+    return await f(false);
   } catch (e) {
     if (!/não calculada/.test((e as Error).message)) throw e;
     malhas.clear();
     await atualizarCena();
-    return f();
+    return f(true);
   }
 }
 
 const itensKernel = (cs: ComponenteMontagem[]) => cs.map((c) => ({ comp: c.id, chave: chaveDe(pecaDe(c)), t: c.t }));
 
+/** Componentes não suprimidos, com a conta das peças pendentes terminada; null = o kernel ainda não está pronto. */
+async function componentesParaConta(): Promise<ComponenteMontagem[] | null> {
+  if (estadoKernel !== "pronto") return avisar("O kernel ainda não está pronto."), null;
+  const cs = doc!.componentes.filter((c) => !c.suprimido);
+  if (cs.some((c) => !malhas.has(chaveDe(pecaDe(c))))) await atualizarCena();
+  return cs;
+}
+const temCalculo = (c: ComponenteMontagem) => malhas.has(chaveDe(pecaDe(c)));
+const motivoSemCalculo = (c: ComponenteMontagem) => `a peça não foi calculada${errosPeca.has(c.peca) ? `: ${errosPeca.get(c.peca)}` : ""}`;
+const avisoHtml = (t: string) => `<p class="prop-aviso">${escapar(t)}</p>`;
+/** Peças com recurso em erro: entram na conta como estão na tela, e isso é dito. */
+function avisoPecasComErro(cs: ComponenteMontagem[]): string {
+  const nomes = new Set(cs.filter((c) => malhas.get(chaveDe(pecaDe(c)))?.erros.length).map((c) => pecaDe(c).nome));
+  return nomes.size ? avisoHtml(`Peça com recurso em erro, usada como está na tela: ${[...nomes].join(", ")}.`) : "";
+}
+
 async function verificarInterferencia() {
   if (!doc) return;
-  const cs = doc.componentes.filter((c) => !c.suprimido && malhas.has(chaveDe(pecaDe(c))));
+  const cs = await componentesParaConta();
+  if (!cs) return;
   if (cs.length < 2) return avisar("A verificação precisa de pelo menos dois componentes.");
   atualizarStatus("Verificando interferências…");
-  let r: { a: string; b: string; volume: number }[];
+  let pares: Awaited<ReturnType<typeof kernel.interferencia>> = [];
   try {
-    r = await comSolidos(() => kernel.interferencia(itensKernel(cs)));
+    pares = await comSolidos((ultima) => kernel.interferencia(itensKernel(cs.filter(temCalculo)), ultima));
   } catch (e) {
     atualizarStatus();
     return avisar(`Não foi possível verificar: ${(e as Error).message}`);
   }
   atualizarStatus();
-  abrirJanela("Interferências", r.length
-    ? `<p>${r.length} interferência(s) entre ${cs.length} componentes (faces só encostadas não contam).</p>
-      <table class="tabela"><thead><tr><th>Componentes</th><th>Volume (mm³)</th></tr></thead><tbody>${r.map((x, i) => `<tr data-i="${i}" class="clicavel"><td>${escapar(nomeComp(x.a))} × ${escapar(nomeComp(x.b))}</td><td>${fmt(x.volume)}</td></tr>`).join("")}</tbody></table>
-      <p class="dica">Toque uma linha para destacar o par.</p>`
-    : `<p>Nenhuma interferência entre os ${cs.length} componentes.</p>`, true);
+  const r = resumoInterferencia(pares, cs.map((c) => c.id), new Map(cs.filter((c) => !temCalculo(c)).map((c) => [c.id, motivoSemCalculo(c)])));
+  const linhas = [...r.achadas, ...r.naoVerificados];
+  const nomes = (x: { a: string; b: string }) => `${escapar(nomeComp(x.a))} × ${escapar(nomeComp(x.b))}`;
+  const tabela = (titulo: string, xs: typeof linhas, valor: (x: (typeof linhas)[number]) => string, ini: number) => (xs.length
+    ? `<table class="tabela pares"><thead><tr><th>Componentes</th><th>${titulo}</th></tr></thead><tbody>${xs.map((x, i) => `<tr data-i="${i + ini}" class="clicavel"><td>${nomes(x)}</td><td>${valor(x)}</td></tr>`).join("")}</tbody></table>` : "");
+  const dobro = r.achadas.some((x) => x.emDobro);
+  abrirJanela("Interferências", `<p>${r.frase}</p>
+    ${tabela("Volume (mm³)", r.achadas, (x) => `${x.emDobro ? "até " : ""}${fmt(x.volume!)}`, 0)}
+    ${dobro ? `<p class="dica">“até”: a peça tem corpos sobrepostos entre si, e o material comum deles conta mais de uma vez no volume.</p>` : ""}
+    ${r.naoVerificados.length ? `${avisoHtml(`${r.total - r.conferidos} de ${r.total} par(es) não verificado(s): pode haver interferência neles.`)}${tabela("Não verificado", r.naoVerificados, (x) => escapar(`${x.de ? `${nomeComp(x.de)}: ` : ""}${x.motivo}`), r.achadas.length)}` : ""}
+    ${avisoPecasComErro(cs)}
+    ${linhas.length ? `<p class="dica">Toque uma linha para destacar o par.</p>` : ""}`, true);
   $("janela-corpo").querySelectorAll<HTMLElement>("[data-i]").forEach((tr) => (tr.onclick = () => {
-    const x = r[Number(tr.dataset.i)];
+    const x = linhas[Number(tr.dataset.i)];
     selComps = [x.a, x.b];
     destacar();
     renderizarArvore();
@@ -2796,34 +2823,45 @@ async function verificarInterferencia() {
 
 async function mostrarMassa() {
   if (!doc) return;
-  const cs = doc.componentes.filter((c) => !c.suprimido && malhas.has(chaveDe(pecaDe(c))));
-  if (!cs.length) return avisar("A montagem não tem componentes calculados.");
+  const cs = await componentesParaConta();
+  if (!cs) return;
+  if (!cs.length) return avisar("A montagem não tem componentes.");
   atualizarStatus("Calculando massa…");
+  const une = cs.some((c) => pecaDe(c).doc.features.some((f) => f.tipo === "aeronave" && !f.suprimida && f.unir !== "sempre"));
+  if (une) avisar("Calculando a massa: unindo as partes da aeronave, pode levar alguns segundos.", 600_000);
   let mp: Awaited<ReturnType<typeof kernel.massaPecas>>;
   try {
-    mp = await comSolidos(() => kernel.massaPecas([...new Set(cs.map((c) => chaveDe(pecaDe(c))))]));
+    mp = await comSolidos((ultima) => kernel.massaPecas([...new Set(cs.filter(temCalculo).map((c) => chaveDe(pecaDe(c))))], { aceitarFaltas: ultima }));
+    if (une) $("aviso").hidden = true;
   } catch (e) {
     atualizarStatus();
     return avisar(`Não foi possível calcular: ${(e as Error).message}`);
   }
   atualizarStatus();
-  const semMaterial = new Set<string>();
+  const semMaterial = new Set<string>(), fora: string[] = [], notas = new Set<string>();
   const itens = cs.flatMap((c) => {
     const p = pecaDe(c);
     const m = mp[chaveDe(p)];
-    if (!m) return [];
+    if (!m || m.fora) {
+      fora.push(`${nomeComp(c.id)} (${m?.fora ?? motivoSemCalculo(c)})`);
+      return [];
+    }
+    if (m.malhasAbertas) notas.add(`${p.nome}: ${m.malhasAbertas} corpo(s) de malha (STL) aberto(s) ficaram fora da soma; só o resto da peça foi somado.`);
+    if (m.emDobro) notas.add(`${p.nome}: aeronave com as partes separadas; o material comum entre elas conta em dobro.`);
+    for (const a of m.avisos) notas.add(`${p.nome}: ${a}`);
     const mat = p.doc.material ? MATERIAIS[p.doc.material] : undefined;
     if (!mat) semMaterial.add(p.nome);
     return [{ m: { ...m, densidade: mat?.densidade ?? 1 }, t: c.t }];
   });
   const r = massaDaMontagem(itens);
   const n = (v: number, c = 3) => v.toLocaleString("pt-BR", { maximumFractionDigits: c });
-  abrirJanela("Propriedades de massa da montagem", `<table class="tabela"><tbody>
+  abrirJanela("Propriedades de massa da montagem", `${fora.length ? avisoHtml(`Fora da soma: ${fora.join("; ")}.`) : ""}${[...notas].map(avisoHtml).join("")}${avisoPecasComErro(cs)}
+    ${itens.length ? `<table class="tabela"><tbody>
     <tr><td>Massa</td><td>${r.massa >= 1000 ? `${n(r.massa / 1000)} kg` : `${n(r.massa, 2)} g`}</td></tr>
     <tr><td>Volume</td><td>${n(r.volume, 1)} mm³</td></tr>
     <tr><td>Área de superfície</td><td>${n(r.area, 1)} mm²</td></tr>
     <tr><td>Centro de massa (X; Y; Z)</td><td>${r.centro.map((v) => n(v)).join("; ")} mm</td></tr>
-    <tr><td>Componentes</td><td>${itens.length}</td></tr></tbody></table>
+    <tr><td>Componentes somados</td><td>${itens.length}${fora.length ? ` de ${cs.length}` : ""}</td></tr></tbody></table>` : "<p>Nenhum componente tem volume para somar.</p>"}
     ${semMaterial.size ? `<p class="dica">Sem material (densidade 1 g/cm³ usada): ${escapar([...semMaterial].join(", "))}. Defina o material na peça (☰ → Material).</p>` : ""}`);
 }
 
@@ -2876,14 +2914,15 @@ function renderizarMedir() {
 // ---------- lista de materiais ----------
 
 interface LinhaLista { item: number; codigo: string; descricao: string; material: string; qtd: number; nome: string; norma: string; massa: string }
-async function linhasLista(): Promise<LinhaLista[]> {
+/** `semMassa`: peças cuja massa ficou em branco por não ser confiável, com o motivo. */
+async function linhasLista(semMassa: string[] = []): Promise<LinhaLista[]> {
   const out: LinhaLista[] = [];
   let item = 0;
   const itens = quantidades(doc!);
   // massa de cada peça (g): volume do kernel × densidade do material (peças da biblioteca e as demais)
   let massas: Awaited<ReturnType<typeof kernel.massaPecas>> = {};
   try {
-    if (estadoKernel === "pronto") massas = await comSolidos(() => kernel.massaPecas(itens.filter((x) => malhas.has(chaveDe(x.peca))).map((x) => chaveDe(x.peca))));
+    if (estadoKernel === "pronto") massas = await comSolidos((ultima) => kernel.massaPecas(itens.filter((x) => malhas.has(chaveDe(x.peca))).map((x) => chaveDe(x.peca)), { semUnir: true, aceitarFaltas: ultima }));
   } catch {
     massas = {};
   }
@@ -2893,7 +2932,9 @@ async function linhasLista(): Promise<LinhaLista[]> {
     const mat = peca.doc.material ? MATERIAIS[peca.doc.material] : undefined;
     const pr = peca.doc.propriedades ?? {};
     const m = massas[chaveDe(peca)];
-    const g = m && mat ? (m.volume * mat.densidade) / 1000 : null;
+    const falta = !m ? "peça não calculada" : m.fora ?? (m.malhasAbertas ? "tem malha (STL) aberta" : m.emDobro ? "aeronave com as partes separadas; abra Propriedades de massa para uni-las e calcular" : "");
+    if (mat && falta) semMassa.push(`${peca.nome} (${falta})`);
+    const g = m && mat && !falta ? (m.volume * mat.densidade) / 1000 : null;
     out.push({
       item: ++item, nome: peca.nome, codigo: cartao.codigo ?? "", descricao: cartao.descricao || pr.descricao || peca.nome, material: mat?.nome ?? cartao.material ?? "", qtd,
       norma: pr.norma ?? "", massa: g === null ? "" : g.toLocaleString("pt-BR", { maximumFractionDigits: g < 10 ? 2 : 1 }),
@@ -2904,9 +2945,10 @@ async function linhasLista(): Promise<LinhaLista[]> {
 
 async function mostrarListaMateriais() {
   if (!doc) return;
-  const linhas = await linhasLista();
+  const semMassa: string[] = [];
+  const linhas = await linhasLista(semMassa);
   abrirJanela("Lista de materiais (nível superior)", linhas.length
-    ? `<table class="tabela"><thead><tr><th>ITEM</th><th>CÓDIGO</th><th>DESCRIÇÃO</th><th>NORMA</th><th>MATERIAL</th><th>MASSA (g)</th><th>QTD</th></tr></thead><tbody>${linhas.map((l) => `<tr><td>${l.item}</td><td>${escapar(l.codigo)}</td><td>${escapar(l.descricao)}</td><td>${escapar(l.norma)}</td><td>${escapar(l.material)}</td><td>${escapar(l.massa)}</td><td>${l.qtd}</td></tr>`).join("")}</tbody></table>
+    ? `${semMassa.length ? avisoHtml(`Massa em branco: ${semMassa.join("; ")}.`) : ""}<table class="tabela"><thead><tr><th>ITEM</th><th>CÓDIGO</th><th>DESCRIÇÃO</th><th>NORMA</th><th>MATERIAL</th><th>MASSA (g)</th><th>QTD</th></tr></thead><tbody>${linhas.map((l) => `<tr><td>${l.item}</td><td>${escapar(l.codigo)}</td><td>${escapar(l.descricao)}</td><td>${escapar(l.norma)}</td><td>${escapar(l.material)}</td><td>${escapar(l.massa)}</td><td>${l.qtd}</td></tr>`).join("")}</tbody></table>
       <p class="dica">Código e descrição vêm do cartão de dados do cofre (WJPDM). Na Fase de Desenho a mesma lista vira a tabela com balões.</p>
       <div class="pc-botoes"><button data-b="csv" class="destaque">Exportar CSV</button></div>`
     : `<p>A montagem ainda não tem componentes.</p>`, true);

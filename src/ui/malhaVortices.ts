@@ -29,14 +29,14 @@ export interface OpcoesVortices {
 }
 
 const LIMITES = "Estimativa de asa fina em ar sem atrito: não vê estol, viscosidade, espessura do perfil nem fuselagem. O arrasto é só o induzido (falta o dos perfis), e não há CL máximo.";
-const HIPOTESES = "Ar a 20 °C. Momento em 1/4 da corda média. Meia asa soma o outro lado. Curva de −4° a 12°. Winglet e superfícies móveis ficam fora da conta.";
+const HIPOTESES = "Ar seco. Momento em 1/4 da corda média. Meia asa soma o outro lado. Curva de −4° a 12°. Winglet e superfícies móveis ficam fora da conta.";
 const LARG = 360, ALT = 230, M = { e: 46, d: 16, t: 8, b: 34 };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const rotuloMarca = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 5 });
 const lerNumero = (t: string) => (t.trim() === "" ? NaN : Number(t.trim().replace(/\s/g, "").replace(",", ".").replace("−", "-")));
 
 /** vale enquanto a página está aberta: fechar e reabrir não perde o que foi digitado */
-const ultimos = { modo: "alfa" as "alfa" | "cl", alfa: "3", cl: "0,5", velocidade: "15", altitude: "0", malha: "normal" as MalhaEscolhida };
+const ultimos = { modo: "alfa" as "alfa" | "cl", alfa: "3", cl: "0,5", velocidade: "15", altitude: "0", temperatura: "20", malha: "normal" as MalhaEscolhida };
 
 let aberta: Promise<void> | null = null;
 
@@ -81,6 +81,7 @@ function cartoes(p: PontoEscolhido): string {
     ${c("oswald", "Fator de Oswald", p.oswald === null ? "—" : formatar(p.oswald, 3), p.CDi > 0 ? `CL/CDi ${formatar(p.CL / p.CDi, 1)}` : "")}
     ${c("pn", "Ponto neutro", pn === null ? "—" : `x = ${formatar(pn, 1)} mm`, pn === null ? "" : `${formatar(25 + (100 * (pn - p.momentoEm)) / p.corda, 1)} % da corda média`)}
     ${c("ref", "Referência (asa principal)", `${formatar(p.area / 1e4, 2)} dm²`, `corda média ${formatar(p.corda, 1)} mm · envergadura ${formatar(p.envergadura, 0)} mm`)}
+    ${c("ar", "Densidade do ar", `${formatar(p.rho, 3)} kg/m³`, "usada nas forças")}
     ${c("clalfa", "CL por grau", formatar((p.CLalfa * Math.PI) / 180, 4), `Cm por grau ${formatar((p.Cmalfa * Math.PI) / 180, 4)}`)}
   </div>`;
 }
@@ -126,8 +127,9 @@ function janela(asas: AsaDaPeca[], op: OpcoesVortices): Promise<void> {
           ${num("velocidade", "Velocidade", "m/s", ultimos.velocidade)}
           <p class="pf-nota" data-kmh></p>
           ${num("altitude", "Altitude", "m", ultimos.altitude)}
+          ${num("temperatura", "Temperatura", "°C", ultimos.temperatura)}
           <label class="pf-campo"><span class="campo-rotulo">Malha</span><span class="pf-num"><select id="mv-malha"><option value="normal">Normal (rápida)</option><option value="fina">Fina (mais lenta)</option></select></span></label>
-          <p class="pf-nota">A velocidade muda as forças; CL e CDi quase não mudam abaixo de Mach 0,3.</p>
+          <p class="pf-nota">Velocidade, altitude e temperatura mudam as forças; CL e CDi quase não mudam abaixo de Mach 0,3. Dia quente: menos força.</p>
         </section>
         <section class="mv-resultados" aria-label="Resultados">
           <p class="mv-limites">${LIMITES}</p>
@@ -195,9 +197,9 @@ function janela(asas: AsaDaPeca[], op: OpcoesVortices): Promise<void> {
     const n = (id: string) => lerNumero(campo(id).value);
     const entrada: EntradaConta = {
       asas: escolhidas().map((a) => ({ nome: a.nome, param: a, guiada: op.guiadas?.[a.id], recusa: a.recusa })),
-      somarOutroLado: somar, modo, alfa: n("alfa"), cl: n("cl"), velocidade: n("velocidade"), altitude: n("altitude"), malha: ultimos.malha,
+      somarOutroLado: somar, modo, alfa: n("alfa"), cl: n("cl"), velocidade: n("velocidade"), altitude: n("altitude"), temperatura: n("temperatura"), malha: ultimos.malha,
     };
-    const falta = [modo === "alfa" ? ["alfa", "o ângulo de ataque"] : ["cl", "o CL desejado"], ["velocidade", "a velocidade"], ["altitude", "a altitude"]].find(([id]) => !Number.isFinite(n(id)));
+    const falta = [modo === "alfa" ? ["alfa", "o ângulo de ataque"] : ["cl", "o CL desejado"], ["velocidade", "a velocidade"], ["altitude", "a altitude"], ["temperatura", "a temperatura"]].find(([id]) => !Number.isFinite(n(id)));
     if (falta) {
       saida.innerHTML = "";
       return void (erro.textContent = `Confira ${falta[1]}: precisa ser um número.`);

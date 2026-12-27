@@ -11,7 +11,8 @@ export type TipoSel = "face" | "aresta" | "vertice" | "plano" | "eixo" | "esboco
 
 type Vis<F> = { vis?: (f: F) => boolean };
 export type Campo<F> = Vis<F> & (
-  | { t: "num"; rot: string; cam: string; un?: string; passo?: number; min?: number; max?: number }
+  /** `vazio`: o campo pode ficar em branco e sai do objeto; quem usa põe em `data-calculado` do input o valor que vale então. */
+  | { t: "num"; rot: string; cam: string; un?: string; passo?: number; min?: number; max?: number; vazio?: boolean }
   | { t: "sel"; rot: string; cam: string; opcoes: [string, string][] | ((f: F) => [string, string][]); aoMudar?: (f: F, v: string) => void; valor?: (f: F) => string }
   | { t: "check"; rot: string; cam: string }
   | { t: "inverter"; rot: string; cam: string }
@@ -82,6 +83,12 @@ export function gravar(obj: unknown, caminho: string, valor: unknown) {
     o = o[k] as Record<string, unknown>;
   }
   o[ultimo] = valor;
+}
+
+function apagar(obj: unknown, caminho: string) {
+  gravar(obj, caminho, undefined);
+  const i = caminho.lastIndexOf(".");
+  delete (ler(obj, caminho.slice(0, i)) as Record<string, unknown> | undefined ?? (obj as Record<string, unknown>))[caminho.slice(i + 1)];
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, texto?: string): HTMLElementTagNameMap[K] {
@@ -303,7 +310,9 @@ function campo<F>(f: F, c: Campo<F>, ctx: ContextoFormulario): HTMLElement {
       const eq = ctx.equacao(c.cam);
       const glob = eq ? ctx.globalDe?.(c.cam) ?? null : null;
       const simples = glob?.nome ?? null; // ligado a uma variável só: o número edita a global
-      inp.value = eq && !simples ? eq : fmt(Number(ler(f, c.cam) ?? 0));
+      const semValor = () => !!c.vazio && ler(f, c.cam) === undefined;
+      const atual = () => Number(ler(f, c.cam) ?? (c.vazio ? inp.dataset.calculado : undefined) ?? 0);
+      inp.value = eq && !simples ? eq : semValor() ? "" : fmt(Number(ler(f, c.cam) ?? 0));
       if (eq) inp.title = glob?.dica ?? `= ${fmt(Number(ler(f, c.cam) ?? 0))}`;
       inp.classList.toggle("com-equacao", !!eq && !simples);
       const mais = el("button", "", "+");
@@ -318,6 +327,11 @@ function campo<F>(f: F, c: Campo<F>, ctx: ContextoFormulario): HTMLElement {
       };
       const ler2 = (final: boolean) => {
         const t = inp.value.trim();
+        if (c.vazio && !t) {
+          if (ctx.equacao(c.cam)) ctx.definirEquacao(c.cam, null);
+          apagar(f, c.cam);
+          return ctx.aoMudar(final);
+        }
         if (t.startsWith("=")) {
           if (!final) return;
           const v = ctx.avaliar(t);
@@ -351,8 +365,8 @@ function campo<F>(f: F, c: Campo<F>, ctx: ContextoFormulario): HTMLElement {
       inp.oninput = () => ler2(false);
       inp.onchange = () => ler2(true);
       inp.onkeydown = (e) => e.stopPropagation();
-      menos.onclick = () => mudar(Number(ler(f, c.cam) ?? 0) - passo);
-      mais.onclick = () => mudar(Number(ler(f, c.cam) ?? 0) + passo);
+      menos.onclick = () => mudar(atual() - passo);
+      mais.onclick = () => mudar(atual() + passo);
       if (glob) {
         const globo = el("span", "campo-globo");
         globo.innerHTML = GLOBO_SVG;
@@ -365,7 +379,7 @@ function campo<F>(f: F, c: Campo<F>, ctx: ContextoFormulario): HTMLElement {
         titulo: c.rot,
         unidade: c.un ?? "",
         depoisDe: mais,
-        valor: () => Number(ler(f, c.cam) ?? 0),
+        valor: atual,
         aoAplicar: (v) => mudar(v),
       });
       l.append(g);

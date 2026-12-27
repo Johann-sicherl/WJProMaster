@@ -9,7 +9,7 @@ import {
 } from "../src/model";
 import { avisoRosca, exportar, exportarDxf, fundir, regenerar } from "../src/kernel/regenerar";
 import { listarSolidos } from "../src/kernel/topologia";
-import { makeBox } from "replicad";
+import { draw, makeBox, makeCylinder } from "replicad";
 import { readFileSync } from "node:fs";
 import { entidadesMinusculas } from "../src/esboco/geometria";
 import { medidasFuro } from "../src/kernel/furos";
@@ -276,6 +276,50 @@ const bloco = ext(base, 10);
   verdade("seção: eixos X e Y", ps.nomeU === "X" && ps.nomeV === "Y");
   const v = verificar(pecaAtual());
   if (!v.valida || v.faces !== 6 || v.arestas !== 12) { falhas++; console.log("FALHA verificar", v); } else console.log("ok   verificar: válida, 6 faces, 12 arestas");
+  // eixos de dois cilindros: paralelos (coaxiais = 0), quase paralelos dentro e fora de 0,01°, cruzados e reversos
+  const { assinaturaAresta, assinaturaFace } = await import("../src/kernel/topologia");
+  const cil = (r: number, h: number, p: [number, number, number], d: [number, number, number]) => makeCylinder(r, h, p, d) as any;
+  const ladoDe = (c: any) => c.faces.find((f: any) => f.geomType === "CYLINDRE");
+  const eixos = (p: [number, number, number], d: [number, number, number]) => {
+    const a = cil(5, 20, [0, 0, 0], [0, 0, 1]), b = cil(4, 20, p, d);
+    const junto = a.fuse(b, { optimisation: "none" }), dois = [ladoDe(a), ladoDe(b)].map((f) => assinaturaFace(f));
+    const ls = medir(junto, dois.map((ass) => ({ tipo: "face", ass })) as never).linhas;
+    return ls.filter((l) => /^Centro a centro|entre eixos$/.test(l.rotulo)).map((l) => `${l.rotulo} ${l.valor}`).join(" | ");
+  };
+  const g = Math.PI / 180;
+  for (const [nome, p, d, certo] of [
+    ["paralelos a 30, um 70 acima e em sentido oposto", [30, 0, 70], [0, 0, -1], "Centro a centro 30 mm"],
+    ["coaxiais", [0, 0, 50], [0, 0, 1], "Centro a centro 0 mm"],
+    ["0,005° entre eixos: paralelos", [30, 0, 0], [0, Math.sin(0.005 * g), Math.cos(0.005 * g)], "Centro a centro 30 mm"],
+    ["0,1° entre eixos: não paralelos", [30, 0, 0], [0, Math.sin(0.1 * g), Math.cos(0.1 * g)], "Menor distância entre eixos 30 mm"],
+    ["reversos a 30", [30, -50, 7], [0, 1, 0], "Menor distância entre eixos 30 mm"],
+    ["eixos que se cruzam", [40, 0, 10], [1, 0, 0], "Menor distância entre eixos 0 mm"],
+  ] as const) {
+    const lido = eixos([...p], [...d]);
+    verdade(`medir: cilindros ${nome} (${lido})`, lido === certo);
+  }
+  // face × aresta: mesmo ângulo nas duas ordens de toque
+  const h60 = 60 * Math.tan(30 * g), cunha = (draw([0, 0]).lineTo([60, 0]).lineTo([60, h60]).close().sketchOnPlane("XZ") as any).extrude(20);
+  const base0 = { tipo: "face", ass: cunha.faces.map(assinaturaFace).find((f: any) => f.normal?.[2] < -0.99) };
+  const inclinada = { tipo: "aresta", ass: cunha.edges.map(assinaturaAresta).find((a: any) => Math.abs(a.comprimento - 60 / Math.cos(30 * g)) < 1e-6) };
+  for (const par of [[base0, inclinada], [inclinada, base0]]) {
+    const v30 = medir(cunha, par as never).linhas.find((l) => l.rotulo === "Ângulo")?.valor;
+    verdade(`medir: face × aresta a 30° (${par[0].tipo} primeiro): ${v30}`, v30 === "30°");
+  }
+  // fibra mais afastada (I ÷ W) num segmento de círculo R20: extremo dentro do arco, e fora dele (vale a ponta)
+  for (const [de, ate] of [[37, 151], [100, 170], [200, 391]]) {
+    const pt = (t: number): [number, number] => [20 * Math.cos(t * g), 20 * Math.sin(t * g)];
+    const seg = (draw(pt(de)).threePointsArcTo(pt(ate), pt((de + ate) / 2)).close().sketchOnPlane("XY") as any).extrude(5);
+    const p2 = propriedadesSecao(seg, { tipo: "face", ass: seg.faces.map(assinaturaFace).find((f: any) => f.normal?.[2] > 0.99) } as never);
+    let lu = 0, lv = 0;
+    for (let i = 0; i <= 100000; i++) {
+      const [x, y] = pt(de + ((ate - de) * i) / 100000);
+      lu = Math.max(lu, Math.abs(x - p2.centroide[0]));
+      lv = Math.max(lv, Math.abs(y - p2.centroide[1]));
+    }
+    confere(`seção: fibra em Y, arco de ${de}° a ${ate}°`, p2.Iu / p2.Wu, lv);
+    confere(`seção: fibra em X, arco de ${de}° a ${ate}°`, p2.Iv / p2.Wv, lu);
+  }
 }
 
 // ---------- excluir pai leva os filhos ----------

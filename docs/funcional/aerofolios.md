@@ -412,7 +412,15 @@ Se a decisão 2 for aprovada:
   - `polar(perfil, { re, ncrit?, mach?, alfas? })` → `{ polar, resumo }`;
   - `varrer(ids do catálogo, condição, { aoLote, sinal, lote? })` → `true` completa, `false` cancelada;
   - `PesosAusentes` traz a mensagem pronta para a tela. `lerPolarTexto(texto, arquivo)` lê a polar importada, no mesmo formato.
-- **Valores (`resumo`):** saem do **trecho reto** (4° de maior subida de Cl), não de Cl = 0: em perfil muito arqueado o Cl = 0 cai no estol negativo. Estol = primeiro pico seguido de queda real; se não aparecer até 22°, `noLimite` e estol vazio. Perfil sem trecho reto subindo (60 % de espessura) volta vazio, sem inventar.
+- **Valores (`resumo`):** saem do **trecho reto** (4° de maior subida de Cl), não de Cl = 0: em perfil muito arqueado o Cl = 0 cai no estol negativo. Estol = primeiro pico seguido de queda real; sem pico até 22°, vale a regra do item seguinte. Perfil sem trecho reto subindo (60 % de espessura) volta vazio, sem inventar.
+- **α de Cl = 0 no perfil simétrico (27/12/2026):** sempre 0°. Em Re baixo o Cl cruza zero mais de uma vez e aparecia −0,5° (0012 em Re 50 mil). Simétrico = curva ímpar, Cl(−α) = −Cl(α) até 10°, com 0,002 de folga.
+- **dCl/dα (27/12/2026):** reta por mínimos quadrados de α de Cl = 0 até 6° acima (ou até 2° antes do pico). Antes saía dos 4° mais íngremes, que em Re baixo são o degrau da bolha laminar: o 0012 em Re 200 mil mostrava 0,151 e mostra 0,117, igual ao XFOIL.
+- **Cl máximo sem pico (27/12/2026):** em Re baixo o Cl de muitos perfis nunca cai: segue subindo devagar com o ar já descolado (o XFOIL faz o mesmo). O maior valor lido **não** é usado. Critério, do lado seguro (`noLimite`):
+  1. **patamar** (`patamar`): primeiro ângulo, a partir de α de Cl = 0 + 6°, em que o Cl sobe nos 2° seguintes menos de **20 %** do que a reta da curva subiria; ele também vale como α de estol;
+  2. sem patamar até **12°**: o Cl em 12° e estol vazio. Sem pico, nunca se conta com Cl acima de 12°.
+  - NACA 4415 em Re 50 mil: era "≥ 1,06 a 22°", passou a "≈ 0,80 a 11,5° (patamar)"; o XFOIL dá 0,82 a 10,5° e 0,87 a 14°. A missão, a Aeronave e o assistente usam o mesmo valor. O aviso do assistente agora diz que a área **pode faltar**.
+  - Custo: em perfil muito espesso (21 % ou mais) com Re de 200 mil a 1 milhão, de topo chato, o valor sai até cerca de 10 % abaixo do XFOIL.
+  - Aeronave já criada guarda o Cl máximo do dia em que foi dimensionada; recalcular pelo assistente traz o novo.
 - **α é medido da corda do app** (a da Asa). Polar publicada costuma usar o eixo do arquivo, que pode estar girado (AG36: 1,4°): ao sobrepor uma importada, a F6b deve considerar `perfil.transformacao.angulo`.
 - **Confiança baixa** = abaixo de 0,9; **Reynolds muito baixo** = abaixo de 50.000 (escolhas da sessão, constantes em `src/aerofolios/polar.ts`).
 - **Critério 12, medido:** 9 contornos × 6 condições × 7 ângulos (378 casos) contra o Python original: erro máximo **5 × 10⁻⁸** no Cl e 5 × 10⁻⁹ nos demais (é o arredondamento da tabela). Tabela em `scripts/referencia-polares.json`, gerada por `scripts/gerar-referencia-polares.py`.
@@ -511,6 +519,17 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 
 **Depois, se eu pedir:** asa voadora, planador, VTOL, hidrofólio, aerofólio de carro, hélice por estações, longarinas, nervuras, alívio interno e encaixes entre partes da asa para a mesa da impressora. Registrar como ⏸, não implementar.
 
+### 9.2 Como ficou a tela (F8, 27/12/2026)
+
+- **Onde:** painel da Aeronave (Toolbox → Aeronave), caixa **Assistente** → **Assistente de aeronave…**. A janela (`src/ui/assistenteAeronave.ts`) tem entradas à esquerda e resultado à direita; no celular, uma coluna. "Mais opções" guarda os campos avançados. Os dois perfis abrem no seletor (o da cauda, só simétricos).
+- **Calcular:** erro no próprio campo. A polar e a conferência pela malha de vórtices rodam em Worker, sem travar a tela. Mexer em um campo desliga **Criar** até calcular de novo.
+- **Resultado:** cartões (área, envergadura, estol, centro de massa, margem, ponto neutro pela fórmula e pela malha, cauda), avisos, todos os números e hipóteses, com o rótulo fixo do §9. A margem usa o ponto neutro **mais à frente dos dois** (§9.1).
+- **Criar as partes / Trocar as partes:** com partes na Aeronave pede confirmação, e as massas informadas ficam. Um ↶ depois do ✓ desfaz o que o painel fez.
+- **Pré-dimensionamento no painel** (`src/ui/previsAeronave.ts`): os números saem das partes como estão agora e acompanham cada edição, sem refazer o assistente; mudou muito o Reynolds ou o perfil, pede outra polar. Nas vistas de cima e de lado, ponto neutro (**PN**), centro de massa (**CM**) e a corda média.
+- **Massas:** "+ Massa" (nome, g, x em mm) e "+ Massa da Peça" (volume × densidade do material, um ponto no centro). A massa da Peça leva embaixo **"Estimativa, não é peso medido"** e a origem da conta; sem material, **1 g/cm³ e corpo maciço** (13 kg no exemplo, que tem 1,5 kg de massa em voo). Digitar outro valor tira o aviso. Sem massa informada, o x mostrado é onde o centro deve ficar.
+- **Guardado no grupo** (`src/aeronave/dadosAssistente.ts`): os campos, a condição, a polar usada e as massas; a janela reabre preenchida.
+- **Testes:** `scripts/teste-assistente.ts` e `scripts/roteiro-assistente-aeronave.cjs` (tablet, celular e computador). Falta o Johann experimentar no aparelho.
+
 ---
 
 ## 10. Critérios de aceite
@@ -563,9 +582,9 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 | **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares: [perfil-por-missao.md](perfil-por-missao.md) | Opus | F6a |
 | **F5b-2** ✅ | Loft com perfis (§7.3) | Opus | F5a-2 |
 | **F7** ✅ | Motor do assistente (§9.1), com testes; sem tela | Opus | F4, F6a |
-| **F8** | Interface do assistente dentro da Aeronave, na Peça | Sonnet | F7 |
+| **F8** ✅ | Interface do assistente dentro da Aeronave, na Peça (§9.2) | Sonnet | F7 |
 
-Ordem do que falta (central, 26/12/2026): F6c → F8 (F6a, F6b, F5b-2 e F7 prontas).
+Ordem do que falta (central, 26/12/2026): F6c (F6a, F6b, F5b-2, F7 e F8 prontas).
 
 As fatias mexem em `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts`: nunca em paralelo entre si.
 Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras/wjcad.md`.
@@ -626,9 +645,9 @@ Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/ae
 
 ### 13.1 Como ficou a tela (26/12/2026)
 
-- **Onde:** janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`), aberta pelo botão **Sustentação e arrasto…** do painel da Asa (caixa "Planta e valores calculados"; vale a asa em edição) e da **Toolbox** (abre na asa selecionada na árvore; senão, na primeira asa). Entram as asas ativas (até a barra de retrocesso, sem as suprimidas); nas guiadas por curvas, `src/aerofolios/asasDaPeca.ts` lê os esboços e monta as estações. Texto fixo das hipóteses: ar a 20 °C, momento em 1/4 da corda média, meia asa soma o outro lado, curva de −4° a 12°, winglet e superfícies móveis fora da conta.
-- **Entradas:** asa principal (referência) e as outras marcadas (as da mesma aeronave já vêm marcadas); ângulo de ataque **ou** CL desejado (o ângulo é calculado); velocidade (m/s, com km/h ao lado), altitude, ar a 20 °C; malha Normal (6 × 20) ou Fina (12 × 40). Meia asa na peça: "Somar o outro lado" (marcada).
-- **Saídas:** CL, sustentação em N e kgf, CDi e arrasto induzido em N, Cm (e N·m, em torno de 1/4 da corda média), Oswald, ponto neutro (mm e % da corda média), CL e Cm por grau, CL e Cm por superfície; carga (cl·c/c̄, com a elíptica de mesma sustentação) e cl ao longo da envergadura; CL × α, CL × CDi e Cm × α. Toque lê os gráficos.
+- **Onde:** janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`), aberta pelo botão **Sustentação e arrasto…** do painel da Asa (caixa "Planta e valores calculados"; vale a asa em edição) e da **Toolbox** (abre na asa selecionada na árvore; senão, na primeira asa). Entram as asas ativas (até a barra de retrocesso, sem as suprimidas); nas guiadas por curvas, `src/aerofolios/asasDaPeca.ts` lê os esboços e monta as estações. Texto fixo das hipóteses: ar seco, momento em 1/4 da corda média, meia asa soma o outro lado, curva de −4° a 12°, winglet e superfícies móveis fora da conta.
+- **Entradas:** asa principal (referência) e as outras marcadas (as da mesma aeronave já vêm marcadas); ângulo de ataque **ou** CL desejado (o ângulo é calculado); velocidade (m/s, com km/h ao lado), altitude e **temperatura** (°C, 20 de início, de −60 a 60; 27/12/2026); malha Normal (6 × 20) ou Fina (12 × 40). Na Normal, superfície com arqueamento de **3 % ou mais** usa 12 na corda (27/12/2026): o Cm do 4412 passa de −0,1019 para −0,1040 (perfil fino: −0,1062). Ponto e curva no Node: asa sozinha de 0,1 para 0,35 s; com estabilizador, de 0,37 para 0,85 s. Meia asa na peça: "Somar o outro lado" (marcada).
+- **Saídas:** CL, sustentação em N e kgf, CDi e arrasto induzido em N, Cm (e N·m, em torno de 1/4 da corda média), Oswald, ponto neutro (mm e % da corda média), CL e Cm por grau, CL e Cm por superfície, **densidade do ar usada** (kg/m³: pressão da altitude e temperatura digitada; a 35 °C a força sai 4,9 % menor que a 20 °C, e os coeficientes não mudam); carga (cl·c/c̄, com a elíptica de mesma sustentação) e cl ao longo da envergadura; CL × α, CL × CDi e Cm × α. Toque lê os gráficos.
 - **Conta:** no Worker (`src/aerofolios/vorticesWorker.ts`); o ponto pedido aparece primeiro, depois a curva de −4° a 12° de 2 em 2 (**de 4 em 4 acima de 800 painéis**). Mudar uma entrada ou tocar em Cancelar encerra o Worker.
 - **Posição na aeronave:** vale o deslocamento da pose; giro 90° = deriva; os outros giros (cauda em V) entram desde 27/12/2026 (§13.2). Deriva no plano de simetria fica de fora, com aviso.
 - **Não entram (com aviso na tela):** winglet e deflexão das superfícies de comando. Asa guiada sem nenhuma curva escolhida vale pela tabela; curva inválida (fechada, ramificada) recusa a conta com o motivo.

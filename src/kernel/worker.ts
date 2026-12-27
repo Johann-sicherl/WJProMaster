@@ -3,20 +3,22 @@
 
 import opencascade from "replicad-opencascadejs";
 import wasmUrl from "replicad-opencascadejs/wasm?url";
-import { makeCompound, measureArea, measureShapeVolumeProperties, setOC, type Shape3D } from "replicad";
+import { makeCompound, measureArea, setOC, type Shape3D } from "replicad";
 import type { Feature, Referencia, Vec3 } from "../model";
 import { posicionar, projetar, type Corte } from "./projecao";
 import type { Camera, Orientacao } from "../desenho/modelo";
-import { calcularPreviaAdiada, definirSolverEsboco, descartarPreviaAdiada, ehFatal, esquecerSolidosImportados, exportarComAvisos, exportarDxf, massaDaPeca, pecaAtual, regenerar, regenerarComRecuperacao, temDadosDe, temPreviaAdiada, type MalhaSimples } from "./regenerar";
+import { calcularPreviaAdiada, definirSolverEsboco, descartarPreviaAdiada, ehFatal, esquecerSolidosImportados, exportarComAvisos, exportarDxf, malhasAtuais, massaDaPeca, pecaAtual, regenerar, regenerarComRecuperacao, temDadosDe, temPreviaAdiada, type MalhaSimples } from "./regenerar";
 import wasmPlaneGcs from "@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url";
-import { comumSolidos } from "./booleanas";
+import { conferirPares, massaGuardada, type MassaDoComponente } from "./conjunto";
+import manifoldUrl from "manifold-3d/manifold.wasm?url";
+import { EstruturasGuardadas, type ProgressoEstrutura } from "./estrutura";
 import { SolverEsboco } from "../esboco/solver";
 
 /** Resposta do kernel: "mande o conteúdo importado de novo" (a interface reenvia sozinha). */
 export const REENVIAR = "__REENVIAR_DADOS__";
-import { massa, medir, verificar, propriedadesSecao } from "./avaliar";
+import { medir, verificar, propriedadesSecao } from "./avaliar";
 import { lerMontagemStep } from "./importar";
-import { simplificarStl } from "./stl";
+import { simplificarStl, type MalhaStl } from "./stl";
 
 export type PedidoKernel =
   | { tipo: "regenerar"; seq: number; features: Feature[]; planificar?: boolean; previa?: string }
@@ -29,16 +31,28 @@ export type PedidoKernel =
   /** Peça de um componente de montagem/desenho: regenera e guarda o sólido pela chave do conteúdo. */
   | { tipo: "componente"; seq: number; chave: string; features: Feature[]; planificar?: boolean }
   /** Vista de desenho: projeção (linhas visíveis e ocultas) dos sólidos já guardados, posicionados. */
-  /** Montagem: volumes de interferência entre componentes (pares com caixas que se cruzam). */
-  | { tipo: "interferencia"; seq: number; itens: { comp: string; chave: string; t: { pos: Vec3; rot: [number, number, number, number] } }[] }
-  /** Volume, área e centro de massa (coordenadas da peça) de cada sólido guardado. */
-  | { tipo: "massaPecas"; seq: number; chaves: string[] }
+  /**
+   * Montagem: interferência entre componentes (`ParInterferencia[]`: volumes e pares não verificados). `aceitarFaltas`:
+   * a peça que o kernel não tem volta como não verificada; sem ele, é erro (a interface recalcula e pede de novo).
+   */
+  | { tipo: "interferencia"; seq: number; aceitarFaltas?: boolean; itens: { comp: string; chave: string; t: { pos: Vec3; rot: [number, number, number, number] } }[] }
+  /**
+   * Volume, área e centro (coordenadas da peça) de cada peça guardada (`MassaDoComponente`; a que não soma vem com `fora`).
+   * A Aeronave é unida antes (segundos na primeira vez); com `semUnir`, só se já foi, senão vem com `emDobro`.
+   */
+  | { tipo: "massaPecas"; seq: number; chaves: string[]; semUnir?: boolean; aceitarFaltas?: boolean }
   /** Medir na montagem: entidades em coordenadas da montagem nos componentes posicionados. */
   | { tipo: "medirMontagem"; seq: number; itens: { chave: string; t: { pos: Vec3; rot: [number, number, number, number] } }[]; refs: Referencia[] }
   /** STL grande: reduz para no máximo `alvo` triângulos (devolve o STL binário novo). */
   | { tipo: "simplificarStl"; seq: number; bytes: Uint8Array; alvo: number }
   /** Montagem STEP: separa os sólidos (peças e instâncias posicionadas). */
   | { tipo: "montagemStep"; seq: number; bytes: Uint8Array }
+  /** Calcula as malhas da estrutura que mudaram, com `progressoEstrutura`; a peça só as mostra na reconstrução seguinte. */
+  | { tipo: "gerarEstrutura"; seq: number; id: string }
+  /** Cancela o `gerarEstrutura` de número `seq`, mesmo que ele ainda não tenha chegado. Sem resposta própria. */
+  | { tipo: "cancelarEstrutura"; seq: number }
+  /** Troca de documento: solta as malhas guardadas e cancela o cálculo em curso. */
+  | { tipo: "esquecerEstruturas"; seq: number }
   | { tipo: "projetar"; seq: number; itens: { chave: string; t: { pos: Vec3; rot: [number, number, number, number] } }[]; orientacao: Orientacao | Camera; tol: number; corte?: Corte };
 
 export type RespostaKernel =
@@ -47,6 +61,7 @@ export type RespostaKernel =
   | { tipo: "regenerado"; seq: number; resultado: ReturnType<typeof regenerar>; ms: number }
   /** Material removido da prévia, mandado depois da peça (null: nada removido ou prévia descartada). */
   | { tipo: "previa"; seq: number; malha: MalhaSimples | null; ms: number }
+  | { tipo: "progressoEstrutura"; seq: number; progresso: ProgressoEstrutura }
   | { tipo: "resposta"; seq: number; dados: unknown }
   | { tipo: "erro"; seq: number; mensagem: string };
 
@@ -61,6 +76,8 @@ async function carregarKernel() {
   setOC(OC as never);
   // kernel recarregado: os sólidos guardados eram do OpenCascade antigo
   solidosComponentes.clear();
+  malhasComponentes.clear();
+  ultimoComponente = null;
   esquecerSolidosImportados();
 }
 
@@ -107,6 +124,51 @@ function planoDaChapa(s: Shape3D): { olho: Vec3; direita: Vec3 } {
 
 /** Sólidos das peças de montagens e desenhos, pela chave do conteúdo (interferência, vistas). */
 export const solidosComponentes = new Map<string, Shape3D>();
+/** Corpos de malha (STL) das mesmas peças; toda peça calculada tem entrada, mesmo vazia. */
+const malhasComponentes = new Map<string, MalhaStl[]>();
+/** Recursos das peças com Aeronave: a união da massa é feita só quando pedida, a partir deles. */
+const aeronaves = new Map<string, Feature[]>();
+const massasUnidas = new Map<string, MassaDoComponente>();
+/** Aeronaves cuja união derrubou o kernel: não tentar de novo. */
+const uniaoQuebra = new Set<string>();
+/** Peça que está na última reconstrução do kernel. */
+let ultimoComponente: string | null = null;
+
+const NAO_CALCULADA = "Peça ainda não calculada no kernel.";
+const faltaNoKernel = (k: string) => !solidosComponentes.has(k) && !malhasComponentes.has(k);
+
+async function massaDoComponente(k: string, semUnir?: boolean): Promise<MassaDoComponente> {
+  const feats = aeronaves.get(k), pronta = massasUnidas.get(k);
+  if (pronta) return pronta;
+  const separada = () => massaGuardada(solidosComponentes.get(k) ?? null, malhasComponentes.get(k) ?? []);
+  if (!feats) return separada();
+  const emDobro = (avisos: string[]) => ({ ...separada(), emDobro: true, avisos });
+  if (semUnir) return emDobro([]);
+  if (uniaoQuebra.has(k)) return emDobro(["O kernel não aguentou unir esta aeronave."]);
+  uniaoQuebra.add(k); // sai da lista se a união terminar
+  if (ultimoComponente !== k) {
+    if (!temDadosDe(feats)) {
+      uniaoQuebra.delete(k);
+      throw new Error(NAO_CALCULADA);
+    }
+    await regenerarComRecuperacao(feats, 0.05, {}, carregarKernel);
+    ultimoComponente = k;
+  }
+  let r: MassaDoComponente;
+  try {
+    const m = massaDaPeca();
+    r = {
+      volume: m.volume, area: m.area, centro: m.centro, ...(m.malhasAbertas && { malhasAbertas: m.malhasAbertas }),
+      ...(m.aeronaveUnida ? { aeronaveUnida: true } : m.avisos.length && { emDobro: true }), avisos: m.avisos.map((a) => a.mensagem),
+    };
+  } catch (e) {
+    if (ehFatal(e)) throw e;
+    r = emDobro([`A aeronave não foi unida: ${e instanceof Error ? e.message : String(e)}`]);
+  }
+  uniaoQuebra.delete(k);
+  massasUnidas.set(k, r);
+  return r;
+}
 
 inicializado
   .then(() => enviar({ tipo: "pronto" }))
@@ -114,9 +176,17 @@ inicializado
 
 /** seq da reconstrução mais nova que chegou (a prévia de uma antiga não é calculada). */
 let ultimaRegeneracao = 0;
+/** `gerarEstrutura` até este seq estão cancelados (cada um já cancela o anterior, então basta o maior). */
+let estruturaCanceladaAte = 0;
+const estruturas = new EstruturasGuardadas(manifoldUrl);
 
 self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
   if (ev.data.tipo === "regenerar") ultimaRegeneracao = ev.data.seq;
+  // antes do `await`: vale mesmo com o kernel carregando ou com o pedido ainda na fila da interface
+  if (ev.data.tipo === "cancelarEstrutura") {
+    estruturaCanceladaAte = Math.max(estruturaCanceladaAte, ev.data.seq);
+    return;
+  }
   await inicializado;
   const p = ev.data;
   // conteúdo importado mandado só pela assinatura e que o kernel não tem mais: pede de novo
@@ -127,10 +197,11 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
   try {
     switch (p.tipo) {
       case "regenerar": {
+        ultimoComponente = null;
         const t0 = performance.now();
         // a peça vai primeiro; o material removido da prévia (uma booleana a mais, metade do tempo de um
         // filete) sai numa segunda mensagem — e nem é calculado se outro toque já chegou
-        const resultado = await regenerarComRecuperacao(p.features, 0.05, { planificar: p.planificar, previa: p.previa, previaDepois: !!p.previa }, carregarKernel);
+        const resultado = await regenerarComRecuperacao(p.features, 0.05, { planificar: p.planificar, previa: p.previa, previaDepois: !!p.previa, estruturas }, carregarKernel);
         const ms = performance.now() - t0;
         const m = resultado.malha;
         enviar(
@@ -148,6 +219,22 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
         enviar({ tipo: "previa", seq: p.seq, malha: pr, ms: performance.now() - t1 }, pr ? [pr.vertices.buffer, pr.normais.buffer, pr.triangulos.buffer, pr.arestas.buffer] : []);
         break;
       }
+      case "gerarEstrutura":
+        // `try` próprio: a falha é do motor de malhas, e o OpenCascade não precisa ser recarregado
+        try {
+          const dados = await estruturas.gerar(p.id, {
+            aoProgredir: (progresso) => enviar({ tipo: "progressoEstrutura", seq: p.seq, progresso }),
+            cancelado: () => p.seq <= estruturaCanceladaAte,
+          });
+          enviar({ tipo: "resposta", seq: p.seq, dados });
+        } catch (e) {
+          enviar({ tipo: "erro", seq: p.seq, mensagem: e instanceof Error ? e.message : String(e) });
+        }
+        break;
+      case "esquecerEstruturas":
+        estruturas.esvaziar();
+        enviar({ tipo: "resposta", seq: p.seq, dados: null });
+        break;
       case "exportar":
         enviar({ tipo: "resposta", seq: p.seq, dados: exportarComAvisos(p.formato) });
         break;
@@ -182,31 +269,14 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
         break;
       }
       case "interferencia": {
-        const pos = p.itens.map((it) => {
-          const s = solidosComponentes.get(it.chave);
-          if (!s) throw new Error("Peça ainda não calculada no kernel.");
-          const f = posicionar(s, it.t);
-          return { comp: it.comp, f, caixa: f.boundingBox };
+        const itens = p.itens.map((it) => {
+          const falta = faltaNoKernel(it.chave);
+          if (falta && !p.aceitarFaltas) throw new Error(NAO_CALCULADA);
+          return { comp: it.comp, t: it.t, solido: solidosComponentes.get(it.chave) ?? null, malhas: malhasComponentes.get(it.chave) ?? [], ...(falta && { falta: "o kernel não calculou a peça" }) };
         });
-        const achadas: { a: string; b: string; volume: number }[] = [];
-        for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) {
-          const A = pos[i], B = pos[j];
-          if (A.caixa.isOut(B.caixa)) continue;
-          try {
-            const c = comumSolidos(A.f, B.f);
-            const v = measureShapeVolumeProperties(c).volume;
-            c.delete();
-            // faces encostadas dão volume ~0: não é interferência
-            if (v > 1e-4) achadas.push({ a: A.comp, b: B.comp, volume: v });
-          } catch {
-            /* booleano falhou neste par: segue com os outros */
-          }
-        }
-        for (const x of pos) {
-          x.caixa.delete();
-          x.f.delete();
-        }
-        enviar({ tipo: "resposta", seq: p.seq, dados: achadas });
+        const { pares, quebrou } = conferirPares(itens);
+        if (quebrou) await carregarKernel().catch(() => {});
+        enviar({ tipo: "resposta", seq: p.seq, dados: pares });
         break;
       }
       case "simplificarStl": {
@@ -220,12 +290,13 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
         break;
       }
       case "massaPecas": {
-        const out: Record<string, { volume: number; area: number; centro: Vec3 }> = {};
+        const out: Record<string, MassaDoComponente> = {};
+        if (!p.aceitarFaltas && p.chaves.some(faltaNoKernel)) throw new Error(NAO_CALCULADA);
         for (const k of p.chaves) {
-          const s = solidosComponentes.get(k);
-          if (!s) continue;
-          const m = massa(s);
-          out[k] = { volume: m.volume, area: m.area, centro: m.centro };
+          // a união de uma aeronave pode reiniciar o kernel no meio do caminho: conferir de novo
+          const falta = faltaNoKernel(k);
+          if (falta && !p.aceitarFaltas) throw new Error(NAO_CALCULADA);
+          out[k] = falta ? { volume: 0, area: 0, centro: [0, 0, 0], fora: "o kernel não calculou a peça", avisos: [] } : await massaDoComponente(k, p.semUnir);
         }
         enviar({ tipo: "resposta", seq: p.seq, dados: out });
         break;
@@ -248,6 +319,9 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
         const r = await regenerarComRecuperacao(p.features, 0.05, { planificar: p.planificar }, carregarKernel);
         const peca = pecaAtual();
         if (peca) solidosComponentes.set(p.chave, peca);
+        malhasComponentes.set(p.chave, malhasAtuais());
+        ultimoComponente = p.planificar ? null : p.chave;
+        if (!p.planificar && p.features.some((f) => f.tipo === "aeronave" && !f.suprimida && f.unir !== "sempre")) aeronaves.set(p.chave, p.features);
         const m = r.malha;
         // planificado: linhas de dobra e o plano da chapa (a vista olha de cima da maior face plana)
         const extra = p.planificar && peca ? { dobras: (r.referencias.find((x) => x.id === "__dobras") as { linhas?: Vec3[][] } | undefined)?.linhas ?? [], plano: planoDaChapa(peca) } : {};

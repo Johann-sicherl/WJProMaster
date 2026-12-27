@@ -10,6 +10,7 @@ import {
   giroTotal, MACH_MAXIMO, malhaVortices, resolverVortices, superficieDaAsa,
   type ConfigVortices, type MalhaVortices, type ResultadoVortices, type SuperficieVortices,
 } from "./vortices";
+import { CONDICAO_PADRAO } from "./voo";
 
 export interface AsaParaConta {
   nome: string;
@@ -25,6 +26,27 @@ export const MALHAS: Record<MalhaEscolhida, { nCorda: number; nEnvergadura: numb
   normal: { nCorda: 6, nEnvergadura: 20 },
   fina: { nCorda: 12, nEnvergadura: 40 },
 };
+/** % da corda: a partir daqui 6 painéis na corda erram o Cm em mais de 4 % (a linha média curva demais entre eles) */
+const ARQUEAMENTO_ALTO = 3;
+const N_CORDA_ARQUEADO = 12;
+
+/** Maior arqueamento das estações (% da corda), pela linha média que o motor usa. */
+function arqueamentoDe({ estacoes }: SuperficieVortices): number {
+  return Math.max(0, ...estacoes.map(({ inclinacao: t = [] }) => {
+    let y = 0, maior = 0;
+    for (let i = 1; i < t.length; i++) {
+      y += ((t[i][1] + t[i - 1][1]) / 2) * (t[i][0] - t[i - 1][0]);
+      maior = Math.max(maior, Math.abs(y));
+    }
+    return 100 * maior;
+  }));
+}
+
+/** Painéis de uma superfície: a malha escolhida, com mais painéis na corda se o perfil é muito arqueado. */
+function paineisDe(s: SuperficieVortices, malha: MalhaEscolhida) {
+  const { nCorda, nEnvergadura } = MALHAS[malha];
+  return { nCorda: arqueamentoDe(s) >= ARQUEAMENTO_ALTO ? Math.max(nCorda, N_CORDA_ARQUEADO) : nCorda, nEnvergadura };
+}
 
 export interface EntradaConta {
   /** a primeira é a principal: dá a área, a corda média e a envergadura de referência */
@@ -38,10 +60,13 @@ export interface EntradaConta {
   velocidade: number;
   /** m */
   altitude: number;
+  /** °C; sem ela, `CONDICAO_PADRAO.temperatura` */
+  temperatura?: number;
   malha: MalhaEscolhida;
 }
 
-export const TEMPERATURA = 20;
+/** °C: a altitude vai até 11 000 m, onde a atmosfera padrão tem −56,5 °C */
+const TEMPERATURAS = [-60, 60] as const;
 /** ângulos da curva (graus) */
 export const ANGULOS_CURVA = [-4, -2, 0, 2, 4, 6, 8, 10, 12];
 /** com mais painéis que isto a curva sai de 4 em 4 graus (cada ângulo leva segundos no tablet) */
@@ -97,7 +122,7 @@ export function montarConfig(asas: AsaParaConta[], somarOutroLado: boolean, mach
   }
   if (mach > MACH_MAXIMO) throw new ErroAerofolio(`A velocidade passa de Mach ${String(MACH_MAXIMO).replace(".", ",")}, o limite do método.`);
   return {
-    config: { superficies: usadas.map((u) => ({ ...u.s, ...MALHAS[malha] })), simetria, mach },
+    config: { superficies: usadas.map((u) => ({ ...u.s, ...paineisDe(u.s, malha) })), simetria, mach },
     superficies: usadas.map((u) => ({ nome: u.a.nome, vertical: u.vertical })),
     avisos,
   };
@@ -128,6 +153,8 @@ export interface PontoEscolhido {
   momentoEm: number;
   simetria: boolean;
   mach: number;
+  /** densidade usada nas forças (kg/m³) */
+  rho: number;
   paineis: number;
   /** força (N) e momento (N·m) na velocidade e altitude pedidas */
   sustentacaoN: number;
@@ -147,10 +174,11 @@ export interface PontoCurva {
 
 export type Parcial = { tipo: "escolhido"; ponto: PontoEscolhido } | { tipo: "curva"; ponto: PontoCurva; feitos: number; total: number };
 
-export function conferirVoo(e: Pick<EntradaConta, "velocidade" | "altitude">): { mach: number; rho: number } {
+export function conferirVoo({ temperatura = CONDICAO_PADRAO.temperatura, ...e }: Pick<EntradaConta, "velocidade" | "altitude" | "temperatura">): { mach: number; rho: number } {
   if (!(e.velocidade > 0 && e.velocidade < Infinity)) throw new ErroAerofolio("A velocidade precisa ser maior que 0.");
   if (!(e.altitude >= -500 && e.altitude <= 11000)) throw new ErroAerofolio("A altitude vai de −500 a 11 000 m.");
-  const ar = propriedadesAr(TEMPERATURA, e.altitude);
+  if (!(temperatura >= TEMPERATURAS[0] && temperatura <= TEMPERATURAS[1])) throw new ErroAerofolio(`A temperatura vai de −${-TEMPERATURAS[0]} a ${TEMPERATURAS[1]} °C.`);
+  const ar = propriedadesAr(temperatura, e.altitude);
   return { mach: e.velocidade / ar.som, rho: ar.rho };
 }
 
@@ -183,7 +211,7 @@ export function* contaVortices(e: EntradaConta): Generator<Parcial> {
     tipo: "escolhido",
     ponto: {
       alfa: r.alfa, CL: r.CL, CDi: r.CDi, Cm: r.Cm, CLalfa: r.CLalfa, Cmalfa: r.Cmalfa, oswald: r.oswald, pontoNeutro: r.pontoNeutro,
-      area, corda, envergadura, momentoEm: ponto[0], simetria: !!mont.config.simetria, mach, paineis: malha.paineis,
+      area, corda, envergadura, momentoEm: ponto[0], simetria: !!mont.config.simetria, mach, rho, paineis: malha.paineis,
       sustentacaoN: q * S * r.CL, arrastoN: q * S * r.CDi, momentoNm: q * S * (corda / 1000) * r.Cm,
       superficies: r.superficies.map((s, i) => ({ ...mont.superficies[i], CL: s.CL, CDi: s.CDi, Cm: s.Cm })),
       faixas: r.faixas.map((f) => ({ superficie: f.superficie, pos: mont.superficies[f.superficie].vertical ? f.ponto[1] : Math.abs(f.ponto[2]), cl: f.cl, carga: f.carga })),
