@@ -257,8 +257,9 @@
    "fabricante": "Multiplex",
    "modelo": "Klapp-Propeller MPX 8 x 5",
    "codigo": "733193",
-   "estado": "rascunho",
-   "revisao": 1,
+   "estado": "conferido",
+   "revisao": 2,
+   "historico": [{"revisao": 2, "data": "2026-12-27", "motivo": "releitura: a observação dizia que cubo, spinner e adaptador são à parte, o que a página não afirma"}],
    "fontes": [
     {
      "id": 1,
@@ -307,7 +308,7 @@
      "orig": "für Elektrosegler"
     },
     "observacoes": {
-     "v": "Só o par de pás; cubo, spinner e adaptador à parte",
+     "v": "Conteúdo na página: só o par de pás (Inhalt: 1 Paar); cubo, spinner e adaptador não são citados",
      "f": 1,
      "t": "catalogo"
     }

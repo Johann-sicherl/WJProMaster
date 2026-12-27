@@ -82,7 +82,7 @@
    "fabricante": "Du-Bro",
    "modelo": "Heavy Duty XL Dual Control Horn",
    "codigo": "3353",
-   "estado": "rascunho",
+   "estado": "conferido",
    "revisao": 1,
    "fontes": [
     {
@@ -212,7 +212,7 @@
    "fabricante": "Du-Bro",
    "modelo": "Super Strength T-Style Control Horn",
    "codigo": "716",
-   "estado": "rascunho",
+   "estado": "divergente",
    "revisao": 1,
    "fontes": [
     {
