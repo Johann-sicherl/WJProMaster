@@ -1,6 +1,6 @@
 # Componentes de aeromodelo: base, geradores, posição e amparo
 
-> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). Só documento: **nada daqui foi programado, medido no tablet nem impresso.**
+> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Só a B1 foi programada (§1.5); nada foi medido no tablet nem impresso.**
 > Ligada a [aeronave.md](../funcional/aeronave.md) e [estrutura-aeronave.md](../funcional/estrutura-aeronave.md) (E5, E6 e §4.3).
 > **[escolha]** = proposta desta especificação, não frase do Johann; muda se ele pedir. "≈" = medida aproximada.
 
@@ -43,7 +43,9 @@ export interface Fonte {
   licenca?: string;
 }
 
-export type Condicao = Partial<Record<"tensao" | "corrente" | "rotacao" | "velocidade" | "temperatura" | "celulas", number>> & { helice?: string };
+/** V, A, RPM, m/s, °C, células; `avanco` = J da hélice (adimensional); `tempo` em s (corrente de pico por 10 s). */
+export type Condicao = Partial<Record<"tensao" | "corrente" | "rotacao" | "velocidade" | "temperatura" | "celulas" | "avanco" | "tempo", number>> & { helice?: string };
+export type ChaveCondicao = keyof Condicao;
 
 /** Um valor com origem. `v` sempre na unidade do campo (`CAMPOS`). */
 export interface Valor<T = number> {
@@ -96,6 +98,16 @@ export interface Campo {
   /** `forma` = sem ele o componente não pode ser desenhado; `apoio` = sem ele não há amparo */
   exige?: "forma" | "apoio";
   filtro?: "faixa" | "lista";
+  /** ausente = número; "texto" com vários itens usa "; " entre eles */
+  valor?: "texto" | "logico";
+  /** textos esperados; fora deles a conferência só avisa */
+  opcoes?: string[];
+  /** ausente = só número maior que zero */
+  aceita?: "zero" | "negativo";
+  /** condições sem as quais o valor é recusado; uma lista dentro da lista = basta uma delas */
+  condicao?: (ChaveCondicao | ChaveCondicao[])[];
+  /** condições que faltando só geram aviso */
+  condicaoSugerida?: ChaveCondicao[];
 }
 
 export type V3 = [number, number, number];
@@ -157,6 +169,22 @@ export interface Apoio {
 - "Medir o meu" ou "Copiar e editar" cria uma ficha com `origem: "propria"`, guardada **no arquivo da aeronave** e, a pedido, no cofre em **CAD › Biblioteca › Componentes**, um arquivo por ficha: dois aparelhos editando fichas diferentes não se atropelam [escolha].
 - Nunca altera o registro da base; mostra de qual saiu (`copiadaDe`).
 - Falta conferir em `src/comum/cofre.ts` o tipo de arquivo a usar (fatia B7).
+
+### 1.5 Escolhas da B1 (entregue em 27/12/2026)
+
+Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; **a base ainda não tem dado, malha nem tela**. Todas são **[escolha]**:
+
+- **Contrato:** `Condicao` ganhou `avanco` e `tempo` (a §1.2 pede hélice por avanço e pico por tempo). `Campo` ganhou `valor`, `opcoes`, `aceita`, `condicao` e `condicaoSugerida`, que dizem à conferência o que recusar.
+- **2ª leva já em `CAMPOS`**, porque o aceite pede todos os parâmetros do pedido. A B14 fica com geradores, dados e exigências do amparo; até lá `faltaPara(…, "apoio")` recusa.
+- **Recusa × aviso:** torque e velocidade de servo sem tensão e ensaio de motor sem tensão e hélice são recusados. As outras correntes por tensão, e o pico sem tempo, só avisam: muita fonte não diz.
+- **Zero é recusado** onde não faz sentido (massa, medida): sem dado, o campo fica de fora.
+- **`orig` é conferido:** se o texto da fonte for legível e der mais de 2 % de diferença do valor, a base recusa. "kg" num empuxo é lido como kgf.
+- **Exigência com alternativa** (`ALTERNATIVAS`): furação por medidas ou pela lista `furos`; no motor, círculo ou X × Y; no horn, furos ou colagem.
+- **`"na"` numa medida exigida** também impede a forma ou o amparo: sem o número não há o que desenhar.
+- **`conferido`** precisa de fonte oficial ou medição usada em algum valor; não exige isso valor a valor.
+- **Texto com vários itens** usa "; " (`"S.Bus; SRXL"`), e o filtro separa.
+- **`id`:** a categoria entra minúscula (`motoreletrico:…`); sem revisão conhecida do produto, a última parte é `1`.
+- **Busca:** quem não tem o dado de um filtro sai da lista e é contado em `semDado`; na ordem, vai para o fim. Torque numa tensão que a fonte não mediu não é interpolado.
 
 ## 2. Geradores
 
@@ -402,7 +430,7 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 
 | Fatia | Conteúdo e arquivos | Modelo | Depende | Aceite e teste |
 |---|---|---|---|---|
-| **B1** | Contrato, campos, unidades, conferência e busca: `src/componentes/{tipos,campos,unidades,base}.ts` | Opus | **nada** | todos os parâmetros do pedido em `CAMPOS`; recusa `id` repetido, valor sem fonte, torque sem tensão; ida e volta de unidades; `scripts/teste-componentes-base.ts` |
+| **B1** (entregue, §1.5) | Contrato, campos, unidades, conferência e busca: `src/componentes/{tipos,campos,unidades,base}.ts` | Opus | **nada** | todos os parâmetros do pedido em `CAMPOS`; recusa `id` repetido, valor sem fonte, torque sem tensão; ida e volta de unidades; `scripts/teste-componentes-base.ts` |
 | **B2a** | Receita → malha e fichas de exemplo do teste: `src/componentes/{receita,malha}.ts` | Opus | B1 | malha fechada, volume contra a conta, furo no lugar; `teste-componentes-malha.ts` |
 | **B2b** | Servo, motor, hélice: `src/componentes/geradores/{servo,motorEletrico,helice}.ts` | Opus | B2a | medidas da ficha a 0,01 mm, simetria em Z, teto de triângulos, falta de medida diz qual; `teste-geradores-1.ts` |
 | **B2c** | ESC, bateria, receptor, braço, horn: arquivos próprios em `geradores/` | Opus | B2a | o mesmo; `teste-geradores-2.ts` |

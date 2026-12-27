@@ -19,7 +19,9 @@ export interface Fonte {
   licenca?: string;
 }
 
-export type Condicao = Partial<Record<"tensao" | "corrente" | "rotacao" | "velocidade" | "temperatura" | "celulas", number>> & { helice?: string };
+/** V, A, RPM, m/s, °C, células; `avanco` = J da hélice (adimensional); `tempo` em s (corrente de pico por 10 s). */
+export type Condicao = Partial<Record<"tensao" | "corrente" | "rotacao" | "velocidade" | "temperatura" | "celulas" | "avanco" | "tempo", number>> & { helice?: string };
+export type ChaveCondicao = keyof Condicao;
 
 /** Um valor com origem. `v` sempre na unidade do campo (`CAMPOS`). */
 export interface Valor<T = number> {
@@ -72,6 +74,16 @@ export interface Campo {
   /** `forma` = sem ele o componente não pode ser desenhado; `apoio` = sem ele não há amparo */
   exige?: "forma" | "apoio";
   filtro?: "faixa" | "lista";
+  /** ausente = número; "texto" com vários itens usa "; " entre eles */
+  valor?: "texto" | "logico";
+  /** textos esperados; fora deles a conferência só avisa */
+  opcoes?: string[];
+  /** ausente = só número maior que zero */
+  aceita?: "zero" | "negativo";
+  /** condições sem as quais o valor é recusado; uma lista dentro da lista = basta uma delas */
+  condicao?: (ChaveCondicao | ChaveCondicao[])[];
+  /** condições que faltando só geram aviso */
+  condicaoSugerida?: ChaveCondicao[];
 }
 
 export type V3 = [number, number, number];
