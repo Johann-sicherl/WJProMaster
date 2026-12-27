@@ -389,6 +389,22 @@ async function interferencia(a: string, b: string, ta = IDT, tb = IDT) {
   rel("6.3c", "  Wu [mm³]", c.Wu, (PI * 8000) / 4, T_W);
   const cg = topo(cil(20, 10).rotate(11.25, [0, 0, 0], Z) as Shape3D);
   rel("6.4", "Círculo R20 com a emenda girada 11,25°: Wu [mm³]", cg.Wu, (PI * 8000) / 4, T_W);
+  // I1 = I2: todo eixo do centroide é principal, e o ângulo é 0 por convenção (antes saía do ruído do kernel)
+  const flange = () => [0, 1, 2, 3, 4, 5].reduce((x, k) => cortarSolido(x, cil(4, 10, [35 * Math.cos((k * PI) / 3), 35 * Math.sin((k * PI) / 3), 0])), cil(50, 10));
+  const iguais: [string, Shape3D][] = [
+    ["círculo R20 com a emenda girada 33°", cil(20, 10).rotate(33, [0, 0, 0], Z) as Shape3D],
+    ["círculo R0,5 em (30; 7), emenda girada 33°", cil(0.5, 10, [30, 7, 0]).rotate(33, [0, 0, 0], Z) as Shape3D],
+    ["círculo R0,5 a 1,2 m da origem", cil(0.5, 10, [1000, 700, 0])],
+    ["quadrado de 20 girado 17°", cx([0, 0, 0], [20, 20, 10]).rotate(17, [0, 0, 0], Z) as Shape3D],
+    ["tubo Ø40/Ø30 girado 17°", cortarSolido(cil(20, 10), cil(15, 10)).rotate(17, [0, 0, 0], Z) as Shape3D],
+    ["flange Ø100 com 6 furos, girada 17°", flange().rotate(17, [0, 0, 0], Z) as Shape3D],
+  ];
+  iguais.forEach(([nome, s], k) => abs(`6.${6 + k}`, `Ângulo do eixo 1, I1 = I2: ${nome}`, topo(s).angulo, 0, 0, "°"));
+  // quase circular: o ângulo é de verdade. Maior semieixo a 20° de X; o eixo 1 (I máximo) é o perpendicular, a −70°
+  [0.1, 0.01, 0.001, 0.0001].forEach((d, k) => [[0, 0, 0], [1000, 700, 0]].forEach((p, j) => {
+    const s = (drawEllipse(20, 20 - d).sketchOnPlane("XY") as any).extrude(10).rotate(20, [0, 0, 0], Z).translate(p); // eslint-disable-line @typescript-eslint/no-explicit-any
+    abs(`6.${12 + k}${"ab"[j]}`, j ? "  a 1,2 m da origem" : `Ângulo do eixo 1: elipse de semieixos 20 e ${20 - d}, girada 20°`, topo(s).angulo, -70, T_GRAU, "°");
+  }));
   const el = topo((drawEllipse(40, 10).sketchOnPlane("XY") as any).extrude(10).rotate(20, [0, 0, 0], Z)); // eslint-disable-line @typescript-eslint/no-explicit-any
   const s2 = Math.sin(PI / 9) ** 2, IeU = (PI * 40 * 10 * (1600 * s2 + 100 * (1 - s2))) / 4;
   rel("6.5a", "Elipse 40×10 girada 20°: Iu [mm⁴]", el.Iu, IeU, T_LIVRE);

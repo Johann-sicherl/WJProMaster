@@ -372,7 +372,7 @@ export interface PropriedadesSecao {
   Iv: number;
   Iuv: number;
   J: number;
-  /** principais (I1 ≥ I2) e ângulo do eixo 1 a partir de u, no sentido de u para v */
+  /** principais (I1 ≥ I2) e ângulo do eixo 1 a partir de u, no sentido de u para v; I1 = I2 (qualquer eixo é principal) → 0 */
   I1: number;
   I2: number;
   angulo: number;
@@ -434,6 +434,13 @@ function afastamentos(e: Edge, c: Vec3, direcoes: Vec3[]): number[] {
 }
 
 /**
+ * Diferença relativa (I1 − I2)/I até a qual os dois principais são iguais (círculo, quadrado, flange de furos iguais): ali o
+ * ângulo sairia do ruído do kernel, medido entre 1e−16 e 8e−9 até 1,2 m da origem (R0,5 a 12 m: 1,5e−7). 1e−6 fica acima
+ * dele e equivale a uma elipse Ø40 com 0,00002 mm entre os eixos.
+ */
+const TOLERANCIA_PRINCIPAIS_IGUAIS = 1e-6;
+
+/**
  * Propriedades de seção (Section Properties) de uma face plana: área, centroide, momentos de
  * inércia de área no centroide (eixos do plano e principais), polar, raios de giração e módulos
  * de resistência — o que se usa para dimensionar vigas e perfis.
@@ -469,7 +476,7 @@ export function propriedadesSecao(peca: Shape3D | null, r: Referencia): Propried
   // ∫(u−v)²/2 dA = diag → ∫uv = (Iu + Iv)/2 − diag (Iu = ∫v², Iv = ∫u²)
   const Iuv = (Iu + Iv) / 2 - diag;
   const m = (Iu + Iv) / 2, rr = Math.hypot((Iu - Iv) / 2, Iuv);
-  const angulo = (0.5 * Math.atan2(-2 * Iuv, Iu - Iv) * 180) / Math.PI;
+  const angulo = 2 * rr <= TOLERANCIA_PRINCIPAIS_IGUAIS * m ? 0 : (0.5 * Math.atan2(-2 * Iuv, Iu - Iv) * 180) / Math.PI;
   // fibra mais afastada: maior distância do centroide ao contorno, em u e em v
   let du = 0, dv = 0;
   for (const e of f.edges) {
