@@ -1,6 +1,6 @@
 # Disposição estrutural da Aeronave
 
-> **Especificação aprovada pelo Johann em 26/12/2026** ("Usar as recomendadas", resposta dada à central sobre as 8 opções do §9). **Entregue: E1, a conta pura (§10); E2a, a meia asa em casca (§10.5); E4a, as partes da asa com luva (§10.6); e E3a, a fuselagem em casca (§10.7)**; nada na tela ainda.
+> **Especificação aprovada pelo Johann em 26/12/2026** ("Usar as recomendadas", resposta dada à central sobre as 8 opções do §9). **Entregue: E1, a conta pura (§10); E2a, a meia asa em casca (§10.5); E4a, as partes da asa com luva (§10.6); E3a, a fuselagem em casca (§10.7); e E4b, as partes da fuselagem com luva (§10.8)**; nada na tela ainda.
 > A aprovação vale para as opções do §9. As regras do §5 marcadas "escolha nossa" ou "a conferir" continuam assim.
 > A implementação só começa depois da aeronave completa (A12 de [aeronave.md](aeronave.md) §6).
 > Para aeromodelo e drone, impressão 3D primeiro. Nada de aeronave tripulada.
@@ -356,7 +356,7 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 
 ### 10.6 Como ficou a E4a: partes da asa com luva (`src/aeronave/estrutura/partes.ts`)
 
-- `partesDaAsa(k, plano, corpo?)` → uma `ParteCortada` por parte do plano: `corpo`, ou `erro` com a frase pronta, sem derrubar as outras. `cortarEmPartes` serve também à fuselagem (eixo X), ainda sem teste nela.
+- `partesDaAsa(k, plano, corpo?)` → uma `ParteCortada` por parte do plano: `corpo`, ou `erro` com a frase pronta, sem derrubar as outras. `cortarEmPartes` serve também à fuselagem (eixo X, §10.8).
 - `pecasDeTeste(k, plano, folgas?, em?)` → par macho e fêmea para 0,1, 0,2 e 0,3 mm, com 1, 2 e 3 entalhes no extradorso. `massaDaParte(malha, densidade)` → volume, massa e centro.
 - **Luva:** sai da parte de trás, fundida na parede por 12 mm mais a rampa, e entra 12 mm na da frente, onde recebe a cola. Contorna o furo e a luva do tubo; a nervura do lugar dela sai.
 
@@ -372,7 +372,7 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 
 - **Armadilha:** a malha guarda os anéis em 32 bits. O que precisa acabar no corte é aparado com `trimByPlane` no mesmo plano do corpo; acabar por um anel deixa a peça até 0,00001 mm além dele.
 - Mutações, cada uma derrubando o teste: folga 0,05 mm maior, luva que não contorna a luva do tubo, parte sem um trecho de 0,5 mm e luva sem a apara no plano do corte.
-- **Não medido:** encaixe impresso (critério 13), tempo no tablet e o corte na fuselagem.
+- **Não medido:** encaixe impresso (critério 13), tempo no tablet.
 
 
 ### 10.7 Como ficou a E3a: fuselagem em casca (27/12/2026, `src/aeronave/estrutura/fuselagem.ts`)
@@ -394,3 +394,20 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 - **Volume independente:** área × parede menos o que as quinas repetem, mais a faixa medida em cada placa. Não passa pelas seções do motor. O balanço é o da fuselagem inteira, do nariz para a cauda; por parte, é da E4.
 - **Mutações que o teste derruba:** quina sem pontos, parede sem compensar a inclinação, nervura virada, faixa 10 % menor, cavernas sem as quebras (só pelo número de triângulos: a malha se corrige com anéis demais) e memória não liberada.
 - **Não medido:** tempo no tablet, fatiamento e impressão.
+
+### 10.8 Como ficou a E4b: partes da fuselagem com luva (27/12/2026, `src/aeronave/estrutura/partes.ts`)
+
+- **API:** `partesDaFuselagem(k, plano, corpo?)` → uma `ParteCortada` por parte do plano, ao longo de X, como em `partesDaAsa`. `corpo` = `malhaDaFuselagem` já feita, que continua de quem chamou.
+- **Luva reta:** a asa desliza pela envergadura e a fuselagem, no eixo. Uma luva que seguisse a pele travaria onde a fuselagem engorda para trás (Aeromodelo, corte a 225 mm: a pele abre ~1,1 mm em 12 mm). Ali o túnel é reto (`contornoDoTunel`), a parede da parte da frente engrossa em volta dele (calço) e a folga fica igual. Onde a fuselagem afina, a luva segue a pele.
+- **Nervuras:** saem do lugar da luva e voltam em rampa a partir da parede.
+
+| STL relido, 8 casos (os 4 modelos prontos e a Convencional na P1S e na Kobra 3; um com cortes à mão) | Resultado |
+|---|---|
+| Arestas abertas e pedaços | 0 e 1 em todas as partes |
+| Folga pedida de 0,2 e de 0,3 | 0,194 a 0,207 e 0,297 a 0,303 |
+| Entra reto em X (12 posições até soltar) | até 5e-8 mm³ em comum |
+| Massa e centro contra a integração em fatias | até 0,03 % e ~0,01 mm |
+| Balanço por parte | até 0,99 % da área; exceção: 4,0 % na parte 1 do corte à mão a 60 mm, que a fuselagem inteira já tinha |
+
+- **Escolhas da sessão:** `REGRAS.luva` é o lugar único de comprimento, base, espessura e inclinação, para a asa e a fuselagem; corte onde a pele inclina mais de 19° é recusado, com a frase pronta.
+- **Não medido:** impressão, tempo no tablet, fuselagem por revolução cortada, plano com cavernas cortado e a asa deslizando na montagem (medida avulsa, com só 5 direções testadas, inconclusiva: até ~0,07 mm³ na torcida e na enflechada e ~0,4 mm³ em 3 estações com diedro).
