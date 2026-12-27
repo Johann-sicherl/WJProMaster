@@ -411,3 +411,42 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 
 - **Escolhas da sessão:** `REGRAS.luva` é o lugar único de comprimento, base, espessura e inclinação, para a asa e a fuselagem; corte onde a pele inclina mais de 19° é recusado, com a frase pronta.
 - **Não medido:** impressão, tempo no tablet, fuselagem por revolução cortada, plano com cavernas cortado e a asa deslizando na montagem (medida avulsa, com só 5 direções testadas, inconclusiva: até ~0,07 mm³ na torcida e na enflechada e ~0,4 mm³ em 3 estações com diedro).
+
+### 10.9 Desenho da E6 (27/12/2026; **só o recurso no documento está pronto, ver o fim**: trocar por "Como ficou a E6" ao entregar)
+
+Saiu da leitura do código; nenhuma linha foi escrita nem testada.
+
+- **Dois passos, pela decisão 8** ("não refaz sozinha"): `regenerar` só confere a chave e mostra o que está guardado; o cálculo é um pedido à parte, assíncrono (`gerarEstrutura(id, { aoProgredir, cancelado })`), que refaz só as partes de chave mudada e depois reconstrói. Assim cabem progresso e Cancelar da E7, e o arraste não paga nada. Sem recurso `estrutura`, o manifold nem é carregado.
+- **Arquivo novo** `src/kernel/estrutura.ts`: guarda por `estrutura#parte` a malha local de cada parte cortada, avisos e falhas. A última fica guardada: desfazer a mudança a traz de volta. Liberar quando o recurso ou a parte sai do documento, como em `PartesDaReconstrucao.terminar`.
+- **Chave:** `dadosDoRecurso` da parte sem `pose` e `espelhar`, os pontos das curvas da asa guiada, os campos gerais da estrutura e a linha da parte. Mover a parte não refaz a malha: só muda o lugar dela.
+- **Lugar na peça:** asa por `forma.naPeca`; `inteira` = também o espelho em Z local **antes** da pose; depois a pose (matriz em `src/kernel/pose.ts`); `espelhar` = cópia em −Z **depois** da pose. Espelhou: inverter a ordem dos triângulos.
+- **No `Ctx`, lista própria, fora de `ctx.malhas`:** Dividir e Combinar recusam peça com corpo de malha, e a massa somaria a estrutura ao sólido cheio. Entra só no fim, em `juntarMalhas` e `corpos` (`malha: { id: <estrutura>, copia: n }`). O retorno sem sólido (`!peca`) também precisa dela.
+- **Resultado novo** `estruturas[id]`: estado (não gerada, desatualizada, pronta) e, por parte, motivo, `oferecerCasca`, avisos e as peças com número, lado, erro, volume, massa, centro e tamanho. Massa separada da massa da peça.
+- **Tipo não pronto:** recusar antes da malha, com o motivo e `oferecerCasca`. `planejarParte` aceita semimonocoque e treliça; só `malhaDaAsa` e `malhaDaFuselagem` os recusam, a da asa sem oferecer a casca.
+- **Falha isolada:** o cálculo roda fora de `regenerarBruto`. Um erro do manifold lá dentro passaria por `ehFatal` e reiniciaria o OpenCascade, culpando o recurso. Depois de pane, recarregar o manifold (`carregarManifold` guarda a instância).
+- **`unir: "sempre"`:** `porGrupo` tem de pular a estrutura; senão a união passa para depois dela.
+- **Grupo:** com o campo `aeronave`, a estrutura já entra em `partesDe` e segue a supressão do grupo. Mas `src/aeronave/painel.ts` (`deAsaOuFuselagem`), `opcoesAeronave` em `main.ts` e `retrato` em `edicao.ts` a tomariam por asa ou fuselagem, e `posicao` em `edicao.ts` poria partes novas depois dela. A árvore também usa `partesDe`: tirar a estrutura dali a esconderia.
+- **`tsc`:** `ICONE_FEATURE` (`src/ui/iconeRecurso.ts`) e `ROTULO_TIPO` (`src/model.ts`) exigem o tipo novo.
+- **Decisões de 27/12 conferidas no código:** semimonocoque na cauda com alma inteira e aviso já está no plano (a malha dele não existe); margem de 10 mm no total na altura e na mesa, e pontas maciças com aviso, sim; asa com superfícies móveis ou winglet recusada com o motivo, sim.
+- **A decidir na E6:** material da massa (o contrato não tem campo; o §3.5 usou PLA a 1,26 g/cm³) e a carenagem, que não entra na estrutura até a E5.
+
+**Pronto na E6a (passo 1, 27/12/2026):** o recurso no documento (`src/model.ts`; `estruturaNeutra` e `lerEstrutura` em `regras.ts`), painel e edição da Aeronave sem tomar a estrutura por parte, e `descarregarManifold` em `src/joia/uniao.ts`. Sem teste próprio ainda. **Falta o motor `src/kernel/estrutura.ts` e o teste**, decididos assim (nada escrito):
+
+- **Guardar malha solta** (`Malha`, em JS) e não objeto do manifold: sobrevive à recarga e nada fica preso no wasm. Uma entrada por `estrutura#parte`, com a chave, a malha local, `naPeca`, avisos e motivo.
+- **Chave:** `dadosDoRecurso` sem `pose`, `espelhar` e `inteira` + pontos das curvas + tipo valendo para a parte, `impressora`, `filete`, `paredes`, `folga` + a linha da parte (sem linha = `estruturaDaPartePadrao`). `massaTotal` e `fatorCarga` ficam fora.
+- **Ordem por parte:** ler a forma (asa com móveis ou winglet para aqui, sem oferecer a casca) → recusar semimonocoque e treliça com `oferecerCasca` → `planejarParte` → malha → cortar → medir. Entre as etapas, `setTimeout` para o worker ouvir o Cancelar; dentro do corte não dá para parar. Pedido novo cancela o anterior; o que terminou antes do cancelamento fica.
+- **Pane:** `WebAssembly.RuntimeError` ou exceção numérica → `descarregarManifold` e seguir com a próxima parte. `cortarEmPartes` engole o erro de cada peça em `erro`: havendo algum, descarregar também. Parte com falha é sempre tentada de novo ao gerar.
+- **Lugar:** pose `x + px`, `c·y + s·z + py`, `−s·y + c·z + pz`; inverter os triângulos quando o determinante do mapa for negativo (`naPeca` com `lado` −1 também espelha). `inteira` e `espelhar` juntos: o kernel já recusa a asa.
+- **Estado por parte:** a que está em dia continua na vista; some só a de chave mudada. Suprimida não aparece, mas fica guardada; libera-se só o que saiu do documento.
+- **Linha para a central em `src/main.ts` (`opcoesAeronave`):** `const partes = () => partesDe(grupo, doc.features).filter((f) => f.tipo !== "estrutura") as ParteDoGrupo[];`
+
+**Passo 2 da E6a (27/12/2026): `src/kernel/estrutura.ts` escrito e testado (medições no fim); falta ligar na E6b.** Pontos de ligação para a E6b:
+
+- Uma `EstruturasGuardadas(urlDoManifoldWasm)` por worker. No fim de `regenerarBruto`, `conferir(features, ctx.prontas)` devolve `{ estruturas, corpos }`: `estruturas` vai para o resultado novo; `corpos` (`MalhaStl` com `idCorpo` e `copia`) entra em `juntarMalhas` e nos corpos, nunca em `ctx.malhas`. `avisosDaEstrutura(r)` dá os textos do recurso na árvore.
+- Pedido à parte no worker: `await gerar(id, { aoProgredir, cancelado })` → `{ cancelado, refeitas }`; depois, reconstruir. Só lança sem manifold ou sem a estrutura (inexistente ou suprimida). Trocou de documento: `esvaziar()`.
+- `case "estrutura"` em `regenerarFeature` não faz nada; `porGrupo` (`unir: "sempre"`) pula a estrutura.
+- **Mudou em relação ao desenho:** o kernel recebe a árvore já cortada no retrocesso e não o distingue de apagar; o que saiu do documento fica guardado até `LIMITE_FORA` (2 milhões de triângulos), para voltar sem recalcular. Qualquer erro que não seja `ErroEstrutura` ou `ErroMalha` conta como pane e recarrega o manifold.
+- **Testado:** `teste-estrutura-recurso.ts` (guarda, estados, recusas, Cancelar, pane, leitura) e `teste-estrutura-lugar.ts` (13 casos contra o sólido do kernel em 26 direções: pior desvio 0,011 mm, tolerância 0,1 fixada antes; normais, centro de massa e lado). Sete mutações do motor, todas acusadas.
+- **Medido no caso de fábrica de 1 m** (convencional com cauda, em Node): 4 partes, 13 corpos, 179 mil triângulos guardados (244 mil na vista, com as cópias), 864,5 g com luvas; 3,4 s para gerar, 0,12 s na primeira conferência e 0,3 ms nas seguintes; processo em 233 MB (106 antes de gerar). Falta medir no tablet.
+- **`LIMITE_FORA` fica em 2 milhões:** a guarda gasta 18 bytes por triângulo; cheia até o limite (11 aeronaves de 1 m) são 36 MB, soltos ao trocar de documento.
+- **Sem limite, por ora:** o que continua no documento. A malha da vista (84 bytes por triângulo e cópia) da parte suprimida ou desatualizada também fica: cerca de 20 MB no caso de 1 m.

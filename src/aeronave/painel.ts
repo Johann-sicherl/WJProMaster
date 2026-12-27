@@ -14,7 +14,7 @@ export type ParteDoGrupo = FeatureAsa | FeatureFuselagem | FeatureCarenagem;
 export type ParteOuNova = ParteDoGrupo | Parte;
 
 const POSE_ZERO: Pose = { x: 0, y: 0, z: 0, giro: 0 };
-const deAsaOuFuselagem = (p: ParteOuNova): p is FeatureAsa | FeatureFuselagem | Parte => p.tipo !== "carenagem";
+const deAsaOuFuselagem = (p: ParteOuNova): p is FeatureAsa | FeatureFuselagem | Parte => p.tipo === "asa" || p.tipo === "fuselagem";
 const eAsa = (p: ParteOuNova): p is FeatureAsa | ParteAsa => p.tipo === "asa";
 const asaPrincipal = (partes: ParteOuNova[]) => partes.filter(eAsa).find((p) => (p.papel ?? "asa") === "asa");
 
@@ -68,7 +68,7 @@ export function mudancaDeCauda(partes: ParteDoGrupo[], tipo: TipoCauda): Mudanca
   const ficam = new Set(r.partes.map((p) => (p as Partial<FeatureAsa>).id).filter(Boolean));
   const carenagens = partes.filter((p): p is FeatureCarenagem => p.tipo === "carenagem");
   const vivas = carenagens.filter((c) => ficam.has(c.asa) && ficam.has(c.fuselagem));
-  const removidas = partes.filter((p) => (p.tipo === "carenagem" ? !vivas.includes(p) : !ficam.has(p.id)));
+  const removidas = partes.filter((p) => (p.tipo === "carenagem" ? !vivas.includes(p) : deAsaOuFuselagem(p) && !ficam.has(p.id)));
   return { partes: [...(r.partes as ParteOuNova[]), ...vivas], removidas, avisos: r.avisos };
 }
 

@@ -19,6 +19,9 @@ export function carregarManifold(local?: string): Promise<Wasm> {
   return wasm;
 }
 
+/** Esquece a instância atual: a próxima chamada carrega outra. Para depois de uma pane, que deixa a memória dela suspeita. */
+export const descarregarManifold = () => { wasm = null; };
+
 export interface ResultadoUniao { volume: number; area: number; malha: Malha; avisos: string[] }
 
 /** União metal + esculturas. Sem manifold válido, cai na soma dos volumes (com aviso). */
