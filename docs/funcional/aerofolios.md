@@ -317,7 +317,7 @@ Com painéis de cordas c₁ e c₂ e largura Δ, na meia asa:
 
 ### 7.2 Corpo de revolução
 
-Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, bico ou lastro.
+Comando **Toolbox → Aeronave ▾ → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, bico ou lastro.
 
 - **Na Revolução** só entra perfil **simétrico**: o eixo é a corda, e os dois lados precisam ser espelho um do outro. Desde a F5b-1b existe a Forma Extrusão plano médio, para qualquer perfil (abaixo).
 - Campos: perfil, comprimento (= corda), diâmetro máximo (= espessura; travado à proporção do perfil ou livre), ângulo (360° padrão), furo traseiro opcional.
@@ -326,7 +326,7 @@ Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, 
 
 #### Como ficou (F5b-1, 26/12/2026)
 
-- **Toolbox → Corpo aerodinâmico** (`src/aerofolios/corpo.ts`, painel em `src/ui/painelCorpo.ts`): cria o esboço com a metade do perfil, a Revolução e, com furo, outro esboço e o corte em revolução.
+- **Toolbox → Aeronave ▾ → Corpo aerodinâmico** (`src/aerofolios/corpo.ts`, painel em `src/ui/painelCorpo.ts`): cria o esboço com a metade do perfil, a Revolução e, com furo, outro esboço e o corte em revolução.
 - **Cauda na origem, nariz em −X:** mudar a corda no esboço não tira o furo da cauda.
 - **Fuga mínima 0** (perfil original): os 0,8 mm da asa mudariam o diâmetro pedido. Editável no painel do perfil, no esboço.
 - **Profundidade do furo** medida da boca, onde o corpo tem o diâmetro do furo; a ponta mais fina sai, o painel diz quanto, e a boca fica com parede fina.
@@ -375,7 +375,7 @@ Como fazer (decisão da central, regra 1):
 #### Como ficou (F3b, 25/12/2026)
 
 - **Onde:** curvas → estações em `src/aerofolios/asaCurvas.ts` (puro); leitura dos esboços em `curvasDaAsa` (`regenerar.ts`); painel `src/ui/painelAsa.ts`.
-- **Comando:** Toolbox → **Asa**; em Perfis aerodinâmicos, **Usar** cria uma asa retangular (1000 × 200) com o perfil. Duplo toque na árvore ou na vista reabre o painel. As curvas são escolhidas pela árvore (a vista não seleciona esboços em nenhum comando).
+- **Comando:** Toolbox → Aeronave ▾ → **Asa**; em Perfis aerodinâmicos, **Usar** cria uma asa retangular (1000 × 200) com o perfil. Duplo toque na árvore ou na vista reabre o painel. As curvas são escolhidas pela árvore (a vista não seleciona esboços em nenhum comando).
 - **Um esboço por curva**, da raiz à ponta: spline, linhas, arcos, arco de elipse ou parábola. Bordos no Superior, diedro no Lateral (deriva: bordos no Frontal). Vale desenhar para +Z ou −Z; a meia asa sai no lado da curva.
 - **Posição de verdade:** com o bordo de ataque, a asa fica onde a curva está, não na origem. A asa inteira exige curvas começando em Z = 0.
 - **Estações:** o maior passo com a reta a até 0,045 mm das curvas, de 8 a 60; cantos e estações do meio da tabela sempre ganham uma. Passando de 60, avisa o desvio.

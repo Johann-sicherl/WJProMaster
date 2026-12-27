@@ -723,7 +723,7 @@ function renderizarAbas() {
       grupo = c.grupo;
     }
     // botão com menu ▾: mostra (e executa) a última subfunção usada
-    const atual = c.itens ? c.itens.find((i) => i.id === prefs.ultimoMenu?.[c.id]) ?? c.itens[0] : c;
+    const atual = c.itens ? (!c.fixo && c.itens.find((i) => i.id === prefs.ultimoMenu?.[c.id])) || c.itens[0] : c;
     const b = botaoComando(atual, aba.id);
     if (c.itens) {
       // rótulo curto do grupo (cabe na faixa); o ícone e a dica são da subfunção atual
@@ -736,7 +736,7 @@ function renderizarAbas() {
       continue;
     }
     const caixa = document.createElement("span");
-    caixa.className = "cmd-menu";
+    caixa.className = c.fixo ? "cmd-menu fixo" : "cmd-menu";
     const seta = document.createElement("button");
     seta.className = "cmd-seta";
     seta.title = `${c.rotulo}: outras opções`;
@@ -745,10 +745,10 @@ function renderizarAbas() {
     seta.onclick = () => abrirPopover(seta, c.itens!.map((it) => ({
       rotulo: (it.emBreve ? `${it.rotulo} (em breve)` : it.rotulo) + dicaAtalho(aba.id, it.id, "").replace(" — atalho ", "  ·  "),
       icone: it.icone,
-      marcado: it.id === atual.id,
+      marcado: !c.fixo && it.id === atual.id,
       acao: () => {
         // ações de um toque (Selecionar tudo) não viram o padrão do botão
-        if (!it.emBreve && it.id !== "selecionarTudo" && it.id !== "calibrarTela" && it.id !== "regua") {
+        if (!c.fixo && !it.emBreve && it.id !== "selecionarTudo" && it.id !== "calibrarTela" && it.id !== "regua") {
           prefs.ultimoMenu = { ...prefs.ultimoMenu, [c.id]: it.id };
           salvarPrefs();
           renderizarAbas();

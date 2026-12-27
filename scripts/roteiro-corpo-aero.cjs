@@ -86,6 +86,12 @@ async function rodar(b, modo) {
     await clicar(p.getByRole("tab", { name: aba }));
     await clicar(p.locator("#faixa-comandos button", { hasText: nome }).first());
   };
+  // Asa e Corpo ficam no menu ▾ do botão Aeronave
+  const doMenuAeronave = async (nome) => {
+    await clicar(p.getByRole("tab", { name: "Toolbox" }));
+    await clicar(p.locator('#faixa-comandos button[aria-label="Aeronave: outras opções"]'));
+    await clicar(p.locator(".popover button", { hasText: nome }).first());
+  };
   const seletor = p.locator(".dialogo-perfis");
   const escolher = async (digitos) => {
     await seletor.waitFor();
@@ -95,7 +101,7 @@ async function rodar(b, modo) {
     await clicar(seletor.locator('button[data-b="usar"]').first());
     await pronto();
   };
-  const novoCorpo = async () => { await faixa("Toolbox", "Corpo aerodinâmico"); await escolher("0012"); };
+  const novoCorpo = async () => { await doMenuAeronave("Corpo aerodinâmico"); await escolher("0012"); };
   const item = (nome) => p.locator("#arvore li", { hasText: nome }).last();
   const expandir = async (nome) => {
     const seta = p.locator("#arvore li", { hasText: nome }).first().locator(".item-seta");
@@ -115,10 +121,15 @@ async function rodar(b, modo) {
 
   // ---------- 1. botão, seletor com todos os perfis ----------
   await clicar(p.getByRole("tab", { name: "Toolbox" }));
-  const botaoCorpo = p.locator("#faixa-comandos button", { hasText: "Corpo aerodinâmico" }).first();
-  if (tablet) ok(R("botão da faixa com 44 px ou mais"), (await botaoCorpo.boundingBox()).height >= 43.5);
+  ok(R("Asa e Corpo não aparecem soltos na faixa"), !(await p.locator("#faixa-comandos button", { hasText: /^\s*(Asa|Corpo aerodinâmico)\s*$/ }).count()));
+  const seta = p.locator('#faixa-comandos button[aria-label="Aeronave: outras opções"]'), bs = await seta.boundingBox();
+  if (tablet) ok(R("seta do botão Aeronave com 44 px ou mais"), bs.height >= 43.5 && bs.width >= 43.5, `${bs.width}×${bs.height}`);
+  await clicar(seta);
+  ok(R("menu com Aeronave, Asa e Corpo aerodinâmico"), (await p.locator(".popover button").allInnerTexts()).map((x) => x.trim()).join() === "Aeronave,Asa,Corpo aerodinâmico");
+  const botaoCorpo = p.locator(".popover button", { hasText: "Corpo aerodinâmico" });
   await clicar(botaoCorpo);
   await seletor.waitFor();
+  ok(R("o botão continua Aeronave depois de usar o menu"), (await p.locator("#faixa-comandos button[title^='Aeronave — ']").count()) === 1);
   ok(R("seletor mostra todos os perfis"), !(await p.locator("#pf-sim").isDisabled()));
   await p.locator("#pf-nome").fill("2412");
   await espera(700);
@@ -128,7 +139,7 @@ async function rodar(b, modo) {
   ok(R("cancelar o seletor não cria nada"), !(await doc()).tipos.length && !(await aberto()));
 
   // ---------- 1b. arqueado abre em Extrusão; troca para Revolução segura o ✓ ----------
-  await faixa("Toolbox", "Corpo aerodinâmico");
+  await doMenuAeronave("Corpo aerodinâmico");
   await escolher("2412");
   let d = await doc();
   ok(R("arqueado abre em Extrusão plano médio"), d.tipos.join() === "esboco,extrusao" && d.condicao === "planoMedio" && !d.metade && d.fuga === 0.8 && !(await erros()).length, JSON.stringify(d));
@@ -297,7 +308,7 @@ async function rodar(b, modo) {
   ok(R("Extrusão: Ctrl+Z desfaz a criação"), (await doc()).tipos.join() === "esboco", `${(await doc()).tipos}`);
 
   // ---------- 8. regressão: Asa ----------
-  const novaAsa = async () => { await faixa("Toolbox", /^\s*Asa/); if (await seletor.count()) await escolher("0012"); await pronto(); };
+  const novaAsa = async () => { await doMenuAeronave(/^\s*Asa\s*$/); if (await seletor.count()) await escolher("0012"); await pronto(); };
   await novaAsa();
   ok(R("Asa: painel abre"), (await aberto()) && (await doc()).tipos.includes("asa"), `${(await doc()).tipos}`);
   await xCmd();

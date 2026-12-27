@@ -176,7 +176,8 @@ const ok = (nome, cond, extra = "") => {
   await p.evaluate(() => window.__cad.abrir({ formato: "wjcad", versao: 3, nome: "Asa com três perfis", features: [] }));
   await pronto();
   await p.getByRole("tab", { name: "Toolbox" }).tap();
-  await p.locator("#faixa-comandos button").filter({ hasText: /^Asa$/ }).tap();
+  await p.locator('#faixa-comandos button[aria-label="Aeronave: outras opções"]').tap();
+  await p.locator(".popover button", { hasText: /^\s*Asa\s*$/ }).tap();
   await pronto();
   await botaoEst(1, "+ Estação").tap();
   await pronto();
@@ -229,7 +230,8 @@ const ok = (nome, cond, extra = "") => {
   await p.evaluate(() => window.__cad.abrir({ formato: "wjcad", versao: 3, nome: "Asa atalhos", variaveis: [{ nome: "CordaR", expr: "200" }], features: [] }));
   await pronto();
   await p.getByRole("tab", { name: "Toolbox" }).tap();
-  await p.locator("#faixa-comandos button").filter({ hasText: /^Asa$/ }).tap();
+  await p.locator('#faixa-comandos button[aria-label="Aeronave: outras opções"]').tap();
+  await p.locator(".popover button", { hasText: /^\s*Asa\s*$/ }).tap();
   await pronto();
   await digitar(campo(1, "Corda"), "=CordaR");
   const caixaDe = (titulo) => painel.locator(".pc-caixa").filter({ has: p.locator(".pc-caixa-titulo", { hasText: titulo }) }).first();
@@ -357,7 +359,8 @@ const ok = (nome, cond, extra = "") => {
   });
   await pronto();
   await p.getByRole("tab", { name: "Toolbox" }).tap();
-  await p.locator("#faixa-comandos button").filter({ hasText: /^Asa$/ }).tap();
+  await p.locator('#faixa-comandos button[aria-label="Aeronave: outras opções"]').tap();
+  await p.locator(".popover button", { hasText: /^\s*Asa\s*$/ }).tap();
   await pronto();
   const curvas = painel.locator(".pc-caixa", { hasText: "Guiar por curvas" });
   await curvas.locator(".pc-caixa-titulo input").scrollIntoViewIfNeeded();

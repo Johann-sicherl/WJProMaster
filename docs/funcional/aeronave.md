@@ -156,7 +156,7 @@ Aeronave precisa entregar a cada um:
 
 ### 4.1 Estrutura
 
-- **Toolbox → Aeronave** cria o grupo na árvore da Peça e abre o painel dele. Asa e Corpo aerodinâmico sozinhos continuam no Toolbox, e arquivos antigos não mudam.
+- **Toolbox → Aeronave** cria o grupo na árvore da Peça e abre o painel dele. Asa e Corpo aerodinâmico sozinhos ficam no menu **▾ do botão Aeronave** (27/12/2026, pedido do Johann: "tire estes botões que estão hoje de fora"); o botão continua sempre Aeronave, e arquivos antigos não mudam.
 - **As partes são recursos** ligados ao grupo: fuselagens, asas (inclusive caudas) e carenagens. **Winglets e superfícies ficam dentro da asa a que pertencem** e aparecem na árvore como itens dela.
 - **Erro isolado:** superfície, winglet ou carenagem que falha vira aviso com o motivo; a asa fica sem ela e o resto continua.
 - **Corpos separados enquanto edita**, com a união feita ao exportar e ao medir a massa (decisão 1 do §8).
