@@ -741,7 +741,7 @@ body.disp-tablet .esb-ferr-btn, body.disp-celular .esb-ferr-btn { width: 48px; h
 .janela {
   position: absolute;
   z-index: 5;
-  right: 70px;
+  right: clamp(12px, 100% - 392px, 70px); /* área estreita: encosta, para não sair pela esquerda */
   top: 64px;
   width: min(380px, calc(100% - 24px));
   max-height: calc(100% - 90px);
@@ -1055,7 +1055,7 @@ body.disp-tablet .painel-definir button, body.disp-celular .painel-definir butto
 textarea.campo-texto { width: 100%; box-sizing: border-box; font: 14px/1.4 ui-monospace, monospace; padding: 8px; border: 1px solid var(--linha); border-radius: 8px; resize: vertical; }
 
 /* tabela de configurações */
-.janela.larga { width: min(720px, calc(100% - 24px)); left: auto; }
+.janela.larga { width: min(720px, calc(100% - 24px)); left: auto; right: clamp(12px, 100% - 732px, 70px); }
 .tabela-config-wrap { overflow-x: auto; margin: 6px 0 10px; }
 .tabela-config { border-collapse: collapse; font-size: 14px; min-width: 100%; }
 .tabela-config th, .tabela-config td { border: 1px solid var(--linha); padding: 4px 6px; text-align: center; white-space: nowrap; }
@@ -1151,6 +1151,9 @@ body.disp-computador .pc-tipo { min-height: 36px; }
 .pc-passo span { flex: 1; min-width: 0; }
 .pc-passo button { min-width: 40px; min-height: 36px; }
 .tabela tr.clicavel { cursor: pointer; }
+.tabela.pares td, .tabela.pares th { padding-right: 8px; overflow-wrap: anywhere; }
+.tabela.pares td:first-child { width: 50%; }
+body:not(.disp-computador) .tabela.pares tr.clicavel td { height: 44px; }
 .tabela tr.clicavel:hover td { background: var(--acento-suave); }
 /* desenho D-B: seção (linha de corte, setas, hachura), detalhe, dobras */
 #folha .v-hachura { stroke: #222; }

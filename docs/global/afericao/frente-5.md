@@ -96,6 +96,18 @@ I1, I2 e ângulo) e distâncias mínimas.
     duas saídas do kernel, **sem fórmula**. Cone × cilindro não terminou no tempo;
   - interferência de perfis inteiros: 0003 −1,10 %, 0004 −0,59 %, 0005 −0,18 %, 0008 +0,16 %, 0012 −0,01 %; a área ficou em até 0,013 %.
 
+## 4-A. Corrigido depois (27/12/2026, ramo `claude/correcao-interferencia-massa`)
+
+Passam agora, com as mesmas tolerâncias: **1.16, 4.5, 4.6, 4.7, 4.8 e 4.9** (129 de 143). A tabela do §6 é a da aferição original.
+
+- Interferência (`src/kernel/conjunto.ts`): o par que falha ou não pode ser conferido volta com `volume: null` e o motivo. Conta sólido
+  a sólido, porque com corpos sobrepostos na mesma peça (partes da Aeronave) o comum do conjunto saía vazio: 0 em vez de 6000 mm³.
+- Par com malha STL: só é dado como conferido quando as caixas não se cruzam; senão, não verificado.
+- Massa: malha fechada somada; o que fica fora é citado pelo nome. Peça com sólido e STL: soma os dois, inércia por Steiner.
+- Aeronave: unida ao abrir Propriedades de massa da Montagem, uma vez por conteúdo. No convencional de 1000 mm, no Node: cerca de 8 s,
+  mais 6 s se outra peça foi calculada depois dela.
+- **Continua errado:** 1.8, 1.17 e 1.18 (booleano com esferas). No 1.17 o kernel devolve volume 0 sem erro, e o par aparece como conferido.
+
 ## 5. Não verificado
 
 A tela (janelas não abertas no navegador nem no tablet: li o worker e as contas; o texto das janelas foi só lido); o erro do
