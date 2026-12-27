@@ -3,8 +3,10 @@
 // lábio, sem as paredes dos lados: elas ficam sempre à folga pedida e esconderiam o nariz.
 // `tsx scripts/teste-fenda.ts <texto>` roda só os casos com o texto no nome (dá para rodar vários ao mesmo tempo).
 import opencascade from "replicad-opencascadejs";
-import { makeCompound, measureDistanceBetween, setOC, type AnyShape, type Shape3D } from "replicad";
+import { getOC, makeCompound, measureDistanceBetween, setOC, type AnyShape, type Shape3D } from "replicad";
 import { createRequire } from "node:module";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { perfilNaca } from "../src/aerofolios/perfil";
 import { idEstacao, montarAsa, paramAsaPadrao, usarPerfil } from "../src/aerofolios/asa";
 import { envoltoria, giro, nomeSuperficie, prepararSuperficies, tituloSuperficie } from "../src/aeronave/superficies";
@@ -158,6 +160,24 @@ if ("recusas".includes(filtro)) {
     const s = sup(1, tipo, de, ate), a = conta(linhas, s).prontas[0].avisos.join(" "), x = num(a, /(?:partir de|em até) ([\d,]+) mm/), novo = conta(linhas, { ...s, ...(de ? { ate: x } : { de: x }) });
     verdade(`recusas: ${nomeSuperficie(s)} de ${de} a ${ate}, a sugestão do aviso resolve`, x > 0 && !novo.falhas.length && !novo.prontas[0].avisos.length, `(${a} → ${texto(novo.falhas)}${novo.prontas[0]?.avisos ?? ""})`);
   }
+}
+
+// ---------- memória ----------
+if ("memória".includes(filtro)) {
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void, oc = getOC() as any, total = () => oc.wasmMemory.buffer.byteLength / 2 ** 20;
+  const p = asa(reta, [sup(1, "flapFowler", 50, 250), sup(2, "slat", 50, 250)]), a = solidoAsa(p);
+  let comeco = 0;
+  for (let i = 0; i < 10; i++) {
+    cortarAsa(p, a);
+    gc();
+    await new Promise((ok) => setTimeout(ok, 0));
+    if (i !== 1) continue;
+    const antes = total();
+    while (total() === antes) oc.___libc_malloc(2 ** 20); // ocupa o que há livre: o que ficar preso daqui em diante faz o kernel crescer
+    comeco = total();
+  }
+  verdade("memória: 8 cortes seguidos, o kernel cresce menos de 10 MB por corte", total() - comeco < 80, `(${(total() - comeco).toFixed(0)} MB)`);
 }
 
 console.log(`${falhas ? `${falhas} FALHA(S)` : "tudo ok"} em ${((performance.now() - inicio) / 1000).toFixed(1)} s`);

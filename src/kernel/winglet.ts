@@ -146,6 +146,7 @@ function unir(base: Pick<SolidoAsa, "solido" | "faces">, pecas: Pick<SolidoAsa, 
     if (faces.length !== doSolido.length || faces.some((f) => /^winglet.*RaizE?$/.test(f.entidade))) throw new Error("a raiz de uma lâmina ficou para fora da asa");
     return { solido, faces };
   } finally {
+    op.Clear(); // sem ele, a booleana prende memória do kernel mesmo apagada
     for (const x of [op, args, ferr]) x.delete();
   }
 }

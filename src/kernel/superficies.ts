@@ -114,18 +114,18 @@ function apararFerramenta(f: FerramentaPronta, { n, d }: Plano, L: number, m: Ma
   const w: Vec3 = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
   const quadro = (h: number) => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => m(c.map((v, i) => v + L * (x * u[i] + y * w[i]) - h * n[i]) as Vec3));
   const meio = regrado([quadro(0), quadro(L)], []);
-  const { solido, historia, op } = operar("BRepAlgoAPI_Cut", [f.solido], [meio.solido]);
+  const { solido, historia, soltar } = operar("BRepAlgoAPI_Cut", [f.solido], [meio.solido]);
   try {
     const faces = [...f.faces.flatMap(({ papel, face }) => historia(face).map((x) => ({ papel, face: x }))), ...historia(meio.pontas[0]).map((face) => ({ papel: "plano" as const, face }))];
     return { solido, faces };
   } finally {
-    op.delete();
+    soltar();
   }
 }
 
 // ---------- booleanas ----------
 
-/** Uma operação só, com listas; `historia(face)` = o que a face virou no resultado (vazio = sumiu). */
+/** Uma operação só, com listas; `historia(face)` = o que a face virou no resultado (vazio = sumiu). Chamar `soltar` no fim. */
 function operar(classe: "BRepAlgoAPI_Cut" | "BRepAlgoAPI_Common", a: Shape3D[], b: Shape3D[]) {
   const oc = kernel(), op = new oc[classe](), args = new oc.NCollection_List_TopoDS_Shape(), ferr = new oc.NCollection_List_TopoDS_Shape();
   a.forEach((s) => args.Append(s.wrapped));
@@ -149,7 +149,12 @@ function operar(classe: "BRepAlgoAPI_Cut" | "BRepAlgoAPI_Common", a: Shape3D[], 
     // devolve as faces do próprio resultado, com a orientação delas
     return (out.length ? out : [f]).flatMap((x) => doResultado.filter((y) => y.isSame(x)).slice(0, 1));
   };
-  return { solido, historia, op };
+  // sem o Clear, cada booleana prende memória do kernel mesmo apagada
+  const soltar = () => {
+    op.Clear();
+    op.delete();
+  };
+  return { solido, historia, soltar };
 }
 
 function valido(s: Shape3D): boolean {
@@ -287,15 +292,20 @@ export function cortarAsa(p: ParamAsa, asa: SolidoAsa, guiada?: AsaGuiada): AsaC
     const moveis: MovelFechada[] = [];
     for (const s of prontas) {
       if (s.fixa) continue;
-      const f = solidoFerramenta(s, s.movel, lados[0].mapa), { solido, historia, op } = operar("BRepAlgoAPI_Common", [asa.solido], [f.solido]);
-      const corpos = listarSolidos(solido);
-      const na = s.sup.ate > env.s[env.s.length - 1] - 0.02 ? redonda : 0;
-      if (corpos.length !== 1 || !valido(corpos[0]) || !confere(volumeFino(corpos[0]), s.volumeMovel, na)) throw new Error(FALHOU);
-      const pf = prefixoSuperficie(s.sup), faces = [
-        ...daAsaInteira.flatMap((x) => historia(x.face).map((face) => ({ entidade: `${pf}:${x.entidade}`, face, rotulo: `${x.rotulo} do ${s.nome}` }))),
-        ...nomear(s, f, s.movel.planos, historia, PAPEL_MOVEL, false),
-      ];
-      op.delete();
+      const f = solidoFerramenta(s, s.movel, lados[0].mapa), { solido, historia, soltar } = operar("BRepAlgoAPI_Common", [asa.solido], [f.solido]);
+      const pf = prefixoSuperficie(s.sup);
+      let corpos: Shape3D[], faces: FaceDaAsa[];
+      try {
+        corpos = listarSolidos(solido);
+        const na = s.sup.ate > env.s[env.s.length - 1] - 0.02 ? redonda : 0;
+        if (corpos.length !== 1 || !valido(corpos[0]) || !confere(volumeFino(corpos[0]), s.volumeMovel, na)) throw new Error(FALHOU);
+        faces = [
+          ...daAsaInteira.flatMap((x) => historia(x.face).map((face) => ({ entidade: `${pf}:${x.entidade}`, face, rotulo: `${x.rotulo} do ${s.nome}` }))),
+          ...nomear(s, f, s.movel.planos, historia, PAPEL_MOVEL, false),
+        ];
+      } finally {
+        soltar();
+      }
       const base = { id: s.sup.id, nome: s.nome, geometria: s };
       moveis.push({ ...base, prefixo: pf, espelhada: false, deflexao: s.sup.deflexao, solido: corpos[0], faces });
       if (!p.inteira) continue;
@@ -306,7 +316,7 @@ export function cortarAsa(p: ParamAsa, asa: SolidoAsa, guiada?: AsaGuiada): AsaC
       });
     }
     const ferr = prontas.flatMap((s) => lados.map((l) => ({ s, l, f: solidoFerramenta(s, s.abertura, l.mapa) })));
-    const { solido, historia, op } = operar("BRepAlgoAPI_Cut", [asa.solido], ferr.map((x) => x.f.solido));
+    const { solido, historia, soltar } = operar("BRepAlgoAPI_Cut", [asa.solido], ferr.map((x) => x.f.solido));
     try {
       const corpos = listarSolidos(solido);
       const sai = prontas.reduce((v, s) => v + s.volumeAbertura, 0) * lados.length;
@@ -320,7 +330,7 @@ export function cortarAsa(p: ParamAsa, asa: SolidoAsa, guiada?: AsaGuiada): AsaC
       ];
       return { solido: corpos[0], faces, moveis };
     } finally {
-      op.delete();
+      soltar();
     }
   };
 

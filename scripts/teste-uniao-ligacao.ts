@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { carenagensQueFaltam } from "../src/aeronave/juncoes";
 import { partesDoModelo, trocarCauda, type Parte } from "../src/aeronave/modelos";
-import { asaCompleta } from "../src/kernel/asaCompleta";
+import { asaCompleta, movelNaAsa } from "../src/kernel/asaCompleta";
 import { massa, volumeCentro } from "../src/kernel/avaliar";
 import { contagemPartes } from "../src/kernel/partes";
 import { exportar, exportarComAvisos, massaDaPeca, pecaAtual, regenerar } from "../src/kernel/regenerar";
@@ -18,7 +18,7 @@ import { novaFeature, type Feature, type FeatureAsa } from "../src/model";
 
 const GRUPO = process.argv[2], t0 = performance.now();
 if (!GRUPO) {
-  const codigos = await Promise.all(["1", "2", "3", "4", "5", "6"].map((g) => new Promise<number>((fim) => {
+  const codigos = await Promise.all(["1", "2", "3", "4", "5", "6", "7", "8"].map((g) => new Promise<number>((fim) => {
     const p = spawn(process.execPath, [...process.execArgv, process.argv[1], g]);
     let texto = "";
     for (const q of [p.stdout, p.stderr]) q.on("data", (d) => { texto += d; });
@@ -185,6 +185,23 @@ if (GRUPO === "4") {
   const rv = rodar(v), nv = nMoveis(rv);
   verdade("cauda em V com móveis: duas móveis", nv === 2 && !dizer(rv.erros), dizer([...rv.erros, ...rv.avisos!]));
   await saida("cauda em V com móveis", 1 + nv);
+}
+if (GRUPO === "7" || GRUPO === "8") {
+  // superfícies com fenda: a asa cortada entra na união, a móvel fica à parte; o slot é fixo e não dá móvel
+  const fs = arvore(conv(1000)), asa = chamada(fs, "Asa"), [traseira, dianteira] = GRUPO === "7" ? ["flapFowler", "slat"] : ["flapFenda", "slot"], movel = dianteira === "slat";
+  const par = (de: number) => [{ ...sup(1, traseira, asa, de, 0.5, 20), corda: 30 }, { ...sup(2, dianteira, asa, de, 0.9, movel ? 20 : 0), corda: 15 }], nome = `${traseira} e ${dianteira}`;
+  const volumeDaAsa = () => { const a = asaCompleta(JSON.parse(JSON.stringify(asa))); return [a.solido, ...a.moveis.map((m) => movelNaAsa(asa, m, []).solido)].reduce((v, x) => v + volumeCentro(x).volume, 0); };
+  rodar(fs);
+  const lisa = massaDaPeca().volume, asaLisa = volumeDaAsa();
+  Object.assign(asa, { superficies: par(0.3) });
+  const n = movel ? 4 : 2, r = rodar(fs), m = await saida(`${nome}, longe da raiz`, 1 + n);
+  verdade(`${nome}, longe da raiz: ${n} móveis à parte, sem erro nem aviso`, !r.erros.length && !r.avisos?.length && corpos().length >= n, dizer([...r.erros, ...(r.avisos ?? [])]));
+  const falta = lisa - m.volume, vao = asaLisa - volumeDaAsa();
+  verdade("  a aeronave perde só o vão das frestas, igual ao que a asa sozinha perde", vao > 0 && Math.abs(falta - vao) < 2e-5 * lisa, `(${falta.toFixed(0)} e ${vao.toFixed(0)} mm³ de ${lisa.toFixed(0)})`);
+  // desde a raiz: a união sai, cada móvel avisa uma vez; a abertura do slot fica dentro da fuselagem e não é invasão
+  Object.assign(asa, { superficies: par(0.02) });
+  const rr = rodar(fs), mr = massaDaPeca(), av = mr.avisos.filter((a) => /invade .*Fuselagem/.test(a.mensagem)).map((a) => a.mensagem.split(" invade")[0]);
+  verdade(`${nome}, desde a raiz: une e avisa uma vez por móvel`, !rr.erros.length && !!mr.aeronaveUnida && av.length === n / 2 && mr.avisos.length === av.length, `${av.join(", ")}; ${dizer([...rr.erros, ...rr.avisos!, ...mr.avisos])}`);
 }
 if (GRUPO === "5" || GRUPO === "6") {
   // tolerância do STL em 1.000 mm: 0,05 mm (÷ 20 000) na aeronave, unida ou não; 0,01 mm em todo outro corpo
