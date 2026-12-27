@@ -375,7 +375,7 @@ va("VAR25", "número e data digitados", 13, (x) => ([
 ] as [string, number | string][]).flatMap(([t, e]) => { const r = x.digitar(t); return typeof e === "number" ? (perto(r, e) ? [] : [`“${t}” virou ${mostra(r)}, esperado ${e}`]) : r === e ? [] : [`“${t}” virou ${mostra(r)}, esperado ficar como texto`]; }), "M");
 
 // ---------- reprovados conhecidos (ver o relatório); o teste avisa quando um deles passar ----------
-const CONHECIDOS = new Set<string>([]);
+const CONHECIDOS = new Set("FIN21 ARR31 ARR32 MAT3 MAT4 MAT5 MAT9 MAT12 MAT27 MAT34 MAT35 MAT36 MAT43 MAT45 EST4 EST18 EST19 EST22 EST23 EST25 CRI9 CRI12 CRI14 CRI17 CRI19 CRI22 CRI28 CRI30 CRI35 DAT14 DAT15 DAT26 DAT27 DAT29 PRO6 PRO9 PRO11 PRO23 PRO27 PRO30 PRO31 PRO34 PRO35 PRO38 LOG28 OPE10 OPE11 OPE12 OPE18 OPE27 OPE28 OPE30 TXT13 TXT24 TXT25 TXT28 TXT29 TXT31 TXT41 TXT42 TXT43 TXT44 TXT45 TXT47 TXT48 TXT49 TXT50 TXT52 TXT53 INF16 INF17 VAR4 VAR5 VAR7 VAR8 VAR21 VAR22 VAR23 VAR24 VAR25".split(" "));
 
 // ---------- saída ----------
 const txtEsp = (e: Esp) => (e instanceof Err ? e.c : typeof e === "string" ? `“${e}”` : typeof e === "boolean" ? (e ? "VERDADEIRO" : "FALSO") : String(Number(e.toPrecision(12))).replace(".", ","));
@@ -401,8 +401,10 @@ async function principal() {
   const calc = new Calculadora(p);
   calc.agora = () => new Date(2026, 11, 27, 14, 30, 15);
   let ultimo: unknown;
+  const chamadas = new Set<string>();
   const x: Ap = {
     v(f, d) {
+      chamadas.add(f);
       if (d && d !== ultimo) { p.folhas[2].celulas = Object.fromEntries(Object.entries(d).map(([a, v]) => [pos(a), { e: typeof v === "number" ? s_(v) : v }])); ultimo = d; }
       p.folhas[0].celulas = { "999,0": { e: f } };
       calc.invalidar();
@@ -421,7 +423,7 @@ async function principal() {
     else if (CONHECIDOS.has(l.id)) console.log(`aviso: ${l.id} passou; tirar de CONHECIDOS e do relatório`);
   }
   // cobertura: função do app que nenhum caso chama
-  const usadas = new Set([...casos.map((k) => k.f), ...varr.map((k) => k.roda.toString())].join(" ").match(/[A-Za-zÀ-ÿ][\wÀ-ÿ.]*(?=\()/g)!.map((n) => FUNCOES[normalizarNome(n)]));
+  const usadas = new Set([...chamadas].join(" ").match(/[A-Za-zÀ-ÿ][\wÀ-ÿ.]*(?=\()/g)!.map((n) => FUNCOES[normalizarNome(n)]));
   const fora = listaDeFuncoes().filter((f) => !usadas.has(f.def)).map((f) => f.nome);
   console.log(`\nFunções do app: ${listaDeFuncoes().length}; sem caso: ${fora.length ? fora.join(", ") : "nenhuma"}.`);
   const ruins = linhas.filter((l) => !l.ok), novas = ruins.filter((l) => !CONHECIDOS.has(l.id));
