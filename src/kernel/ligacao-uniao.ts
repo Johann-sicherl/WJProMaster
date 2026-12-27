@@ -9,7 +9,7 @@ import type { TrechoDaAsa } from "./carenagem";
 import { chaveDaParte, dadosDoRecurso, juntar, type PartesDaReconstrucao, type PedidoParte } from "./partes";
 import { ehFatal, type ErroFeature } from "./regenerar";
 import { listarSolidos, listarTopo } from "./topologia";
-import { ErroUniao, stepDaAeronave, stlDaAeronave, unirAeronave, type AeronaveUnida, type ParteDaUniao } from "./uniao-aeronave";
+import { ErroUniao, maiorMedida, stepDaAeronave, stlDaAeronave, stlDeCorpos, unirAeronave, type AeronaveUnida, type ParteDaUniao } from "./uniao-aeronave";
 
 /** Parte fixa entregue nesta reconstrução. As superfícies móveis não entram: ficam corpos à parte e não refazem a união. */
 export interface PecaDaUniao extends Pick<ParteDaUniao, "id" | "nome" | "espelhada" | "asa"> {
@@ -128,6 +128,44 @@ const hashes = (s: Shape3D[]) => new Set(s.map((x) => x.hashCode));
 const mexidas = (partes: PartesDaReconstrucao, g: GrupoDaUniao, naPeca: Set<number>) =>
   g.partes.filter((p) => !partes.solidosDe(p.id).every((s) => naPeca.has(s.hashCode)));
 
+function facesDe(s: Shape3D): number[] {
+  return listarTopo(s, "face").map((f) => {
+    const h = f.hashCode;
+    f.delete();
+    return h;
+  });
+}
+
+/**
+ * Corpos da peça que são de um grupo que não uniu (partes e superfícies móveis), com a regra de tolerância da aeronave:
+ * o corpo intacto; o cortado ou filetado, pelas faces que sobraram; o movido, pelo volume, se não houver outro igual.
+ * Na dúvida o corpo fica fora, na tolerância fina. A medida é a da maior parte, não a do conjunto: uma parte perdida
+ * longe das outras não engrossa a malha.
+ */
+function corposSeparados(partes: PartesDaReconstrucao, g: GrupoDaUniao, corpos: Shape3D[]): CorposSeparados {
+  const meus = [...g.partes.map((p) => p.id), ...g.moveis.map((m) => m.chave)].flatMap((id) => partes.solidosDe(id)), inteiros = hashes(meus), naPeca = hashes(corpos);
+  const achados = new Set(corpos.filter((s) => inteiros.has(s.hashCode)));
+  let somem = meus.filter((s) => !naPeca.has(s.hashCode));
+  if (somem.length) {
+    const dona = new Map(somem.flatMap((s) => facesDe(s).map((h) => [h, s] as const))), cortadas = new Set<Shape3D>();
+    for (const s of corpos) {
+      const d = achados.has(s) ? [] : facesDe(s).flatMap((h) => dona.get(h) ?? []);
+      if (d.length) achados.add(s);
+      for (const x of d) cortadas.add(x);
+    }
+    somem = somem.filter((s) => !cortadas.has(s));
+  }
+  if (somem.length) {
+    const medir = (l: Shape3D[]) => l.map((s) => ({ s, v: volumeCentro(s).volume })), movidas = medir(somem), livres = medir(corpos.filter((s) => !achados.has(s)));
+    const iguais = (l: typeof livres, v: number) => l.filter((x) => Math.abs(x.v / v - 1) < 1e-6);
+    for (const { s, v } of livres) {
+      const n = iguais(movidas, v).length;
+      if (n && iguais(livres, v).length <= n) achados.add(s);
+    }
+  }
+  return { corpos: [...achados], tolerancia: toleranciaStl(Math.max(...g.partes.map((p) => maiorMedida(partes.solidosDe(p.id))))) };
+}
+
 const nomes = (ps: PecaDaUniao[]) => ps.map((p) => p.nome).join(", ");
 
 /** União na reconstrução: a peça com o corpo unido no lugar das partes, ou a mesma peça e o aviso. */
@@ -145,6 +183,8 @@ export function unirNaPeca(partes: PartesDaReconstrucao, g: GrupoDaUniao, peca: 
   }
 }
 
+interface CorposSeparados { corpos: Shape3D[]; tolerancia: number }
+
 /** Corpos que valem na exportação e na massa. */
 export interface CorposDaPeca {
   /** uma aeronave unida por grupo que uniu; null = nenhuma, e vale a peça como está na tela */
@@ -153,11 +193,14 @@ export interface CorposDaPeca {
   outros: Shape3D[];
   /** maior medida das uniões que já estão na árvore (0 = nenhuma): a pele da fuselagem pede a tolerância delas */
   maior: number;
+  /** os de cada grupo que não uniu (estão também em `outros`); só o STL precisa */
+  separados: () => CorposSeparados[];
   avisos: ErroFeature[];
 }
 
 export function corposParaSair(a: AeronavesDaPeca, peca: Shape3D): CorposDaPeca {
-  const { partes } = a, corpos = listarSolidos(peca), naPeca = hashes(corpos), avisos: ErroFeature[] = [];
+  const { partes } = a, corpos = listarSolidos(peca), naPeca = hashes(corpos), avisos: ErroFeature[] = [], recusados: GrupoDaUniao[] = [];
+  const separados = () => recusados.map((g) => corposSeparados(partes, g, corpos));
   const unidas: (Unida & { id: string })[] = [], saem = new Set<number>(), daAeronave = new Map<number, string>();
   let maior = 0;
   for (const g of a.grupos) {
@@ -165,6 +208,7 @@ export function corposParaSair(a: AeronavesDaPeca, peca: Shape3D): CorposDaPeca 
     if (g.naArvore) maior = Math.max(maior, (partes.extraDe(chaveDaParte(g.id, ITEM)) as Extra).maior);
     const ruins = g.naArvore ? [] : mexidas(partes, g, naPeca);
     if (ruins.length) {
+      recusados.push(g);
       avisar(`A aeronave não foi unida: um recurso mexeu em ${nomes(ruins)} (corte, filete, mover, mesclar…). Os corpos saem separados, como na tela, e o material em comum conta duas vezes na massa. Para o recurso valer na aeronave unida, escolha unir sempre no grupo e deixe o recurso depois das partes.`, ruins.map((p) => p.id));
       continue;
     }
@@ -180,10 +224,11 @@ export function corposParaSair(a: AeronavesDaPeca, peca: Shape3D): CorposDaPeca 
       for (const m of g.moveis) for (const s of partes.solidosDe(m.chave)) daAeronave.set(s.hashCode, m.chave);
     } catch (e) {
       if (!(e instanceof ErroUniao)) throw e;
+      recusados.push(g);
       avisar(`${e.message} Os corpos saem separados, como na tela, e o material em comum conta duas vezes na massa.`, e.partes);
     }
   }
-  if (!unidas.length) return { aeronave: null, outros: corpos, maior, avisos };
+  if (!unidas.length) return { aeronave: null, outros: corpos, maior, separados, avisos };
   const ficam = corpos.filter((s) => !saem.has(s.hashCode)), moveis = ficam.filter((s) => daAeronave.has(s.hashCode));
   const [u, ...mais] = unidas;
   return {
@@ -191,17 +236,21 @@ export function corposParaSair(a: AeronavesDaPeca, peca: Shape3D): CorposDaPeca 
       solido: u.solido, faces: u.faces, maior: Math.max(...unidas.map((x) => x.maior)), avisos: [], volume: 0, centro: [0, 0, 0],
       moveis: [...mais.map((x) => ({ parte: x.id, solido: x.solido })), ...moveis.map((s) => ({ parte: daAeronave.get(s.hashCode)!, solido: s }))],
     },
-    outros: ficam.filter((s) => !daAeronave.has(s.hashCode)), maior, avisos,
+    outros: ficam.filter((s) => !daAeronave.has(s.hashCode)), maior, separados, avisos,
   };
 }
 
 /** Um corpo só com tudo o que sai, para medir a massa. */
 export const juntarCorpos = (c: CorposDaPeca): Shape3D => juntar([...(c.aeronave ? [c.aeronave.solido, ...c.aeronave.moveis.map((m) => m.solido)] : []), ...c.outros]);
 
-/** Arquivo com a aeronave unida; null = a peça sai pelo caminho comum (`tolerancia` do STL). */
+/** Arquivo com a aeronave unida, ou com as partes separadas no STL; null = a peça sai pelo caminho comum. */
 export function arquivoDaAeronave(c: CorposDaPeca, formato: "step" | "stl"): Blob | null {
-  if (!c.aeronave) return null;
-  return formato === "step" ? stepDaAeronave(c.aeronave, c.outros) : stlDaAeronave(c.aeronave, undefined, c.outros, toleranciaDosOutros(c));
+  if (formato === "step") return c.aeronave && stepDaAeronave(c.aeronave, c.outros);
+  const separados = c.separados();
+  if (!c.aeronave && !separados.length) return null;
+  const tolerancias = new Map(separados.flatMap((g) => g.corpos.map((s) => [s.hashCode, g.tolerancia])));
+  const outros = c.outros.map((solido) => ({ solido, tolerancia: tolerancias.get(solido.hashCode) ?? toleranciaDosOutros(c) }));
+  return c.aeronave ? stlDaAeronave(c.aeronave, undefined, outros) : stlDeCorpos(outros);
 }
 
 /** Os outros corpos têm a tolerância de toda peça (0,01 mm), a menos que um deles seja uma aeronave já unida. */

@@ -49,8 +49,10 @@ export interface SuperficieVortices {
   estacoes: EstacaoVortices[];
   /** graus, em torno do bordo de ataque da primeira estação */
   incidencia?: number;
-  /** deriva: a envergadura vai para +y da peça */
+  /** deriva: a envergadura vai para +y da peça; é um giro de 90°, somado ao `giro` */
   vertical?: boolean;
+  /** graus em torno do eixo x da peça, antes de `origem`, como na `Pose` da Aeronave: +z sobe para +y (35 = meia cauda em V) */
+  giro?: number;
   /** onde fica a origem da superfície na aeronave (mm) */
   origem?: Vec3;
   /** painéis; na envergadura, pelo menos um por trecho entre estações */
@@ -80,6 +82,22 @@ export interface ReferenciaVortices {
   envergadura: number;
   /** ponto do momento (mm); padrão: 1/4 da corda média da primeira superfície */
   ponto: Vec3;
+}
+
+/** Giro total em torno de x, de 0 a 360°; a menos de 1e-9 de um múltiplo de 90°, o múltiplo exato. */
+export function giroTotal(s: Pick<SuperficieVortices, "vertical" | "giro">): number {
+  const g = ((((s.giro ?? 0) + (s.vertical ? 90 : 0)) % 360) + 360) % 360, reto = 90 * Math.round(g / 90);
+  return Math.abs(g - reto) < 1e-9 ? reto % 360 : g;
+}
+
+/** Giro em torno de x com o sinal de `aplicarPose` (+z sobe para +y); sem arredondamento nos múltiplos de 90°. */
+function girarEmX(g: number): (p: Vec3) => Vec3 {
+  if (g === 0) return (p) => p;
+  if (g === 90) return ([x, y, z]) => [x, z, -y];
+  if (g === 180) return ([x, y, z]) => [x, -y, -z];
+  if (g === 270) return ([x, y, z]) => [x, -z, y];
+  const c = Math.cos(rad(g)), s = Math.sin(rad(g));
+  return ([x, y, z]) => [x, c * y + s * z, c * z - s * y];
 }
 
 /** Inclinação da linha média de um perfil em corda 1 (lados do ataque à fuga). */
@@ -214,9 +232,12 @@ function dividirEnvergadura(s: number[], n: number, tipo: Espacamento, livres: [
   return out;
 }
 
-/** Área, corda média e 1/4 dela, em projeção na planta (as mesmas contas de `valoresDaPlanta`). */
+/**
+ * Área, corda média e 1/4 dela, em projeção na planta da própria superfície (as mesmas contas de `valoresDaPlanta`):
+ * o giro não muda a área. A envergadura com simetria é a da aeronave, de ponta a ponta em z.
+ */
 function referenciaDe(s: SuperficieVortices, simetria: boolean): ReferenciaVortices {
-  const e = s.estacoes, o = s.origem ?? [0, 0, 0];
+  const e = s.estacoes, o = s.origem ?? [0, 0, 0], giro = giroTotal(s), gira = girarEmX(giro);
   let S = 0, c2 = 0, b = 0;
   const q = [0, 0, 0];
   for (let i = 1; i < e.length; i++) {
@@ -230,9 +251,24 @@ function referenciaDe(s: SuperficieVortices, simetria: boolean): ReferenciaVorti
     q[2] += pesada(A.z, B.z);
   }
   const k = simetria ? 2 : 1, [x, y, z] = q.map((v) => v / S);
-  const ponto = s.vertical ? soma([x, z, -y], o) : soma([x, y, simetria ? 0 : z], o);
+  const ponto = soma(gira([x, y, z]), o);
   if (simetria) ponto[2] = 0;
-  return { area: k * S, corda: c2 / S, envergadura: simetria && !s.vertical ? 2 * Math.max(...e.map((v) => Math.abs(v.z + o[2]))) : b, ponto };
+  return { area: k * S, corda: c2 / S, envergadura: simetria && giro % 180 !== 90 ? 2 * Math.max(...e.map((v) => Math.abs(gira([0, v.y, v.z])[2] + o[2]))) : b, ponto };
+}
+
+/**
+ * Superfície girada (cauda em V): incidência e torção tiram a raiz do plano de simetria, e sobraria uma fresta (ou um
+ * cruzamento) entre as duas metades. A raiz é levada até o plano pela própria superfície quando o eixo dela nasce ali
+ * (`encosta`) ou quando ela cruza; o que passar de meio trecho fica como está.
+ */
+function aparar(est: { ataque: Vec3; fuga: Vec3 }[], raiz: number, encosta: boolean) {
+  const A = est[raiz], B = est[raiz ? raiz - 1 : 1];
+  for (const l of ["ataque", "fuga"] as const) {
+    const p = A[l], q = B[l], t = p[2] / (p[2] - q[2]);
+    if (!(encosta || p[2] * q[2] < 0) || !(Math.abs(t) <= 0.5)) continue;
+    A[l] = entre(p, q, t);
+    A[l][2] = 0;
+  }
 }
 
 function conferir(c: ConfigVortices) {
@@ -242,6 +278,7 @@ function conferir(c: ConfigVortices) {
   c.superficies.forEach((s, i) => {
     const q = s.nome ?? `Superfície ${i + 1}`, e = s.estacoes;
     if (e.length < 2) throw new ErroAerofolio(`${q}: são precisas pelo menos 2 estações.`);
+    if (!Number.isFinite(s.giro ?? 0)) throw new ErroAerofolio(`${q}: o giro não é um número.`);
     const sentido = Math.sign(e[1].z - e[0].z);
     e.forEach((v, k) => {
       if (![v.x, v.y, v.z, v.torcao ?? 0, v.eixoTorcao ?? 0].every(Number.isFinite)) throw new ErroAerofolio(`${q}, estação ${k + 1}: há um valor que não é número.`);
@@ -269,9 +306,9 @@ export function malhaVortices(c: ConfigVortices): MalhaVortices {
     m.nomes.push(nome);
     // sempre no sentido de +z do plano da asa: a normal (envergadura × corda) sai para o extradorso
     const es = s.estacoes[0].z < s.estacoes[1].z ? s.estacoes : [...s.estacoes].reverse();
-    const raiz = s.estacoes[0], girar = naPeca({ incidencia: s.incidencia ?? 0, vertical: s.vertical ?? false });
-    const reto = naPeca({ incidencia: 0, vertical: s.vertical ?? false });
-    const base = soma(reto(raiz.x, raiz.y, 0), o);
+    const raiz = s.estacoes[0], giro = giroTotal(s), gira = girarEmX(giro), incidir = naPeca({ incidencia: s.incidencia ?? 0, vertical: false });
+    const girar = (x: number, y: number, z: number) => gira(incidir(x, y, z));
+    const base = soma(gira([raiz.x, raiz.y, 0]), o);
     const est = es.map((e) => {
       const t = rad(e.torcao ?? 0), C = Math.cos(t), S = Math.sin(t), piv = (e.corda * (e.eixoTorcao ?? 25)) / 100;
       const ponto = (x: number) => soma(girar(e.x + piv + (x - piv) * C - raiz.x, e.y - (x - piv) * S - raiz.y, e.z), base);
@@ -280,6 +317,7 @@ export function malhaVortices(c: ConfigVortices): MalhaVortices {
     // tolerância relativa ao tamanho da superfície
     const tol = 1e-6 * tamanho(menos(est[est.length - 1].ataque, est[0].ataque));
     const noPlano = (p: Vec3) => simetria && Math.abs(p[2]) <= tol;
+    if (simetria && giro % 90) aparar(est, es[0] === raiz ? 0 : est.length - 1, Math.abs(base[2] + gira([0, 0, raiz.z])[2]) <= tol);
     if (simetria) {
       const zs = est.flatMap((e) => [e.ataque[2], e.fuga[2]]);
       if (est.every((e) => noPlano(e.ataque) && noPlano(e.fuga))) throw new ErroAerofolio(`${nome}: está no plano de simetria e não recebe carga; tire-a da conta ou desligue a simetria.`);
@@ -346,7 +384,9 @@ export function malhaVortices(c: ConfigVortices): MalhaVortices {
   // o núcleo esconderia duas superfícies iguais no mesmo lugar: a carga sairia dividida sem aviso
   const vistos = new Map<string, number>(), passo = 1e-6 * m.ref.corda;
   m.controle.forEach((p, i) => {
-    const chave = p.map((x) => Math.round(x / passo)).join(), outra = vistos.get(chave) ?? m.sup[i];
+    // com simetria, a metade do outro lado também cai em cima: seria somada duas vezes
+    const chave = [p[0], p[1], simetria ? Math.abs(p[2]) : p[2]].map((x) => Math.round(x / passo)).join(), outra = vistos.get(chave) ?? m.sup[i];
+    if (outra !== m.sup[i] && p[2] * m.controle[m.sup.indexOf(outra)][2] < 0) throw new ErroAerofolio(`${m.nomes[outra]} e ${m.nomes[m.sup[i]]} são os dois lados da mesma superfície, e a conta já soma o outro lado: deixe só um deles.`);
     if (outra !== m.sup[i]) throw new ErroAerofolio(`${m.nomes[outra]} e ${m.nomes[m.sup[i]]} estão no mesmo lugar: há painéis sobrepostos.`);
     vistos.set(chave, m.sup[i]);
   });

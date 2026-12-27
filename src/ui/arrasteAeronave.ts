@@ -5,7 +5,7 @@
 // pega na própria parte e anda nos dois eixos da tela; na vista inclinada há uma seta por eixo. Durante o arraste só a
 // malha muda; ao soltar sai UM `aoSoltar`. Esc ou um segundo toque cancela.
 //
-// Ligação (no app, fatia seguinte):
+// Ligação (no app, `atualizarArraste` em src/main.ts):
 //
 //   const arraste = ligarArrasteAeronave(viewport, {
 //     parte: () => parteEscolhida && {

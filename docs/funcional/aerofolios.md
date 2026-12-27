@@ -346,6 +346,15 @@ Comando **Toolbox → Corpo aerodinâmico**, para fuselagem, nacele, carenagem, 
 
 Deve funcionar com o Loft atual e esboços que usem a entidade `aerofolio`, sem guia. Com guia ou linha de centro, medir a deformação do perfil: se passar de 0,1 % da corda, avisar no painel e recomendar o recurso Asa. Melhorar aquele caminho fica fora deste pedido.
 
+#### Como ficou (F5b-2, 27/12/2026)
+
+- **Sem guia nem linha de centro:** o Loft usa o contorno exato do esboço. Medido com mesma família, perfis diferentes, cordas diferentes, torção de até 45°, enflechamento, perfil de arquivo e três perfis: pontas a menos de 0,001 % da corda, volume a 0,001 % da fórmula entre dois perfis, sólido válido.
+- **Fuga aberta num perfil e fechada noutro** (corrigido): o sólido saía "válido" com até 99 % a menos de volume, ou o loft falhava. As fugas fechadas agora abrem 0,1 mm só para o loft, como na Asa, com aviso dizendo em quais esboços. O esboço não muda.
+- **Com guia ou linha de centro:** o contorno é refeito com 48 pontos e o perfil perde o nariz e a quina da fuga. O painel avisa acima de 0,1 % da corda, com o valor, e recomenda a Asa. Na prática avisa sempre: guia reta 0,56 %; guia quebrada 1,6 %; linha de centro inclinada 7,6° 7,9 % (a seção fica normal à linha e sai do plano do esboço).
+- **O que a medida conta:** a distância, nos dois sentidos, entre o perfil do esboço e a seção do sólido; com guia, também a mudança de forma das seções do meio, descontados deslocamento, giro e escala.
+- **Limites:** entre três ou mais perfis a superfície é suave e pode sair das retas entre as seções. Torção de 90° ou mais entre dois perfis vizinhos dá volume errado sem aviso: use perfis intermediários.
+- **Testes:** `scripts/teste-loft-perfis.ts` e `scripts/roteiro-loft-perfis.cjs` (tablet com toque).
+
 ---
 
 ### 7.4 Asa guiada por curvas
@@ -450,6 +459,56 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 - Rótulo fixo: **"Pré-dimensionamento. Não substitui ensaio nem verificação estrutural."**
 - Usar o app só para aeromodelo, drone e estudo; nada de aeronave tripulada.
 
+### 9.1 Como ficou o motor (F7, 26/12/2026; sem tela)
+
+`src/aeronave/assistente.ts`, puro (sem DOM nem kernel). Teste: `scripts/teste-assistente.ts`.
+
+**API para a F8**
+- `entradasIniciais()` e `CAMPOS_ASSISTENTE`: rótulo, unidade, valor inicial e limites de cada campo. `validarEntradas(e)` devolve uma mensagem por campo, ou null.
+- `dimensionarComPolares(e, polarDe)`: `polarDe = (perfil, c) => motorPolares.polar(perfil, c)`. Pede a polar no Reynolds do estol e repete até a corda assentar (2 polares nos exemplos). `dimensionar(e, polar)` é o mesmo com a polar já pronta.
+- A resposta é `{ ok: true, partes, numeros, avisos, hipoteses, cg, instavel, condicao }` ou `{ ok: false, erros }`, com o motivo no campo que resolve. As partes saem sem `id` nem `aeronave`, como em `partesDoModelo`.
+- `analisar(partes, condicao, cg?)`: os mesmos números lidos das partes **como estão agora**. É o que a tela chama depois de cada edição, sem refazer o assistente. O Cl máximo guardado em `condicao` é o do Reynolds do dimensionamento: mudou muito a corda ou o perfil, pedir outra polar.
+- `centroDeMassa(itens)`: soma a Peça e as massas pontuais (kg, x em mm). `GRANDEZAS`: rótulo e unidade de cada número. `ROTULO_ASSISTENTE` e `USO_ASSISTENTE`: textos fixos.
+- `conferirPelaMalha(partes, condicao)`: fórmulas ao lado da malha de vórtices; centenas de ms, chamar em Worker.
+
+**Como dimensiona**
+- Área pelo estol. Envergadura = √(alongamento desejado × área), até a máxima, em mm inteiros. Cauda pelos volumes pedidos, com o braço de 3 cordas médias de `modelos.ts`.
+- Vh inicial 0,5 e **Vv 0,04** (§9). Fora do assistente, a Aeronave continua com Vv 0,035: **trocar o tipo de cauda depois volta para 0,50 e 0,035**.
+- Sem centro de massa informado, `cg` = "recomendado": o x onde ele deve ficar para a margem desejada (10 %), com a faixa de 5 a 15 %. A margem mostrada nesse caso é a meta, não uma medida.
+- Margem ≤ 0 = instável, com quantos mm e até onde levar a massa.
+- Recusas: campo vazio ou fora do limite (massa até 25 kg), estol ≥ cruzeiro, envergadura pequena demais (com três saídas calculadas), área fora de 2 a 500 dm², perfil sem Cl máximo ou sem polar, falta de asa, estabilizador ou deriva, asa guiada por curvas.
+- **Escolhas da sessão, sem fonte:** alongamento desejado 6 (o da missão), afilamento 0,6, recusa abaixo de alongamento 3 e aviso abaixo de 4,5, margem desejada 10 %, incidência 0.
+
+**Exemplo passo a passo** (critério 13; calculado à parte e escrito no teste): 1,5 kg, cruzeiro 15 m/s, estol 9 m/s, 20 °C ao nível do mar, Cl máximo do perfil 1,4.
+
+| Passo | Conta | Valor |
+|---|---|---|
+| Ar e peso | ρ = p/(R·T); W = 1,5 · 9,80665 | 1,2041 kg/m³; 14,710 N |
+| CL máximo da asa | 0,9 · 1,4 | 1,26 |
+| Área | 2 · 14,710 / (1,2041 · 9² · 1,26) | 23,94 dm² |
+| Envergadura | √(6 · 0,2394) = 1,1985 m, em mm inteiros | 1.198 mm; alongamento 5,995 |
+| Cordas | raiz 2S/(b · 1,6); ponta 0,6 · raiz; média aerodinâmica | 249,8; 149,9; 204,0 mm |
+| CL de cruzeiro | 1,26 · (9/15)² | 0,4536 |
+| CD induzido | 0,4536² / (π · 0,8 · 5,995) | 0,01366 (0,443 N) |
+| Inclinações | asa (5,995) e estabilizador (4) | 4,527 e 3,883 /rad |
+| Deflexão na cauda | 2 · 4,527 / (π · 5,995) | 0,4808 |
+| Ponto neutro | 0,25 + 0,9 · 0,5 · (3,883/4,527) · (1 − 0,4808) | 45,04 % da corda; x = 102,9 mm |
+| Centro de massa a 10 % | 102,9 − 0,10 · 204,0 | x = 82,5 mm (72,3 a 92,7) |
+
+**Fórmulas × malha de vórtices** (asa e estabilizador, sem fuselagem, η = 1 e e = 1 nas duas):
+
+| | Alongamento 6 | Alongamento 10 |
+|---|---|---|
+| Inclinação da asa (/rad) | 4,53 × 4,29 (+5,5 %) | 5,15 × 4,94 (+4,2 %) |
+| CD induzido | 0,01092 × 0,01098 (−0,5 %) | 0,00655 × 0,00665 (−1,5 %) |
+| Ponto neutro (% da corda) | 47,3 × 44,9 (**2,4 mais atrás**) | 50,3 × 45,9 (**4,5 mais atrás**) |
+
+- **A fórmula do ponto neutro é otimista** nesses alongamentos: mostra margem maior que a da malha. Com alongamento 3,2 o sinal inverte (a malha dá 2,3 % mais atrás).
+- Cerca de um terço a dois terços da diferença vem de a fórmula dividir só pela inclinação da asa. Com a do conjunto (asa + cauda), dá 45,7 % e 48,4 %.
+- **Recomendação:** manter as fórmulas para a conta ao vivo e, na F8, mostrar também o ponto neutro da malha (em Worker) e usar o **mais à frente dos dois** na margem. A malha não vê fuselagem nem hélice, que levam o ponto neutro ainda mais à frente. Por ora o aviso está nas hipóteses.
+
+**No kernel** (prova avulsa, não versionada): 5 aeromodelos de 0,3 a 20 kg, todos com sólido válido e união para exportar. Em 3 deles a **carenagem do estabilizador foi recusada** com aviso (a ponta da fuselagem de fábrica é fina) e a peça sai sem ela. Engrossar a ponta de 18 para 22, 26 ou 32 % não resolveu em geral: a falha muda de caso. Fica para a fatia da carenagem.
+
 **Depois, se eu pedir:** asa voadora, planador, VTOL, hidrofólio, aerofólio de carro, hélice por estações, longarinas, nervuras, alívio interno e encaixes entre partes da asa para a mesa da impressora. Registrar como ⏸, não implementar.
 
 ---
@@ -502,11 +561,11 @@ Dentro da **Aeronave, na Peça** ([aeronave.md](aeronave.md) §8, decisão do Jo
 | **F6a** ✅ | Motor das polares (§8.1): pesos no build, rede em Worker, valores derivados, varredura e leitor de texto; sem tela | Opus | F2 |
 | **F6b** ✅ | Tela das polares (§8.2): gráficos, valores, avisos, importar polar | Sonnet | F6a |
 | **F6c** | Escolha do perfil pela missão: filtros e ordenação que dependem das polares: [perfil-por-missao.md](perfil-por-missao.md) | Opus | F6a |
-| **F5b-2** | Loft com perfis (§7.3) | Opus | F5a-2 |
-| **F7** | Motor do assistente (§9), com testes | Opus | F4, F5, F6 |
+| **F5b-2** ✅ | Loft com perfis (§7.3) | Opus | F5a-2 |
+| **F7** ✅ | Motor do assistente (§9.1), com testes; sem tela | Opus | F4, F6a |
 | **F8** | Interface do assistente dentro da Aeronave, na Peça | Sonnet | F7 |
 
-Ordem do que falta (central, 26/12/2026): F6c → F5b-2 → F7 → F8 (F6a e F6b prontas).
+Ordem do que falta (central, 26/12/2026): F6c → F8 (F6a, F6b, F5b-2 e F7 prontas).
 
 As fatias mexem em `src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts`: nunca em paralelo entre si.
 Cada fatia é publicada sozinha. Em todas: atualizar este arquivo, a skill `wjpromaster-mapa` e, se houver decisão do Johann, `regras/wjcad.md`.
@@ -564,3 +623,40 @@ Nível 1 do plano do WJFlow (`docs/global/wjflow.md` §9). Motor puro em `src/ae
 - Usar o CDi de Trefftz; o da força nos painéis converge devagar com flecha. O CDi por superfície só existe pela força.
 - Esteira que passa rente a outra superfície é amortecida por um núcleo de 1/4 da largura da faixa.
 - Asa elíptica: a última estação precisa de corda maior que 0.
+
+### 13.1 Como ficou a tela (26/12/2026)
+
+- **Onde:** janela "Sustentação e arrasto" (`src/ui/malhaVortices.ts`), aberta por `abrirMalhaVortices(asas, { selecionada })`. **O botão no app ainda não existe.**
+- **Entradas:** asa principal (referência) e as outras marcadas (as da mesma aeronave já vêm marcadas); ângulo de ataque **ou** CL desejado (o ângulo é calculado); velocidade (m/s, com km/h ao lado), altitude, ar a 20 °C; malha Normal (6 × 20) ou Fina (12 × 40). Meia asa na peça: "Somar o outro lado" (marcada).
+- **Saídas:** CL, sustentação em N e kgf, CDi e arrasto induzido em N, Cm (e N·m, em torno de 1/4 da corda média), Oswald, ponto neutro (mm e % da corda média), CL e Cm por grau, CL e Cm por superfície; carga (cl·c/c̄, com a elíptica de mesma sustentação) e cl ao longo da envergadura; CL × α, CL × CDi e Cm × α. Toque lê os gráficos.
+- **Conta:** no Worker (`src/aerofolios/vorticesWorker.ts`); o ponto pedido aparece primeiro, depois a curva de −4° a 12° de 2 em 2 (**de 4 em 4 acima de 800 painéis**). Mudar uma entrada ou tocar em Cancelar encerra o Worker.
+- **Posição na aeronave:** vale o deslocamento da pose; giro 90° = deriva; os outros giros (cauda em V) entram desde 27/12/2026 (§13.2). Deriva no plano de simetria fica de fora, com aviso.
+- **Não entram (com aviso na tela):** winglet e deflexão das superfícies de comando. Asa guiada por curvas precisa de `guiadas[id]` (`asaPorCurvas`); sem isso é recusada.
+- **Aviso fixo** com os limites do método em linguagem simples.
+- **Tempo** no Chromium do computador de teste (não medido no tablet): asa de fábrica, ponto e 9 ângulos, 0,1 a 0,2 s; três superfícies em malha fina (1.440 painéis), modo CL, 21 s.
+- **Testes:** `scripts/teste-tela-vortices.ts` (contra o motor direto) e `scripts/roteiro-vortices-tela.cjs` (tablet, celular, computador).
+
+### 13.2 Giro em torno do eixo da fuselagem: cauda em V (27/12/2026)
+
+- **Motor:** `giro` em `SuperficieVortices`, com o sinal da `Pose` da Aeronave (`aplicarPose`): +z sobe para +y; 35 = meia cauda em V, −35 = V invertido, 90 = deriva (soma com `vertical`). Gira em torno do eixo x da peça e só depois soma `origem`. Múltiplos de 90° são exatos.
+- **Sem giro nada mudou:** 7 configurações em 2 ângulos (malha e todos os resultados) saíram idênticas às do motor anterior, dígito por dígito; 5 valores ficaram guardados no teste.
+- **Raiz no plano de simetria:** incidência e torção tirariam a raiz inclinada do plano (fresta ou cruzamento entre as metades). Ela é levada até o plano pela própria superfície. A fuselagem continua fora da conta.
+- **Referência** quando o V é a superfície principal: área e corda da própria superfície (sem projetar), envergadura de ponta a ponta em z. Na tela, a posição na envergadura é a distância ao plano de simetria.
+- **Recusados com o motivo:** asa inteira girada (um lado sobe, o outro desce) e os dois lados do V como partes separadas (a simetria somaria em dobro).
+
+| Prova exata (a menos do arredondamento) | |
+|---|---|
+| Giro 0 e 360 = deitada; giro 90 = deriva; deriva com −90 = deitada | igual |
+| Pontos e normais = `aplicarPose` da Aeronave; normal da placa = (0, cos θ, −sen θ) | 1e-9 mm; 1e-12 |
+| V de placa a 20°, 35° e 50° = asa com diedro igual, que o motor já calculava | 1e-9 |
+| V invertido com ângulo ou incidência trocados: CL trocado | 1e-9; 1e-12 |
+| θ de um lado e −θ do outro em voo reto: força lateral total zero | 1e-9 da de cada metade |
+| **Uma** superfície inclinada, sem a outra metade: CLα = cos² θ × a deitada (α perto de 0) | 0,001 % |
+
+| Só tendência ou aproximação | Medido |
+|---|---|
+| **V isolado**, CLα ÷ (cos² θ × a deitada), em 20° / 35° / 50° | alongamento 4: +1,9 / +6,4 / +16,2 %; 10: +0,9 / +3,1 / +7,8 %; 40: +0,2 / +0,6 / +1,6 % |
+| θ e −θ como duas superfícies × a metade com simetria (núcleo entre superfícies diferentes, a 20 mm do plano) | CL até 0,01 %, CDi 0,1 % |
+| Incidência i no V × ângulo de ataque i/cos θ (35°, 3°) | +1,8 % |
+
+No V as duas metades se influenciam: cos² sozinho subestima a sustentação, mais em cauda curta e muito inclinada. Não há comparação com ensaio de cauda em V. Mutações que o teste derruba: sinal do giro trocado e raiz sem o ajuste ao plano.

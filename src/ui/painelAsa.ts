@@ -190,8 +190,8 @@ const telaDaAsa = (f: FeatureAsa, calculada: AsaCalculada | undefined, existe: E
   ({ calculada, guiada: f.guiada && [f.curvaAtaque, f.curvaFuga, f.curvaDiedro].some(existe) });
 
 /** Tudo que muda a cada tecla sem redesenhar os campos: valores, desenhos, recusas e avisos. */
-export function atualizarPainelAsa(painel: HTMLElement, f: FeatureAsa, calculada: AsaCalculada | undefined, existe: Existe) {
-  const t = telaDaAsa(f, calculada, existe);
+export function atualizarPainelAsa(painel: HTMLElement, f: FeatureAsa, calculada: AsaCalculada | undefined, existe: Existe, cursos?: TelaDaAsa["cursos"]) {
+  const t = { ...telaDaAsa(f, calculada, existe), cursos };
   const valores = painel.querySelector<HTMLElement>(".asa-valores");
   if (valores) preencherValoresAsa(valores, f, calculada, existe);
   for (const box of painel.querySelectorAll<HTMLElement>(".asa-desenho")) box.replaceChildren(...[desenhoDaAsa(f, t)].filter((x) => !!x));

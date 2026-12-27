@@ -107,6 +107,39 @@ export function avaliarBSpline(b: BSpline2, div = 2): P2[] {
   return out;
 }
 
+/** Perfis com a fuga aberta e fechada no mesmo loft: as fechadas abrem isto (mm), como na Asa. */
+export const FUGA_MISTA = 0.1;
+
+/**
+ * Esboços de um loft com o mesmo número de trechos no contorno. Com fuga aberta num perfil e fechada noutro, o kernel
+ * liga trechos que não se correspondem (sólido válido com o volume errado): as fechadas abrem `FUGA_MISTA`.
+ * `abertas` = nomes dos esboços que mudaram. Esboço sem perfil aerodinâmico passa igual.
+ */
+export function igualarFugas(esbocos: FeatureEsboco[], pontosDe: (e: FeatureEsboco) => Map<string, P2>): { esbocos: FeatureEsboco[]; abertas: string[] } {
+  const estados = esbocos.map((e) => {
+    const pts = pontosDe(e);
+    return perfisDoEsboco(e).map((g) => {
+      const a = pts.get(g.ba), b = pts.get(g.bf);
+      return { id: g.id, fechada: !!a && !!b && !contornoAerofolio(g, a, b).some((t) => t.parte === "fuga") };
+    });
+  });
+  const todos = estados.flat();
+  if (!todos.some((x) => x.fechada) || todos.every((x) => x.fechada)) return { esbocos, abertas: [] };
+  const abertas: string[] = [];
+  return {
+    abertas,
+    esbocos: esbocos.map((e, i) => {
+      const abrir = new Set(estados[i].filter((x) => x.fechada).map((x) => x.id));
+      if (!abrir.size) return e;
+      abertas.push(e.nome);
+      return { ...e, geos: e.geos.map((g) => (g.tipo === "aerofolio" && abrir.has(g.id) ? { ...g, fugaMinima: FUGA_MISTA } : g)) };
+    }),
+  };
+}
+
+/** Perfis aerodinâmicos do esboço que entram no contorno (os de construção ficam de fora). */
+export const perfisDoEsboco = (e: Pick<FeatureEsboco, "geos">) => e.geos.filter((g): g is GeoAerofolio => g.tipo === "aerofolio" && !g.construcao);
+
 /** Contorno para desenhar e tocar. Nunca falha: corda nula vira só os dois pontos. */
 export function polilinhaAerofolio(g: GeoAerofolio, ba: P2, bf: P2): P2[] {
   if (!(Math.hypot(bf.x - ba.x, bf.y - ba.y) >= CORDA_MINIMA)) return [ba, bf];

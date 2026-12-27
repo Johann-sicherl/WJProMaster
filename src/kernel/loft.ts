@@ -22,6 +22,8 @@ const vec = (p: { x: number; y: number; z: number }): Vec3 => [p.x, p.y, p.z];
 export interface PerfilLoft {
   faces: Face[];
   normal: Vec3;
+  /** cordas (mm) dos perfis aerodinâmicos do esboço; vazio = nenhum */
+  cordas?: number[];
 }
 
 export interface EntradaLoft {
@@ -32,6 +34,19 @@ export interface EntradaLoft {
   /** Direção das restrições "Vetor de direção" (já resolvidas da referência), se houver. */
   vetorInicio: Vec3 | null;
   vetorFim: Vec3 | null;
+  /** Com guia ou linha de centro: deformação de cada perfil aerodinâmico, em fração da corda. */
+  medida?(fracao: number): void;
+}
+
+/** Deformação do perfil aerodinâmico, em fração da corda, a partir da qual o loft avisa. */
+export const LIMITE_DEFORMACAO = 1e-3;
+
+/** Aviso do painel quando a guia ou a linha de centro tira o perfil da forma; null = dentro do limite. */
+export function avisoDeformacao(fracao: number, guia: boolean, linhaCentro: boolean): string | null {
+  if (!(fracao > LIMITE_DEFORMACAO)) return null;
+  const pct = (100 * fracao).toLocaleString("pt-BR", { maximumFractionDigits: fracao < 0.01 ? 2 : 1 });
+  const quem = guia && linhaCentro ? "as curvas-guia e a linha de centro" : guia ? "as curvas-guia" : "a linha de centro";
+  return `Com ${quem}, o perfil aerodinâmico saiu da forma em até ${pct} % da corda (limite 0,1 %). Para manter o perfil exato, use o recurso Asa, que também aceita curvas do esboço, ou o loft sem guia nem linha de centro.`;
 }
 
 /** Contornos de um perfil: [externo, furos...] de cada região. */
@@ -98,6 +113,50 @@ function fioSuave(pts: Vec3[]): Wire {
   return assembleWire([e]);
 }
 
+// ---------- deformação do perfil aerodinâmico ----------
+
+/** Pontos de um fio, `n` por aresta. */
+const pontosDoFio = (w: Wire, n: number): Vec3[] => w.edges.flatMap((e) => Array.from({ length: n }, (_, i) => vec(e.pointAt(i / n))));
+
+/** Maior distância de um ponto de `a` à linha fechada `b`. */
+function afastamento(a: Vec3[], b: Vec3[]): number {
+  let pior = 0;
+  for (const p of a) {
+    let d2 = Infinity;
+    for (let i = 0; i < b.length; i++) {
+      const u = b[i], v = b[(i + 1) % b.length];
+      const x = v[0] - u[0], y = v[1] - u[1], z = v[2] - u[2], l2 = x * x + y * y + z * z;
+      const t = l2 > 0 ? Math.min(1, Math.max(0, ((p[0] - u[0]) * x + (p[1] - u[1]) * y + (p[2] - u[2]) * z) / l2)) : 0;
+      d2 = Math.min(d2, (u[0] + x * t - p[0]) ** 2 + (u[1] + y * t - p[1]) ** 2 + (u[2] + z * t - p[2]) ** 2);
+    }
+    pior = Math.max(pior, d2);
+  }
+  return Math.sqrt(pior);
+}
+
+const diametro = (pts: Vec3[]) => pts.reduce((m, p, i) => pts.slice(i + 1).reduce((k, q) => Math.max(k, dist(p, q)), m), 0);
+
+/** Corda do contorno, se ele for um dos perfis aerodinâmicos do esboço (o recurso fino engorda ou emagrece o contorno). */
+function cordaDoContorno(ent: EntradaLoft, i: number, pts: Vec3[]): number | null {
+  const d = diametro(pts), fino = ent.f.fino?.ativo ? 2 * (ent.f.fino.t1 + ent.f.fino.t2) : 0;
+  return ent.perfis[i].cordas?.find((c) => Math.abs(d - c) <= 0.02 * c + fino) ?? null;
+}
+
+/**
+ * Quanto a guia mudou a forma de uma seção, em mm: o que sobra depois de levar a seção de antes até a de depois por
+ * deslocamento, giro e escala (afilar e torcer são o papel da guia; mudar a forma do perfil, não).
+ */
+function mudancaDeForma(antes: Vec3[], depois: Vec3[]): number {
+  const n = normalPoligono(antes), ca = centro(antes), cd = centro(depois);
+  const e1 = normalizar(sub(antes[0], ca)), u = normalizar(sub(e1, mul(n, esc(e1, n)))), v = cruz(n, u);
+  const plano = (p: Vec3, c: Vec3) => { const q = sub(p, c); return [esc(q, u), esc(q, v)]; };
+  const a = antes.map((p) => plano(p, ca)), d = depois.map((p) => plano(p, cd));
+  let re = 0, im = 0, q = 0;
+  a.forEach(([x, y], i) => { re += x * d[i][0] + y * d[i][1]; im += x * d[i][1] - y * d[i][0]; q += x * x + y * y; });
+  re /= q; im /= q;
+  return Math.max(...a.map(([x, y], i) => Math.hypot(d[i][0] - (re * x - im * y), d[i][1] - (im * x + re * y))));
+}
+
 // ---------- loft ----------
 
 const N = 48; // pontos por contorno reamostrado
@@ -118,7 +177,7 @@ export function lofting(ent: EntradaLoft): Shape3D {
   cs[0].forEach((regiao, ri) => {
     const solidoDo = (li: number) => {
       const loops = cs.map((c) => c[ri][li]);
-      return reamostrado ? loftReamostrado(ent, loops) : loftDosContornos(ent, loops);
+      return reamostrado ? loftReamostrado(ent, loops, li === 0) : loftDosContornos(ent, loops);
     };
     let s = solidoDo(0);
     for (let li = 1; li < regiao.length; li++) s = s.cut(solidoDo(li));
@@ -171,9 +230,10 @@ function direcaoRestricao(ent: EntradaLoft, qual: "inicio" | "fim", normal: Vec3
 }
 
 /** Loft por seções reamostradas: interpolação entre perfis, guias e linha de centro. */
-function loftReamostrado(ent: EntradaLoft, loops: Wire[]): Shape3D {
+function loftReamostrado(ent: EntradaLoft, loops: Wire[], externo: boolean): Shape3D {
   const { f } = ent;
   const amostras = loops.map((w) => reamostrar(w, N));
+  const cordas = amostras.map((a, i) => (externo && ent.medida ? cordaDoContorno(ent, i, a.pts) : null));
   // mesmo sentido de giro em todos (em relação ao loft) e início alinhado
   const cs = amostras.map((a) => centro(a.pts));
   const eixo = normalizar(sub(cs[cs.length - 1], cs[0]));
@@ -206,7 +266,9 @@ function loftReamostrado(ent: EntradaLoft, loops: Wire[]): Shape3D {
   });
   secoes.push(f.fecharLoft ? amostras[0].pts : amostras[amostras.length - 1].pts);
 
-  if (ent.linhaCentro) secoes = aoLongoDaLinhaDeCentro(ent, amostras.map((a) => a.pts));
+  // seção do sólido em cada perfil (com guia, a já deslocada)
+  let nosPerfis = amostras.map((a) => a.pts);
+  if (ent.linhaCentro) ({ secoes, nosPerfis } = aoLongoDaLinhaDeCentro(ent, nosPerfis));
 
   // curvas-guia: deslocam cada seção para tocar a guia, com a influência escolhida
   if (guias.length) {
@@ -216,6 +278,7 @@ function loftReamostrado(ent: EntradaLoft, loops: Wire[]): Shape3D {
       return k;
     });
     const pesos = pesosDaInfluencia(f.influenciaGuias, kGuia, amostras[0]);
+    const antes = secoes;
     secoes = secoes.map((sec, si) => {
       if (si === 0 || si === secoes.length - 1) return sec;
       const c = centro(sec);
@@ -227,7 +290,14 @@ function loftReamostrado(ent: EntradaLoft, loops: Wire[]): Shape3D {
       });
       return sec.map((p, j) => desloc.reduce((acc, d, gi) => soma(acc, mul(d, pesos[gi][j])), p));
     });
+    if (!ent.linhaCentro) nosPerfis = nosPerfis.map((_, i) => secoes[i * SECOES_POR_VAO]);
+    if (cordas.every((c) => c !== null)) secoes.forEach((sec, i) => ent.medida!(mudancaDeForma(antes[i], sec) / diametro(antes[i])));
   }
+  cordas.forEach((corda, i) => {
+    if (corda === null) return;
+    const perfil = pontosDoFio(loops[i], 400), secao = pontosDoFio(fioSuave(nosPerfis[i]), 800);
+    ent.medida!(Math.max(afastamento(perfil, secao), afastamento(secao, perfil)) / corda);
+  });
   return loftExato(secoes.map(fioSuave), f.microtolerancia);
 }
 
@@ -279,7 +349,7 @@ function cortePlano(linha: Vec3[], p: Vec3, n: Vec3): Vec3 | null {
  * Linha de centro: as seções seguem a curva (normais a ela), com a forma interpolada entre
  * os perfis conforme a posição de cada perfil ao longo da curva.
  */
-function aoLongoDaLinhaDeCentro(ent: EntradaLoft, perfis: Vec3[][]): Vec3[][] {
+function aoLongoDaLinhaDeCentro(ent: EntradaLoft, perfis: Vec3[][]): { secoes: Vec3[][]; nosPerfis: Vec3[][] } {
   const { trechos } = encadear(ent.linhaCentro!, centro(perfis[0]));
   const est = estacoes(trechos, 24);
   // comprimento acumulado ao longo da linha
@@ -291,7 +361,8 @@ function aoLongoDaLinhaDeCentro(ent: EntradaLoft, perfis: Vec3[][]): Vec3[][] {
     let k = 0;
     est.forEach((e, i) => { if (dist(e.p, c) < dist(est[k].p, c)) k = i; });
     const e = est[k], b = cruz(e.t, e.n);
-    return { s: s[k], forma: pts.map((p) => [esc(sub(p, e.p), e.n), esc(sub(p, e.p), b)] as [number, number]) };
+    const forma = pts.map((p) => [esc(sub(p, e.p), e.n), esc(sub(p, e.p), b)] as [number, number]);
+    return { s: s[k], forma, noPerfil: forma.map(([x, y]) => soma(e.p, soma(mul(e.n, x), mul(b, y)))) };
   });
   const n = Math.max(2, Math.round(ent.f.secoesLinhaCentro));
   const s0 = locais[0].s, s1 = locais[locais.length - 1].s;
@@ -315,6 +386,6 @@ function aoLongoDaLinhaDeCentro(ent: EntradaLoft, perfis: Vec3[][]): Vec3[][] {
       return soma(p, soma(mul(nn, xx), mul(b, yy)));
     }));
   }
-  return out;
+  return { secoes: out, nosPerfis: locais.map((l) => l.noPerfil) };
 }
 
