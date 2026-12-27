@@ -1,6 +1,7 @@
 // Aeronave, fatia A12, ligação (docs/funcional/aeronave.md §6): a união na reconstrução, no arquivo e na massa, pelo
 // caminho da árvore. Peça sem Aeronave não muda; união só ao exportar ou medir, reaproveitada; "sempre" com recurso
-// depois; recusa e recurso sobre as partes viram aviso e a peça sai com os corpos separados; superfícies e winglet.
+// depois; recusa e recurso sobre as partes viram aviso e a peça sai com os corpos separados; superfícies e winglet;
+// tolerância do STL com a união recusada.
 import opencascade from "replicad-opencascadejs";
 import { getOC, importSTEP, setOC, type Shape3D } from "replicad";
 import { spawn } from "node:child_process";
@@ -17,7 +18,7 @@ import { novaFeature, type Feature, type FeatureAsa } from "../src/model";
 
 const GRUPO = process.argv[2], t0 = performance.now();
 if (!GRUPO) {
-  const codigos = await Promise.all(["1", "2", "3", "4"].map((g) => new Promise<number>((fim) => {
+  const codigos = await Promise.all(["1", "2", "3", "4", "5", "6"].map((g) => new Promise<number>((fim) => {
     const p = spawn(process.execPath, [...process.execArgv, process.argv[1], g]);
     let texto = "";
     for (const q of [p.stdout, p.stderr]) q.on("data", (d) => { texto += d; });
@@ -184,6 +185,61 @@ if (GRUPO === "4") {
   const rv = rodar(v), nv = nMoveis(rv);
   verdade("cauda em V com móveis: duas móveis", nv === 2 && !dizer(rv.erros), dizer([...rv.erros, ...rv.avisos!]));
   await saida("cauda em V com móveis", 1 + nv);
+}
+if (GRUPO === "5" || GRUPO === "6") {
+  // tolerância do STL em 1.000 mm: 0,05 mm (÷ 20 000) na aeronave, unida ou não; 0,01 mm em todo outro corpo
+  const triangulos = async (b: Blob) => new DataView(await b.slice(80, 84).arrayBuffer()).getUint32(0, true);
+  /** só os vértices: a normal gravada não faz parte da comparação */
+  const vertices = async (b: Blob, de: number) => { const u = new Uint8Array(await b.slice(84 + 50 * de).arrayBuffer()); return createHash("sha256").update(u.filter((_, i) => i % 50 >= 12 && i % 50 < 48)).digest("hex"); };
+  const direto = (tolerance: number) => pecaAtual()!.clone().blobSTL({ tolerance, angularTolerance: 5, binary: true } as never);
+  const fs = arvore(conv(1000)), asa = chamada(fs, "Asa"), y = asa.pose!.y;
+  const solta = { ...JSON.parse(JSON.stringify(asa)), id: "solta", aeronave: undefined, mesclar: false, pose: { x: 0, y: 1500, z: 0, giro: 0 } } as Feature;
+  rodar([solta]);
+  const so = exportar("stl"), nSolta = await triangulos(so);
+  verdade("STL, peça sem Aeronave de 1.000 mm: 0,01 mm, igual ao kernel", await vertices(so, 0) === await vertices(direto(0.01), 0), `${nSolta} triângulos`);
+
+  if (GRUPO === "5") {
+    rodar(fs);
+    const unida = exportarComAvisos("stl"), nUnida = await triangulos(unida.arquivo);
+    verdade("STL da aeronave unida: 0,05 mm", !unida.avisos.length && nUnida > 140e3 && nUnida < 190e3, `${nUnida} triângulos`);
+
+    asa.pose!.y = y + 700;
+    rodar(fs);
+    const [rec, t] = cron(() => exportarComAvisos("stl")), nRec = await triangulos(rec.arquivo), lido = await lerStl(rec.arquivo);
+    verdade("união recusada (asa 700 mm acima): a mesma regra de tolerância da aeronave unida", rec.avisos.length === 1 && /sem contato.*Asa/.test(rec.avisos[0].mensagem) && nRec === await triangulos(direto(0.05)), `${nRec} triângulos, ${(rec.arquivo.size / 1e6).toFixed(1)} MB, ${seg(t)}`);
+    verdade("  fechado e com o volume dos corpos da tela", !lido.abertas && perto(lido.volume, massaDaPeca().volume, 3e-3), `${lido.abertas} abertas, volume ${(lido.volume / massaDaPeca().volume - 1).toExponential(1)}`);
+    rodar([...fs, solta]);
+    const com = exportar("stl"), nCom = await triangulos(com);
+    verdade("  outro corpo na peça continua em 0,01 mm, triângulo por triângulo", nCom - nRec === nSolta && await vertices(com, nRec) === await vertices(so, 0), `${nCom - nRec} e ${nSolta}`);
+    // outra aeronave na mesma peça, que une: cada uma na sua medida
+    const h = arvore(conv()).map((f) => JSON.parse(JSON.stringify(f).replace(/"(g|[pc]\d)"/g, '"h$1"')) as Feature);
+    for (const f of h) if ("pose" in f && f.pose) (f.pose as { y: number }).y -= 1500;
+    rodar(h);
+    const eh = exportarComAvisos("stl"), nH = await triangulos(eh.arquivo);
+    rodar([...fs, ...h]);
+    const duas = exportarComAvisos("stl"), nDuas = await triangulos(duas.arquivo);
+    verdade("  com outra aeronave que une: cada uma na tolerância dela", !eh.avisos.length && duas.avisos.length === 1 && duas.avisos[0].id === "g" && nDuas === nRec + nH, `${nDuas} = ${nRec} + ${nH}; ${dizer(eh.avisos)}`);
+
+  } else {
+    // recurso sobre as partes: o corpo filetado e o movido ainda são da aeronave; a asa solta, igual à movida, não
+    const a = rodar(fs).topologia!.arestas.find((x) => x.nome && [...x.nome].sort().join() === [`${asa.id}:extradorso2`, `${asa.id}:ponta`].sort().join())!;
+    const mexer = async (nome: string, f: Feature) => {
+      const r = rodar([...fs, f]), e = exportarComAvisos("stl"), n = await triangulos(e.arquivo);
+      verdade(`${nome}: não une e sai em 0,05 mm`, !dizer(r.erros) && e.avisos.length === 1 && n === await triangulos(direto(0.05)), `${n} triângulos ${dizer(r.erros)}`);
+      return n;
+    };
+    await mexer("filete numa parte", { ...novaFeature("filete", 1), id: "fil", raio: 1.2, itens: [{ tipo: "aresta", ass: a }] } as unknown as Feature);
+    const mover = { ...novaFeature("moverCorpo", 1), id: "mv", dx: 5, rz: 3 } as Feature, nMov = await mexer("aeronave movida", mover);
+    const outra = { ...solta, inteira: true, estacoes: (solta as FeatureAsa).estacoes.map((e) => ({ ...e, corda: e.corda * 0.8 })) } as Feature;
+    rodar([outra]);
+    const soOutra = exportar("stl"), nOutra = await triangulos(soOutra);
+    rodar([...fs, mover, outra]);
+    const comOutra = exportar("stl");
+    verdade("  outro corpo na peça continua em 0,01 mm", await triangulos(comOutra) === nMov + nOutra && await vertices(comOutra, nMov) === await vertices(soOutra, 0), `${nOutra} triângulos`);
+    rodar([...fs, mover, solta]);
+    const comIgual = exportar("stl"), n = await triangulos(comIgual);
+    verdade("  corpo igual ao que foi movido: na dúvida, também em 0,01 mm", n > nMov + nSolta && await vertices(comIgual, n - nSolta) === await vertices(so, 0), `${n} triângulos`);
+  }
 }
 console.log(`grupo ${GRUPO}: ${falhas ? `${falhas} falha(s)` : "tudo certo"} em ${seg(performance.now() - t0)}`);
 process.exit(falhas ? 1 : 0);
