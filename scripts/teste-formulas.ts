@@ -203,6 +203,44 @@ igual("CARACT do último código e do A", tenta(() => f("=CARACT(1114111)&CARACT
   igual("MÍNIMO e MÁXIMO de 200 mil linhas", `${t.v("B1")} ${t.v("B2")}`, "-5 199994");
 }
 
+// múltiplo decimal não perde nem ganha passo (causa 4): varredura contra a conta em inteiros
+{
+  const br = (x: number) => String(x).replace(".", ",");
+  let erros = 0, primeiro = "";
+  for (const passo of [1, 2, 5, 7, 10, 25, 30]) for (let k = -700; k <= 700; k++) {
+    const x = br(k / 100), m = br(passo / 100), ms = br((k < 0 ? -passo : passo) / 100);
+    for (const [formula, certo] of [
+      [`=ARREDMULTB.BAIXO(${x};${m})`, Math.floor(k / passo) * passo],
+      [`=TETO(${x};${m})`, Math.ceil(k / passo) * passo],
+      [`=ARREDMULTB(${x};${ms})`, Math.sign(k) * Math.floor((2 * Math.abs(k) + passo) / (2 * passo)) * passo],
+    ] as const) {
+      const v = f(formula);
+      if (typeof v !== "number" || Math.abs(v * 100 - certo) > 1e-6) { erros++; primeiro ||= `${formula} deu ${String(v)}`; }
+    }
+  }
+  igual("29 mil arredondamentos a múltiplo de centavos", erros ? `${erros} erros; ${primeiro}` : "certos", "certos");
+  igual("múltiplo de número com 16 dígitos não perde dígito", f("=ARREDMULTB.BAIXO(1234567890123457;1)"), 1234567890123457);
+}
+
+// TIR onde Newton não chega (causa 5)
+{
+  const tir = (fluxo: number[], est = "") => {
+    const t = folhaDe(fluxo.map((v, i): [string, string] => [`A${i + 1}`, String(v)]));
+    return t.k.avaliarNaFolha("Planilha1", `=TIR(A1:A${fluxo.length}${est && ";" + est})`);
+  };
+  const perto = (nome: string, v: unknown, e: number) => igual(nome, typeof v === "number" && Math.abs(v - e) < 1e-9 ? "certa" : String(v), "certa");
+  perto("TIR de −70 %", tir([-1000, 300]), -0.7);
+  perto("TIR de −99,9 %", tir([-1000, 1]), -0.999);
+  perto("TIR de +900 %", tir([-1, 10]), 9);
+  perto("TIR de 360 meses a 1 %", tir([1e5, ...Array(360).fill((-1e5 * 0.01) / (1 - 1.01 ** -360))]), 0.01);
+  perto("TIR com zeros nas pontas", tir([0, -1000, 300, 0]), -0.7);
+  for (const [nome, fluxo] of [["só entradas", [100, 200]], ["só zeros", [0, 0]], ["um valor", [-5]], ["duas trocas sem raiz", [1, -1, 1]]] as [string, number[]][]) igual(`TIR sem taxa: ${nome}`, tir(fluxo), "#NÚM!");
+  // −100 + 230/(1+r) − 132/(1+r)² = 0 em 10 % e 20 %
+  perto("TIR de duas raízes: estimativa baixa", tir([-100, 230, -132], "0,05"), 0.1);
+  perto("TIR de duas raízes: estimativa alta", tir([-100, 230, -132], "0,3"), 0.2);
+  igual("TIR com erro na estimativa", f("=TIR(K1:K3;1/0)"), "#DIV/0!");
+}
+
 // copiar/colar com referências relativas
 igual("deslocar relativas", deslocarReferencias("=A1+$B$2+C$3+$D4", 2, 1), "=B3+$B$2+D$3+$D6");
 igual("deslocar para fora vira #REF!", deslocarReferencias("=A1", -1, 0), "=#REF!");

@@ -156,6 +156,63 @@ const arredondar = (x: number, d: number, modo: "perto" | "cima" | "baixo") => {
   const z = modo === "perto" ? Math.round(Number(y.toPrecision(15))) : modo === "cima" ? Math.ceil(Number(y.toPrecision(15))) : Math.floor(Number(y.toPrecision(15)));
   return (Math.sign(x) * z) / k;
 };
+/** Quantos múltiplos cabem, sem a sobra binária (0,6/0,1 = 5,999… → 6), com 15 dígitos como no ARRED; acima disso o quociente já é inteiro. */
+const quociente = (x: number, m: number) => {
+  const q = x / m;
+  return Math.abs(q) < 1e15 ? Number(q.toPrecision(15)) : q;
+};
+
+/**
+ * TIR quando Newton não chega lá. Em x = ln(1 + taxa), que cobre toda taxa acima de −100 %, a raiz é cercada e fechada por
+ * bisseção. Uma troca de sinal no fluxo = uma raiz só. Com mais trocas pode haver várias: sai a mais próxima da estimativa,
+ * que é o que o usuário tem para escolher entre elas. Sem troca de sinal não existe taxa.
+ */
+function tirCercada(fluxo: number[], estimativa: number): number | ErroF {
+  let i0 = 0, i1 = fluxo.length - 1;
+  while (i0 < i1 && fluxo[i0] === 0) i0++;
+  while (i1 > i0 && fluxo[i1] === 0) i1--;
+  const v = fluxo.slice(i0, i1 + 1), n = v.length - 1;
+  let trocas = 0, sinal = 0, maior = 0;
+  for (const x of v) {
+    if (x && sinal && Math.sign(x) !== sinal) trocas++;
+    if (x) sinal = Math.sign(x);
+    maior = Math.max(maior, Math.abs(x));
+  }
+  if (!trocas) return erro("#NÚM!");
+  // valor presente (x ≥ 0) ou futuro (x < 0): mesmo sinal, e as potências nunca passam de 1
+  const f = (x: number) => {
+    const q = Math.exp(-Math.abs(x));
+    let s = 0;
+    for (let i = 0; i <= n; i++) s = s * q + v[x < 0 ? i : n - i];
+    return s;
+  };
+  const fechar = (a: number, b: number) => {
+    const fa = Math.sign(f(a));
+    for (let k = 0; k < 200; k++) {
+      const m = (a + b) / 2;
+      if (m === a || m === b) break;
+      const fm = Math.sign(f(m));
+      if (fm === 0) return Math.expm1(m);
+      if (fm === fa) a = m;
+      else b = m;
+    }
+    return Math.expm1((a + b) / 2);
+  };
+  // toda raiz está entre estes dois (limite de Cauchy do polinômio)
+  const min = -Math.min(700, Math.log1p(maior / Math.abs(v[n]))), max = Math.min(700, Math.log1p(maior / Math.abs(v[0])));
+  if (trocas === 1) return fechar(min, max);
+  // anda para os dois lados da estimativa, com passo que cresce devagar
+  let a = Math.min(max, Math.max(min, Math.log1p(estimativa > -1 ? estimativa : 0.1))), b = a;
+  let sa = Math.sign(f(a)), sb = sa;
+  if (!sa) return Math.expm1(a);
+  for (let passo = 0.002; a > min || b < max; passo *= 1.01) {
+    const a2 = Math.max(min, a - passo), b2 = Math.min(max, b + passo), na = Math.sign(f(a2)), nb = Math.sign(f(b2));
+    if (nb !== sb) return fechar(b, b2);
+    if (na !== sa) return fechar(a2, a);
+    a = a2; b = b2; sa = na; sb = nb;
+  }
+  return erro("#NÚM!");
+}
 
 // ---------- procura ----------
 
@@ -264,18 +321,18 @@ for (const [nomes, modo, desc] of [
 ] as const) {
   def([...nomes], numerica(2, (x, d) => arredondar(x, Math.trunc(d), modo), "Matemática", `${nomes[0]}(núm; dígitos)`, desc));
 }
-def(["ARREDMULTB", "MROUND"], numerica(2, (x, m) => (m === 0 ? 0 : Math.sign(x) !== Math.sign(m) && x !== 0 ? erro("#NÚM!") : Math.round(x / m) * m), "Matemática", "ARREDMULTB(núm; múltiplo)", "Arredonda para o múltiplo mais próximo."));
+def(["ARREDMULTB", "MROUND"], numerica(2, (x, m) => (m === 0 ? 0 : Math.sign(x) !== Math.sign(m) && x !== 0 ? erro("#NÚM!") : Math.round(quociente(x, m)) * m), "Matemática", "ARREDMULTB(núm; múltiplo)", "Arredonda para o múltiplo mais próximo."));
 def(["TETO", "TETO.MAT", "CEILING", "CEILING.MATH"], { min: 1, max: 2, categoria: "Matemática", sintaxe: "TETO(núm; [múltiplo])", descricao: "Arredonda para cima até o múltiplo.", f: (a) => {
   const x = num1(a[0]), m = a[1] === undefined ? 1 : num1(a[1]);
   if (ehErro(x)) return x;
   if (ehErro(m)) return m;
-  return m === 0 ? 0 : Math.ceil(x / Math.abs(m)) * Math.abs(m);
+  return m === 0 ? 0 : Math.ceil(quociente(x, Math.abs(m))) * Math.abs(m);
 } });
 def(["ARREDMULTB.BAIXO", "FLOOR", "FLOOR.MATH"], { min: 1, max: 2, categoria: "Matemática", sintaxe: "ARREDMULTB.BAIXO(núm; [múltiplo])", descricao: "Arredonda para baixo até o múltiplo.", f: (a) => {
   const x = num1(a[0]), m = a[1] === undefined ? 1 : num1(a[1]);
   if (ehErro(x)) return x;
   if (ehErro(m)) return m;
-  return m === 0 ? 0 : Math.floor(x / Math.abs(m)) * Math.abs(m);
+  return m === 0 ? 0 : Math.floor(quociente(x, Math.abs(m))) * Math.abs(m);
 } });
 def(["MDC", "GCD"], { min: 1, categoria: "Matemática", sintaxe: "MDC(núm1; …)", descricao: "Máximo divisor comum.", f: (a) => {
   const x = numeros(a);
@@ -776,19 +833,27 @@ def(["PGTO", "PMT"], { min: 3, max: 5, categoria: "Financeira", sintaxe: "PGTO(t
 def(["TIR", "IRR"], { min: 1, max: 2, categoria: "Financeira", sintaxe: "TIR(valores; [estimativa])", descricao: "Taxa interna de retorno.", f: (a) => {
   const x = numeros([matriz(a[0])]);
   if (ehErro(x)) return x;
-  let r = a[1] === undefined ? 0.1 : (num1(a[1]) as number);
-  for (let k = 0; k < 100; k++) {
-    let f = 0, df = 0;
+  const estimativa = a[1] === undefined || a[1] === null ? 0.1 : num1(a[1]);
+  if (ehErro(estimativa)) return estimativa;
+  let r = estimativa;
+  for (let k = 0; k < 100 && r > -1; k++) {
+    let f = 0, df = 0, soma = 0;
     x.forEach((v, i) => {
-      f += v / Math.pow(1 + r, i);
-      df -= (i * v) / Math.pow(1 + r, i + 1);
+      const t = v / Math.pow(1 + r, i);
+      f += t;
+      soma += Math.abs(t);
+      df -= (i * t) / (1 + r);
     });
-    if (Math.abs(df) < 1e-14) break;
+    if (!(Math.abs(df) >= 1e-14)) break;
     const nr = r - f / df;
-    if (Math.abs(nr - r) < 1e-12) return nr;
+    // passo curto só vale com o fluxo zerado: perto de −100 % o passo encolhe sem haver raiz
+    if (Math.abs(nr - r) < 1e-12) {
+      if (nr > -1 && Math.abs(f) <= 1e-9 * soma) return nr;
+      break;
+    }
     r = nr;
   }
-  return erro("#NÚM!");
+  return tirCercada(x, estimativa);
 } });
 
 // engenharia: conversão de unidades

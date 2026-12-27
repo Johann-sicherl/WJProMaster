@@ -375,7 +375,7 @@ va("VAR25", "número e data digitados", 13, (x) => ([
 ] as [string, number | string][]).flatMap(([t, e]) => { const r = x.digitar(t); return typeof e === "number" ? (perto(r, e) ? [] : [`“${t}” virou ${mostra(r)}, esperado ${e}`]) : r === e ? [] : [`“${t}” virou ${mostra(r)}, esperado ficar como texto`]; }), "M");
 
 // ---------- reprovados conhecidos (ver o relatório); o teste avisa quando um deles passar ----------
-const CONHECIDOS = new Set("FIN21 ARR31 ARR32 MAT3 MAT4 MAT5 MAT9 MAT27 MAT36 MAT43 MAT45 EST4 EST18 EST19 EST22 EST23 EST25 CRI9 CRI17 CRI35 DAT14 DAT15 DAT26 DAT27 DAT29 PRO6 PRO9 PRO11 PRO23 PRO27 PRO30 PRO31 PRO34 PRO35 PRO38 LOG28 OPE10 OPE11 OPE12 OPE18 OPE27 OPE28 OPE30 TXT24 TXT25 TXT28 TXT29 TXT31 TXT41 TXT42 TXT43 TXT44 TXT45 TXT47 TXT48 TXT49 TXT50 TXT52 TXT53 INF16 INF17 VAR4 VAR5 VAR7 VAR8 VAR24 VAR25".split(" "));
+const CONHECIDOS = new Set("MAT3 MAT4 MAT5 MAT9 MAT27 MAT36 MAT43 MAT45 EST4 EST18 EST19 EST22 EST23 EST25 CRI9 CRI17 CRI35 DAT14 DAT15 DAT26 DAT27 DAT29 PRO6 PRO9 PRO11 PRO23 PRO27 PRO30 PRO31 PRO34 PRO35 PRO38 LOG28 OPE10 OPE11 OPE12 OPE18 OPE27 OPE28 OPE30 TXT24 TXT25 TXT28 TXT29 TXT31 TXT41 TXT42 TXT43 TXT44 TXT45 TXT47 TXT48 TXT49 TXT50 TXT52 TXT53 INF16 INF17 VAR24 VAR25".split(" "));
 
 // ---------- saída ----------
 const txtEsp = (e: Esp) => (e instanceof Err ? e.c : typeof e === "string" ? `“${e}”` : typeof e === "boolean" ? (e ? "VERDADEIRO" : "FALSO") : String(Number(e.toPrecision(12))).replace(".", ","));
