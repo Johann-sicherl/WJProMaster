@@ -1,6 +1,6 @@
 # Componentes de aeromodelo: base, geradores, posição e amparo
 
-> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7) e B6 (§1.6), ainda sem ligação ao app; nada foi medido no tablet nem impresso.**
+> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7), B6 (§1.6) e B9 (§5.8), ainda sem ligação ao app; nada foi medido no tablet nem impresso.**
 > Ligada a [aeronave.md](../funcional/aeronave.md) e [estrutura-aeronave.md](../funcional/estrutura-aeronave.md) (E5, E6 e §4.3).
 > **[escolha]** = proposta desta especificação, não frase do Johann; muda se ele pedir. "≈" = medida aproximada.
 
@@ -487,6 +487,25 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 - **Asa** (servo de aileron e flap, nacele): depende da **E5**, porque a estrutura recusa hoje asa com superfícies móveis ou winglet. A nacele também precisa da longarina na raiz.
 - **Antes disso** o componente já pode ser posto na asa, com peso e avisos; o amparo mostra "a estrutura ainda não aceita asa com superfície móvel".
 
+### 5.8 Como ficou o plano (B9, 28/12/2026)
+
+`src/aeronave/estrutura/amparo/{tipos,regras,plano}.ts`, só conta; sem malha, recurso nem tela. Entrada única:
+`planejarAmparos(geral, parte, plano, componentes, ajustes)` → `{ amparos, falhas, cortes, partes, avisos }`, tudo no sistema da **forma** da parte (na fuselagem, igual ao da peça). `cortes` e `partes` substituem os do plano da parte; na fuselagem em treliça, se mudarem, os quadros e janelas precisam ser refeitos (B11). Todas são **[escolha]**:
+
+- **Normal do assento:** aponta do amparo para o componente e manda em tudo. No inrunner o corpo fica atrás da placa.
+- **Batente da parede de fogo:** sempre do lado do **nariz**. O avião anda para lá, puxando ou empurrando, e a `carga` de empuxo do gerador só diz o eixo, não o sentido.
+- **Motor:** até 15° do eixo da fuselagem; precisa deixar 2 mm para o batente em toda a volta. Se a fuselagem afina atrás da placa, avisa que ela pode não entrar.
+- **Ligação automática na fuselagem:** o mais perto entre duas cavernas (uma de cada lado, a até meio passo) e a pele. **Na asa:** duas nervuras paralelas vizinhas ou o tubo, a até meio passo; só então a pele, com aviso. A nervura da fuselagem não conta: é uma faixa junto da pele.
+- **Caverna é só o anel:** a distância vai até o material dela, e não até o plano.
+- **Treliça:** a pele só vale dentro de um quadro; fora dele, recusa.
+- **Faixa sem corte:** do berço, do componente e das pernas até a caverna; o corte fica a 17 mm dela. Corte à mão perto demais recusa o amparo, e não o corte. Sem lugar para cortar, sai o componente que impede, com o motivo.
+- **Furo:** com rosca, nominal + 0,3 mm; **sem rosca** (aba do servo), o Ø da ficha, para parafuso passante com porca. O parafuso do próprio servo não morde nesse furo: `AjusteAmparo` ganhou `furo` (Ø digitado), e um aviso explica.
+- **Inserto:** `AjusteAmparo` ganhou `inserto` (diâmetro e profundidade); sem ele, recusa e oferece porca.
+- **Parede em volta do furo:** menos de 2 filetes (0,9 mm) recusa; menos de 4 avisa.
+- **Outros valores:** berço de 6 mm sob a aba, fundo de 4 filetes, vão de 3 mm sob o ESC, saia de 8 mm, folga do receptor de 1 mm.
+- **Fichas reais (28/12/2026), num só lugar da fuselagem do convencional:** 7 ESCs e 7 baterias passam; dos 12 servos, 5 são recusados por parede fina com o furo da aba e 3 por falta de medida; 6 motores param na falta do diâmetro livre atrás e 6 não têm forma; 6 dos 7 receptores, na falta do lado dos conectores.
+- **Fora da B9:** nacele (recusada, B13) e a asa além do plano do servo e das bandejas.
+
 ## 6. Entrega em WJPDM_ENTRADA
 
 - **O que vai:** um `.wjcad` por registro **conferido** da 1ª leva, sólido e editável, com variáveis nomeadas (`Comprimento`, `EntreFuros`…), feito pela saída 2 da receita e seguindo [modelagem-wjcad.md](modelagem-wjcad.md).
@@ -515,7 +534,7 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 | **B7a** | Ligação: `src/main.ts`, `src/viewport.ts`, `src/ui/{arrasteAeronave,camadaComponentes}.ts` | Opus | B2b, B2c, B5, B6; **em fila com a E7** | pôr, mover, copiar, espelhar, excluir, desfazer; 60 componentes; tempo no tablet registrado |
 | **B7b** | Anel de giro, massa no painel, avisos na árvore, CSV e JSON, fichas no cofre | Sonnet | B7a | roteiro no tablet |
 | **B8** | `.wjcad` pela receita e índice: `src/componentes/documento.ts`, `scripts/gerar-componentes.ts` | Opus | B2b, B2c, B3 | sólido válido no kernel, volume = malha a 1 %, reabre; a central grava |
-| **B9** | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |
+| **B9** (entregue, §5.8) | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |
 | **B10a** | Malha da parede de fogo: `amparo/motor.ts` | Opus | B9 | 1 pedaço, fechada, furos, balanço ≤ 1 %, cabe na mesa |
 | **B10b** | Malha das bandejas, do receptor e do berço na fuselagem: `amparo/{bandejas,servo}.ts` | Opus | B9 | o mesmo, com retirada livre |
 | **B11** | Amparo na estrutura: `src/kernel/estrutura.ts`, `estrutura/{tipos,partes,cortes}.ts`, `src/model.ts` | Opus | E6b, B5, B10a, B10b | mover o servo refaz só aquela parte; falha isolada; STL relido fechado |

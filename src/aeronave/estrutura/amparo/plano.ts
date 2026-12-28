@@ -1,0 +1,412 @@
+// Plano do amparo dos componentes: onde ele se prende, o que ocupa, por onde não se corta e por que é recusado. Puro,
+// sem malha (B10a, B10b) nem kernel. docs/global/componentes-aeromodelo.md §5 e §5.8.
+//
+// Tudo sai do assento do componente e da NORMAL dele, que aponta do amparo para o componente: no motor inrunner ela é
+// −X do componente, e o corpo fica do lado contrário ao da ponta do eixo. Nada aqui supõe +X nem +Y.
+
+import type { P2 } from "../../../aerofolios/curva";
+import { caixaDoBloco, invasao, medidorDaCasca, TOLERANCIA, type Caixa } from "../../../componentes/avisos";
+import { aplicar, compor, escalar, girar, inverso, type Lugar, type M3 } from "../../../componentes/lugar";
+import type { V3 } from "../../../componentes/tipos";
+import { cortar } from "../cortes";
+import { secaoDaAsa, type Forma } from "../forma";
+import { medidasDaParte, type GeralEstrutura, type PlanoDaParte } from "../plano";
+import type { Caverna, Nervura } from "../posicoes";
+import { ErroEstrutura, espacoUtil, impressora, mm, posicaoDaMarca } from "../regras";
+import { contornoDaFuselagem, secaoInterna } from "../secao";
+import type { EstruturaDaParte } from "../tipos";
+import { conferirFicha, LONGE_DO_AMPARO, medidasDoAmparo, REGRAS_AMPARO, tipoDoAmparo } from "./regras";
+import type { AjusteAmparo, Candidato, ComponenteAmparado, FalhaDoAmparo, FuroDoAmparo, Ligar, PlanoDoAmparo, PlanoDosAmparos, TipoAmparo } from "./tipos";
+
+const soma = (a: V3, b: V3, k = 1): V3 => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
+const menos = (a: V3, b: V3): V3 => soma(a, b, -1);
+const vetorial = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unitario = (a: V3): V3 => { const c = Math.hypot(...a); return [a[0] / c, a[1] / c, a[2] / c]; };
+const limitar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** 45°: acima disto a direção corre ao longo do eixo da parte, e não para a pele */
+const DE_LADO = Math.SQRT1_2 + 1e-9;
+/** pontos conferidos ao longo da linha de contato com a pele */
+const NA_LINHA = 5;
+
+/** A parte e o que a conta tira dela. */
+interface Parte {
+  plano: PlanoDaParte;
+  f: Forma;
+  /** índice do eixo da parte e da outra coordenada da seção (a segunda é sempre Y) */
+  e: 0 | 2;
+  o: 0 | 2;
+  eixo: V3;
+  filete: number;
+  passo: number;
+  /** peça → forma */
+  daPeca: Lugar;
+  /** mm que o ponto passa da face de dentro da parede; negativo = folga até ela, no plano da seção */
+  passa(p: V3): number;
+}
+
+function lerParte(g: GeralEstrutura, p: EstruturaDaParte, plano: PlanoDaParte): Parte {
+  const f = plano.forma, asa = f.tipo === "asa", naPeca = (q: V3): V3 => (asa ? f.naPeca(q) : q);
+  const t = naPeca([0, 0, 0]), colunas = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map((u) => menos(naPeca(u), t));
+  const medir = medidorDaCasca({ forma: f, parede: plano.parede });
+  return {
+    plano, f, e: asa ? 2 : 0, o: asa ? 0 : 2, eixo: asa ? [0, 0, 1] : [1, 0, 0], filete: g.filete, passo: medidasDaParte(g, p, f).passo,
+    daPeca: inverso({ r: [0, 1, 2].map((i) => colunas.map((c) => c[i])) as M3, t }), passa: (q) => medir(naPeca(q)),
+  };
+}
+
+// ---------- caixas ----------
+
+const cantos = (c: Caixa): V3[] => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => [i, j, k].reduce<V3>((p, s, q) => soma(p, c.eixos[q], s * c.meia[q]), c.centro))));
+/** Pontos das 12 arestas, a cada 4 mm ou menos. */
+function arestas(c: Caixa): V3[] {
+  const l = cantos(c), out: V3[] = [];
+  l.forEach((a, i) => [1, 2, 4].forEach((b) => {
+    if (i & b) return;
+    const q = l[i | b], n = Math.max(1, Math.ceil(Math.hypot(...menos(q, a)) / 4));
+    for (let k = 0; k <= n; k++) out.push(soma(a, menos(q, a), k / n));
+  }));
+  return out;
+}
+const trecho = (pontos: V3[], e: number): [number, number] => [Math.min(...pontos.map((p) => p[e])), Math.max(...pontos.map((p) => p[e]))];
+/** Caixa nos eixos dados, pelos limites em cada um a partir de `origem`. */
+function caixaEm(origem: V3, eixos: M3, lim: [number, number][]): Caixa {
+  return { eixos, meia: lim.map(([a, b]) => (b - a) / 2) as V3, centro: lim.reduce<V3>((p, [a, b], i) => soma(p, eixos[i], (a + b) / 2), origem) };
+}
+/** A caixa mais o caminho dela ao andar `d` · `curso`. */
+const varrer = (c: Caixa, d: V3, curso: number): Caixa => ({ ...c, centro: soma(c.centro, d, curso / 2), meia: c.meia.map((m, i) => m + (Math.abs(escalar(c.eixos[i], d)) * curso) / 2) as V3 });
+function foraDaCaixa(p: V3, c: Caixa): number {
+  const d = menos(p, c.centro);
+  return Math.hypot(...c.eixos.map((u, i) => Math.max(0, Math.abs(escalar(d, u)) - c.meia[i])));
+}
+
+// ---------- candidatos ----------
+
+/** Miolo livre da seção em `s` com parede `t`, em (outra coordenada, Y); null = maciça. */
+function miolo({ f }: Parte, s: number, t: number): P2[] | null {
+  if (f.tipo === "fuselagem") return contornoDaFuselagem(f, s, t);
+  const i = secaoInterna(secaoDaAsa(f, s), t);
+  return i && [...i.ext, ...i.int.slice(1).reverse()];
+}
+/** Ponto do contorno mais perto de `p`, e se `p` está dentro dele. */
+function aoContorno([x, y]: P2, l: P2[]): { ponto: P2; distancia: number; dentro: boolean } {
+  let ponto = l[0], distancia = Infinity, dentro = false;
+  l.forEach((a, i) => {
+    const b = l[(i + 1) % l.length], u = b[0] - a[0], v = b[1] - a[1], k = limitar(((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v || 1), 0, 1), q: P2 = [a[0] + k * u, a[1] + k * v], d = Math.hypot(q[0] - x, q[1] - y);
+    if (d < distancia) { distancia = d; ponto = q; }
+    if (a[1] > y !== b[1] > y && x < a[0] + (u * (y - a[1])) / v) dentro = !dentro;
+  });
+  return { ponto, distancia, dentro };
+}
+
+/** Anda de `p` na direção `d` até a face de dentro da parede. */
+function ateAPele(P: Parte, p: V3, d: V3): V3 {
+  if (P.passa(p) >= 0) return p;
+  let a = 0, b = 0;
+  // a folga é medida na seção: um pouco menos que ela nunca pula a parede
+  for (let k = 0; k < 500; k++) { const v = -P.passa(soma(p, d, a)); if (v <= 0) break; b = a + Math.max(0.05, 0.8 * v); if (P.passa(soma(p, d, b)) >= 0) break; a = b; }
+  for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (P.passa(soma(p, d, m)) < 0) a = m; else b = m; }
+  return soma(p, d, b);
+}
+
+/** Pernas até a pele: para baixo do assento e para os lados dele; a linha corre ao longo do eixo da parte. */
+function naCasca(P: Parte, base: Caixa): { c: Candidato; par: number }[] {
+  const { eixos: E, meia } = base;
+  return ([[0, -1], [1, 1], [1, -1], [2, 1], [2, -1]] as const).flatMap(([i, s]) => {
+    const d = soma([0, 0, 0], E[i], s);
+    if (Math.abs(escalar(d, P.eixo)) > DE_LADO) return [];
+    const [j, k] = [0, 1, 2].filter((x) => x !== i), ao = Math.abs(escalar(E[j], P.eixo)) > Math.abs(escalar(E[k], P.eixo)) ? j : k;
+    const face = soma(base.centro, d, meia[i]);
+    const linha = Array.from({ length: NA_LINHA }, (_, q) => { const de = soma(face, E[ao], meia[ao] * ((2 * q) / (NA_LINHA - 1) - 1)); return { de, ate: ateAPele(P, de, d) }; });
+    const pior = linha.map((l) => ({ ...l, distancia: Math.hypot(...menos(l.ate, l.de)) })).reduce((a, b) => (b.distancia > a.distancia + 1e-9 ? b : a));
+    return [{ c: { ligar: "casca" as const, ...pior, linha }, par: i }];
+  });
+}
+
+/** Só o anel junto da pele é material: no meio da caverna passa-se livre. */
+function naCaverna(P: Parte, base: Caixa, pontos: V3[], c: Caverna): Candidato | null {
+  const vao = miolo(P, c.em, P.plano.parede + c.altura);
+  if (!vao) return null;
+  let melhor: Candidato | null = null;
+  for (const de of pontos) {
+    const q: P2 = [de[P.o], de[1]], n = aoContorno(q, vao), alvo = n.dentro ? n.ponto : q, ate: V3 = [0, alvo[1], 0];
+    ate[P.e] = limitar(de[P.e], c.em - c.espessura / 2, c.em + c.espessura / 2);
+    ate[P.o] = alvo[0];
+    const distancia = Math.hypot(...menos(ate, de));
+    if (!melhor || distancia < melhor.distancia - 1e-9) melhor = { ligar: "caverna", id: c.id, sentido: c.em >= base.centro[P.e] ? 1 : -1, de, ate, distancia };
+  }
+  return melhor;
+}
+
+/** Nervura inteira da asa: s = em + sentido·(x − x0), a 45°. Vale onde a perpendicular cai dentro da asa. */
+function naNervura(P: Parte, base: Caixa, pontos: V3[], n: Nervura): Candidato | null {
+  const normal: V3 = [-n.sentido * Math.SQRT1_2, 0, Math.SQRT1_2], d = (p: V3) => (p[2] - n.em - n.sentido * (p[0] - n.x0)) * Math.SQRT1_2, sentido = d(base.centro) > 0 ? -1 : 1;
+  let melhor: Candidato | null = null;
+  for (const de of pontos) {
+    const v = d(de), distancia = Math.max(0, Math.abs(v) - n.espessura / 2), ate = soma(de, normal, -Math.sign(v) * distancia);
+    if (ate[2] < n.trecho[0] || ate[2] > n.trecho[1] || P.passa(ate) > P.plano.parede) continue;
+    if (!melhor || distancia < melhor.distancia - 1e-9) melhor = { ligar: "nervura", id: n.id, sentido, de, ate, distancia };
+  }
+  return melhor;
+}
+
+/** Tubo da asa: até a luva dele. Na semimonocoque a alma do tubo passa no mesmo plano. */
+function naLongarina(P: Parte, pontos: V3[]): Candidato[] {
+  return P.plano.tubos.map((t) => {
+    const u = menos(t.ate, t.de), uu = escalar(u, u);
+    return pontos.map((de): Candidato => {
+      const eixo = soma(t.de, u, limitar(escalar(menos(de, t.de), u) / uu, 0, 1)), r = menos(eixo, de), l = Math.hypot(...r), distancia = Math.max(0, l - t.luva / 2);
+      return { ligar: "longarina", id: `tubo:${t.id}`, de, ate: soma(de, r, l ? distancia / l : 0), distancia };
+    }).reduce((a, b) => (b.distancia < a.distancia - 1e-9 ? b : a));
+  });
+}
+
+interface Grupo { ligar: Ligar; itens: Candidato[]; custo: number }
+const grupo = (itens: (Candidato | undefined)[]): Grupo[] => (itens.every((c): c is Candidato => !!c) && itens.length ? [{ ligar: itens[0].ligar, itens, custo: Math.max(...itens.map((c) => c.distancia)) }] : []);
+const menor = (l: Grupo[]): Grupo | undefined => (l.length ? l.reduce((a, b) => (b.custo < a.custo - 1e-9 ? b : a)) : undefined);
+
+/** Todos os candidatos e os que valem (§5.3): duas cavernas ou nervuras, uma de cada lado, a longarina, ou a pele em linha. */
+function ligar(P: Parte, base: Caixa, pedido: Ligar | undefined, avisos: string[]): Pick<PlanoDoAmparo, "candidatos" | "ligacoes"> {
+  const { plano, f } = P, asa = f.tipo === "asa", pontos = arestas(base), [a, b] = trecho(pontos, P.e);
+  // na treliça só há pele inteira nos quadros
+  const pele = plano.tipo !== "trelica" || plano.itens.some((i) => i.tipo === "quadro" && i.de <= a + 1e-9 && i.ate >= b - 1e-9), casca = pele ? naCasca(P, base) : [];
+  const cavernas = plano.itens.flatMap((i) => (i.tipo === "caverna" ? naCaverna(P, base, pontos, i) ?? [] : []));
+  // na fuselagem a nervura é só uma faixa junto da pele: quem chega nela já chegou na pele
+  const nervuras = asa ? plano.itens.flatMap((i) => { const c = i.tipo === "nervura" && naNervura(P, base, pontos, i); return c ? [{ c, sentido: (i as Nervura).sentido }] : []; }) : [];
+  const longarinas = naLongarina(P, pontos);
+  const perto = (l: Candidato[], s: 1 | -1) => l.filter((c) => c.sentido === s).sort((x, y) => x.distancia - y.distancia)[0] as Candidato | undefined;
+  const dosDoisLados = (l: Candidato[]) => grupo([perto(l, -1), perto(l, 1)]);
+  const porTipo: Record<Ligar, Grupo | undefined> = {
+    casca: menor([0, 1, 2].flatMap((i) => grupo(casca.filter((x) => x.par === i).map((x) => x.c)))),
+    caverna: menor(dosDoisLados(cavernas)),
+    nervura: menor([1, -1].flatMap((s) => dosDoisLados(nervuras.filter((n) => n.sentido === s).map((n) => n.c)))),
+    longarina: menor(longarinas.flatMap((c) => grupo([c]))),
+  };
+  const candidatos = [...casca.map((x) => x.c), ...cavernas, ...nervuras.map((n) => n.c), ...longarinas].sort((x, y) => x.distancia - y.distancia);
+
+  if (pedido) {
+    const g = porTipo[pedido];
+    if (g) return { candidatos, ligacoes: g.itens };
+    throw new ErroEstrutura({
+      casca: "Ali a pele tem janelas da treliça: não há linha contínua para prender o amparo.",
+      caverna: "Não há uma caverna de cada lado do componente.",
+      nervura: asa ? "Não há uma nervura de cada lado do componente." : "Na fuselagem a nervura é só uma faixa junto da pele: ligue à casca.",
+      longarina: "Esta parte não tem tubo de longarina.",
+    }[pedido]);
+  }
+  const limite = P.passo / 2, estrutura = (["caverna", "nervura", "longarina"] as const).flatMap((k) => porTipo[k] ?? []).filter((g) => g.custo <= limite + 1e-9);
+  const g = menor(asa && estrutura.length ? estrutura : [...estrutura, ...(porTipo.casca ? [porTipo.casca] : [])]);
+  if (!g) throw new ErroEstrutura(`Não há onde prender: nenhuma caverna, nervura ou longarina a menos de ${mm(limite)}, e ali a pele tem janelas da treliça.`);
+  if (g.ligar === "casca" && asa) avisos.push(`Preso só na pele: não há nervuras dos dois lados nem longarina a menos de ${mm(limite)}.`);
+  if (g.ligar === "casca" && g.custo > limite) avisos.push(`A perna até a pele tem ${mm(g.custo)}: aproxime o componente da pele.`);
+  return { candidatos, ligacoes: g.itens };
+}
+
+// ---------- um amparo ----------
+
+const doComeco = (P: Parte, s: number) => mm(s - P.f.de);
+
+/** O trecho precisa caber num só oco; o texto diz quanto andar. */
+function conferirNoOco(P: Parte, [a, b]: [number, number]) {
+  const { f, plano } = P, [atras, frente] = f.tipo === "asa" ? ["a ponta", "a raiz"] : ["a cauda", "o nariz"];
+  if (b < f.de || a > f.ate) throw new ErroEstrutura("O componente está fora desta parte.");
+  const meio = (a + b) / 2, longe = ([x, y]: [number, number]) => Math.max(x - meio, meio - y, 0);
+  const [de, ate] = plano.ocos.reduce((x, y) => (longe(y) < longe(x) ? y : x));
+  if (a >= de - 1e-6 && b <= ate + 1e-6) return;
+  const ali = `O amparo iria de ${doComeco(P, a)} a ${doComeco(P, b)} do começo da parte, e o oco vai de ${doComeco(P, de)} a ${doComeco(P, ate)}.`;
+  if (b - a > ate - de) throw new ErroEstrutura(`${ali} Não cabe.`);
+  throw new ErroEstrutura(a < de ? `${ali} Leve o componente ${mm(de - a)} ou mais para ${atras}.` : `${ali} Leve o componente ${mm(b - ate)} ou mais para ${frente}.`);
+}
+
+function planejarUm(P: Parte, c: ComponenteAmparado, tipo: TipoAmparo, aj: AjusteAmparo | undefined): PlanoDoAmparo {
+  const { apoio } = c, R = REGRAS_AMPARO;
+  conferirFicha(c);
+  if (tipo === "nacele") throw new ErroEstrutura("A nacele na asa ainda não é gerada.");
+  const M = medidasDoAmparo(tipo, aj, P.filete, apoio.furos.some((f) => f.uso === "fixacao")), avisos = [...M.avisos], { folga, parede, espessura } = M;
+  const lugar = compor(P.daPeca, c.lugar), ponto = aplicar(lugar, apoio.assento.ponto), n = unitario(girar(lugar, apoio.assento.normal)), motor = tipo === "paredeDeFogo";
+
+  // eixos do assento: a normal e, no plano dele, o eixo do componente mais deitado
+  const doComponente = ([[1, 0, 0], [0, 0, 1], [0, 1, 0]] as V3[]).map((v) => girar(lugar, v));
+  const l = doComponente.reduce((x, y) => (Math.abs(escalar(y, n)) < Math.abs(escalar(x, n)) - 1e-9 ? y : x)), u = unitario(soma(l, n, -escalar(l, n))), E: M3 = [n, u, vetorial(n, u)];
+  const corpos = apoio.blocos.filter((b) => b.que === "corpo").map((b) => caixaDoBloco(b, lugar));
+  const limites = (l: Caixa[]) => E.map((eixo) => { const v = l.flatMap(cantos).map((p) => escalar(menos(p, ponto), eixo)); return [Math.min(...v), Math.max(...v)] as [number, number]; });
+  const L = limites(corpos), emVolta = L.slice(1).map(([a, b]): [number, number] => [a - folga - parede, b + folga + parede]);
+  // a face que encosta no assento fica sem folga: senão o componente nem tocaria no amparo
+  const vaos = corpos.map((k): Caixa => {
+    const encosta = Math.abs(limites([k])[0][0]) < 1e-6, i = k.eixos.findIndex((x) => Math.abs(escalar(x, n)) > 1 - 1e-9), meia = k.meia.map((m) => m + folga) as V3;
+    if (!encosta || i < 0) return { ...k, meia };
+    meia[i] -= folga / 2;
+    return { ...k, meia, centro: soma(k.centro, n, folga / 2) };
+  });
+
+  /** depois de conferido o trecho: aqui só falta a distância para os lados */
+  const conferirAssento = () => { const v = P.passa(ponto); if (v > 0) throw new ErroEstrutura(`O assento do componente está ${mm(v)} para fora da face de dentro da parede.`); };
+  const frente: V3 = [-1, 0, 0];
+  let base: Caixa, envelope: Caixa, batente: PlanoDoAmparo["batente"] = null, ligacoes: Candidato[], candidatos: Candidato[], faixa: [number, number];
+  if (motor) {
+    const inclina = (Math.acos(Math.min(1, Math.abs(n[0]))) * 180) / Math.PI;
+    if (inclina > R.inclinacaoDoMotor) throw new ErroEstrutura(`O eixo do motor está a ${inclina.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}° do eixo da fuselagem; a parede de fogo aceita até ${R.inclinacaoDoMotor}°.`);
+    // o avião anda para o nariz: puxando ou empurrando, o empuxo aperta a placa contra o batente do lado do nariz
+    batente = { direcao: frente, ...R.batente };
+    const placa = (t: number): Caixa => {
+      const s = P.f.tipo === "fuselagem" ? P.f.pele.secaoEm(limitar(ponto[0], P.f.de, P.f.ate)) : { meiaAltura: 0, meiaLargura: 0, centroY: 0 };
+      const l = [-1, 1].flatMap((i) => [-1, 1].map((j): V3 => [ponto[0], s.centroY + i * s.meiaAltura, j * s.meiaLargura])).map((p) => menos(p, ponto));
+      return caixaEm(ponto, E, [[-t, 0], ...E.slice(1).map((x) => { const v = l.map((p) => escalar(p, x)); return [Math.min(...v), Math.max(...v)] as [number, number]; })] as [number, number][]);
+    };
+    base = placa(espessura);
+    const [a, b] = trecho(cantos(base), 0), ocupa: [number, number] = [a - R.batente.comprimento, b + R.saia];
+    conferirNoOco(P, ocupa);
+    conferirAssento();
+    conferirNaVolta(P, a, ponto, n, corpos, apoio.furos.map((f) => Math.hypot(...menos([f.x, f.y, f.z], apoio.assento.ponto)) + f.d / 2), folga);
+    const volta = miolo(P, limitar(ponto[0], a, b), P.plano.parede)!.map(([z, y]): V3 => [ponto[0], y, z]);
+    const casca: Candidato = { ligar: "casca", de: volta[0], ate: volta[0], distancia: 0, linha: volta.map((p) => ({ de: p, ate: p })) };
+    if (aj?.ligar && aj.ligar !== "casca") throw new ErroEstrutura("A parede de fogo se prende sempre à casca, em toda a volta.");
+    if (P.plano.tipo === "trelica" && !P.plano.itens.some((i) => i.tipo === "quadro" && i.de <= ocupa[0] + 1e-9 && i.ate >= ocupa[1] - 1e-9)) throw new ErroEstrutura(`A parede de fogo ocupa ${mm(ocupa[1] - ocupa[0])} ao longo do eixo e não cabe num quadro da treliça: use a casca com reforço nesta parte.`);
+    candidatos = ligacoes = [casca];
+    envelope = caixaEm(ponto, E, limites([base, ...corpos]));
+    const doCorpo = trecho(corpos.flatMap(cantos), 0);
+    faixa = [Math.min(ocupa[0], doCorpo[0]), Math.max(ocupa[1], doCorpo[1])];
+    if (P.f.tipo === "fuselagem") {
+      const s = (x: number) => (P.f as Extract<Forma, { tipo: "fuselagem" }>).pele.secaoEm(limitar(x, P.f.de, P.f.ate)), [q, r] = [s(b), s(b + 10)];
+      if (r.meiaAltura < q.meiaAltura - 1e-6 || r.meiaLargura < q.meiaLargura - 1e-6) avisos.push("A fuselagem afina atrás da parede de fogo: a placa entra por trás e pode não passar. Confira a montagem.");
+    }
+  } else {
+    base = caixaEm(ponto, E, [[-espessura, 0], ...emVolta] as [number, number][]);
+    envelope = caixaEm(ponto, E, [[Math.min(-espessura, L[0][0] - folga), Math.max(0, L[0][1] + folga)], ...emVolta] as [number, number][]);
+    if (tipo === "bandejaBateria") {
+      // a face mais virada para a frente; pode ser o próprio fundo da bandeja
+      const d = E.flatMap((x) => [x, soma([0, 0, 0], x, -1)]).reduce((x, y) => (escalar(y, frente) > escalar(x, frente) + 1e-9 ? y : x));
+      if (escalar(d, n) > 0.5) avisos.push("A bandeja fica atrás da bateria: para a frente, só a cinta segura. Vire a bateria ou ponha a bandeja na frente dela.");
+      else batente = { direcao: d, comprimento: parede, altura: Math.min(10, L[0][1] / 2) };
+    }
+    const ocupa = trecho(cantos(envelope), P.e);
+    conferirNoOco(P, ocupa);
+    conferirAssento();
+    ({ candidatos, ligacoes } = ligar(P, base, aj?.ligar, avisos));
+    faixa = trecho([...cantos(envelope), ...ligacoes.map((x) => x.ate)], P.e);
+  }
+  faixa = [Math.max(P.f.de, faixa[0]), Math.min(P.f.ate, faixa[1])];
+
+  // tubo e cavernas no caminho do componente
+  for (const t of P.plano.tubos) {
+    const k = Math.max(2, Math.ceil(Math.hypot(...menos(t.ate, t.de)))), livre = Math.min(...Array.from({ length: k + 1 }, (_, i) => soma(t.de, menos(t.ate, t.de), i / k)).flatMap((p) => vaos.map((v) => foraDaCaixa(p, v)))) - t.luva / 2;
+    if (livre < 0) throw new ErroEstrutura(`O tubo ${t.id} da asa passa por dentro do lugar do componente: afaste ${mm(-livre)} ou mais.`);
+  }
+  if (!motor) {
+    const pontos = vaos.flatMap(arestas), fora = Math.max(...pontos.map(P.passa)) - P.plano.parede;
+    if (fora > TOLERANCIA) avisos.push(`O lugar do componente abre a pele: ele passa ${mm(fora)} dela.`);
+    for (const i of P.plano.itens) if (i.tipo === "caverna") {
+      const v = miolo(P, i.em, P.plano.parede + i.altura), nela = pontos.filter((p) => Math.abs(p[P.e] - i.em) <= Math.max(2, i.espessura / 2));
+      if (v && nela.some((p) => { const q = aoContorno([p[P.o], p[1]], v); return !q.dentro && q.distancia > TOLERANCIA; })) avisos.push(`O lugar do componente corta a ${i.id}.`);
+    }
+  }
+
+  const furos = furosDoAmparo(P, c, lugar, n, motor, M.fixacao, aj, espessura, folga, vaos, avisos);
+  const saida = girar(lugar, apoio.acesso.direcao), retirada = corpos.map((k) => varrer(k, saida, apoio.acesso.curso));
+  const tampa = !apoio.podeFicarFora && retirada.flatMap(arestas).some((p) => P.passa(p) > TOLERANCIA);
+  if (tampa) avisos.push("Para tirar o componente é preciso uma tampa na pele: o caminho de saída a atravessa.");
+  return {
+    componente: c.componente, lado: c.lado, nome: c.nome, tipo, lugar, assento: { ponto, normal: n }, folga, parede, fixacao: M.fixacao, base, envelope, vaos,
+    livres: apoio.blocos.filter((b) => b.que !== "corpo").map((b) => caixaDoBloco(b, lugar)), furos,
+    passagens: apoio.saidas.map((s) => ({ ...s, ponto: aplicar(lugar, s.ponto), direcao: girar(lugar, s.direcao) })), retirada, tampa, batente, candidatos, ligacoes, faixa, avisos,
+  };
+}
+
+/** O batente corre a volta toda por dentro da pele: o motor, quando está desse lado, precisa deixar lugar para ele. */
+function conferirNaVolta(P: Parte, x: number, ponto: V3, n: V3, corpos: Caixa[], furos: number[], folga: number) {
+  // corpo atrás da placa não encontra o batente
+  if (n[0] > 0) return;
+  const B = REGRAS_AMPARO.batente, raio = Math.max(...furos, ...corpos.map((c) => Math.max(...c.meia.filter((_, i) => Math.abs(escalar(c.eixos[i], n)) < 0.5)))) + folga;
+  const sobra = Math.min(...[x, x - B.comprimento].flatMap((s) => miolo(P, s, P.plano.parede)!.map(([z, y]) => {
+    const r = menos([s, y, z], ponto);
+    return Math.hypot(...soma(r, n, -escalar(r, n))) - raio;
+  })));
+  if (sobra < B.altura - 1e-6) throw new ErroEstrutura(`Entre o motor e a pele ${sobra > 0 ? `sobram ${mm(sobra)}` : "não sobra lugar"}, e o batente da parede de fogo pede ${mm(B.altura)} em toda a volta. Leve o motor para onde a fuselagem é mais larga.`);
+}
+
+/** Furos no amparo, com a parede em volta conferida contra o vão do componente, os outros furos e a pele. */
+function furosDoAmparo(P: Parte, c: ComponenteAmparado, lugar: Lugar, n: V3, motor: boolean, fixacao: PlanoDoAmparo["fixacao"], aj: AjusteAmparo | undefined, espessura: number, folga: number, vaos: Caixa[], avisos: string[]): FuroDoAmparo[] {
+  const { minimo, bom } = REGRAS_AMPARO.emVoltaDoFuro, furos: FuroDoAmparo[] = [];
+  // o motor é furado ao longo do eixo dele; os outros, em Y, mesmo o servo deitado, cujo assento é a lateral
+  const direcao = motor ? soma([0, 0, 0], n, -1) : girar(lugar, [0, -1, 0]);
+  for (const f of c.apoio.furos) {
+    const ponto = aplicar(lugar, [f.x, f.y, f.z]);
+    if (f.uso === "eixo" && motor) furos.push({ ponto, direcao, diametro: f.d + 2 * REGRAS_AMPARO.folga.paredeDeFogo, uso: "eixo" });
+    if (f.uso !== "fixacao" || fixacao === "cinta") continue;
+    const inserto = fixacao === "inserto" ? aj!.inserto! : undefined;
+    furos.push({ ponto, direcao, diametro: inserto?.diametro ?? aj?.furo ?? f.d + (f.rosca ? REGRAS_AMPARO.furoDaRosca : 0), ...(inserto ? { profundidade: inserto.profundidade } : {}), uso: "fixacao" });
+  }
+  let menorParede = Infinity;
+  furos.forEach((f, i) => {
+    if (f.uso !== "fixacao") return;
+    const fundo = soma(f.ponto, f.direcao, espessura / 2), r = f.diametro / 2;
+    for (const v of vaos) {
+      // o que só encosta na face do assento (aba, corpo sobre a bandeja) não entra no material furado
+      if (Math.max(...cantos(v).map((p) => escalar(menos(p, f.ponto), f.direcao))) <= folga + 0.01) continue;
+      menorParede = Math.min(menorParede, foraDaCaixa(f.ponto, v) - r);
+    }
+    furos.forEach((o, j) => { if (j !== i) menorParede = Math.min(menorParede, Math.hypot(...menos(o.ponto, f.ponto)) - r - o.diametro / 2); });
+    // na parede de fogo o furo também não pode cair no batente; fora dela, pode chegar até a pele de fora
+    for (const p of motor ? [f.ponto, soma(f.ponto, f.direcao, espessura)] : [fundo]) menorParede = Math.min(menorParede, -P.passa(p) - r + (motor ? -REGRAS_AMPARO.batente.altura : P.plano.parede));
+  });
+  if (menorParede < minimo * P.filete - 1e-6) throw new ErroEstrutura(menorParede > 0 ? `Em volta de um furo de fixação sobram ${mm(menorParede)} de material; o mínimo é ${mm(minimo * P.filete)}.${fixacao === "parafuso" ? " Digite um furo menor (o guia do parafuso) ou diminua a folga." : ""}` : "Um furo de fixação cai no vão do componente, noutro furo ou fora da parede.");
+  if (menorParede < bom * P.filete - 1e-6) avisos.push(`Em volta de um furo de fixação há só ${mm(menorParede)} de material; o recomendado é ${mm(bom * P.filete)}.`);
+  if (c.ficha.categoria === "servo" && fixacao === "parafuso" && aj?.furo === undefined && c.apoio.furos.some((f) => f.uso === "fixacao" && !f.rosca)) avisos.push("Os furos saem do tamanho dos da aba, para parafuso passante com porca. Para o parafuso do próprio servo, digite o diâmetro do furo guia.");
+  return furos;
+}
+
+// ---------- todos os da parte ----------
+
+/** Pontos que `cortar` já sabe evitar e que, juntos, fecham a faixa inteira. */
+export function pontosDaFaixa([a, b]: [number, number]): number[] {
+  const n = Math.max(1, Math.ceil((b - a) / LONGE_DO_AMPARO));
+  return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+}
+
+/**
+ * Amparos dos componentes presos a uma parte já planejada, e os cortes refeitos longe deles. Só as unidades desta parte;
+ * na asa, as da metade desenhada (Z da forma ≥ 0). Quem não tem amparo (hélice, braço, horn) é ignorado calado.
+ * Cada falha traz o motivo e não derruba a parte.
+ */
+export function planejarAmparos(g: GeralEstrutura, p: EstruturaDaParte, plano: PlanoDaParte, componentes: readonly ComponenteAmparado[], ajustes: readonly AjusteAmparo[] = []): PlanoDosAmparos {
+  const P = lerParte(g, p, plano), falhas: FalhaDoAmparo[] = [], avisos: string[] = [], { f } = P;
+  let amparos: PlanoDoAmparo[] = [];
+  const falhar = (c: Pick<ComponenteAmparado, "componente" | "lado" | "nome">, motivo: string) => falhas.push({ componente: c.componente, lado: c.lado, nome: c.nome, motivo });
+  for (const c of componentes) {
+    const lado = c.lado === "original" ? 1 : -1, aj = ajustes.find((a) => a.componente === c.componente && a.lado === lado) ?? ajustes.find((a) => a.componente === c.componente && a.lado === undefined);
+    if (aj?.suprimido) continue;
+    try {
+      const tipo = tipoDoAmparo(c.ficha.categoria, f.tipo);
+      if (tipo) amparos.push(planejarUm(P, c, tipo, aj));
+    } catch (e) { falhar(c, e instanceof Error ? e.message : String(e)); }
+  }
+  for (const a of ajustes) if (!componentes.some((c) => c.componente === a.componente && (a.lado === undefined || (a.lado === 1) === (c.lado === "original")))) avisos.push(`A mudança feita no amparo de "${a.componente}" não tem mais onde valer: o componente não está nesta parte.`);
+
+  const aMao = p.cortes.map((c) => posicaoDaMarca(c, f.de, f.ate)), tirar = (a: PlanoDoAmparo, motivo: string) => { falhar(a, motivo); amparos = amparos.filter((x) => x !== a); };
+  for (const a of [...amparos]) {
+    const c = aMao.find((x) => x > a.faixa[0] - LONGE_DO_AMPARO + 1e-9 && x < a.faixa[1] + LONGE_DO_AMPARO - 1e-9);
+    if (c !== undefined) tirar(a, `O corte feito à mão a ${doComeco(P, c)} do começo está perto demais: o amparo vai de ${doComeco(P, a.faixa[0])} a ${doComeco(P, a.faixa[1])} e o corte precisa ficar a ${mm(LONGE_DO_AMPARO)} ou mais dele.`);
+  }
+  let { cortes, partes } = plano;
+  if (!aMao.length && amparos.length) {
+    const longe = [...plano.itens.flatMap((i) => (i.tipo === "caverna" ? [i.em] : [])), ...(f.tipo === "asa" ? f.z.slice(1, -1) : [])], espaco = espacoUtil(impressora(g.impressora));
+    const tentar = (l: PlanoDoAmparo[]) => { try { return cortar(f, espaco, [...longe, ...l.flatMap((a) => pontosDaFaixa(a.faixa))]); } catch (e) { if (e instanceof ErroEstrutura) return null; throw e; } };
+    let r = tentar(amparos);
+    // tira primeiro o que resolve sozinho; se nenhum resolve, o mais comprido. Sem nenhum, valem os cortes do plano
+    while (!r && amparos.length) {
+      const l = [...amparos].sort((a, b) => b.faixa[1] - b.faixa[0] - (a.faixa[1] - a.faixa[0])), sai = l.find((a) => tentar(amparos.filter((x) => x !== a))) ?? l[0];
+      tirar(sai, `Com ele não há como cortar a parte em pedaços que caibam na impressora: o amparo impede o corte de ${doComeco(P, Math.max(f.de, sai.faixa[0] - LONGE_DO_AMPARO))} a ${doComeco(P, Math.min(f.ate, sai.faixa[1] + LONGE_DO_AMPARO))} do começo.`);
+      r = amparos.length ? tentar(amparos) : null;
+    }
+    if (r) ({ cortes, partes } = r);
+  }
+
+  // um componente no amparo ou no caminho de saída do outro
+  const corpos = componentes.map((c) => ({ c, l: c.apoio.blocos.filter((b) => b.que === "corpo").map((b) => caixaDoBloco(b, compor(P.daPeca, c.lugar))) }));
+  for (const a of amparos) for (const { c, l } of corpos) {
+    if (c.componente === a.componente && c.lado === a.lado) continue;
+    const toca = (x: Caixa[]) => x.some((i) => l.some((j) => invasao(i, j) > TOLERANCIA));
+    if (toca([a.base])) a.avisos.push(`${c.nome} pode cortar este amparo: os dois ocupam o mesmo lugar.`);
+    if (toca(a.retirada)) a.avisos.push(`${c.nome} está no caminho de saída.`);
+  }
+  return { amparos, falhas, cortes, partes, avisos };
+}
