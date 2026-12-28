@@ -224,7 +224,7 @@ Alvos de 44 px ou mais; painel à esquerda. Aviso fixo: **"Disposição por regr
 | Tamanho da parte | 240 mm com a luva | Perfis do app, com 10 mm de margem na P1S |
 | Corte longe da raiz, articulação e caverna | Pelo menos luva + 5 mm | **Escolha nossa** |
 
-**Longarina, numa fatia posterior.** Com sustentação elíptica, o momento na raiz de cada meia asa é M = n·W/2 · 4/(3π) · b/2 (o fator 0,424 foi conferido por soma numérica). Tubo: σ = M·32·D / (π·(D⁴ − d⁴)). Conta de exemplo: 1 kg, 1 m e n = 5 dão 5,2 N·m; 306 MPa num tubo 6 × 4, 151 num 8 × 6 e 90 num 10 × 8. O limite do tubo é campo a preencher com o dado do fabricante; o app não inventa. A conta ignora o peso da asa e a torção.
+**Longarina, numa fatia posterior.** Com sustentação elíptica, o momento na raiz de cada meia asa é M = n·W/2 · 4/(3π) · b/2 (o fator 0,424 foi conferido por soma numérica). Tubo: σ = M·32·D / (π·(D⁴ − d⁴)). Conta de exemplo: 1 kg, 1 m e n = 5 dão 5,2 N·m; 306 MPa num tubo 6 × 4, 151 num 8 × 6 e 90 num 10 × 8. O limite do tubo é campo a preencher com o dado do fabricante; o app não inventa. A conta ignora o peso da asa e a torção. **Conferido na E10a (28/12/2026):** os números fecham, mas valem só para a sustentação elíptica. Com a carga proporcional à corda, a mesma aeronave com asa retangular dá 6,1 N·m, 18 % a mais (360, 178 e 106 MPa). O app usa a pior das duas: ver "E10a: conta da longarina", no fim.
 
 ## 6. Critérios de aceite
 
@@ -504,3 +504,44 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **Visto na tela (28/12/2026, `scripts/roteiro-estrutura-stl.cjs`):** tablet 18/18, celular 18/18, computador 15/15 (sem a conferência de 44 px); com `FATIAR=1` no tablet, 19/19 (fatiou no navegador em 28 s): salvar uma peça e as 13 no cofre (o mesmo nome vira versão 2), STL relido do cofre fechado e com o volume da peça, "No dispositivo", WJSlicer3D com 2 filetes de 0,45, Largura variável e sem suporte, aviso de estrutura fora de dia. Corrigido: trilha e "Salvar como tipo" da janela do cofre tinham menos de 44 px.
 - **Tempo de fatiar em Node** (Largura variável, filete 0,45, impressora de fábrica da estrutura): Fuselagem 1 de 4 (221 mm, 28 mil triângulos) 29 s com parede de 0,45 e 35 s com 0,9; Asa direita 1 de 3 (179 mm, 19 mil) 41 s e 52 s. A parede de 2 filetes **termina** (a nota antiga da §3.6 não se repetiu).
 - **Não testado:** aparelho real, Google Drive e pendrive (o cofre foi só o do navegador), impressão da peça.
+
+### 10.12 E10a: conta da longarina (28/12/2026)
+
+`src/aeronave/estrutura/longarina.ts`, conta pura; teste `scripts/teste-estrutura-longarina.ts`. Ainda sem tela. É estimativa para orientar a escolha do tubo, não aprovação.
+
+**API para a tela** (mm, g, N, N·mm, MPa; entrada errada sai como `ErroEstrutura`, com o motivo)
+
+| Função | O que faz |
+|---|---|
+| `calcularLongarina(carga, tubo)` | Força de cada meia asa, momento, tensão, margem, flecha na ponta, massa e comprimento do tubo de cada meia asa, pontos para o gráfico do momento, avisos e hipóteses |
+| `sugerirTubo(carga, tubos, flechaMaxima, naoCabe?)` | Compara a lista, do mais leve ao mais pesado, com o motivo de cada recusa; `sugerido` é o mais leve dentro dos limites, ou null |
+| `cordasDaAsa(forma)` | Cordas da asa já desenhada, a partir de `formaDaAsa`; a última posição é a meia envergadura |
+| `motivoDeNaoCaber(forma, tubo, externo, parede, filete)` | Se um diâmetro cabe na asa, pela regra da E1. Passar em `naoCabe`: sem ele, a sugestão pode não caber |
+| `erroDaCarga`, `erroDoTubo` | Primeiro campo errado, para mostrar enquanto se digita |
+
+`carga` = `massaTotal`, `fatorCarga`, `cordas` e `ate` (alcance do tubo, % da meia envergadura). `tubo` = `externo`, `interno` (0 = vareta maciça), `modulo`, `tensaoAdmissivel` e `massaPorMetro` ou `densidade` (obrigatória só para a sugestão).
+
+**Conta.** Força de cada meia asa: F = n·W/2, g = 9,80665 m/s². Com s = meia envergadura e t = y/s:
+- elíptica: M(y) = F·s·(4/π)·[(1 − t²)^1,5/3 − (t/2)·(arccos t − t·√(1 − t²))]; no centro, 4/(3π)·F·s;
+- proporcional à corda: soma da ponta para o centro, exata entre estações;
+- tensão 32·M·D/(π·(D⁴ − d⁴)); margem = admissível ÷ tensão − 1; flecha = ∫ M·(s − y)/(E·I) dy, em 200 intervalos (erro perto de 0,003 %).
+
+**Escolhas da sessão** (não são frase do Johann; mudam se ele pedir)
+- As duas distribuições saem no resultado e **vale a mais severa**. A elíptica sozinha é otimista na asa retangular (15 % a menos de momento) e a da corda é otimista na asa muito afilada (triangular: 21 % a menos). Na asa de fábrica (200 → 120 mm) vale a da corda, 8 % acima.
+- Tubo que não vai até a ponta: atendido, pelo `ate` do contrato. O resultado diz o momento que sobra para a casca. A asa segue reta do fim do tubo para fora, então a flecha sai **menor** que a real, e o aviso diz isso.
+- Preso no centro da aeronave, e não na lateral da fuselagem: momento e flecha saem um pouco maiores.
+- Flecha acima de 10 % da meia envergadura gera aviso, porque a conta é de pequenos deslocamentos. O valor de 10 % é escolha nossa.
+- Módulo abaixo de 500 MPa é recusado: é quase sempre GPa digitado no campo de MPa.
+
+**Não atendido, porque o contrato (`tipos.ts`) não prevê:** duas partes com emenda no centro, troca de diâmetro ao longo da asa e dois tubos dividindo a carga. `TuboEstrutura` também não guarda diâmetro interno, módulo, tensão admissível nem massa; a tela vai precisar desses campos para salvar a escolha.
+
+**Hipóteses.** Vão em `hipoteses` e a tela mostra sempre: o tubo leva tudo sozinho; peso da asa não descontado; tubo perpendicular ao plano de simetria (com enflechamento a flexão real é maior, e há torção); sem emenda; sem coeficiente de segurança somado; fora torção, cortante, colagem, flambagem local da parede, esmagamento, rajada, pouso, vibração e fadiga. A sobra da ponta arredondada não entra na envergadura.
+
+**Fontes do material: nenhuma conferida, então nenhum valor no app.** Módulo, tensão admissível, massa e lista de medidas são **entrada obrigatória**. Em 28/12/2026 a rede da sessão não alcançou as fichas. Endereços achados na busca, **não lidos**, para quem for conferir:
+- [Easy Composites, ficha dos perfis pultrudados de carbono](https://media.easycomposites.eu/datasheets/EC-TDS-Carbon-Fibre-Pultrusions.pdf)
+- [Goodwinds, medidas de varetas e tubos (Aircraft Spruce)](https://www.aircraftspruce.com/catalog/pdf/Goodwinds%20RodsTubes%20Specs.pdf)
+- [R&G, tubo redondo pultrudado de carbono](https://www.r-g.de/en/art/600055)
+
+Atenção ao conferir: ficha costuma trazer valor **típico**, não mínimo; a resistência à tração não é a de flexão nem a de compressão, e o tubo fletido trabalha nas duas.
+
+**Conferência.** O teste soma a carga em 200 mil forças pontuais, com a fórmula de livro da viga em balanço para cada uma, e bate a 0,01 % em asa afilada e de dois painéis, com o tubo até 100, 60 e 37,3 %. Também confere carga uniforme (F·s/2 e F·s³/(8·E·I)), asa triangular, exemplo do §5, proporções, sugestão e recusas. As 24 mutações do código fizeram o teste falhar.
