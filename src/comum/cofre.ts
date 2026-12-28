@@ -1373,7 +1373,7 @@ body.disp-celular .wjc-aba{width:26px;min-height:72px;font-size:12px}
 .wjc-janela .wje-barra>button{min-width:44px;padding:0 10px}
 .wjc-janela .wje-barra>button:disabled{opacity:.4;cursor:default}
 .wje-trilha{flex:1;min-width:160px;display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:2px 6px;border:1px solid #dfe5ec;border-radius:8px;background:#fafbfc}
-.wjc-janela .wje-trilha button{min-height:36px;padding:0 6px;border:0;background:none;font-weight:500}
+.wjc-janela .wje-trilha button{min-width:44px;padding:0 6px;border:0;background:none;font-weight:500}
 .wjc-janela .wje-trilha button[aria-current]{font-weight:700}
 .wje-trilha span{color:#8a96a3}
 .wje-nova{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fffbea;border-bottom:1px solid #f0e2a8}
@@ -1389,7 +1389,7 @@ body.disp-celular .wjc-aba{width:26px;min-height:72px;font-size:12px}
 .wje-d,.wje-t{font-size:13px;color:#55606d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wje-rodape{padding:10px 12px;border-top:1px solid #dfe5ec;display:flex;flex-direction:column;gap:8px}
 .wje-rodape .wjc-nome span,.wje-filtro span{min-width:120px;font-size:13px;color:#55606d}
-.wje-filtro{display:flex;align-items:center;gap:6px}.wje-filtro select{flex:1;min-height:40px;font:inherit;padding:0 8px;border:1px solid #c9d3de;border-radius:8px;background:#fff}
+.wje-filtro{display:flex;align-items:center;gap:6px}.wje-filtro select{flex:1;min-height:44px;font:inherit;padding:0 8px;border:1px solid #c9d3de;border-radius:8px;background:#fff}
 .wje-rodape p{margin:0;font-size:13px;color:#55606d}.wje-msg:empty{display:none}
 body.disp-celular .wje-cab,body.disp-celular .wje-lista li{grid-template-columns:minmax(0,1fr)}
 body.disp-celular .wje-d,body.disp-celular .wje-t{display:none}
