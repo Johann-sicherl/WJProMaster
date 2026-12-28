@@ -193,6 +193,7 @@ Rodar só o teste da área enquanto trabalha (`pnpm exec tsx scripts/teste-<x>.t
 | `teste-estrutura-resumo.ts` | O que a tela mostra da Estrutura: nomes das peças, estado do botão, formas cobertas, o que cancela a geração, malha sem a estrutura |
 | `teste-estrutura-longarina.ts` | Conta da longarina (E10a): momento, tensão e flecha contra integração direta da carga e fórmulas de livro, exemplo da especificação, tubo curto, sugestão, recusas, hipóteses |
 | `teste-estrutura-moveis.ts` | Asa em casca com aileron (E11a parte 1): STL relido, volume contra a conta, folga e interferência a 0° e nos extremos, paredes do berço e do nariz, recusas |
+| `teste-estrutura-moveis-app.ts` | A mesma asa do documento ao STL (E11a parte 2): peças da asa e da móvel, luva ao lado do recorte, nomes, chave, junta e recusas com medida. `--caso=texto` roda só um grupo |
 | `teste-estrutura-kernel.ts` | Estrutura na reconstrução: `cliente.ts` e `worker.ts` de verdade com Worker de mentira (aparece no resultado, Cancelar antes do pedido, cache, pane vira aviso, troca de documento) |
 | `teste-estrutura-lugar.ts` | Lugar de cada cópia da estrutura contra o sólido do kernel, por 26 direções (13 casos: inteira, vertical, guiada com lado −1, pose, espelhar), normais, centro de massa e nome do lado |
 | `teste-estrutura-exportar.ts` | STL por peça da Estrutura (E8: `emPe` e `stl` em `src/kernel/estrutura.ts`): relido fechado, um pedaço, volume da peça, em pé e na mesa, espelhada com faces para fora, aviso de fora de dia |
