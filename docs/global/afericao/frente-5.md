@@ -300,7 +300,7 @@ aprovado reprovar; os reprovados estão em `REPROVADOS` e avisam quando passarem
 ## 8. Booleano com faces curvas (27/12/2026, ramo `claude/correcao-booleano-esferas`)
 
 Passam agora, com as mesmas tolerâncias: **1.8, 1.17 e 1.18**. Continuam reprovados só o 1.13 e o 5.2b (medida de superfície livre). Código:
-`src/kernel/booleanas.ts`; teste: `scripts/teste-booleanas.ts` (26 verificações; 18 falhavam antes).
+`src/kernel/booleanas.ts`; teste: `scripts/teste-booleanas.ts` (33 verificações; 18 das 26 primeiras falhavam antes).
 
 **Causas, medidas contra a fórmula da lente e uma integral própria:**
 
@@ -324,6 +324,21 @@ booleana; reprovado, tenta de novo com a emenda da esfera noutro lugar e com des
 | Esfera − esfera | 30 | 46 a 58 |
 | Placa de 40 furos − esfera | 17 | 28 a 33 |
 | Placa de 40 furos − furo transversal | 220 | 223 a 277 |
+
+**Conferido no lote (28/12/2026)**, alternando com o `main` (lote: 3 rodadas, `main`: 2; mediana de cada rodada, ms, com pouca carga na máquina).
+Esta medida vale mais que a tabela acima no caso "placa − esfera":
+
+| Operação | `main` | Lote |
+|---|---|---|
+| Bloco − cilindro | 5,2 a 5,8 | 2,9 a 3,6 |
+| Placa de 40 furos − furo | 22 a 23 | 15 a 16 |
+| Esfera − esfera | 22 | 39 a 49 |
+| Placa de 40 furos − esfera | 75 a 97 | 198 a 209 |
+| Placa de 40 furos − furo transversal | 382 a 492 | 448 a 468 |
+| Peça de exemplo inteira | 31 a 38 | 30 a 31 |
+| Aeronave convencional, unir ao exportar | 1579 a 1635 | 1493 a 1700 |
+
+Corte com esfera custa cerca do dobro (é a conferência que evita o volume errado); peça de exemplo e aeronave ficam no mesmo tempo.
 
 O ganho nas comuns vem de não calcular duas vezes: o construtor com dois sólidos já faz a conta, e o `Build()` seguinte a repetia.
 
