@@ -54,7 +54,7 @@ import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDa
 import { avisosDaEstrutura, type CorpoDaEstrutura, type EstruturasGuardadas, type ResultadoEstrutura } from "./estrutura";
 import { solidoFuselagem } from "./fuselagem";
 import { arquivoDaAeronave, corposParaSair, juntarCorpos as juntarSaida, toleranciaDosOutros, unirNaPeca, type AeronavesDaPeca, type CorposDaPeca, type GrupoDaUniao, type PecaDaUniao } from "./ligacao-uniao";
-import { comumSolidos, cortarSolido, soltar, unirSolidos } from "./booleanas";
+import { comumSolidos, cortarSolido, simplificar, soltar, unirSolidos } from "./booleanas";
 import { fazerCasca } from "./casca";
 import { solidoCarenagem, type SolidoCarenagem } from "./carenagem";
 import { arestaDe, encadear, trechoDaAresta, trechosDoEsboco, varrer, type Trecho } from "./varredura";
@@ -326,8 +326,7 @@ function fundirComFolga(a: Shape3D, b: Shape3D, folga: number): Shape3D | null {
     op.SetRunParallel(false);
     op.Build();
     if (!op.IsDone() || op.HasErrors()) return null;
-    op.SimplifyResult(true, true, 1e-3);
-    return cast(op.Shape()) as unknown as Shape3D;
+    return simplificar(op);
   } catch (e) {
     if (ehFatal(e)) throw e;
     return null;

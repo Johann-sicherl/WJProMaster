@@ -26,25 +26,26 @@ calculada numa célula (A1000), como na tela, e o relógio fica fixo.
 
 ## 2. Resultado
 
-**396 de 476 casos aprovados e 80 reprovados**, que vêm de 18 causas. As 140 funções registradas no app têm ao menos um caso (o inventário
-contou 125 por outro critério); isso não quer dizer que todo uso delas foi conferido. Os 80 estão em `CONHECIDOS`, no teste:
+**403 de 476 casos aprovados e 73 reprovados**, que vêm de 15 causas (27/12/2026, depois da correção das causas 1 a 3, seção 3.1; a
+primeira rodada deu 396 aprovados e 80 reprovados, de 18 causas). As 140 funções registradas no app têm ao menos um caso (o inventário
+contou 125 por outro critério); isso não quer dizer que todo uso delas foi conferido. Os 73 estão em `CONHECIDOS`, no teste:
 seguem aparecendo na saída, e o teste falha se surgir um novo.
 
 **Passaram inteiros:** PGTO, VF e VP (900 sorteios contra o saldo mês a mês), VPL (7 casos), ARRED, ARREDONDAR e TRUNCAR (12 mil valores), TETO,
 todas as datas de 1900 a 2100, DATAM, FIMMÊS, dias úteis com feriados, horas, variância, desvio e mediana, trigonometria, as 46 unidades
 do CONVERTER, PROCX, e SOMASES/CONT.SES sem erro nos dados.
 
-## 3. Reprovações por causa (nada foi corrigido)
+## 3. Reprovações por causa (as 15 que faltam)
+
+As três primeiras causas saíram da tabela (seção 3.1); a numeração das causas segue a da primeira rodada: a tabela começa na 4.
+Os números de linha são os da primeira rodada.
 
 | Peso | Casos | Onde (em `src/`) | Efeito prático | Correção proposta |
 |---|---|---|---|---|
-| alta | MAT12 | `formulas/avaliar.ts:120` | Célula **vazia** dentro de conta com intervalo vira #N/D: `=SOMA(A1:A3*B1:B3)` com A2 vazia | trocar `??` por teste de posição inexistente (`undefined`); vazia segue como vazia |
-| alta | CRI19 CRI22 CRI28 CRI30 | `formulas/funcoes.ts:329` e as 3 seguintes | SOMASE, SOMASES, MÉDIASE e MÉDIASES **somem com o erro** da célula somada: total parcial com cara de certo | devolver o erro quando a posição passa no critério e o valor é erro |
-| alta | CRI12 CRI14 | `formulas/funcoes.ts:73` | Data escrita no critério (`">=01/02/2026"`) conta **0**, sem aviso (`">="&DATA(…)` funciona) | no critério, tentar `lerData` depois de `lerNumeroBR` |
 | alta | ARR31 ARR32 VAR4 VAR5 | `formulas/funcoes.ts:253`, `formulas/funcoes.ts:246` | Múltiplo decimal perde um passo: `ARREDMULTB.BAIXO(0,6;0,1)` = 0,5; 67 de 1.001 valores com passo 0,05 e 34 de 1.001 no ARREDMULTB com 0,1 | limpar o quociente com `toPrecision(15)`, como o ARRED já faz |
 | alta | FIN21 VAR7 VAR8 | `formulas/funcoes.ts:761` | TIR dá #NÚM! onde a taxa existe: 98 de 400 investimentos sorteados (de −60 % a +100 %) e 13 de 16 financiamentos longos. Em financiamento de 1 % ao mês, 120 meses converge e 360 não; com estimativa de 1 % converge. Causa medida: Newton a partir de 10 % salta para perto de −1 ou além | se Newton falhar ou sair de r > −1, cercar a raiz e usar bisseção |
 | alta | MAT3 MAT4 MAT5 EST4 EST22 EST23 | `formulas/funcoes.ts:27` | Célula apontada sozinha é tratada como valor digitado: `=SOMA(A1;A4)` com texto ou `""` em A4 dá #VALOR!, e texto "30" entra na soma (em `A1:A4` não entra) | marcar no avaliador o argumento que é referência e aplicar a regra do intervalo |
-| alta | MAT34 MAT35 TXT13 VAR21 VAR22 VAR23 | `formulas/pasta.ts:135`, `formulas/funcoes.ts:291`, `formulas/funcoes.ts:259` | **Exceção** em vez de erro: MDC e MMC de intervalo vazio, CARACT de código inválido, MÍNIMO e MÁXIMO de ~130 mil linhas (120 mil passa) e coluna encadeada pedida pela última (1.500 linhas passa, 2.000 não; pode virar #NOME? guardado). `calc.valor` é chamado no desenho da grade sem proteção: efeito provável na tela, **não conferido** | tratar os casos na função; mínimo e máximo por laço; dependências por pilha própria; rede de segurança em `valor` |
+| alta | MAT34 MAT35 TXT13 VAR21 VAR22 VAR23 | `formulas/pasta.ts:135`, `formulas/funcoes.ts:291`, `formulas/funcoes.ts:259` | **Exceção** em vez de erro: MDC e MMC de intervalo vazio, CARACT de código inválido, MÍNIMO e MÁXIMO de ~130 mil linhas (120 mil passa) e coluna encadeada pedida pela última (1.500 linhas passa, 2.000 não; pode virar #NOME? guardado). `calc.valor` é chamado no desenho da grade sem proteção: efeito na tela conferido, seção 3.2 | tratar os casos na função; mínimo e máximo por laço; dependências por pilha própria; rede de segurança em `valor` |
 | média | OPE27 OPE28 OPE30 | `formulas/funcoes.ts:376` | SE, SEERRO e funções de um número só olham o 1º item da matriz: `=SOMA(SE(B1:B8>4;B1:B8;0))` dá 0 em vez de 26 | aplicar elemento a elemento, ou recusar com erro |
 | média | DAT26 DAT27 DAT29 VAR25 | `formulas/conversao.ts:68`, `formulas/conversao.ts:6` | 31/02/2026 digitado vira 03/03/2026 e 12:75 vira 13:15; `-R$ 10,50` digitado fica como texto | conferir o dia contra o mês e minuto/segundo < 60; aceitar o sinal antes de R$ |
 | média | PRO6 PRO9 PRO11 OPE10 PRO23 PRO27 PRO30 PRO31 CRI17 | `formulas/funcoes.ts:142`, `formulas/funcoes.ts:483`, `formulas/funcoes.ts:493`, `formulas/conversao.ts:93` | PROCV por faixa falha com o cabeçalho incluído; procurado com erro devolve a última faixa (0,15); acento é ignorado ("Pé" acha "Pe"); ÍNDICE e ESCOLHER de célula vazia dão erro; ESCOLHER(0;…) devolve 0; SOMASE com só a 1ª célula da soma pega uma linha | propagar erro do procurado; pular tipos diferentes; `sensitivity: "accent"`; separar vazia de inexistente; completar o intervalo de soma |
@@ -60,6 +61,36 @@ do CONVERTER, PROCX, e SOMASES/CONT.SES sem erro nos dados.
 Os números de linha apontam o começo da função. As causas foram lidas no código; só a da TIR e os limites de linhas foram medidos
 à parte, em Node (no navegador o limite da pilha pode ser outro). As correções são proposta, não testadas.
 
+### 3.1 Corrigidas (27/12/2026)
+
+| Causa | Casos | O que mudou |
+|---|---|---|
+| 1 | MAT12 | `formulas/avaliar.ts`, `mapear2`: só posição **inexistente** dá #N/D; célula vazia segue como vazia (0 na conta, "" no texto) |
+| 2 | CRI19 CRI22 CRI28 CRI30 | `formulas/funcoes.ts`, `numerosOnde`: SOMASE, SOMASES, MÉDIASE e MÉDIASES devolvem o erro da posição que passa no critério; erro fora do critério não atrapalha |
+| 3 | CRI12 CRI14 | `formulas/funcoes.ts`, `criterio`: data ou hora escrita no critério vira número de série |
+
+Esperados e tolerâncias não mudaram, e nenhum caso que passava reprovou. Escolhas da causa 3, sem caso na aferição (cobertas em
+`scripts/teste-formulas.ts`): com data no critério, `>`, `>=`, `<` e `<=` só olham números; `=` e `<>` também reconhecem a data guardada
+como texto, que já era achada antes. Data impossível no critério (31/02/2026) vira 03/03/2026, igual à digitada na célula: é a causa 9.
+
+**Conferido no navegador** (build, tablet 1280×800, toque duplo na célula e fórmula digitada): dez fórmulas das três causas com o
+valor da conta à mão, e o recálculo ao trocar o `=1/0` por 40. Sem erro de página.
+
+### 3.2 Causa 7 vista na tela (só observada, não corrigida)
+
+Chromium, tablet simulado 1280×800, build de 27/12/2026. **Uma célula com exceção apaga o resto da planilha:** o desenho para nela, e
+somem as células seguintes, os cabeçalhos de linha e coluna e a marca da seleção. Recarregar não resolve. Os dados
+não se perdem: a barra mostra a fórmula, e o que se digita em outra célula é salvo, mas não aparece.
+
+| Situação | Na tela |
+|---|---|
+| `=MDC(Y1:Y3)` ou `=MMC(Y1:Y3)` com o intervalo vazio | grade apagada a partir da célula, também logo depois de digitar |
+| `=CARACT(2000000)` | grade apagada a partir da célula; `=CARACT(-1)` dá #VALOR!, sem problema |
+| Coluna encadeada, indo direto à última linha pela caixa de nome | 500 e 1.000 linhas normais; 2.000, 5.000 e 20.000 apagam a grade |
+| MÍNIMO e MÁXIMO de lista longa | 100 mil linhas normal; 135 mil e 160 mil apagam a grade |
+
+Pelo efeito, convém ser a próxima a corrigir, começando pela rede de segurança em `Calculadora.valor` (exceção vira erro na célula).
+
 ## 4. Não aferido
 
 - **Por falta de referência independente** (o Calc não confirma ou diverge, e a documentação não abriu): ARREDMULTB com sinais trocados,
@@ -67,7 +98,7 @@ Os números de linha apontam o começo da função. As causas foram lidas no có
   CARACT(0) e a faixa 128–159, ÉPAR de vazia, valor do MMC de intervalo vazio, qual código de erro (18 casos só exigem "algum erro").
 - **Lógico dentro de intervalo** (14 casos D, com PROCX e LIN): conferido só contra o que o app declara.
 - **PROCX:** o 6º argumento (ordem de busca) é aceito e ignorado, e curinga vale até no modo exato; visto no código, sem caso.
-- **Tela:** nada foi aberto no navegador nem no tablet. Média, contagem e soma da barra de status (`src/planilha/main.ts`), AutoSoma,
+- **Tela:** no navegador só foi visto o que está em 3.1 e 3.2. Média, contagem e soma da barra de status (`src/planilha/main.ts`), AutoSoma,
   ordenar e remover duplicatas ficaram fora. A exibição foi testada só pela função, com 14 valores.
 - Ajuste de referências ao copiar ou inserir linhas, CSV, datas antes de 01/03/1900 e anos abaixo de 1900.
 

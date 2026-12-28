@@ -1,6 +1,6 @@
 # Componentes de aeromodelo: base, geradores, posição e amparo
 
-> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7) e B6 (§1.6), ainda sem ligação ao app; nada foi medido no tablet nem impresso.**
+> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7), B6 (§1.6) e B9 (§5.8), ainda sem ligação ao app; nada foi medido no tablet nem impresso.**
 > Ligada a [aeronave.md](../funcional/aeronave.md) e [estrutura-aeronave.md](../funcional/estrutura-aeronave.md) (E5, E6 e §4.3).
 > **[escolha]** = proposta desta especificação, não frase do Johann; muda se ele pedir. "≈" = medida aproximada.
 
@@ -194,7 +194,7 @@ Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; 
 - **Unidades na tela:** torque em kgf·cm e empuxo em gf, na lista, nos filtros, na ficha e na edição; a unidade da base aparece no detalhe do valor. As demais ficam na do campo.
 - **Filtros à vista:** servo com massa, torque (com a tensão), largura (a "espessura" do servo) e "Funciona em X V"; as outras categorias têm quatro próprios, na tabela `A_VISTA`.
 - **Ficha:** sem dado aparece no lugar só nas medidas exigidas para forma e apoio; as demais ficam recolhidas em "Sem dado (N)".
-- **Ficha própria:** edita só números (textos, sim/não e furos vêm da cópia); o digitado vira "medido" com uma fonte de medição ("como mediu"), o resto mantém a fonte. Ficha nova sai com `forma: "padrao"`: a B2 precisa aceitar isso ou a tela perguntar a variante. Braço sem furos não pode ser completado aqui.
+- **Ficha própria:** edita os números e, no braço e no horn, a lista de furos (§1.10; textos, sim/não e os furos das outras categorias vêm da cópia); o digitado vira "medido" com uma fonte de medição ("como mediu"), o resto mantém a fonte. Ficha nova sai com `forma: "padrao"`: a B2 precisa aceitar isso ou a tela perguntar a variante.
 - **Fora da B6:** CSV e JSON (B7b) e guardar no cofre (B7a/B7b).
 
 ### 1.7 Escolhas da B4 (posição, massa e avisos, 27/12/2026)
@@ -209,6 +209,40 @@ Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; 
 - **`encaixe`:** o gerador devolve o `Lugar` onde o que é montado nele se apoia (eixo do motor, estria do servo). Sem ele vale a origem da mãe.
 - **Para a B5:** `formaDaAsa` recusa asa com móveis, winglet ou transição suave de três ou mais estações; ali a tela diz "não conferido", nunca "sem aviso". `unidades` devolve `soltos` (parte ou mãe que não existe, ou círculo), a mostrar como aviso.
 
+### 1.8 Escolhas da B2c (ESC, bateria, receptor, braço e horn, 27/12/2026)
+
+Todas são **[escolha]**; formas aceitas entre aspas, e `"padrao"` deduz a variante pela ficha.
+Alinhadas à B2b (§2.4) em 27/12/2026:
+
+- **Leitura da ficha** por `medidasDe`: dois valores para uma medida da forma contam como falta; contradição dá `ErroReceita`.
+- **`ilustrativas`** guarda só chaves de `CAMPOS`, mais `saidaDoFio` (cabos, pinos e antenas: nenhum campo diz onde ficam). O que não tem campo (cantos, aletas, contorno) não entra; aletas, cabos e pinos saem com `ilustrativa` na peça.
+- **`cargas`** de ESC, bateria e receptor sai vazia: o peso depende da posição na aeronave.
+- **Furo nunca é inventado:** `Apoio.furos` é a lista da ficha, sem mudar nada. Horn sem a lista sai sem furo; a quantidade sem posição entra em `ilustrativas` (`furosQuantidade`, `furosFixacaoQuantidade`). Braço sem o diâmetro da estria sai com o cubo sem furo.
+- **ESC** (`"caixa"`, `"comDissipador"`): a altura da ficha inclui as aletas. Dissipador "lateral" fica em +Z e sai com `mao: "direita"`; sem o lado na ficha, desenha em cima e o põe em `ilustrativas`.
+- **Bateria** (`"caixa"`, `"cilindrica"`): o feixe é uma peça só, com vales entre as células; o arranjo é deduzido de C × L × A e do número de células.
+- **Receptor** (`"caixa"`): pinos dentro das medidas da ficha, até 12 colunas; conectores "lateral" em +Z, com `mao: "direita"`.
+- **Braço** (`"simples"`, `"duplo"`, `"cruz"`, `"circulo"`, `"estrela"`, `"deslocado"`, com ou sem o prefixo "braco"): Y = 0 na face do cubo que encaixa no servo. O `y` dos furos de acionamento é a face da placa voltada ao servo; o cubo existe abaixo e acima dela, até a `altura` da ficha (sem ela, até o topo da placa). Furos em `y` diferentes, placa abaixo do cubo ou acima do topo dele: recusa com o motivo. O contorno segue os furos; braço que a forma pede e a ficha não furou sai liso. Furos fora de simetria em Z saem com `mao`.
+- **Horn** (`"basePlana"`, `"baseT"`, `"embutido"`, `"duplo"`, `"hasteRoscada"`): `duplo` = duas aletas paralelas; na haste, `espessura` = diâmetro dela. `alturaUtil` = altura do furo mais alto; sem furos, a aleta vai até ela. Altura total menor que a útil, ou furo que passa do topo: recusa. Horn com furos abaixo da base (pull-pull numa peça só) ainda não é desenhado.
+- **Furos pequenos** têm 12, 8, 6 ou 4 lados, o maior que couber no teto; o centro e o diâmetro nos vértices são os da ficha. `Apoio.furos` é o que vale para furar.
+- **Folgas de projeto:** cabo do ESC 15 mm, ar 5 mm, cabo da bateria 20 mm, conector do receptor 20 mm; sem fonte, a conferir na peça.
+
+### 1.9 Lacunas da B3 (27/12/2026)
+
+- **Entraram:** `eixoBorda` nos 10 servos Hitec (calculado, medido no STEP anexo na loja Multiplex, até a parede do corpo, sem aba e sem ressalto de cabo); `polos` nos 6 motores E-flite e `eixoComprimento` no Power 52; `ladoConectores` no AR620.
+- **Seguem vazios:** `eixoBorda` dos 2 Multiplex (sem STEP e o desenho do PDF não cota) e `eixoComprimento` dos outros 5 E-flite (a página não dá). Os E-flite continuam sem comprimento total, e por isso o gerador não os desenha.
+- **Divergência:** Power 10, 25, 32 e 46 têm 14 polos na página e 12 no manual.
+- **Scorpion SII-4025-520KV (28/12/2026):** 13º motor. O desenho cota 54,10 até o fim do ressalto de trás, sem altura nem diâmetro dele: `livreAtras` fica vazio e a parede de fogo é recusada, como nos outros. Massa divergente na própria página (353 g e 11,96 oz = 339 g).
+
+### 1.10 Editor de furos (27/12/2026)
+
+`src/ui/furosComponentes.ts` (conta pura) e a ficha própria. Todas são **[escolha]**:
+
+- **Só se pede o que se mede:** braço, furo da haste = X, Z e Ø, com a altura da placa (o `y`) pedida uma vez; furo central = Ø. Horn, furo da haste = X, Y e Ø (Z só no de duas aletas); fixação = X, Z e Ø. Rosca é opcional.
+- **Furo incompleto, ilegível ou no mesmo lugar de outro** não deixa gravar, com o motivo ao lado; nada vira zero.
+- **A lista tem uma origem só:** sem mudança fica como veio; só com furos tirados mantém a origem; com furo digitado vira "medido" pela fonte do "como mediu", e a `nota` diz de qual fonte veio o que não mudou.
+- **Prévia:** vistas retas em SVG, pelo gerador e `malhaDaReceita`; a falta de medida e o `ErroReceita` aparecem no lugar. Contradição de medidas não impede gravar.
+- **Pendente:** a forma da ficha nova (`"padrao"`) e o "tipo" não são escolhidos na tela; horn de duas aletas só por cópia.
+
 ## 2. Geradores
 
 ### 2.1 Uma receita, duas saídas
@@ -217,13 +251,17 @@ Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; 
 type Primitiva =
   | { tipo: "caixa"; centro: V3; meia: V3; raio?: number }
   | { tipo: "cilindro"; de: V3; ate: V3; raio: number }
-  | { tipo: "revolucao"; eixo: "x" | "y"; perfil: [number, number][] }
-  | { tipo: "extrusao"; contorno: [number, number][]; furos?: [number, number][][]; eixo: "x" | "y"; de: number; ate: number }
-  | { tipo: "pa"; raio: number; passo: number; cordas: [number, number][]; angulo: number };
-interface Receita { pecas: { nome: string; cor: number; p: Primitiva; ilustrativa?: true }[]; apoio: Apoio; centroDeMassa: V3 }
+  | { tipo: "revolucao"; eixo: "x" | "y"; perfil: [number, number][]; origem?: V3 }
+  | { tipo: "extrusao"; contorno: [number, number][]; furos?: [number, number][][]; eixo: "x" | "y" | "z"; de: number; ate: number }
+  | { tipo: "pa"; raio: number; passo: number; cordas: [number, number][]; angulo: number; x?: number; espessura?: number };
+interface Receita { pecas: { nome: string; cor: number; p: Primitiva; ilustrativa?: true }[]; apoio: Apoio; centroDeMassa: V3; mao?: "direita" | "esquerda" }
 type Gerador = (r: Registro) => Receita | { falta: string[] };
 ```
 
+- **Extrusão:** o contorno fica no plano perpendicular ao eixo: `"x"` → [y, z], `"y"` → [x, z], `"z"` → [x, y] (aleta do horn).
+- **Revolução:** `origem` é o ponto por onde o eixo passa e de onde se conta a posição; ausente, a origem do componente.
+- **Pá:** `x` é o meio da pá no eixo (ausente = 0) e `espessura`, a fração da corda (ausente = 0,1). Passo positivo gira de +Y para +Z e puxa para +X: anti-horário visto de frente. Passo negativo é a mão contrária.
+- **`mao`:** só no que não é simétrico em Z = 0 (hélice): `"direita"` = passo positivo.
 - **Saída 1, na Aeronave:** triângulos em TypeScript puro, na thread da tela, sem OpenCascade nem Manifold.
 - **Saída 2, no cofre:** peça `.wjcad` com esboço e extrusão, sólida e editável (§6).
 - **Sistema local comum:** origem no centro da face de assento; **X** no comprimento, **Y** saindo do apoio, **Z** na largura. Motor e hélice: X no eixo, com o assento em X = 0.
@@ -254,6 +292,20 @@ type Gerador = (r: Registro) => Receita | { falta: string[] };
 3. Falta campo que **exige o apoio**: aparece e entra no peso, mas o amparo é recusado com o motivo.
 
 **A pá é sempre ilustrativa** quando a fonte só dá diâmetro e passo: serve para folga e aparência, nunca para desempenho.
+
+### 2.4 Escolhas da B2b (servo, motor e hélice, 27/12/2026)
+
+Geradores em `src/componentes/geradores/`, ainda sem ligação ao app. Todas são **[escolha]**:
+
+- **Forma desconhecida** (como `"padrao"` numa ficha própria) sai como a comum: servo padrão, motor outrunner, hélice fixa.
+- **Dois valores para a mesma medida** da forma contam como falta. Medidas que se contradizem dão `ErroReceita`, com o motivo.
+- **`ilustrativas`** guarda as chaves de `CAMPOS` que saíram de proporção, mais `saidaDoFio` (nenhum campo diz onde fica).
+- **Servo:** a origem fica no centro do **fundo do corpo**, com ou sem abas; o `assento` é a face de baixo da aba. O de asa é a mesma peça em pé, com o assento na lateral (−Z): continua simétrico em Z, e quem deita é a posição. Furo de fixação que alcança a ponta da aba (folga de 0,01 mm) sai como rasgo aberto, com lados paralelos na largura do Ø; `apoio.furos` guarda o furo real (nas folhas de HS-82MG, HS-85MG, HS-5085MG e D85MG a boca é mais estreita, sem cota).
+- **Furo nunca é inventado:** com medida faltando, a aba, a base ou o cubo sai sem furo. No motor, sem a quantidade no círculo ou com rosca fora do padrão "M3", a chave entra em `ilustrativas`, e o amparo é recusado.
+- **Motor:** `comprimento` é o total, com o eixo; sem `comprimentoCarcaca`, a carcaça sai ilustrativa. `furosX` × `furosY` é cruz (16 × 19: dois furos a 16 e dois a 19, em direções perpendiculares); no círculo, o primeiro furo fica em +Y.
+- **Inrunner:** preso pela face do eixo, com o corpo para −X e normal do assento −X. O amparo (B9) precisa seguir a normal, e não supor +X.
+- **Hélice:** `CCW` = passo positivo, visto de frente; sem o dado sai a comum, com `sentido` em `ilustrativas`. A pá encolhe até a quina da ponta cair no raio da ficha.
+- **`cargas`** não traz o peso: a direção dele depende da posição na aeronave.
 
 ## 3. O recurso no documento
 
@@ -436,6 +488,25 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 - **Asa** (servo de aileron e flap, nacele): depende da **E5**, porque a estrutura recusa hoje asa com superfícies móveis ou winglet. A nacele também precisa da longarina na raiz.
 - **Antes disso** o componente já pode ser posto na asa, com peso e avisos; o amparo mostra "a estrutura ainda não aceita asa com superfície móvel".
 
+### 5.8 Como ficou o plano (B9, 28/12/2026)
+
+`src/aeronave/estrutura/amparo/{tipos,regras,plano}.ts`, só conta; sem malha, recurso nem tela. Entrada única:
+`planejarAmparos(geral, parte, plano, componentes, ajustes)` → `{ amparos, falhas, cortes, partes, avisos }`, tudo no sistema da **forma** da parte (na fuselagem, igual ao da peça). `cortes` e `partes` substituem os do plano da parte; na fuselagem em treliça, se mudarem, os quadros e janelas precisam ser refeitos (B11). Todas são **[escolha]**:
+
+- **Normal do assento:** aponta do amparo para o componente e manda em tudo. No inrunner o corpo fica atrás da placa.
+- **Batente da parede de fogo:** sempre do lado do **nariz**. O avião anda para lá, puxando ou empurrando, e a `carga` de empuxo do gerador só diz o eixo, não o sentido.
+- **Motor:** até 15° do eixo da fuselagem; precisa deixar 2 mm para o batente em toda a volta. Se a fuselagem afina atrás da placa, avisa que ela pode não entrar.
+- **Ligação automática na fuselagem:** o mais perto entre duas cavernas (uma de cada lado, a até meio passo) e a pele. **Na asa:** duas nervuras paralelas vizinhas ou o tubo, a até meio passo; só então a pele, com aviso. A nervura da fuselagem não conta: é uma faixa junto da pele.
+- **Caverna é só o anel:** a distância vai até o material dela, e não até o plano.
+- **Treliça:** a pele só vale dentro de um quadro; fora dele, recusa.
+- **Faixa sem corte:** do berço, do componente e das pernas até a caverna; o corte fica a 17 mm dela. Corte à mão perto demais recusa o amparo, e não o corte. Sem lugar para cortar, sai o componente que impede, com o motivo.
+- **Furo:** com rosca, nominal + 0,3 mm; **sem rosca** (aba do servo), o Ø da ficha, para parafuso passante com porca. O parafuso do próprio servo não morde nesse furo: `AjusteAmparo` ganhou `furo` (Ø digitado), e um aviso explica.
+- **Inserto:** `AjusteAmparo` ganhou `inserto` (diâmetro e profundidade); sem ele, recusa e oferece porca.
+- **Parede em volta do furo:** menos de 2 filetes (0,9 mm) recusa; menos de 4 avisa.
+- **Outros valores:** berço de 6 mm sob a aba, fundo de 4 filetes, vão de 3 mm sob o ESC, saia de 8 mm, folga do receptor de 1 mm.
+- **Fichas reais (28/12/2026), num só lugar da fuselagem do convencional:** 7 ESCs e 7 baterias passam; dos 12 servos, 5 são recusados por parede fina com o furo da aba e 3 por falta de medida; 6 motores param na falta do diâmetro livre atrás e 6 não têm forma; 6 dos 7 receptores, na falta do lado dos conectores.
+- **Fora da B9:** nacele (recusada, B13) e a asa além do plano do servo e das bandejas.
+
 ## 6. Entrega em WJPDM_ENTRADA
 
 - **O que vai:** um `.wjcad` por registro **conferido** da 1ª leva, sólido e editável, com variáveis nomeadas (`Comprimento`, `EntreFuros`…), feito pela saída 2 da receita e seguindo [modelagem-wjcad.md](modelagem-wjcad.md).
@@ -455,8 +526,8 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 |---|---|---|---|---|
 | **B1** (entregue, §1.5) | Contrato, campos, unidades, conferência e busca: `src/componentes/{tipos,campos,unidades,base}.ts` | Opus | **nada** | todos os parâmetros do pedido em `CAMPOS`; recusa `id` repetido, valor sem fonte, torque sem tensão; ida e volta de unidades; `scripts/teste-componentes-base.ts` |
 | **B2a** (entregue) | Receita → malha e fichas de exemplo do teste: `src/componentes/{receita,malha}.ts` | Opus | B1 | malha fechada, volume contra a conta, furo no lugar; `teste-componentes-malha.ts` |
-| **B2b** | Servo, motor, hélice: `src/componentes/geradores/{servo,motorEletrico,helice}.ts` | Opus | B2a | medidas da ficha a 0,01 mm, simetria em Z, teto de triângulos, falta de medida diz qual; `teste-geradores-1.ts` |
-| **B2c** | ESC, bateria, receptor, braço, horn: arquivos próprios em `geradores/` | Opus | B2a | o mesmo; `teste-geradores-2.ts` |
+| **B2b** (entregue, §2.4) | Servo, motor, hélice: `src/componentes/geradores/{servo,motorEletrico,helice,medidas}.ts` | Opus | B2a | medidas da ficha a 0,01 mm, simetria em Z, teto de triângulos, falta de medida diz qual; `teste-geradores-1.ts` |
+| **B2c** (entregue) | ESC, bateria, receptor, braço, horn: arquivos próprios em `geradores/` | Opus | B2a | o mesmo; `teste-geradores-2.ts` |
 | **B3a–h** | Dados, um arquivo por categoria: `src/componentes/dados/<categoria>.json` | Sonnet | B1 e a conferência de fontes e licenças | cada valor com fonte, data e tipo; amostra de 10 % relida por outra conversa; teste da B1 verde |
 | **B4** (entregue, §1.7) | Posição, espelho, massa, colisão, fora da casca: `src/componentes/{lugar,avisos}.ts` | Opus | B1 | espelho = matriz, sinal dos giros, caixas giradas contra casos à mão, massa ausente não soma; `teste-componentes-lugar.ts` |
 | **B5** | Recurso no documento: `src/model.ts`, `src/kernel/regenerar.ts`, `src/aeronave/{grupo,edicao,painel}.ts`, ícone e rótulo | Opus | B1, B4 e **E6b mesclada** | salvar e abrir, arquivo antigo igual, campo torto lido, kernel com a mesma malha com e sem componentes; `teste-componentes-documento.ts` |
@@ -464,7 +535,7 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 | **B7a** | Ligação: `src/main.ts`, `src/viewport.ts`, `src/ui/{arrasteAeronave,camadaComponentes}.ts` | Opus | B2b, B2c, B5, B6; **em fila com a E7** | pôr, mover, copiar, espelhar, excluir, desfazer; 60 componentes; tempo no tablet registrado |
 | **B7b** | Anel de giro, massa no painel, avisos na árvore, CSV e JSON, fichas no cofre | Sonnet | B7a | roteiro no tablet |
 | **B8** | `.wjcad` pela receita e índice: `src/componentes/documento.ts`, `scripts/gerar-componentes.ts` | Opus | B2b, B2c, B3 | sólido válido no kernel, volume = malha a 1 %, reabre; a central grava |
-| **B9** | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |
+| **B9** (entregue, §5.8) | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |
 | **B10a** | Malha da parede de fogo: `amparo/motor.ts` | Opus | B9 | 1 pedaço, fechada, furos, balanço ≤ 1 %, cabe na mesa |
 | **B10b** | Malha das bandejas, do receptor e do berço na fuselagem: `amparo/{bandejas,servo}.ts` | Opus | B9 | o mesmo, com retirada livre |
 | **B11** | Amparo na estrutura: `src/kernel/estrutura.ts`, `estrutura/{tipos,partes,cortes}.ts`, `src/model.ts` | Opus | E6b, B5, B10a, B10b | mover o servo refaz só aquela parte; falha isolada; STL relido fechado |

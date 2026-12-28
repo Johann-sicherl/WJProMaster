@@ -5,6 +5,10 @@ import type { Parte } from "./aeronave/modelos";
 import type { ParteDoGrupo } from "./aeronave/painel";
 import { lerDadosAssistente } from "./aeronave/dadosAssistente";
 import type { FeatureAeronave } from "./aeronave/tipos";
+import { acaoDeGerar, malhaSemEstrutura, nomeDoCorpo, partesCobertas, RECUSA_CORPO, retratoDaGeracao, textoDoProgresso, tomDaPeca } from "./aeronave/estrutura/resumo";
+import { erroDaEstrutura } from "./aeronave/estrutura/regras";
+import type { FeatureEstrutura } from "./aeronave/estrutura/tipos";
+import type { ProgressoEstrutura } from "./kernel/estrutura";
 import { atualizarExternas } from "./esboco/externas";
 import { abrirCalibracao, lerPxPorMm, pxPorMmAutomatico } from "./esboco/escalaReal";
 import { alternarRegua, reguaAberta } from "./ui/regua";
@@ -63,7 +67,7 @@ import { EditorEsboco, type Ferramenta, type Hospedeiro } from "./esboco/editor"
 import { renderizarPainelEsboco } from "./esboco/painel";
 import { eixoXParaNormal, escalar, paraMundo, planosResolvidos, referencial } from "./esboco/referencial";
 import { desenharCota, textoComprimentoSelecao, textoCota } from "./esboco/cotas";
-import { textoDistanciaSelecao } from "./distanciaFaces";
+import { textoAnguloPrincipal, textoDistanciaSelecao } from "./distanciaFaces";
 import { CotasNoModelo, type RotuloModelo } from "./ui/cotasModelo";
 import { asaRetangular, type AsaCalculada } from "./aerofolios/asa";
 import { alturaCorpo, corpoPadrao, diametroCorpo, erroCorpo, montarCorpo, type ParamCorpo } from "./aerofolios/corpo";
@@ -75,6 +79,7 @@ import { esquemaAeronave, formAeronave, preencherVistasAeronave, type OpcoesAero
 import { facesDaParte } from "./aeronave/arraste";
 import { ligarArrasteAeronave, type ArrasteAeronave, type ParteArrastavel } from "./ui/arrasteAeronave";
 import { esquemaCarenagem } from "./ui/painelCarenagem";
+import { esquemaEstrutura, mostrarProgresso, RECOLHIDAS_ESTRUTURA } from "./ui/painelEstrutura";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
 import { ISO } from "./kernel/furos";
@@ -338,19 +343,23 @@ const ativas = () => doc.features.slice(0, doc.retrocesso ?? doc.features.length
 let temporizador: number | undefined;
 function regenerar(atraso = 0) {
   clearTimeout(temporizador);
-  temporizador = window.setTimeout(async () => {
-    const { esbocosAlterados } = aplicarEquacoes(doc);
-    if (esbocosAlterados.length) {
-      const s = await obterSolver();
-      for (const id of esbocosAlterados) {
-        const e = doc.features.find((f) => f.id === id);
-        if (e?.tipo === "esboco") s.resolver(e);
-      }
+  temporizador = window.setTimeout(reconstruir, atraso);
+}
+
+/** Manda a reconstrução ao kernel já. */
+async function reconstruir() {
+  const { esbocosAlterados } = aplicarEquacoes(doc);
+  if (esbocosAlterados.length) {
+    const s = await obterSolver();
+    for (const id of esbocosAlterados) {
+      const e = doc.features.find((f) => f.id === id);
+      if (e?.tipo === "esboco") s.resolver(e);
     }
-    if (estadoKernel === "pronto") estadoKernel = "regenerando";
-    atualizarStatus();
-    kernel.regenerar(ativas(), planificado, previaAtiva() ? comando!.f.id : undefined);
-  }, atraso);
+  }
+  pararGeracaoInutil();
+  if (estadoKernel === "pronto") estadoKernel = "regenerando";
+  atualizarStatus();
+  kernel.regenerar(ativas(), planificado, previaAtiva() ? comando!.f.id : undefined);
 }
 
 /** Depois de mudar uma variável global: campos e cotas ligados acompanham; esboços alterados são resolvidos. */
@@ -475,6 +484,9 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   ultimaMalha = r.malha;
   ultimaTopologia = r.topologia;
   corpos = r.corpos ?? [];
+  estruturasCalculadas = r.estruturas ?? {};
+  if (geracao?.fim) geracao = null; // o que foi gerado já está nesta reconstrução
+  facesPorRecurso = r.facesPorRecurso ?? {}; // a exibição dos corpos usa
   coresDoArquivo = r.coresFaces;
   if (corpoSel !== null && corpoSel >= corpos.length) corpoSel = null;
   aplicarExibicaoCorpos();
@@ -504,7 +516,6 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   }
   tempos = r.tempos;
   referenciasKernel = r.referencias;
-  facesPorRecurso = r.facesPorRecurso ?? {};
   planosResolvidos.clear();
   for (const ri of r.referencias) if (ri.tipo === "plano") planosResolvidos.set(ri.id, ri.ref);
   $("st-volume").textContent =
@@ -817,6 +828,7 @@ function executarComando(c: Comando, aba: IdAba, botao: HTMLElement) {
   esconderBarraContexto();
   if (c.id === "perfis-aero") return void abrirPerfisAero();
   if (c.id === "corpo-aero") return void criarCorpoAero();
+  if (c.id === "estrutura") return criarEstrutura();
   if (c.id === "sustentacao") return void abrirSustentacao(selecao?.tipo === "feature" ? selecao.id : undefined);
   if (aba === "sketch") return void comandoEsboco(c, botao);
   if (aba === "avaliar") return comandoAvaliar(c.id);
@@ -1056,7 +1068,7 @@ function criarRecurso(id: string, ajustar?: (f: Feature) => void) {
     case "combinar":
     case "excluirCorpo":
     case "moverCorpo":
-      if (corpoSel !== null && corpos[corpoSel]) f.corpos = [refDoCorpo(corpoSel)];
+      if (corpoSel !== null && corpos[corpoSel] && !estruturaDoCorpo(corpoSel)) f.corpos = [refDoCorpo(corpoSel)];
       if (f.tipo === "combinar" && f.corpos.length) f.principal = f.corpos[0];
       break;
     case "pontoRef": {
@@ -1481,6 +1493,7 @@ function esquemaComando(c: { f: Feature; modo?: "chapa" | "corpo" }): Esquema<Fe
       usado: carenagensCalculadas[f.id],
     }) as unknown as Esquema<Feature>;
   }
+  if (c.f.tipo === "estrutura") return esquemaEstrutura(c.f, opcoesEstrutura(c.f)) as unknown as Esquema<Feature>;
   if (c.modo === "corpo") {
     const corpo = (c as ComandoAtivo).corpo!;
     return esquemaCorpo(corpo.p, {
@@ -1508,10 +1521,10 @@ function abrirComando(f: Feature, novo: boolean, modo?: "chapa" | "corpo", comPa
   // ele (cancelar não deixa recurso com erro na árvore; o esboço volta a ficar solto)
   const fotografia = corpo ? corpo.snapshot : novo ? JSON.stringify({ ...doc, features: doc.features.filter((x) => x !== f) }) : JSON.stringify(doc);
   comando = {
-    f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? caixasRecolhidasDaAsa(f) : []),
+    f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? caixasRecolhidasDaAsa(f) : f.tipo === "estrutura" ? RECOLHIDAS_ESTRUTURA : []),
     aba: f.tipo === "furo" ? "Tipo" : undefined, modo,
     // Asa e Fuselagem: cada mudança do painel é um passo, para o ↶ (Ctrl+Z) desfazer só ela, sem fechar o painel
-    passos: f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
+    passos: f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
     corpo: corpo && { p: corpo.p, fotos: new Map([[fotografar(doc), JSON.stringify(corpo.p)]]) },
     ultima: f.tipo === "aeronave" ? fotografar(doc) : undefined,
   };
@@ -1653,11 +1666,12 @@ function renderizarComando() {
 let carenagensCalculadas: NonNullable<ResultadoRegeneracao["carenagens"]> = {};
 
 /** Painéis que mostram as próprias recusas e avisos: redesenham quando eles mudam. */
-const redesenhaPorMensagens = (f: Feature) => f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem";
+const redesenhaPorMensagens = (f: Feature) => f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura";
 
 function mensagensDoComando(f: Feature): string {
   if (f.tipo === "aeronave") return partesDe(f.id, doc.features).map((p) => mensagensDe(p.id)).join() + mensagensDe(f.id);
   if (f.tipo === "carenagem") return mensagensDe(f.id) + JSON.stringify(carenagensCalculadas[f.id]);
+  if (f.tipo === "estrutura") return mensagensDe(f.id) + JSON.stringify(estruturasCalculadas[f.id]) + (geracao?.id === f.id);
   return mensagensDe(f.id);
 }
 
@@ -1714,7 +1728,7 @@ function atualizarArraste() {
 }
 
 function opcoesAeronave(grupo: string): OpcoesAeronave {
-  const partes = () => partesDe(grupo, doc.features) as ParteDoGrupo[];
+  const partes = () => partesDe(grupo, doc.features).filter((f) => f.tipo !== "estrutura") as ParteDoGrupo[];
   const aeronave = () => doc.features.find((f): f is FeatureAeronave => f.id === grupo && f.tipo === "aeronave");
   const criar = (novas: Parte[]) => {
     if (!partes().length) primeiraRegeneracao = true; // enquadra quando a aeronave aparecer
@@ -1819,6 +1833,129 @@ function opcoesAeronave(grupo: string): OpcoesAeronave {
       return true;
     },
   };
+}
+
+// ---------- Estrutura da Aeronave (docs/funcional/estrutura-aeronave.md §10.9) ----------
+
+/** O que cada Estrutura tinha na última reconstrução. */
+let estruturasCalculadas: NonNullable<ResultadoRegeneracao["estruturas"]> = {};
+/** Geração em curso; `fim`: o kernel terminou e falta a reconstrução que mostra o resultado. */
+let geracao: { id: string; controle: AbortController; retrato: string; progresso: ProgressoEstrutura | null; mudou?: boolean; fim?: boolean } | null = null;
+/** Estruturas com a forma externa à vista, a pedido (só nesta janela): de fábrica a casca gerada fica no lugar dela. */
+const formasAVista = new Set<string>();
+
+/** Toolbox → Estrutura para impressão: na aeronave selecionada (ou na última da árvore); cada uma tem só uma. */
+function criarEstrutura() {
+  prepararComandoDeRecurso();
+  if (comando) return; // o ✓ do comando aberto foi recusado, com o motivo na tela
+  const vivas = ativas(), grupos = vivas.filter((f): f is FeatureAeronave => f.tipo === "aeronave" && !f.suprimida);
+  if (!grupos.length) return avisar("A Estrutura precisa de uma Aeronave ativa na peça: crie uma no botão Aeronave.", 6000);
+  const sel = featureSelecionada(), grupo = grupos.find((g) => g === sel || (!!sel && aeronaveDe(sel, doc.features) === g)) ?? grupos[grupos.length - 1];
+  const tem = partesDe(grupo.id, doc.features).find((f) => f.tipo === "estrutura");
+  if (tem && !vivas.includes(tem)) return avisar(`${grupo.nome} já tem ${tem.nome}, abaixo da barra de retrocesso.`, 6000);
+  if (tem) return abrirComando(tem, false);
+  if (!partesDe(grupo.id, vivas).some((f) => (f.tipo === "asa" || f.tipo === "fuselagem") && !f.suprimida)) return avisar(`${grupo.nome} não tem asa nem fuselagem ativa.`, 6000);
+  const f = novaFeature("estrutura", nomeNovo("estrutura")) as FeatureEstrutura;
+  f.aeronave = grupo.id;
+  inserirFeature(f);
+  abrirComando(f, true);
+}
+
+function opcoesEstrutura(f: FeatureEstrutura): Parameters<typeof esquemaEstrutura>[1] {
+  return {
+    aeronave: aeronaveDe(f, doc.features)?.nome,
+    resultado: estruturasCalculadas[f.id],
+    avisos: avisosPorFeature.get(f.id)?.split("\n"),
+    progresso: geracao?.id === f.id ? geracao.progresso : undefined,
+    formaAVista: formasAVista.has(f.id),
+    gerar: () => void gerarEstrutura(f.id),
+    cancelar: () => geracao?.controle.abort(),
+    mostrarForma: (v) => mostrarForma(f.id, v),
+  };
+}
+
+function mostrarForma(id: string, v: boolean) {
+  if (v) formasAVista.add(id);
+  else formasAVista.delete(id);
+  aplicarExibicaoCorpos();
+  if (comando?.f.id === id) renderizarComando();
+  renderizarArvore();
+}
+
+/** Calcula as partes que faltam ou mudaram. Continua com o painel fechado; mudar a aeronave no meio cancela. */
+async function gerarEstrutura(id: string) {
+  if (geracao && !geracao.fim) return avisar("Já há uma estrutura sendo gerada: espere ou cancele.");
+  if (planificado) alternarPlanificado(false);
+  const g: NonNullable<typeof geracao> = (geracao = { id, controle: new AbortController(), retrato: "", progresso: null });
+  const noPainel = () => comando?.f.id === id;
+  if (noPainel()) renderizarComando();
+  let texto = "";
+  try {
+    // o kernel calcula com a última reconstrução que recebeu: a que espera vai antes
+    clearTimeout(temporizador);
+    await reconstruir();
+    g.retrato = retratoDaGeracao(id, doc.features);
+    const r = await kernel.gerarEstrutura(id, {
+      sinal: g.controle.signal,
+      aoProgredir: (p) => {
+        if (geracao !== g) return;
+        g.progresso = p;
+        if (noPainel()) mostrarProgresso($("painel-comando"), p);
+        else avisar(`Gerando a estrutura. ${textoDoProgresso(p)}. Para cancelar, abra a Estrutura.`, 60_000);
+      },
+    });
+    const prontas = r.refeitas.length ? ` ${r.refeitas.length === 1 ? "A parte já calculada ficou" : `As ${r.refeitas.length} partes já calculadas ficaram`}.` : "";
+    texto = r.cancelado ? `${g.mudou ? "Geração cancelada: a aeronave ou a estrutura mudou." : "Geração cancelada."}${prontas}` : "Estrutura gerada.";
+  } catch (e) {
+    texto = `Estrutura não gerada: ${(e as Error).message}`;
+  }
+  if (geracao !== g) return; // o documento já é outro
+  g.fim = true;
+  if (doc.features.some((f) => f.id === id)) avisar(texto, texto === "Estrutura gerada." ? 3200 : 6000);
+  regenerar(); // sempre, também no cancelado e no erro: é ela que mostra o que ficou
+}
+
+/** Antes de cada reconstrução: se a aeronave ou a estrutura mudou, o que está sendo calculado não serve mais. */
+function pararGeracaoInutil() {
+  if (!geracao?.retrato || geracao.fim || retratoDaGeracao(geracao.id, doc.features) === geracao.retrato) return;
+  geracao.mudou = true;
+  geracao.controle.abort();
+}
+
+/** Troca de documento: o cálculo em curso e o guardado são da peça que saiu. */
+function esquecerEstruturas() {
+  geracao?.controle.abort();
+  geracao = null;
+  estruturasCalculadas = {};
+  formasAVista.clear();
+  kernel.esquecerEstruturas().catch(() => {}); // kernel que não abriu já avisa por conta própria
+}
+
+/** A Estrutura dona do corpo de malha; undefined = corpo comum. */
+function estruturaDoCorpo(i: number): FeatureEstrutura | undefined {
+  const id = corpos[i]?.malha?.id;
+  return id ? doc.features.find((f): f is FeatureEstrutura => f.id === id && f.tipo === "estrutura") : undefined;
+}
+
+/** Corpos sólidos que a estrutura gerada cobre (a casca coincide com a pele deles) → id da estrutura. */
+function corposCobertos(): Map<number, string> {
+  const saida = new Map<number, string>();
+  for (const [id, r] of Object.entries(estruturasCalculadas)) {
+    const faces = new Set(partesCobertas(r).flatMap((p) => facesPorRecurso[p] ?? []));
+    // corpo unido a outra coisa, ou com furo feito depois, tem face que a estrutura não tem: continua à vista
+    if (faces.size) corpos.forEach((c, i) => { if (!c.malha && c.faces.length && c.faces.every((k) => faces.has(k))) saida.set(i, id); });
+  }
+  return saida;
+}
+const cobertaPor = (i: number) => {
+  const id = corposCobertos().get(i);
+  return id && !formasAVista.has(id) ? id : undefined;
+};
+
+/** Malha da peça sem as da estrutura, para quem trabalha com a forma externa (WJFlow, WJSlicer3D, montagem). */
+function malhaDaForma() {
+  const i = corpos.findIndex((_, k) => estruturaDoCorpo(k));
+  return ultimaMalha && i >= 0 ? malhaSemEstrutura(ultimaMalha, corpos[i].malha!.ini) : ultimaMalha;
 }
 
 /** ✓ ou ✕ numa parte aberta pelo painel: volta à aeronave; o que ficou mudado é um passo do ↶ dela. */
@@ -1981,14 +2118,18 @@ function confirmarComando() {
     return avisar("Fuselagem por extrusão: escolha o esboço do contorno.");
   }
   if (f.tipo === "fuselagem" && f.modo === "revolucao" && !f.perfil) return avisar("Fuselagem por revolução: escolha um perfil simétrico.");
-  if (f.tipo === "aeronave" && comando.novo && !partesDe(f.id, doc.features).length) return avisar("Aeronave sem partes: toque Criar aeronave ou + Fuselagem (ou ✕).");
+  if (f.tipo === "aeronave" && comando.novo && !partesDe(f.id, doc.features).some((p) => p.tipo !== "estrutura")) return avisar("Aeronave sem partes: toque Criar aeronave ou + Fuselagem (ou ✕).");
   const pai = comando.pai;
+  // Estrutura: o ✓ de uma nova, ou de campos mudados, já gera; só abrir e fechar não recalcula nada
+  const gerar = f.tipo === "estrutura" && !!acaoDeGerar(estruturasCalculadas[f.id]) && !erroDaEstrutura(f) && !geracao
+    && (comando.novo || JSON.stringify((JSON.parse(comando.snapshot) as Documento).features.find((x) => x.id === f.id)) !== JSON.stringify(f));
   fecharComando();
   if (pai) return voltarAoGrupo(pai);
   registrarPasso();
   salvarAutosave();
   definirSel({ tipo: "feature", id: f.id });
   renderizarTudo();
+  if (gerar) return void gerarEstrutura(f.id);
   regenerar();
 }
 
@@ -2211,6 +2352,8 @@ function mostrarReferenciasExtras(destaque?: string) {
 /** Nome do corpo na árvore: o recurso mais recente que mexeu nele (como nos CADs profissionais). */
 function nomeCorpo(i: number): string {
   const c = corpos[i];
+  const daEstrutura = c?.malha && nomeDoCorpo(estruturasCalculadas[c.malha.id], c.malha.copia);
+  if (daEstrutura) return daEstrutura;
   const f = c?.recurso ? doc.features.find((x) => x.id === c.recurso) : undefined;
   const base = f?.nome ?? `Corpo${i + 1}`;
   const iguais = corpos.filter((x) => x.recurso === c?.recurso);
@@ -2258,10 +2401,10 @@ function corpoDoTriangulo(tri: number): number {
 function aplicarExibicaoCorpos() {
   const faces = ultimaMalha?.faces;
   const trechos: { ini: number; qtd: number; modo: 1 | 2 }[] = [];
-  const facesOcultas = new Set<number>();
+  const facesOcultas = new Set<number>(), cobertos = corposCobertos();
   corpos.forEach((c, i) => {
-    const k = chaveCorpo(i);
-    const modo = corposOcultos.has(k) ? 1 : corposTransparentes.has(k) ? 2 : 0;
+    const k = chaveCorpo(i), por = cobertos.get(i);
+    const modo = corposOcultos.has(k) || (por && !formasAVista.has(por)) ? 1 : corposTransparentes.has(k) ? 2 : 0;
     if (!modo) return;
     if (c.malha) trechos.push({ ini: c.malha.ini, qtd: c.malha.qtd, modo });
     else if (faces) for (const fi of c.faces) {
@@ -2305,6 +2448,9 @@ function arestasSuaves(): number[] {
 }
 
 function alternarCorpo(conj: Set<string>, i: number) {
+  // escondido só porque a estrutura está no lugar dele: Mostrar traz a forma externa de volta
+  const por = conj === corposOcultos && !corposOcultos.has(chaveCorpo(i)) && cobertaPor(i);
+  if (por) return mostrarForma(por, true);
   const k = chaveCorpo(i);
   if (conj.has(k)) conj.delete(k);
   else conj.add(k);
@@ -2388,7 +2534,7 @@ function menuDoCorpo(i: number, x: number, y: number) {
   fecharPopover();
   esconderBarraContexto();
   const k = chaveCorpo(i);
-  const oculto = corposOcultos.has(k), transp = corposTransparentes.has(k);
+  const oculto = corposOcultos.has(k) || !!cobertaPor(i), transp = corposTransparentes.has(k), daEstrutura = !!estruturaDoCorpo(i);
   const f = corpos[i].recurso ? doc.features.find((z) => z.id === corpos[i].recurso) : undefined;
   const p = document.createElement("div");
   p.className = "popover menu-corpo";
@@ -2399,7 +2545,7 @@ function menuDoCorpo(i: number, x: number, y: number) {
     ["transparencia", transp ? "Opaco" : "Transparência", () => alternarCorpo(corposTransparentes, i)],
     ["enquadrar", "Enquadrar", () => { viewport.enquadrar(); }],
   ];
-  const lista: [NomeIcone, string, () => void][] = [
+  const lista: [NomeIcone, string, () => void][] = daEstrutura ? [["aparencia", "Aparência…", () => abrirAparencia({ corpo: i })]] : [
     ["moverCorpo", "Mover/Copiar corpo…", () => recursoComCorpo("mover-corpo", i)],
     ["combinar", "Combinar…", () => recursoComCorpo("combinar", i)],
     ["excluirCorpo", "Excluir corpo…", () => recursoComCorpo("excluir-corpo", i)],
@@ -2459,20 +2605,22 @@ function pastaCorpos(lista: HTMLElement) {
   const li = document.createElement("li");
   li.className = "item ref pasta-corpos";
   li.innerHTML = `<span class="item-seta">${pastaCorposAberta ? "▾" : "▸"}</span><span class="item-ic">${ICONES.corpos}</span><span class="item-texto"><strong></strong></span>`;
-  li.querySelector("strong")!.textContent = `Corpos sólidos (${corpos.length})`;
+  li.querySelector("strong")!.textContent = `${corpos.some((_, i) => estruturaDoCorpo(i)) ? "Corpos" : "Corpos sólidos"} (${corpos.length})`;
   li.onclick = () => { pastaCorposAberta = !pastaCorposAberta; renderizarArvore(); };
   lista.appendChild(li);
   if (!pastaCorposAberta) return;
+  const cobertos = corposCobertos();
   corpos.forEach((c, i) => {
+    const coberto = cobertos.has(i) && !formasAVista.has(cobertos.get(i)!);
     const it = document.createElement("li");
     it.className = "item filho corpo";
     it.style.setProperty("--nivel", "1");
     const k = chaveCorpo(i);
-    it.classList.toggle("oculta", corposOcultos.has(k));
+    it.classList.toggle("oculta", corposOcultos.has(k) || coberto);
     it.classList.toggle("ativo", corpoSel === i);
-    it.innerHTML = `<span class="item-seta vazia"></span><span class="item-ic">${c.malha ? ICONES.abrir : ICONES.peca}</span><span class="item-texto"><strong></strong><small></small></span>`;
+    it.innerHTML = `<span class="item-seta vazia"></span><span class="item-ic">${estruturaDoCorpo(i) ? ICONES.estrutura : c.malha ? ICONES.abrir : ICONES.peca}</span><span class="item-texto"><strong></strong><small></small></span>`;
     it.querySelector("strong")!.textContent = nomeCorpo(i);
-    it.querySelector("small")!.textContent = `${c.malha ? "Corpo de malha" : "Corpo sólido"}${corposOcultos.has(k) ? " · oculto" : corposTransparentes.has(k) ? " · transparente" : ""}`;
+    it.querySelector("small")!.textContent = `${estruturaDoCorpo(i) ? "Peça da estrutura" : c.malha ? "Corpo de malha" : "Corpo sólido"}${corposOcultos.has(k) ? " · oculto" : coberto ? " · atrás da estrutura" : corposTransparentes.has(k) ? " · transparente" : ""}`;
     it.onclick = (ev) => {
       ev.stopPropagation();
       if (comando?.campo?.aceita.includes("corpo")) return adicionarAoCampo(refDoCorpo(i));
@@ -2564,6 +2712,8 @@ function instalarToqueCurto() {
     const f = ent?.tipo === "face" ? recursoDaFace(ent.indice) : null;
     if (!f) {
       fecharCotasNoModelo();
+      const tri = viewport.picarTriangulo(e.clientX, e.clientY), est = tri === null ? undefined : estruturaDoCorpo(corpoDoTriangulo(tri));
+      if (est) return abrirComando(est, false);
       viewport.enquadrar();
       return;
     }
@@ -2792,6 +2942,7 @@ function alterouComando() {
 
 function adicionarAoCampo(r: Referencia) {
   if (!comando?.campo) return;
+  if (r.tipo === "corpo" && corpos.some((c, i) => c.malha?.id === r.malha && estruturaDoCorpo(i))) return avisar(RECUSA_CORPO, 6000);
   const { cam, multiplo } = comando.campo;
   const f = comando.f as unknown as Record<string, unknown>;
   if (multiplo) {
@@ -2899,6 +3050,8 @@ function acoesDaFeature(f: Feature): AcaoContexto[] {
     const e = doc.features.find((x): x is FeatureEsboco => x.id === id && x.tipo === "esboco");
     if (e) out.push({ rotulo: `Editar ${e.nome}`, icone: "esboco", acao: () => void editarEsboco(e) });
   }
+  const gerar = f.tipo === "estrutura" && !f.suprimida && geracao?.id !== f.id && ativas().includes(f) ? acaoDeGerar(estruturasCalculadas[f.id]) : null;
+  if (gerar) out.push({ rotulo: gerar, icone: "estrutura", acao: () => void gerarEstrutura(f.id) });
   if (f.tipo === "planoRef") out.push({ rotulo: "Esboço", icone: "esboco", acao: () => void suporteEscolhido({ tipo: "planoRef", id: f.id }, null) });
   if (REPETIVEIS.includes(f.tipo)) {
     // atalhos: o recurso (e os outros selecionados com Ctrl/Shift) já entram na lista
@@ -3678,7 +3831,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       limparSelPeca();
       definirSel({ tipo: "feature", id: f.id });
       renderizarTudo();
-      if (f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
+      if (f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
     };
     li.oncontextmenu = (ev) => {
       ev.preventDefault();
@@ -4008,7 +4161,9 @@ let coresDoArquivo: number[] | undefined;
 function aplicarCores() {
   const m = ultimaMalha, topo = viewport.topologia;
   if (!m) return;
-  viewport.definirCores(trechosDeCor(m.faces, topo?.faces ?? [], doc.semCoresArquivo ? undefined : coresDoArquivo, doc.aparencias, corpos, (a) => indiceDoCorpo(a.corpo)));
+  // peças da estrutura em dois tons, por baixo das aparências do documento
+  const tons = corpos.flatMap(({ malha: c }, i) => (c && estruturaDoCorpo(i) ? [{ ini: c.ini, qtd: c.qtd, cor: tomDaPeca(estruturasCalculadas[c.id], c.copia) }] : []));
+  viewport.definirCores([...tons, ...trechosDeCor(m.faces, topo?.faces ?? [], doc.semCoresArquivo ? undefined : coresDoArquivo, doc.aparencias, corpos, (a) => indiceDoCorpo(a.corpo))]);
 }
 
 /** Índice (em `topologia.faces`) da face guardada por assinatura; -1 se não está na peça. */
@@ -4779,7 +4934,7 @@ async function mostrarPropSecao() {
     ${tabela([
       ["I1 (máximo)", mm4(p.I1)],
       ["I2 (mínimo)", mm4(p.I2)],
-      [`Ângulo de ${U} ao eixo 1`, `${num(p.angulo, 2)}°`],
+      [`Ângulo de ${U} ao eixo 1`, textoAnguloPrincipal(p)],
     ])}
     <p class="dica">Toque outra face plana para trocar. W = I ÷ distância do centroide à fibra mais afastada.</p>`);
   } catch (e) {
@@ -5505,10 +5660,11 @@ async function guardarVistaParaProposta() {
 
 /** Manda a malha da peça para o WJFlow (IndexedDB do aparelho) e abre o WJFlow com ela. */
 async function abrirNoWJFlow() {
-  if (!ultimaMalha) return avisar("A peça ainda não tem sólido para analisar.");
+  const m = malhaDaForma();
+  if (!m) return avisar("A peça ainda não tem sólido para analisar.");
   try {
     const b = await Armazem.abrir("wjflow", ["estudos"]);
-    await b.por("estudos", { id: "do-cad", nome: doc.nome, vertices: ultimaMalha.vertices, triangulos: ultimaMalha.triangulos } as { id: string });
+    await b.por("estudos", { id: "do-cad", nome: doc.nome, vertices: m.vertices, triangulos: m.triangulos } as { id: string });
     abrirEmNovaJanela(new URL(`${import.meta.env.BASE_URL}flow/#peca-do-cad`, location.href).href);
   } catch (e) {
     avisar(`Não foi possível abrir no WJFlow: ${(e as Error).message}`);
@@ -5520,9 +5676,10 @@ async function abrirNoWJFlow() {
  * A malha vai em Y para cima (como no WJCAD); o WJSlicer3D a põe em pé (Z para cima) ao receber.
  */
 async function abrirNoWJSlicer3D() {
-  if (!ultimaMalha) return avisar("A peça ainda não tem sólido para estimar.");
+  const m = malhaDaForma();
+  if (!m) return avisar("A peça ainda não tem sólido para estimar.");
   try {
-    await deixar("slicer:peca", { nome: doc.nome, vertices: ultimaMalha.vertices, triangulos: ultimaMalha.triangulos });
+    await deixar("slicer:peca", { nome: doc.nome, vertices: m.vertices, triangulos: m.triangulos });
     abrirEmNovaJanela(new URL(`${import.meta.env.BASE_URL}slicer/#peca-do-cad`, location.href).href);
   } catch (e) {
     avisar(`Não foi possível abrir no WJSlicer3D: ${(e as Error).message}`);
@@ -5685,6 +5842,7 @@ function abrirDocumento(d: Documento) {
   historico.length = 0;
   refazer.length = 0;
   dadosImportados.clear();
+  esquecerEstruturas();
   primeiraRegeneracao = true;
   nomeDoc.value = doc.nome;
   aplicarMaterial();
@@ -5713,6 +5871,7 @@ function fecharDocumento() {
   historico.length = 0;
   refazer.length = 0;
   dadosImportados.clear();
+  esquecerEstruturas();
   atualizarAreaDeTrabalho();
   viewport.mostrarMalha(null);
   ultimaMalha = null;
@@ -6246,7 +6405,10 @@ let avisouAutosave = false;
 if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__cad = { viewport, doc: () => doc, editor: () => editor, abrirExemplo: () => abrirDocumento(documentoExemplo()), abrir: (d: Documento) => abrirDocumento(validarDocumento(d)),
     // roteiro de desempenho: tempo e etapas da última reconstrução e quantas foram ao worker
-    kernel: () => ({ ms: ultimaReconstrucao, etapas: ultimasEtapas, contagem: { ...kernel.contagem }, ocupado: estadoKernel === "regenerando" }) };
+    kernel: () => ({ ms: ultimaReconstrucao, etapas: ultimasEtapas, contagem: { ...kernel.contagem }, ocupado: estadoKernel === "regenerando" }),
+    // roteiro da Estrutura
+    gerando: () => !!geracao, estruturas: () => estruturasCalculadas, criar: criarRecurso, tocarCorpo: (i: number) => adicionarAoCampo(refDoCorpo(i)),
+    corpos: () => corpos.map((c, i) => ({ nome: nomeCorpo(i), malha: !!c.malha, escondido: corposOcultos.has(chaveCorpo(i)) || !!cobertaPor(i) })) };
 }
 
 // ---------- início ----------
@@ -6277,8 +6439,9 @@ function desenharContexto() {
   cenaContexto = null;
   const info = contexto && contextoVisivel ? itensDoContexto(contexto.montagem, contexto.comp) : null;
   if (!info) return viewport.mostrarContexto(null);
+  const propria = malhaDaForma(); // a montagem não mostra a estrutura
   const itens = info.itens.flatMap((it) => {
-    const r = it.mesmaPeca ? (ultimaMalha ? { malha: ultimaMalha, topo: viewport.topologia ?? TOPO_VAZIA_CTX } : null) : malhasContexto.get(it.peca.id);
+    const r = it.mesmaPeca ? (propria ? { malha: propria, topo: viewport.topologia ?? TOPO_VAZIA_CTX } : null) : malhasContexto.get(it.peca.id);
     return r ? [{ comp: it.comp, malha: r.malha, topo: r.topo, t: it.t }] : [];
   });
   cenaContexto = itens.length ? juntar(itens) : null;

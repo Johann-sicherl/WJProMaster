@@ -10,9 +10,10 @@
 
 import { conferirRegistro, fazerId, buscar, carregarCategoria, extremosDe, montarIndice, numeros, opcoesDe, type Consulta, type ItemDoIndice } from "../componentes/base";
 import { CAMPOS, CATEGORIAS, faltaPara, valoresDe } from "../componentes/campos";
-import type { Campo, Categoria, Condicao, Fonte, Registro, TipoDado, Valor } from "../componentes/tipos";
+import type { Campo, Categoria, Condicao, Fonte, Furo, Registro, TipoDado, Valor } from "../componentes/tipos";
 import { converter, lerMedida, numeroBR, textoMedida } from "../componentes/unidades";
 import { ligarCalculadora } from "../comum/calculadora";
+import { coordenadas, duplicar, furoVazio, furosDaFicha, hornDuplo, lerFuros, ONDE_MEDIR, previaDaFicha, projetar, rascunhoDeFuros, temEditorDeFuros, USOS, VISTAS, type LinhaFuro, type RascunhoFuros, type Uso, type Vista as VistaDaPrevia } from "./furosComponentes";
 import "./painelComponentes.css";
 
 /** Ficha do dono ("Medir o meu" ou "Copiar e editar"): vive no arquivo da aeronave. */
@@ -149,6 +150,8 @@ interface Rascunho {
   codigo: string;
   como: string;
   linhas: Map<string, Linha[]>;
+  /** só braço e horn */
+  furos: RascunhoFuros;
   erros: string[];
 }
 
@@ -177,7 +180,7 @@ function novoRascunho(categoria: Categoria, base?: Registro, propria = false): R
   return {
     categoria, base, id: propria ? base?.id : undefined,
     fabricante: base?.fabricante ?? "", modelo: base?.modelo ?? "", codigo: base?.codigo ?? "",
-    como: "", linhas, erros: [],
+    como: "", linhas, furos: rascunhoDeFuros(base), erros: [],
   };
 }
 
@@ -186,12 +189,13 @@ const hoje = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** Monta a ficha do rascunho. Valor não mexido mantém fonte e tipo de origem; valor digitado vira "medido". */
-function fichaDoRascunho(r: Rascunho): { ficha?: FichaPropria; erros: string[] } {
+const proximaFonte = (base?: Registro) => (base?.fontes.reduce((m, f) => Math.max(m, f.id), 0) ?? 0) + 1;
+
+/** Medidas digitadas sobre as da ficha de origem. Valor não mexido mantém fonte e tipo; digitado vira "medido". */
+function medidasDoRascunho(r: Rascunho): { p: Registro["p"]; digitado: boolean; erros: string[] } {
   const erros: string[] = [];
   const base = r.base;
-  const fontes: Fonte[] = base ? base.fontes.map((f) => ({ ...f })) : [];
-  const idMedida = fontes.reduce((m, f) => Math.max(m, f.id), 0) + 1;
+  const idMedida = proximaFonte(base);
   const p: Registro["p"] = base ? { ...base.p } : {};
   let digitado = false;
 
@@ -225,6 +229,26 @@ function fichaDoRascunho(r: Rascunho): { ficha?: FichaPropria; erros: string[] }
     if (valores.length === 0) delete p[k];
     else p[k] = valores.length === 1 ? valores[0] : valores;
   }
+  return { p, digitado, erros };
+}
+
+const formaDe = (r: Rascunho) => r.base?.forma ?? "padrao";
+
+function fichaDoRascunho(r: Rascunho): { ficha?: FichaPropria; erros: string[] } {
+  const base = r.base;
+  const fontes: Fonte[] = base ? base.fontes.map((f) => ({ ...f })) : [];
+  const idMedida = proximaFonte(base);
+  const medidas = medidasDoRascunho(r);
+  const { p, erros } = medidas;
+  let { digitado } = medidas;
+  let furos: Valor<Furo[]> | undefined = base?.furos;
+  if (temEditorDeFuros(r.categoria)) {
+    const lidos = lerFuros(r.categoria, hornDuplo({ forma: formaDe(r), p }), r.furos);
+    lidos.forEach((x, i) => { if (x.motivo) erros.push(`Furo ${i + 1}: ${x.motivo}`); });
+    const lista = furosDaFicha(base, lidos, idMedida);
+    furos = lista.furos;
+    digitado ||= lista.digitado;
+  }
 
   if (!r.modelo.trim()) erros.push("Falta o nome do modelo");
   if (digitado && !r.como.trim()) erros.push('Diga "como mediu" (paquímetro, balança, desenho…)');
@@ -235,15 +259,15 @@ function fichaDoRascunho(r: Rascunho): { ficha?: FichaPropria; erros: string[] }
   const usadas = new Set<number>();
   const marcar = (x: { f: number; diverge?: { f: number }[] }) => { usadas.add(x.f); x.diverge?.forEach((d) => usadas.add(d.f)); };
   for (const x of Object.values(p)) if (x !== "na") (Array.isArray(x) ? x : [x]).forEach(marcar);
-  if (base?.furos) marcar(base.furos);
+  if (furos) marcar(furos);
 
   const editando = r.id !== undefined;
   const revisao = editando ? base!.revisao + 1 : 1;
-  const diverge = Object.values(p).some((x) => x !== "na" && (Array.isArray(x) ? x : [x]).some((v) => v.diverge));
+  const diverge = !!furos?.diverge || Object.values(p).some((x) => x !== "na" && (Array.isArray(x) ? x : [x]).some((v) => v.diverge));
   const ficha: FichaPropria = {
     id: r.id ?? fazerId(r.categoria, fabricante, r.modelo.trim() || "-", `p${Date.now().toString(36)}`),
     categoria: r.categoria,
-    forma: base?.forma ?? "padrao",
+    forma: formaDe(r),
     fabricante,
     modelo: r.modelo.trim(),
     ...(r.codigo.trim() ? { codigo: r.codigo.trim() } : {}),
@@ -253,7 +277,7 @@ function fichaDoRascunho(r: Rascunho): { ficha?: FichaPropria; erros: string[] }
     ...(editando ? { historico: [...(base!.historico ?? []), { revisao, data: hoje(), motivo: r.como.trim() || "Editada pelo dono" }] } : {}),
     fontes: fontes.filter((f) => usadas.has(f.id)),
     p,
-    ...(base?.furos ? { furos: base.furos } : {}),
+    ...(furos ? { furos } : {}),
     origem: "propria",
     ...(editando ? ((base as FichaPropria).copiadaDe ? { copiadaDe: (base as FichaPropria).copiadaDe } : {}) : base ? { copiadaDe: base.id } : {}),
   };
@@ -291,6 +315,8 @@ export function abrirComponentes(hospedeiro: HTMLElement, op: OpcoesComponentes 
   let maisAberto = false;
   let quantos = LIMITE_LISTA;
   let fazerResultados: (() => void) | undefined;
+  /** redesenha os motivos dos furos e a prévia, sem perder o foco de quem digita */
+  let aoDigitar: (() => void) | undefined;
 
   const raiz = h("section", { class: "comp", "aria-label": "Componentes" });
   hospedeiro.append(raiz);
@@ -724,7 +750,7 @@ export function abrirComponentes(hospedeiro: HTMLElement, op: OpcoesComponentes 
     const caixa = h("fieldset", { class: "comp-medida", "data-campo": k }, h("legend", {}, c.unidade ? `${c.rotulo} (${unidadeDaTela(c.unidade)})` : c.rotulo));
     const linha = (l: Linha) => {
       const div = h("div", {},
-        entradaNumero(l.texto, "medida", unidadeDaTela(c.unidade), (t) => { l.texto = t; }),
+        entradaNumero(l.texto, "medida", unidadeDaTela(c.unidade), (t) => { l.texto = t; aoDigitar?.(); }),
         temTensao && entradaNumero(l.tensao, "tensão (V)", "V", (t) => { l.tensao = t; }),
         temHelice && h("input", { type: "text", value: l.helice, placeholder: "hélice", "aria-label": "hélice", oninput: (e: Event) => { l.helice = (e.target as HTMLInputElement).value; } }),
       );
@@ -740,6 +766,112 @@ export function abrirComponentes(hospedeiro: HTMLElement, op: OpcoesComponentes 
       caixa.append(mais);
     }
     return caixa;
+  }
+
+  // ------------------------------------------------ furos e prévia (braço e horn)
+
+  function desenharVista(vista: VistaDaPrevia, m: Parameters<typeof projetar>[0], furos: { n: number; furo: Furo }[]): HTMLElement {
+    const NS = "http://www.w3.org/2000/svg";
+    const tris = projetar(m, vista);
+    const us = tris.flatMap((t) => t.pontos.map((p) => p[0])), vs = tris.flatMap((t) => t.pontos.map((p) => p[1]));
+    const u0 = Math.min(...us), v0 = Math.min(...vs), larg = Math.max(...us) - u0, alt = Math.max(...vs) - v0;
+    const lado = Math.max(larg, alt, 1), folga = lado * 0.06;
+    const no = (tag: string, a: Record<string, string | number>) => {
+      const e = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v));
+      return e;
+    };
+    const svg = no("svg", { viewBox: `${u0 - folga} ${v0 - folga} ${larg + 2 * folga} ${alt + 2 * folga}`, role: "img", "aria-label": `Prévia: ${vista.titulo}` });
+    for (const t of tris) {
+      const k = 0.55 + 0.35 * t.luz;
+      const cor = `rgb(${[16, 8, 0].map((b) => Math.round(((t.cor >> b) & 255) * k)).join(",")})`;
+      svg.append(no("polygon", { points: t.pontos.map((p) => p.join(",")).join(" "), fill: cor, stroke: cor, "stroke-width": lado * 0.002 }));
+    }
+    // o número do furo na lista, em cima do furo
+    for (const { n, furo } of furos) {
+      if (!vista.usos.includes(furo.uso)) continue;
+      const u = furo[vista.u], v = vista.sinalV * furo[vista.v];
+      svg.append(no("circle", { cx: u, cy: v, r: furo.d / 2, class: "comp-furo-marca" }));
+      const t = no("text", { x: u, y: v - furo.d / 2 - lado * 0.01, "font-size": lado * 0.055, class: "comp-furo-numero" });
+      t.textContent = String(n);
+      svg.append(t);
+    }
+    return h("figure", { class: "comp-vista" }, h("figcaption", {}, vista.titulo), svg as unknown as Node);
+  }
+
+  function secaoDeFuros(r: Rascunho): HTMLElement {
+    const c = r.categoria, usos = USOS[c]!;
+    const lista = h("div", { class: "comp-furos" });
+    const previa = h("div", { class: "comp-previa" });
+    let motivos: HTMLElement[] = [];
+    let duploAgora: boolean | undefined;
+    const duplo = () => c === "horn" && hornDuplo({ forma: formaDe(r), p: medidasDoRascunho(r).p });
+
+    const atualizar = () => {
+      const { p } = medidasDoRascunho(r);
+      const lidos = lerFuros(c, hornDuplo({ forma: formaDe(r), p }), r.furos);
+      lidos.forEach((x, i) => {
+        const e = motivos[i];
+        if (!e) return;
+        e.textContent = x.motivo ? `Não será gravado: ${x.motivo}.` : "";
+        e.hidden = !x.motivo;
+      });
+      const furos = lidos.flatMap((x) => (x.furo ? [x.furo] : []));
+      const d = previaDaFicha({
+        id: "previa", categoria: c, forma: formaDe(r), fabricante: "-", modelo: "-", estado: "rascunho", revisao: 1, fontes: [], p,
+        ...(furos.length ? { furos: { v: furos, f: 0, t: "medido" as const } } : {}),
+      });
+      const numerados = lidos.flatMap((x, i) => (x.furo ? [{ n: i + 1, furo: x.furo }] : []));
+      previa.replaceChildren(..."motivo" in d
+        ? [h("p", { class: "comp-aviso comp-previa-motivo" }, d.motivo)]
+        : [...VISTAS[c]!.map((v) => desenharVista(v, d.desenho, numerados)), h("p", { class: "comp-dica" }, "O contorno é só proporção de desenho; os furos são os da lista.")]);
+    };
+
+    const entradaFuro = (rotulo: string, valor: string, chave: string, aoMudar: (t: string) => void) => {
+      const caixa = entradaNumero(valor, "mm", "mm", (t) => { aoMudar(t); atualizar(); });
+      caixa.querySelector("input")!.setAttribute("aria-label", rotulo);
+      return h("div", { class: "comp-campo", "data-furo": chave }, h("span", {}, rotulo), caixa);
+    };
+
+    const cartao = (l: LinhaFuro, i: number) => {
+      const sel = h("select", { "aria-label": `Furo ${i + 1}: tipo`, onchange: () => { l.uso = sel.value as Uso; montar(); } },
+        ...usos.map((u) => h("option", { value: u.uso }, u.rotulo)),
+        usos.some((u) => u.uso === l.uso) ? undefined : h("option", { value: l.uso }, l.uso === "fixacao" ? "Furo de fixação" : "Furo central"));
+      sel.value = l.uso;
+      const motivo = h("p", { class: "comp-furo-motivo", hidden: true });
+      motivos.push(motivo);
+      const rosca = h("input", { type: "text", value: l.rosca, placeholder: "se tiver: M2", "aria-label": "Rosca", autocomplete: "off", oninput: () => { l.rosca = rosca.value; atualizar(); } });
+      return h("fieldset", { class: "comp-furo" },
+        h("legend", {}, `Furo ${i + 1}`),
+        h("div", { class: "comp-furo-topo" }, sel,
+          botao("Duplicar", () => { r.furos.linhas.splice(i + 1, 0, duplicar(l)); montar(); }, { class: "comp-furo-duplicar" }),
+          botao("Remover", () => { r.furos.linhas.splice(i, 1); montar(); }, { class: "perigo comp-furo-remover" })),
+        h("div", { class: "comp-furo-campos" },
+          ...coordenadas(c, l.uso, !!duploAgora).map((k) => entradaFuro(k.rotulo, l[k.eixo], k.eixo, (t) => { l[k.eixo] = t; })),
+          entradaFuro("Diâmetro do furo", l.d, "d", (t) => { l.d = t; }),
+          h("label", { class: "comp-campo", "data-furo": "rosca" }, h("span", {}, "Rosca (opcional)"), rosca)),
+        motivo,
+      );
+    };
+
+    const montar = () => {
+      duploAgora = duplo();
+      motivos = [];
+      const temHaste = r.furos.linhas.some((l) => l.uso === "acionamento");
+      lista.replaceChildren(
+        ...(c === "braco" && temHaste
+          ? [h("div", { class: "comp-placa" }, entradaFuro("Altura da placa: da face do cubo que encaixa no servo até a face da placa voltada ao servo (vale para todos os furos da haste)", r.furos.placa, "placa", (t) => { r.furos.placa = t; }))]
+          : []),
+        ...r.furos.linhas.map(cartao),
+        h("div", { class: "comp-acoes" }, ...usos.map((u) => botao(`+ ${u.rotulo}`, () => { r.furos.linhas.push(furoVazio(u.uso)); montar(); }, { class: "comp-furo-novo", "data-uso": u.uso }))),
+      );
+      atualizar();
+    };
+
+    // o tipo de horn (duplo ou não) pode mudar com o que se digita acima
+    aoDigitar = () => { if (duplo() !== duploAgora) montar(); else atualizar(); };
+    montar();
+    return h("section", { class: "comp-secao-furos" }, h("h4", {}, "Furos"), h("p", { class: "comp-dica" }, ONDE_MEDIR[c]!), lista, h("h4", {}, "Prévia"), previa);
   }
 
   function edicao(): HTMLElement {
@@ -763,6 +895,7 @@ export function abrirComponentes(hospedeiro: HTMLElement, op: OpcoesComponentes 
         campoDeTexto("Como mediu", r.como, (t) => { r.como = t; }, "paquímetro, balança, desenho…"),
         h("p", { class: "comp-dica" }, "Só o que você mediu. Vazio fica como sem dado. Vale escrever a unidade: 1,2 in, 9 kgf·cm."),
         ...bloco(principais),
+        temEditorDeFuros(r.categoria) ? secaoDeFuros(r) : undefined,
         recolhido("Outras medidas", ["medidas", "fixacao", "material", "outros"]),
         recolhido("Elétrica e desempenho", ["eletrica", "desempenho"]),
         h("div", { class: "comp-acoes" }, botao("✓ Salvar ficha", salvar, { class: "destaque comp-salvar" })),
@@ -775,6 +908,7 @@ export function abrirComponentes(hospedeiro: HTMLElement, op: OpcoesComponentes 
   function desenhar() {
     const rolagem = [...raiz.querySelectorAll<HTMLElement>(".comp-rolagem")].map((e) => [e.parentElement?.className ?? "", e.scrollTop] as const);
     fazerResultados = undefined;
+    aoDigitar = undefined;
     const lado = perfil() === "computador" && categoria !== undefined && vista !== "categorias";
     raiz.className = `comp comp-v-${vista}${lado ? " comp-lado" : ""}`;
     const corpo = vista === "categorias" ? [categorias()]

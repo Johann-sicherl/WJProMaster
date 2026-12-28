@@ -245,6 +245,40 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
   const ga = R("gauss");
   igual("Gauss: x, y, z = 2, 3, −1", [ga.numeros.x, ga.numeros.y, ga.numeros.z].map((x) => Math.round(x * 1e9) / 1e9).join(), "2,3,-1");
   igual("Gauss com pivô zero (troca de linha)", (() => { const x = R("gauss", { m: [[0, 1, 1, 5], [1, 0, 1, 4], [1, 1, 0, 3]] }).numeros; return [x.x, x.y, x.z].map((q) => Math.round(q * 1e9) / 1e9).join(); })(), "1,2,3");
+  // E3 da aferição: o que conta como zero não depende da unidade de cada linha ou coluna
+  {
+    const resp = (id: string, m: number[][]) => {
+      const r = R(id, { m }), n = m.length, nomes = n > 3 ? ["x₁", "x₂", "x₃", "x₄", "x₅", "x₆"] : ["x", "y", "z"];
+      return r.textos.tipo === "SPD" ? nomes.slice(0, n).map((v) => +r.numeros[v].toPrecision(9)).join() : r.textos.tipo;
+    };
+    const misto = [[1e4, 0, 0, 2e4], [0, 1, 0, 300], [0, 0, 1e-3, 4]];
+    const base = [[2, 1, -1, 8], [-3, -1, 2, -11], [-2, 1, 2, -3]];
+    const vezes = (m: number[][], l: number[], c: number[]) => m.map((q, i) => q.map((x, j) => +`${x}e${l[i] + c[j]}`));
+    for (const id of ["sistemas", "cramer", "gauss"]) {
+      igual(`E3 ${id}: 10⁴x = 2·10⁴; y = 300; 10⁻³z = 4`, resp(id, misto), "2,300,4000");
+      igual(`E3 ${id}: coeficientes na casa de 10⁻⁴`, resp(id, vezes(base, [-4, -4, -4], [0, 0, 0, 0])), "2,3,-1");
+      igual(`E3 ${id}: coeficientes na casa de 10⁻⁹`, resp(id, vezes(base, [-9, -9, -9], [0, 0, 0, 0])), "2,3,-1");
+      igual(`E3 ${id}: uma linha em Pa, outra em 10⁻⁶`, resp(id, vezes(base, [11, 0, -6], [0, 0, 0, 0])), "2,3,-1");
+      igual(`E3 ${id}: incógnitas em unidades diferentes`, resp(id, vezes(base, [0, 0, 0], [8, 0, -8, 0])), "2e-8,3,-100000000");
+      // o outro lado: sem solução única continua sem, em qualquer unidade e com decimais que não fecham em binário
+      const semUnica = id === "cramer" ? "SPI?" : "SPI";
+      for (const [nome, l] of [["unidade", [0, 0, 0]], ["décimos", [-1, -1, -1]], ["linhas misturadas", [11, -7, 0]]] as [string, number[]][]) {
+        igual(`E3 ${id}: indeterminado, ${nome}`, resp(id, vezes([[1, 2, 3, 6], [4, 5, 6, 15], [7, 8, 9, 24]], l, [0, 0, 0, 0])), semUnica);
+        igual(`E3 ${id}: impossível, ${nome}`, resp(id, vezes([[1, 2, 3, 1], [4, 5, 6, 1], [7, 8, 9, 2]], l, [0, 0, 0, 0])), "SI");
+      }
+      igual(`E3 ${id}: 1/3 digitado como conta continua indeterminado`, resp(id, [[1 / 3, 1, 2, 3], [1, 3, 6, 9], [1, 1, 1, 1]]), semUnica);
+    }
+    igual("E3 sistemas: 2,1·10¹¹x = 4,2·10⁸; y = 3", resp("sistemas", [[2.1e11, 0, 4.2e8], [0, 1, 3]]), "0.002,3");
+    const cm = R("cramer", { m: misto });
+    igual("E3 cramer: D na tela", cm.destaques.find((d) => d[0] === "D")?.[1], "10");
+    const pequeno = R("cramer", { m: vezes(base, [-5, -5, -5], [0, 0, 0, 0]) });
+    igual("E3 cramer: D = −10⁻¹⁵ não aparece como 0", pequeno.destaques.find((d) => d[0] === "D")?.[1], "-1 × 10⁻¹⁵");
+    igual("E3 cramer: nem na conta de x", pequeno.passos.find((q) => q.titulo === "Regra de Cramer")?.linhas?.[0], "x = Dx / D = -2 × 10⁻¹⁵ / (-1 × 10⁻¹⁵) = 2");
+    igual("E3 sistemas: coeficiente pequeno não some da solução geral", R("sistemas", { m: [[2e11, -1, 0], [4e11, -2, 0]] }).passos.at(-1)?.linhas?.[0], "x = 5 × 10⁻¹²·y");
+    igual("E3 gauss: pivô 10⁻¹⁴ troca de linha", resp("gauss", [[1e-14, 1, 1, 2], [1, 1, 1, 3], [1, 2, -1, 2]]), "1,1,1");
+    const hilbert = Array.from({ length: 6 }, (_, i) => [...Array.from({ length: 6 }, (_, j) => 1 / (i + j + 1)), 1]);
+    igual("E3 sistemas: Hilbert 6×6 é determinado", R("sistemas", { m: hilbert }).numeros["x₆"], 2772, 1e-4);
+  }
   const mu = R("mult").numeros;
   igual("multiplicação (2×3)·(3×2)", [mu.c11, mu.c12, mu.c21, mu.c22].join(), "58,64,139,154");
   igual("multiplicação com dimensões erradas", R("mult", { A: [[1, 2]], B: [[1, 2]] }).avisos.length, 1);
@@ -390,7 +424,54 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
   igual("∫₀¹ e^(x²) numérica", R("e^(x^2)", "0", "1").numeros.valor, 1.4626517459071817, 1e-9);
   igual("imprópria avisa: ∫₋₁¹ 1/x", R("1/x", "-1", "1").avisos.some((a) => /imprópria/.test(a)), true);
   igual("troca de sinal: área total de sen em [0, 2π]", R("sen(x)", "0", "2pi").numeros.areaTotal, 4, 1e-8);
-  igual("Simpson adaptativo", integralNumerica(Math.exp, 0, 1), Math.E - 1, 1e-10);
+  igual("conta numérica: e^x de 0 a 1", integralNumerica(ler("e^x"), "x", 0, 1).valor, Math.E - 1, 1e-10);
+
+  const V = (f: string, a: string, b: string) => R(f, a, b).numeros.valor;
+  const mostra = (f: string, a: string, b: string) => R(f, a, b).destaques.find((d) => d[0] === "Valor")?.[1];
+  // E1 da aferição: função periódica com os limites em múltiplos do período
+  igual("E1: ∫ sen² em 2 períodos, exato", R("sen(x)^2", "0", "4pi").textos.exato, "2π");
+  igual("E1: ∫ sen² em 2 períodos, sem aviso", R("sen(x)^2", "0", "4pi").avisos.length, 0);
+  igual("E1: ∫ |sen x| de 0 a 4π (sem primitiva)", V("|sen(x)|", "0", "4pi"), 8, 1e-9);
+  igual("E1: área total de sen em 10 períodos", R("sen(x)", "0", "20pi").numeros.areaTotal, 40, 1e-9);
+  let erradas = 0;
+  for (let k = 1; k <= 8; k++) for (let m = 1; m <= 8; m++) for (const fn of ["sen", "cos"]) if (!(Math.abs(V(`${fn}(${k}x)^2`, "0", `${m}pi`) - (m * PI) / 2) < 1e-9 * m)) erradas++;
+  igual("E1: sen² e cos² (kx) de 0 a mπ, k e m de 1 a 8: erradas em 128", erradas, 0);
+  igual("E1: 100 períodos", V("sen(100x)^2", "0", "2pi"), PI, 1e-9);
+  igual("E1: 1.000 períodos", V("|cos(1000x)|", "0", "2pi"), 4, 1e-9);
+  // primitiva que salta (−1/x) num pico estreito: a segunda conta decide, e o aviso diz por quê
+  const salto = R("1/(x^2 + 10^(-30))", "-1", "1");
+  igual("E1: primitiva com salto não vence a conta numérica", salto.numeros.valor, 1e15 * PI, 1e-6);
+  igual("E1: o aviso cita as duas contas", salto.avisos.some((a) => /duas contas numéricas/.test(a)), true);
+
+  // E2: descontinuidade entre os pontos da amostra
+  for (const [f, a, b] of [["1/x^2", "-1", "2"], ["1/x", "-1", "2"], ["tg(x)", "0", "2"], ["sec(x)", "0", "3"], ["1/(x - 1/3)", "0", "1"], ["1/(3x - 1)^2", "0", "1"], ["1/(9x^2 - 6x + 1)", "0", "1"], ["1/(x^2 - 2)", "0", "2"], ["tg(x)", "0", "pi/2"], ["1/(1 - cos(x))", "0", "1"], ["e^(1/x)", "0", "1"], ["1/(x·ln(x))", "1", "2"]]) {
+    const r = R(f, a, b);
+    igual(`E2: ∫ ${f} de ${a} a ${b} diverge e avisa`, `${mostra(f, a, b)} ${Number.isFinite(r.numeros.valor)} ${r.numeros.areaTotal} ${r.avisos.some((q) => /imprópria.*diverge/.test(q))}`, "não existe (diverge) false undefined true");
+  }
+  // o outro lado: função contínua com pico estreito tem valor
+  const pico = (w: number) => (Math.atan(1 / (3 * w)) + Math.atan(2 / (3 * w))) / w;
+  igual("E2: pico de largura 10⁻⁵ fora da amostra", V("1/((x - 1/3)^2 + 10^(-10))", "0", "1"), pico(1e-5), 1e-9);
+  igual("E2: pico de largura 10⁻¹⁰", V("1/((x - 1/3)^2 + 10^(-20))", "0", "1"), pico(1e-10), 1e-6);
+  igual("E2: gaussiana de largura 10⁻⁵", V("e^(-10^10·(x - 1/3)^2)", "0", "1"), Math.sqrt(PI) / 1e5, 1e-9);
+  igual("E2: gaussiana de largura 10⁻⁵, relativo", V("e^(-10^10·(x - 1/3)^2)", "0", "1") / (Math.sqrt(PI) / 1e5), 1, 1e-6);
+  igual("E2: 1/(1,000001 − cos x) em 3 períodos", V("1/(1,000001 - cos(x))", "0", "6pi"), (6 * PI) / Math.sqrt(1.000001 ** 2 - 1), 1e-7);
+  igual("E2: pico mais estreito que a conta não vira divergente", mostra("1/((x - 1/3)^2 + 10^(-32))", "0", "1"), "não foi possível decidir");
+  igual("E2: furo que não altera, sen(x)/x", V("sen(x)/x", "-1", "1"), 1.8921661407343662, 1e-9);
+  igual("E2: furo que não altera, sem aviso de imprópria", R("sen(x)/x", "-1", "1").avisos.some((a) => /imprópria/.test(a)), false);
+  igual("E2: 1/(1 + x²) em intervalo enorme", V("1/(1 + x^2)", "0", "10^6"), Math.atan(1e6), 1e-9);
+  igual("E2: f não definida em parte", /não está definida/.test(mostra("√x", "-1", "1") ?? ""), true);
+  const t0 = performance.now();
+  R("1/(x^2 - 2)", "0", "2");
+  R("sen(1/x)^2/x", "0", "1");
+  igual("E2: conta difícil tem teto (levava 4,7 s)", performance.now() - t0 < 2000, true);
+
+  // E6: imprópria que converge
+  for (const [f, a, b, ref] of [["1/√x", "0", "1", 2], ["1/√x", "1", "0", -2], ["ln(x)", "0", "1", -1], ["1/√|x - 1/3|", "0", "1", 2 * (Math.sqrt(1 / 3) + Math.sqrt(2 / 3))], ["1/√(1 - x^2)", "-1", "1", PI], ["x^(-0,9)", "0", "1", 10], ["ln(sen(x))", "0", "pi", -PI * Math.LN2]] as [string, string, string, number][]) {
+    igual(`E6: ∫ ${f} de ${a} a ${b} converge`, V(f, a, b), ref, 1e-7);
+    igual(`E6: ∫ ${f} avisa que é imprópria e converge`, R(f, a, b).avisos.some((q) => /imprópria.*converge/.test(q)), true);
+  }
+  igual("E6: 1/√x com valor exato", R("1/√x", "0", "1").textos.exato, "2");
+  for (const [f, a, b] of [["1/(x·ln(x))", "0", "0,5"], ["1/(x·ln(x)^2)", "0", "0,5"], ["cos(1/x)/x", "0", "1"], ["e^(x^2)", "0", "50"]]) igual(`E6: ∫ ${f} de ${a} a ${b}: sem conclusão, diz que não decidiu`, mostra(f, a, b), "não foi possível decidir");
 }
 
 // --- editor de equações ---

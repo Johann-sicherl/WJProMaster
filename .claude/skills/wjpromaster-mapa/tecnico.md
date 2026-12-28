@@ -262,6 +262,9 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 ## Observações técnicas
 
 - **Armadilha da memória do kernel (27/12/2026)**: `.fuse/.cut/.intersect` do replicad e builder de booleana apagado sem `Clear()` prendem memória do wasm para sempre (8 MB por reconstrução num padrão de 50), e o `BRepExtrema_DistShapeShape` prende 3 a 6 KB por objeto apagado: no kernel usar `src/kernel/booleanas.ts` e `ConsultaDistancia` (`consulta.ts`), nunca os do replicad.
+- **Armadilha da simplificação (27/12/2026)**: `SimplifyResult`/`UnifySameDomain` estraga calado peça com esfera, toro ou cilindro/cone cruzado (e as entradas): nunca
+  chamar direto, usar `simplificar(builder)` de `src/kernel/booleanas.ts`. `new BRepAlgoAPI_X(a, b)` já calcula: `Build()` depois repete a conta. Malha tirada de cópia prende
+  memória sem `BRepTools.Clean(forma, true)`, e cada `BRepCheck_Analyzer` apagado prende ~25 kB (reaproveitar com `Init`). Causas e números: `docs/global/afericao/frente-5.md` §8.
 - **Armadilha da rosca real (16/12/2026, porca do estepe do Corsa)**: a varredura do V numa hélice de várias
   voltas (`ferramentaRosca`, `src/kernel/recursosExtras.ts`) é um sólido válido, mas a booleana do OpenCascade às
   vezes não acha a interseção das faces helicoidais com o furo/pino e devolve a peça **intacta, sem erro nem aviso**
@@ -780,6 +783,12 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **Lista redesenhada no meio do toque:** sair de um campo dispara `change` entre o apertar e o soltar; se ele redesenha a lista, o toque se perde. No seletor de perfis, só redesenha se o filtro mudou.
 - **1/4 da corda × eixo da torção:** `planta`, `converterModo` e `valoresDaPlanta` usam sempre 1/4 (enflechamento); só `montarAsa` usa o eixo.
 - `scripts/roteiro-asa.cjs` (dev em `:5199`): tablet; capturas em `docs/global/capturas/asa/`.
+
+## WJCalcEng — zero e integral imprópria (correções da aferição, 28/12/2026)
+
+- **Zero em sistema linear não se compara com o maior coeficiente:** unidades misturadas (Pa com mm) viravam "impossível". `escalonar` (`src/calceng/calculadoras.ts`) leva em `erro` o limite de arredondamento de cada elemento e só zera o que fica dentro dele; `det3` compara D com as próprias parcelas (`somaLimpa`). Depois disso, zero é `=== 0`; não usar `quase0` ali.
+- **`fmt` escreve "0" abaixo de 10⁻¹²:** nos sistemas usar `fmtS`, `pS`, `nfS` e `matrizTextoS`, senão D = 10⁻¹⁵ aparece como 0.
+- **Integral (`src/calceng/calculo.ts`):** os pontos delicados saem da expressão, não da amostra; "diverge" só com o expoente medido, senão "não foi possível decidir".
 
 ## Aerofólios — perfil no esboço (F5a-1, 26/12/2026)
 

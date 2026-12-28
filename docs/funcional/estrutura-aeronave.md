@@ -419,7 +419,7 @@ Conta pura em `src/aeronave/estrutura/`, sem kernel nem tela. `scripts/teste-est
 - **Escolhas da sessão:** `REGRAS.luva` é o lugar único de comprimento, base, espessura e inclinação, para a asa e a fuselagem; corte onde a pele inclina mais de 19° é recusado, com a frase pronta.
 - **Não medido:** impressão, tempo no tablet, fuselagem por revolução cortada, plano com cavernas cortado e a asa deslizando na montagem (medida avulsa, com só 5 direções testadas, inconclusiva: até ~0,07 mm³ na torcida e na enflechada e ~0,4 mm³ em 3 estações com diedro).
 
-### 10.9 Desenho da E6 (27/12/2026; **só o recurso no documento está pronto, ver o fim**: trocar por "Como ficou a E6" ao entregar)
+### 10.9 Desenho da E6 (27/12/2026; **entregue; como ficou: "Pronto na E6b-2", no fim**)
 
 Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 
@@ -478,3 +478,17 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - `ResultadoRegeneracao.estruturas?: Record<id, ResultadoEstrutura>` (ausente sem o recurso). Os corpos vêm em `corpos` com `recurso` e `malha.id` = id da estrutura e `malha.copia` = `copia` da peça. Os avisos já vêm em `avisos`.
 - Falha ao conferir vira aviso no recurso; `volume`, massa, faces e exportação seguem só do sólido. Componente de montagem e peça inserida não mostram a estrutura.
 - **Testado em Node** (`teste-estrutura-kernel.ts`: `cliente.ts` e `worker.ts` de verdade, com Worker de mentira). **Sem prova:** o Worker real no navegador (endereço do `manifold.wasm` no pacote publicado, Cancelar com a tela respondendo, tempo e memória no tablet).
+
+**Pronto na E6b-2 (27/12/2026): a Estrutura está no app.** Toolbox → Aeronave ▾ → **Estrutura para impressão**, com uma Aeronave na peça (a selecionada, ou a última da árvore; cada uma tem só uma, e pedir de novo abre a que existe).
+
+- **Painel** (`src/ui/painelEstrutura.ts`; textos e regras puras em `src/aeronave/estrutura/resumo.ts`): impressora, parede, largura do filete e folga; **Gerar / Atualizar / Tentar de novo** com andamento e Cancelar; partes com peças, medidas na mesa, altura e massa. ↶ desfaz cada campo sem fechar o painel.
+- **✓ gera** uma estrutura nova ou de campos mudados, com o painel fechado e o andamento no aviso. Abrir e fechar sem mudar nada não calcula, e mudar a aeronave só marca "desatualizada" (decisão 8). Também há Gerar/Atualizar na barra do recurso na árvore.
+- **Mudou a estrutura, o grupo ou uma parte durante o cálculo** (também por ✕ ou Ctrl+Z): ele é cancelado, com aviso; as partes já calculadas ficam. Nome e posição não cancelam (`retratoDaGeracao`).
+- **Vista:** a casca coincide com a pele do sólido, então o corpo de cada parte pronta sai da frente sozinho ("atrás da estrutura" na árvore) e volta quando ela é desfeita ou fica desatualizada. É calculado a cada vez, nunca gravado. Botão "Mostrar a forma externa". Corpo com face que a estrutura não tem (furo depois, `unir: "sempre"` com carenagem) continua à vista.
+- **Dois tons alternados** por peça, para se ver os cortes; a Aparência escolhida pelo usuário vence.
+- **Corpos:** a pasta passa a se chamar "Corpos" e cada peça tem nome ("Asa · esquerda 2 de 3"). Mover, Combinar e Excluir recusam a peça com o motivo; o menu dela só tem exibição, Aparência e o recurso. Duplo toque na peça abre o painel.
+- **WJFlow, WJSlicer3D, montagem, massa e exportar** continuam só com a forma externa; o painel diz isso.
+- **Parede de fábrica: 1 filete**, como na decisão 2 (o recurso nascia com 2).
+- **Testado:** `teste-estrutura-resumo.ts` e `scripts/roteiro-estrutura.cjs` (43 conferências com o Worker real: tablet, celular e computador). No pacote publicado (`vite preview`), a aeronave de fábrica de 1 m, com 1 filete, sai em 9,5 s (13 peças, 469 g), com no máximo 0,17 s sem a tela responder. **Tempo e memória no tablet do Johann: não medidos.**
+
+**Falta:** E7 (tubo, tipo e passo por parte, Explodir e Corte, tocar na peça para isolar), E8 (STL por peça no cofre e no WJSlicer3D), E5 (encontro asa/fuselagem, carenagem) e E9.

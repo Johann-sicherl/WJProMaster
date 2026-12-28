@@ -106,7 +106,7 @@ Passam agora, com as mesmas tolerâncias: **1.16, 4.5, 4.6, 4.7, 4.8 e 4.9** (12
 - Massa: malha fechada somada; o que fica fora é citado pelo nome. Peça com sólido e STL: soma os dois, inércia por Steiner.
 - Aeronave: unida ao abrir Propriedades de massa da Montagem, uma vez por conteúdo. No convencional de 1000 mm, no Node: cerca de 8 s,
   mais 6 s se outra peça foi calculada depois dela.
-- **Continua errado:** 1.8, 1.17 e 1.18 (booleano com esferas). No 1.17 o kernel devolve volume 0 sem erro, e o par aparece como conferido.
+- 1.8, 1.17 e 1.18 (booleano com esferas): corrigidos depois, no §8.
 
 ## 5. Não verificado
 
@@ -121,8 +121,30 @@ Corrigidos em `src/kernel/avaliar.ts`, sem mudar tolerância nem referência: **
 referência o Wu do 5.1 (0,034 → 0,003 %), do 5.2 (0,019 → 0,006 %), do 5.3 (0,341 → 0,007 %) e do 6.5 (0,008 → 0 %). Convenções em
 `regras/wjcad.md`; regressão em `scripts/teste-recursos.ts`; tela em `scripts/roteiro-medir.cjs` (tablet).
 
-**Fora do pedido, ainda igual:** no "Centro a centro" de um cilindro com outra coisa que não cilindro (ponto, borda circular, esfera,
-cone), o centro do cilindro é a origem do eixo, então entra um desvio ao longo dele; cone e toro usam o centro da área da face.
+### 6.1 Segunda rodada (27/12/2026, ramo `claude/correcao-medir-2`)
+
+**Centro a centro de um cilindro com outra coisa.** O centro do cilindro era a origem do eixo, um ponto qualquer dele, e o desvio
+ao longo do eixo entrava na conta: cilindro na origem × ponto (30; 40; 70) dava 86,023 em vez de 50. Agora:
+
+- com ponto, borda circular, esfera ou outro centro: distância do centro ao **eixo** (reta sem fim);
+- com cone: eixo com eixo, na regra de cilindro × cilindro (paralelos: "Centro a centro"; senão "Menor distância entre eixos"). O eixo
+  do cone sai dos centros de dois paralelos da superfície, porque o kernel compilado não expõe `gp_Cone`.
+
+Casos 3.8 a 3.15, nas tolerâncias do §1: 14 linhas, todas reprovadas antes da correção e aprovadas depois.
+
+**Ângulo do eixo principal com I1 = I2.** Em círculo, tubo, quadrado e flange de furos iguais, Iu − Iv e Iuv são só ruído, e o
+ângulo saía dele: 26,57° num círculo R0,5, 76,72° num quadrado girado 17°. Ali qualquer eixo do centroide é principal, e o app
+devolve **0** quando (I1 − I2)/I ≤ **1e−6**. Ruído medido: 1e−16 a 8e−9 até 1,2 m da origem, 1,5e−7 num R0,5 a 12 m. Uma elipse Ø40
+com 0,0002 mm entre os eixos (1e−5) ainda mostra o ângulo certo.
+
+Casos 6.6 a 6.11 (reprovados antes, aprovados depois, exatos) e 6.12 a 6.15 (quase circulares, iguais antes e depois). Total sem o
+4.9: **165 de 170**; os 5 que faltam são interferência e booleano.
+
+**Volume de esfera recortada: a medição está certa, o erro é do booleano** (`booleanas.ts`, corrigido em outro ramo). Esfera R20 ∩
+caixa x ≥ 15, calota de 5 mm: πh²(3R − h)/3 = 1439,897 mm³. O bruto dá 1439,897 e é válido; depois do `SimplifyResult`, 0 e inválido.
+Só com a calota para +X e menor que a meia esfera, entre os casos medidos (R20, h de 5 a 35, seis direções).
+
+**Ainda igual:** cone e toro **sem cilindro no par** (cone × cone, cone × ponto) usam o centro da área da face.
 
 ## 7. Tabela completa da aferição (antes das correções)
 
@@ -274,3 +296,52 @@ aprovado reprovar; os reprovados estão em `REPROVADOS` e avisam quando passarem
 | 8.4 | Distância mínima entre cilindros reversos R5 e R8, eixos a 30 | 17 mm | 17 mm | 0.00000 | 0.0006 mm | sim |
 | 8.5 | Distância de ponto a face inclinada (12,5 na normal) | 12.5 mm | 12.5 mm | 0.00000 | 0.0006 mm | sim |
 | 8.6 | Faces paralelas a 20 mm num bloco girado em 50 posições: quantas mostram a distância normal | 42 de 50 | 50 de 50 | -8.00000 | 0 de 50 | **não** |
+
+## 8. Booleano com faces curvas (27/12/2026, ramo `claude/correcao-booleano-esferas`)
+
+Passam agora, com as mesmas tolerâncias: **1.8, 1.17 e 1.18**. Continuam reprovados só o 1.13 e o 5.2b (medida de superfície livre). Código:
+`src/kernel/booleanas.ts`; teste: `scripts/teste-booleanas.ts` (33 verificações; 18 das 26 primeiras falhavam antes).
+
+**Causas, medidas contra a fórmula da lente e uma integral própria:**
+
+1. **Quase sempre o resultado bruto do kernel está certo e a simplificação o estraga.** Não é só a calota de esfera: acontece com toro,
+   cone e cilindros cruzados (volume errado, sólido inválido, volume negativo), e a peça de entrada fica estragada para a operação seguinte.
+   Num toro inteiro ela apaga a borda da face: volume certo, malha com 0 triângulos (some da tela e do STL).
+2. **Mais raro, a interseção se perde já no bruto:** círculo tangente à emenda, ou laço de interseção inteiro dentro de uma face.
+3. Uma operação perdida muda as entradas e estraga as seguintes.
+
+**Correção:** a simplificação é ensaiada numa cópia e só vale se o sólido sair válido, com o mesmo volume e com borda em todas as faces; senão
+fica o bruto (mais faces, forma certa). Em par de faces curvas arriscado, o resultado é comparado com as entradas por raios e por volume, sem
+booleana; reprovado, tenta de novo com a emenda da esfera noutro lugar e com deslocamentos de até 0,00005 mm. Sem saída, o recurso dá erro.
+
+**Medido:** varredura ao acaso, 10 pares de sólidos, 1.824 operações: nenhum volume errado; 4 recusadas com erro, todas com toro.
+
+| Tempo por operação (ms, no Node) | Antes | Depois |
+|---|---|---|
+| Bloco − cilindro | 4,4 | 2,4 |
+| Placa de 40 furos − furo | 21 | 15 |
+| Bloco furado − furo cruzado | 73 | 51 a 62 |
+| Esfera − esfera | 30 | 46 a 58 |
+| Placa de 40 furos − esfera | 17 | 28 a 33 |
+| Placa de 40 furos − furo transversal | 220 | 223 a 277 |
+
+**Conferido no lote (28/12/2026)**, alternando com o `main` (lote: 3 rodadas, `main`: 2; mediana de cada rodada, ms, com pouca carga na máquina).
+Esta medida vale mais que a tabela acima no caso "placa − esfera":
+
+| Operação | `main` | Lote |
+|---|---|---|
+| Bloco − cilindro | 5,2 a 5,8 | 2,9 a 3,6 |
+| Placa de 40 furos − furo | 22 a 23 | 15 a 16 |
+| Esfera − esfera | 22 | 39 a 49 |
+| Placa de 40 furos − esfera | 75 a 97 | 198 a 209 |
+| Placa de 40 furos − furo transversal | 382 a 492 | 448 a 468 |
+| Peça de exemplo inteira | 31 a 38 | 30 a 31 |
+| Aeronave convencional, unir ao exportar | 1579 a 1635 | 1493 a 1700 |
+
+Corte com esfera custa cerca do dobro (é a conferência que evita o volume errado); peça de exemplo e aeronave ficam no mesmo tempo.
+
+O ganho nas comuns vem de não calcular duas vezes: o construtor com dois sólidos já faz a conta, e o `Build()` seguinte a repetia.
+
+**Limites conhecidos:** toro inteiro com cilindro ou esfera, quando o laço fica dentro da face, ainda pode ser recusado (cerca de 2 em cada mil
+operações da varredura); mudar 0,01 mm não resolve. Superfície livre (asa, loft) não entra na conferência. A medida de volume comum
+(`avaliar.ts`) ainda erra até 0,03 % em esfera recortada, mais em toro recortado: é da medida, não da forma.

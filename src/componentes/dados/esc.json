@@ -1,0 +1,1082 @@
+{
+ "formato": "wjcomponentes",
+ "versao": 1,
+ "categoria": "esc",
+ "data": "2026-12-27",
+ "registros": [
+  {
+   "id": "esc:hobbywing:skywalker-20a-v2:1",
+   "categoria": "esc",
+   "forma": "caixa",
+   "fabricante": "Hobbywing",
+   "modelo": "SkyWalker 20A V2",
+   "codigo": "30205200",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "SkyWalker V2 Low Voltage Series",
+     "url": "https://www.hobbywing.com/en/products/skywalker-v2-series",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "para motor sem escovas",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "BL"
+    },
+    "comprimento": {
+     "v": 45,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "45x23x8mm"
+    },
+    "largura": {
+     "v": 23,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "45x23x8mm"
+    },
+    "altura": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "45x23x8mm"
+    },
+    "massa": {
+     "v": 19,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "19g",
+     "nota": "a fonte dá só \"Weight\", sem dizer se inclui os cabos"
+    },
+    "celulasMin": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2-3S LiPo"
+    },
+    "celulasMax": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2-3S LiPo"
+    },
+    "correnteContinua": {
+     "v": 20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "20A/40A"
+    },
+    "correntePico": {
+     "v": 40,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "20A/40A"
+    },
+    "temBec": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Linear Mode:5V,3A"
+    },
+    "becTipo": {
+     "v": "linear",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Linear Mode"
+    },
+    "becTensao": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5V"
+    },
+    "becCorrente": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3A"
+    },
+    "caboBitola": {
+     "v": 16,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "16AWG",
+     "nota": "cabos de entrada; do motor: 18 AWG, 75 mm"
+    },
+    "caboComprimento": {
+     "v": 100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "100mm",
+     "nota": "cabos de entrada; do motor: 18 AWG, 75 mm"
+    },
+    "conector": {
+     "v": "banhado a ouro 3,5 mm fêmea",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Gold Connectors (Female)",
+     "nota": "lado do motor; entrada sem conector"
+    },
+    "programavel": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Programmable with the LED Program Box, or transmitter"
+    },
+    "interfaceProgramacao": {
+     "v": "transmissor; LED Program Box",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "freio": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Reverse Brake; Normal Brake Mode"
+    },
+    "protSubtensao": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "low voltage cutoff"
+    },
+    "protTermica": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ESC thermal"
+    },
+    "protPerdaSinal": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "throttle signal loss"
+    },
+    "rotacaoEletricaMax": {
+     "v": 300000,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "300,000 RPM(2-pole motor)",
+     "nota": "dado da série, motor de 2 polos"
+    }
+   }
+  },
+  {
+   "id": "esc:hobbywing:skywalker-40a-v2:1",
+   "categoria": "esc",
+   "forma": "caixa",
+   "fabricante": "Hobbywing",
+   "modelo": "SkyWalker 40A V2",
+   "codigo": "80060022",
+   "estado": "conferido",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "SkyWalker V2 Low Voltage Series",
+     "url": "https://www.hobbywing.com/en/products/skywalker-v2-series",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "para motor sem escovas",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "BL"
+    },
+    "comprimento": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60x25x8mm"
+    },
+    "largura": {
+     "v": 25,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60x25x8mm"
+    },
+    "altura": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60x25x8mm"
+    },
+    "massa": {
+     "v": 36,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "36g",
+     "nota": "a fonte dá só \"Weight\", sem dizer se inclui os cabos"
+    },
+    "celulasMin": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3-4S LiPo"
+    },
+    "celulasMax": {
+     "v": 4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3-4S LiPo"
+    },
+    "correnteContinua": {
+     "v": 40,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "40A/60A"
+    },
+    "correntePico": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "40A/60A"
+    },
+    "temBec": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Switch Mode:5V,5A"
+    },
+    "becTipo": {
+     "v": "chaveado",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Switch Mode"
+    },
+    "becTensao": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5V"
+    },
+    "becCorrente": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5A"
+    },
+    "caboBitola": {
+     "v": 14,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "14AWG",
+     "nota": "cabos de entrada; do motor: 16 AWG, 75 mm"
+    },
+    "caboComprimento": {
+     "v": 100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "100mm",
+     "nota": "cabos de entrada; do motor: 16 AWG, 75 mm"
+    },
+    "conector": {
+     "v": "banhado a ouro 3,5 mm fêmea",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Gold Connectors (Female)",
+     "nota": "lado do motor; entrada sem conector"
+    },
+    "programavel": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Programmable with the LED Program Box, or transmitter"
+    },
+    "interfaceProgramacao": {
+     "v": "transmissor; LED Program Box",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "freio": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Reverse Brake; Normal Brake Mode"
+    },
+    "protSubtensao": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "low voltage cutoff"
+    },
+    "protTermica": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ESC thermal"
+    },
+    "protPerdaSinal": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "throttle signal loss"
+    },
+    "rotacaoEletricaMax": {
+     "v": 300000,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "300,000 RPM(2-pole motor)",
+     "nota": "dado da série, motor de 2 polos"
+    }
+   }
+  },
+  {
+   "id": "esc:hobbywing:skywalker-60a-v2:1",
+   "categoria": "esc",
+   "forma": "caixa",
+   "fabricante": "Hobbywing",
+   "modelo": "SkyWalker 60A V2",
+   "codigo": "30216101",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "SkyWalker V2 Low Voltage Series",
+     "url": "https://www.hobbywing.com/en/products/skywalker-v2-series",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "para motor sem escovas",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "BL"
+    },
+    "comprimento": {
+     "v": 73,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "73x30x12mm"
+    },
+    "largura": {
+     "v": 30,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "73x30x12mm"
+    },
+    "altura": {
+     "v": 12,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "73x30x12mm"
+    },
+    "massa": {
+     "v": 68,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "68g",
+     "nota": "a fonte dá só \"Weight\", sem dizer se inclui os cabos"
+    },
+    "celulasMin": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3-6S LiPo"
+    },
+    "celulasMax": {
+     "v": 6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3-6S LiPo"
+    },
+    "correnteContinua": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60A/80A"
+    },
+    "correntePico": {
+     "v": 80,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60A/80A"
+    },
+    "temBec": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Switch Mode:5V,7A"
+    },
+    "becTipo": {
+     "v": "chaveado",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Switch Mode"
+    },
+    "becTensao": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5V"
+    },
+    "becCorrente": {
+     "v": 7,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "7A"
+    },
+    "caboBitola": {
+     "v": 12,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "12AWG",
+     "nota": "cabos de entrada; do motor: 14 AWG, 100 mm"
+    },
+    "caboComprimento": {
+     "v": 100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "100mm",
+     "nota": "cabos de entrada; do motor: 14 AWG, 100 mm"
+    },
+    "conector": {
+     "v": "banhado a ouro 4,0 mm fêmea",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Gold Connectors (Female)",
+     "nota": "lado do motor; entrada sem conector"
+    },
+    "programavel": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Programmable with the LED Program Box, or transmitter"
+    },
+    "interfaceProgramacao": {
+     "v": "transmissor; LED Program Box",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "freio": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Reverse Brake; Normal Brake Mode"
+    },
+    "protSubtensao": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "low voltage cutoff"
+    },
+    "protTermica": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ESC thermal"
+    },
+    "protPerdaSinal": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "throttle signal loss"
+    },
+    "rotacaoEletricaMax": {
+     "v": 300000,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "300,000 RPM(2-pole motor)",
+     "nota": "dado da série, motor de 2 polos"
+    }
+   }
+  },
+  {
+   "id": "esc:hobbywing:skywalker-80a-v2:1",
+   "categoria": "esc",
+   "forma": "caixa",
+   "fabricante": "Hobbywing",
+   "modelo": "SkyWalker 80A V2",
+   "codigo": "80060440",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "SkyWalker V2 Low Voltage Series",
+     "url": "https://www.hobbywing.com/en/products/skywalker-v2-series",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "para motor sem escovas",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "BL"
+    },
+    "comprimento": {
+     "v": 85,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "85x36x9mm"
+    },
+    "largura": {
+     "v": 36,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "85x36x9mm"
+    },
+    "altura": {
+     "v": 9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "85x36x9mm"
+    },
+    "massa": {
+     "v": 79,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "79g",
+     "nota": "a fonte dá só \"Weight\", sem dizer se inclui os cabos"
+    },
+    "celulasMin": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3-6S LiPo"
+    },
+    "celulasMax": {
+     "v": 6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3-6S LiPo"
+    },
+    "correnteContinua": {
+     "v": 80,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "80A/100A"
+    },
+    "correntePico": {
+     "v": 100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "80A/100A"
+    },
+    "temBec": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Switch Mode:5V,7A"
+    },
+    "becTipo": {
+     "v": "chaveado",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Switch Mode"
+    },
+    "becTensao": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5V"
+    },
+    "becCorrente": {
+     "v": 7,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "7A"
+    },
+    "caboBitola": {
+     "v": 12,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "12AWG",
+     "nota": "cabos de entrada; do motor: 14 AWG, 100 mm"
+    },
+    "caboComprimento": {
+     "v": 150,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "150mm",
+     "nota": "cabos de entrada; do motor: 14 AWG, 100 mm"
+    },
+    "conector": {
+     "v": "banhado a ouro 4,0 mm fêmea",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Gold Connectors (Female)",
+     "nota": "lado do motor; entrada sem conector"
+    },
+    "programavel": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Programmable with the LED Program Box, or transmitter"
+    },
+    "interfaceProgramacao": {
+     "v": "transmissor; LED Program Box",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "freio": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Reverse Brake; Normal Brake Mode"
+    },
+    "protSubtensao": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "low voltage cutoff"
+    },
+    "protTermica": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "ESC thermal"
+    },
+    "protPerdaSinal": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "throttle signal loss"
+    },
+    "rotacaoEletricaMax": {
+     "v": 300000,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "300,000 RPM(2-pole motor)",
+     "nota": "dado da série, motor de 2 polos"
+    }
+   }
+  },
+  {
+   "id": "esc:castle-creations:talon-35:1",
+   "categoria": "esc",
+   "forma": "caixa",
+   "fabricante": "Castle Creations",
+   "modelo": "Talon 35",
+   "codigo": "010-0122-00",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "AIR ESC: Talon 35",
+     "url": "https://www.castlecreations.com/products/air-esc-talon-35-esc-010-0122-00",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 49,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.93\" (49mm)"
+    },
+    "largura": {
+     "v": 22.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.88 (22.4mm)"
+    },
+    "altura": {
+     "v": 8.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.33\" (8.4mm)",
+     "nota": "a fonte chama de \"Depth\""
+    },
+    "massa": {
+     "v": 27.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.98 oz. (27.8g) - with wires"
+    },
+    "massaSemCabos": {
+     "v": 12,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.42 oz. (12g) - without wires"
+    },
+    "celulasMin": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Min: 2S LiPo"
+    },
+    "celulasMax": {
+     "v": 6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Max: 6S LiPo"
+    },
+    "correnteContinua": {
+     "v": 35,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "35 amps",
+     "nota": "com o ESC num fluxo de ar de 8 km/h (5 mph) a 25 °C"
+    },
+    "temBec": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Internal BEC: Yes"
+    },
+    "becTensao": {
+     "v": 5.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5.5 volts"
+    },
+    "becCorrente": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 amp continuous"
+    },
+    "becCorrentePico": {
+     "v": 7,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "7 amp peak",
+     "nota": "a fonte diz que o pico vale por 0,5 s"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Telemetry Capable: Yes",
+     "nota": "pede o Castle Telemetry Link, vendido à parte"
+    },
+    "programavel": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Programmable"
+    },
+    "interfaceProgramacao": {
+     "v": "Castle Link USB (computador com Windows)",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMax": {
+     "v": 100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "must never exceed 100C (212F)",
+     "nota": "temperatura do controlador"
+    },
+    "desenho": {
+     "v": "https://cdn.shopify.com/s/files/1/0753/5306/3612/files/Talon_35_Tech_Drawing.pdf?v=1778696207",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "esc:castle-creations:talon-60:1",
+   "categoria": "esc",
+   "forma": "caixa",
+   "fabricante": "Castle Creations",
+   "modelo": "Talon 60",
+   "codigo": "010-0163-00",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "AIR ESC: Talon 60",
+     "url": "https://www.castlecreations.com/products/air-esc-talon-60-esc-010-0163-00",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 65,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.56\" (65mm)"
+    },
+    "largura": {
+     "v": 30.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.19 (30.2mm)"
+    },
+    "altura": {
+     "v": 10.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.41\" (10.6mm)",
+     "nota": "a fonte chama de \"Depth\""
+    },
+    "massa": {
+     "v": 57,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.05 oz. (57g) - with wires"
+    },
+    "massaSemCabos": {
+     "v": 30.9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.09 oz. (30.9g) - without wires"
+    },
+    "celulasMin": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Min: 2S LiPo"
+    },
+    "celulasMax": {
+     "v": 6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Max: 6S LiPo"
+    },
+    "tensaoMax": {
+     "v": 25.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "25.2V"
+    },
+    "correnteContinua": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 amps",
+     "nota": "com o ESC num fluxo de ar de 8 km/h (5 mph) a 25 °C"
+    },
+    "temBec": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Internal BEC: Yes"
+    },
+    "becTensao": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8 volt"
+    },
+    "becCorrente": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8 amp continuous"
+    },
+    "becCorrentePico": {
+     "v": 20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "20 amp peak",
+     "nota": "a fonte diz que o pico vale por 0,5 s"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Telemetry Capable: Yes",
+     "nota": "pede o Castle Telemetry Link, vendido à parte"
+    },
+    "programavel": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Programmable"
+    },
+    "interfaceProgramacao": {
+     "v": "Castle Link USB (computador com Windows)",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMax": {
+     "v": 100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "must never exceed 100C (212F)",
+     "nota": "temperatura do controlador"
+    },
+    "becTensoes": {
+     "v": "6 V; 8 V",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6 or 8 volt output (default is 6V)"
+    },
+    "governor": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "direct entry governor mode"
+    }
+   }
+  },
+  {
+   "id": "esc:castle-creations:talon-90:1",
+   "categoria": "esc",
+   "forma": "caixa",
+   "fabricante": "Castle Creations",
+   "modelo": "Talon 90",
+   "codigo": "010-0097-00",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "AIR ESC: Talon 90",
+     "url": "https://www.castlecreations.com/products/air-esc-talon-90-esc-010-0097-00",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "comprimento": {
+     "v": 80,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.14\" (80mm)"
+    },
+    "largura": {
+     "v": 43,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.7 (43mm)"
+    },
+    "altura": {
+     "v": 18,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.7\" (18mm)",
+     "nota": "a fonte chama de \"Depth\""
+    },
+    "massa": {
+     "v": 84.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.0 oz. (84.5) - with wires"
+    },
+    "celulasMin": {
+     "v": 3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Min: 3S LiPo"
+    },
+    "celulasMax": {
+     "v": 6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Max: 6S LiPo"
+    },
+    "tensaoMax": {
+     "v": 25.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "25.2V"
+    },
+    "correnteContinua": {
+     "v": 90,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "90 amps",
+     "nota": "com o ESC num fluxo de ar de 8 km/h (5 mph) a 25 °C"
+    },
+    "temBec": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Internal BEC: Yes"
+    },
+    "becTensao": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8 volt"
+    },
+    "becCorrente": {
+     "v": 9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "9 amp continuous"
+    },
+    "becCorrentePico": {
+     "v": 20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "20 amp peak",
+     "nota": "a fonte diz que o pico vale por 0,5 s"
+    },
+    "telemetria": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Telemetry Capable: Yes",
+     "nota": "pede o Castle Telemetry Link, vendido à parte"
+    },
+    "programavel": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "Programmable"
+    },
+    "interfaceProgramacao": {
+     "v": "Castle Link USB (computador com Windows)",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMax": {
+     "v": 100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "must never exceed 100C (212F)",
+     "nota": "temperatura do controlador"
+    },
+    "becTensoes": {
+     "v": "6 V; 8 V",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6 or 8 volt output (default is 6V)"
+    },
+    "governor": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "direct entry governor mode"
+    },
+    "conector": {
+     "v": "bala 5,5 mm fêmea no motor",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5.5mm female motor bullets",
+     "nota": "conector de bateria vendido à parte"
+    },
+    "observacoes": {
+     "v": "o suporte de fixação acrescenta 2 mm na altura e 8 mm na largura",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "desenho": {
+     "v": "https://cdn.shopify.com/s/files/1/0753/5306/3612/files/Talon_90_ESC_Technical_Drawing.pdf?v=1778698132",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  }
+ ]
+}

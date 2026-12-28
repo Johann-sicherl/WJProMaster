@@ -58,7 +58,7 @@ export const estruturaDaPartePadrao = (parte: string): EstruturaDaParte => ({ pa
 
 /** Campos de fábrica do recurso, sem o grupo. */
 export const estruturaNeutra = (): Omit<FeatureEstrutura, "id" | "nome" | "suprimida" | "tipo" | "aeronave"> =>
-  ({ tipoEstrutura: "casca", impressora: MAQUINAS[0].id, filete: REGRAS.filete, paredes: 2, folga: REGRAS.folga, partes: [] });
+  ({ tipoEstrutura: "casca", impressora: MAQUINAS[0].id, filete: REGRAS.filete, paredes: 1, folga: REGRAS.folga, partes: [] });
 
 /** Acerta o recurso lido do arquivo: o que falta ou veio torto ganha o neutro; medida errada fica, e o motor a recusa. */
 export function lerEstrutura(f: FeatureEstrutura) {

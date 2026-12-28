@@ -1,0 +1,18 @@
+/* painel da Estrutura: progresso, lista das partes e alvos de toque (o resto é o formulário comum) */
+.est-largo { width: 100%; min-height: var(--toque); margin-top: 6px; }
+.est-progresso progress { width: 100%; height: 12px; accent-color: var(--acento); }
+.est-aviso { margin: 4px 0; overflow-wrap: anywhere; }
+.est-parte { border: 1px solid var(--linha); border-radius: 8px; margin: 6px 0; padding: 0 10px; }
+.est-parte[data-estado="pronta"] { border-color: var(--acento); }
+.est-nome { min-height: var(--toque); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.est-nome strong { min-width: 0; overflow-wrap: anywhere; }
+.est-nome small { color: var(--texto-2); text-align: right; }
+summary.est-nome { cursor: pointer; }
+summary.est-nome::after { content: "▸"; color: var(--texto-2); }
+.est-parte[open] > summary::after { content: "▾"; }
+.est-peca { border-top: 1px solid var(--linha); padding: 6px 0; }
+.est-peca span, .est-peca small { display: block; }
+.est-peca small { color: var(--texto-2); }
+.est-peca.com-erro small { color: var(--erro); }
+body.disp-tablet #painel-comando:has(.est-largo) :is(.num button, .campo select, .campo input),
+body.disp-celular #painel-comando:has(.est-largo) :is(.num button, .campo select, .campo input) { min-height: var(--toque); }
