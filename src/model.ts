@@ -1473,6 +1473,7 @@ export function validarDocumento(dados: unknown): Documento {
     if (f.tipo === "aeronave") {
       f.carenagemAutomatica ??= true;
       f.unir ??= "aoExportar";
+      if (f.semCarenagem && !Array.isArray(f.semCarenagem)) delete f.semCarenagem;
     }
     if (f.tipo === "fuselagem") {
       // campo que falta ou veio torto ganha o neutro; medida errada fica, e o motor a recusa dizendo onde está

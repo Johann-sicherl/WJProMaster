@@ -5,6 +5,7 @@
 // os da que entra. Lógica pura (testada em Node); a janela fica em main.ts.
 
 import { ehCota, novoId, type Documento, type Feature, type FeatureEsboco, type FeatureExtrusao, type FeatureRevolucao } from "./model";
+import { acompanharGravacao, naProporcao } from "./aeronave/proporcao";
 
 export interface Configuracao {
   id: string;
@@ -112,7 +113,14 @@ export function gravarParametro(doc: Documento, chave: string, v: number): strin
   }
   const i = chave.indexOf(".");
   const f = doc.features.find((x) => x.id === chave.slice(0, i));
-  if (f) gravarCaminho(f as unknown as Record<string, unknown>, chave.slice(i + 1), v);
+  if (f) {
+    const cam = chave.slice(i + 1), antes = lerCaminho(f, cam);
+    // fuselagem fora da proporção do perfil (arquivo antigo) continua fora: trocar de configuração não é editar
+    const junto = f.tipo === "fuselagem" && naProporcao(f);
+    gravarCaminho(f as unknown as Record<string, unknown>, cam, v);
+    const presa = (m: string) => !!doc.equacoes?.[`${f.id}.${m}`] || !!doc.parametrosConfigurados?.includes(`${f.id}.${m}`);
+    if (junto) acompanharGravacao(f, cam, antes, presa);
+  }
   return null;
 }
 
