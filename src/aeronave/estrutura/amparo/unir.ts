@@ -56,8 +56,12 @@ export function unirAmparos(k: OficinaMalha, g: GeralEstrutura, linha: Estrutura
 
       // A placa entra por trás, reta, até o lugar dela: nada desta parte impressa pode ficar no caminho.
       const noCaminho = (x: Omit<FalhaDoAmparo, "motivo">, w: ParedeDeFogo) => {
-        const doComeco = (v: number) => mm(v - plano.forma.de), de = plano1(w).faixa[1] + LONGE_DO_AMPARO, ate = plano1(x).faixa[0] - LONGE_DO_AMPARO;
-        return falhar(x, `Ele fecha o lugar do motor "${w.nome}" ou o caminho por onde a placa da parede de fogo entra por trás. ${ate >= de ? `Faça um corte à mão entre ${doComeco(de)} e ${doComeco(ate)} do começo, para os dois ficarem em partes diferentes (com um corte à mão, todos os outros também passam a ser à mão)` : `Afaste-o do motor pelo menos ${mm(de - ate)} e faça um corte à mão entre os dois`}.`);
+        const doComeco = (v: number) => mm(v - plano.forma.de), [frente, tras] = [plano1(x).faixa, plano1(w).faixa].sort((a, b) => a[0] - b[0]), de = frente[1] + LONGE_DO_AMPARO, ate = tras[0] - LONGE_DO_AMPARO;
+        const entre = `entre ${doComeco(de)} e ${doComeco(ate)} do começo`, aMao = linha.cortes.length > 0;
+        const saida = ate < de ? `Afaste-o do motor pelo menos ${mm(de - ate)}${aMao ? " e faça um corte à mão entre os dois" : ", para caber um corte entre os dois"}`
+          : aMao ? `Faça um corte à mão ${entre}, para os dois ficarem em partes diferentes`
+            : `O corte automático não achou lugar ${entre} que sirva para a impressora, as cavernas, a junta da asa e a placa: afaste um do outro ou faça ali um corte à mão (com um corte à mão, todos os outros também passam a ser à mão)`;
+        return falhar(x, `Ele fecha o lugar do motor "${w.nome}" ou o caminho por onde a placa da parede de fogo entra por trás. ${saida}.`);
       };
       const paredes: ParedeDeFogo[] = [];
       for (const w of motores.paredes) {

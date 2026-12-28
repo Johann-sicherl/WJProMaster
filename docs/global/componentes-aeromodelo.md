@@ -578,7 +578,7 @@ corpo = comBatente(oficina, corpo, paredes[0]);   // (corpo − abrir) ∪ baten
   - **Fuselagem que afina:** soma-se o que ela perde de raio da placa ao fim da luva. Cone que perde 1/30 mm por mm: (corte + 12 − começo da placa) ÷ 30 + 1,1.
   - **Teto de 5 mm por lado** [escolha da central]: batente mais alto que 7 mm come o espaço do motor. Acima disso recusa, diz a causa e sugere trazer o corte de trás para perto da placa ou levar o motor.
   - **Busca do corte (B10a-6, `procurarCortes` em `plano.ts` e `cortarPeloCusto` em `cortes.ts`):** com o mesmo número de partes, escolhe os cortes com menos placas recusadas; depois, com o menor encolhimento somado (em passos de 0,1 mm); no empate, as partes mais iguais. Todos respeitam a impressora, as cavernas, a faixa dos amparos, a rampa do batente e a junta da asa. Se não há ganho, os cortes ficam como estavam.
-    - **Mais partes** só quando sem isso alguma placa seria recusada: uma por motor, no máximo, com aviso.
+    - **Mais partes** só quando sem isso alguma placa, ou um amparo no caminho dela (§5.11), seria recusada: uma por motor, no máximo, com aviso.
     - **Parte mais curta:** vale a regra que já existia, 17 mm entre cortes e das pontas (luva + 5).
     - **Sem lugar:** a recusa diz o melhor lugar achado e quanto a placa encolheria ali. **Corte à mão** nunca muda; a recusa diz de onde a onde ele serve, ou que falta mais um corte.
     - **Motor na última parte** continua como era: sem corte atrás, a placa não tem por onde entrar, e só a malha avisa. A busca nunca leva um motor para lá.
@@ -637,7 +637,11 @@ O amparo ligado à estrutura, no kernel e **sem tela**: a parte da fuselagem sai
 - **Só fuselagem em casca.** Na asa o componente é recusado com o motivo (B13) e não entra na chave dela. **Treliça:** a fuselagem em treliça ainda não é gerada (E3b), e a recusa dela vale antes. Quem fizer a E3b encontra em `unir.ts` uma segunda recusa, a trocar por quadros e janelas refeitos com os cortes novos (§5.8).
 - **Em que parte entra:** a parte a que o componente está preso. Sem ela, ou para o espelho, a que contém o assento, com a fuselagem antes da asa. Parte com cópia do outro lado: o amparo é feito uma vez e a cópia já o leva.
 - **Ordem na malha:** inteira → abre o lugar do motor e o caminho da placa → une batentes, bandejas e berços → subtrai os componentes → corta. Apara solta de até 50 mm³ sai. Subtrair depois de unir é garantia: hoje a B10b já recorta cada amparo no lugar dos outros, e a ordem contrária daria a mesma peça.
-- **Nada no caminho da placa:** ela entra por trás, reta. Bandeja ou berço atrás dela **na mesma peça impressa** é recusado, e a mensagem diz entre que medidas cortar à mão, ou quanto afastar. O corte automático não procura esse lugar sozinho. O mesmo vale para dois motores que se fecham.
+- **Nada no caminho da placa:** ela entra por trás, reta. Bandeja, berço ou outra parede de fogo atrás dela **na mesma peça impressa** é recusado na malha.
+- **O corte automático procura lugar entre os dois (B11b, `noCaminho` em `plano.ts`):** cada amparo que fecharia o caminho pesa na busca da §5.9 como uma placa recusada. Uma parte a mais por motor, no máximo, com aviso, e só se houver menos recusas. Vale também para dois motores que se fecham.
+  - **Precisa de 34 mm livres** entre a faixa do motor (com o corpo dele, se fica atrás da placa) e a do amparo: 17 de cada lado do corte. Com menos, os cortes ficam como estavam e a recusa diz quanto afastar.
+  - **Sem lugar** (impressora, cavernas, junta da asa, placa): recusa, dizendo entre que medidas procurou. **Corte à mão** nunca muda; a recusa diz entre que medidas cortar.
+  - **Em cone, com o amparo perto demais,** quem é recusado pode ser o motor, e não a bateria: o corte de trás fica longe e a placa teria de encolher acima do teto.
 - **Quem é recusado na malha deixa de empurrar os cortes:** a parte é refeita como se ele não estivesse lá.
 - **Amparo que estraga a peça** (malha aberta, pedaço solto, pane): refaz sem os suspeitos, depois sem cada um, e recusa só o culpado. Se a peça continua ruim sem eles, o defeito é dela, e eles ficam.
 - **Desatualiza (§5.4):** posição na parte, forma do apoio, medida que falta, ajuste, ligar ou desligar. **Não desatualiza:** peso, nome, fontes, ordem na árvore, mover a parte com o componente preso a ela, componente sem amparo.
@@ -647,7 +651,7 @@ O amparo ligado à estrutura, no kernel e **sem tela**: a parte da fuselagem sai
 
 **Conferido** em `scripts/teste-amparo-estrutura.ts`, no STL relido, com fichas fictícias num tubo de Ø100: motor, bateria, ESC, receptor e servo dos dois lados na mesma fuselagem.
 
-**Falta:** a tela (B12); a junta da asa, que é etapa própria (o lugar dela está marcado em `calcular`); corte automático entre a placa e a bandeja; medir no tablet; imprimir.
+**Falta:** a tela (B12); a junta da asa, que é etapa própria (o lugar dela está marcado em `calcular`); medir no tablet; imprimir.
 
 ## 6. Entrega em WJPDM_ENTRADA
 

@@ -164,6 +164,7 @@ console.log("--- a normal manda, não o eixo");
   ok("cone com o corte mais perto: 3,5 mm menor, e avisa que a fuselagem afina", perto(perto120.recuo, 3.5, 0.01) && perto120.avisos.some((x) => /afina/.test(x)) && !o.avisos.some((x) => /afina/.test(x)), [perto120.recuo, perto120.avisos]);
 }
 
+const cabem = (r: PlanoDosAmparos, h: number) => r.partes.length === r.cortes.length + 1 && r.partes.every((q, i) => q.de === (r.cortes[i - 1] ?? q.de) && q.ate - q.de >= 17 - 1e-9 && q.ate - q.de + (i < r.cortes.length ? 12 : 0) <= h + 1e-9 && q.mesa.every((v) => v <= 246));
 console.log("--- o corte automático procura lugar para a placa");
 {
   // Cone de Ø100 a Ø(100 − 1200 k) em 600 mm: o raio perde k por mm, e a placa que começa em x0 encolhe (corte + 12 − x0) k + 1,1.
@@ -174,7 +175,6 @@ console.log("--- o corte automático procura lugar para a placa");
     const g = { ...G, impressora, tipoEstrutura: tipo }, p = { ...estruturaDaPartePadrao("f"), cortes: aMao.map((v, k) => ({ ...marca(v), id: k + 1 })) }, antes = planejarParte(g, p, f);
     return { antes, r: planejarAmparos(g, p, antes, l) };
   };
-  const cabem = (r: PlanoDosAmparos, h: number) => r.partes.length === r.cortes.length + 1 && r.partes.every((q, i) => q.de === (r.cortes[i - 1] ?? q.de) && q.ate - q.de >= 17 - 1e-9 && q.ate - q.de + (i < r.cortes.length ? 12 : 0) <= h + 1e-9 && q.mesa.every((v) => v <= 246));
   const CONE = cilindro(600, 100, 60), AGUDO = cilindro(600, 100, 30);
 
   for (const [id, h] of Object.entries(altura) as [keyof typeof altura, number][]) {
@@ -257,6 +257,45 @@ console.log("--- o corte automático procura lugar para a placa");
   const naJunta = (l: number[]) => l.some((c) => c > Math.min(...e2) - 21 && c < Math.max(...e2) + 21);
   ok("servo na fuselagem com a junta: os cortes refeitos continuam fora dela", rs.amparos.length === 1 && !naJunta(rs.cortes) && naJunta(planejarAmparos(G, linha, { ...adiante, evitar: undefined }, [comp("servo", SERVO, pose({ x: 200 }))]).cortes), [rs.cortes, e2]);
   ok("sem o aviso da junta, um corte cairia nela", sem.cortes.some((c) => c > ja && c < jb), sem.cortes);
+}
+
+console.log("--- o corte automático entre a placa e quem está atrás dela");
+{
+  // motor no nariz a 60: a placa ocupa até 60 + 3,6 + 8 = 71,6 e o corte vai de 88,6 para trás. Bateria de 100 a `x`: começa em x − 50, menos folga e batente
+  const M = (x: number, id = "motor", ry = 180) => comp(id, MOTOR, pose({ x, ry })), B = (x: number, id = "bateria") => comp(id, BATERIA, pose({ x, y: -20 }));
+  const planos = (f: Forma, l: ComponenteAmparado[], impressora: "bbl-p1s" | "acu-k3" = "bbl-p1s", o: { aMao?: number[]; evitar?: number[] } = {}) => {
+    const g = { ...G, impressora }, p = { ...estruturaDaPartePadrao("f"), cortes: (o.aMao ?? []).map((v, k) => ({ ...marca(v), id: k + 1 })) }, antes = planejarParte(g, p, f);
+    return { antes, r: planejarAmparos(g, p, { ...antes, evitar: o.evitar }, l) };
+  };
+  /** os cortes sem olhar o caminho da placa: a regra de sempre */
+  const deSempre = (f: Forma, altura: number, r: PlanoDosAmparos) => cortar(f, { mesa: [246, 246], altura }, r.amparos.flatMap((a) => pontosDaFaixa(a.faixa))).cortes;
+  const separa = (r: PlanoDosAmparos, a: string, b: string) => { const [p, q] = [a, b].map((id) => r.amparos.find((x) => x.componente === id)!); return !!p && !!q && r.cortes.some((c) => c >= p.faixa[1] + 17 - 1e-6 && c <= q.faixa[0] - 17 + 1e-6); };
+  for (const [nome, f] of [["tubo", TUBO], ["cone", cilindro(600, 100, 60)]] as const) for (const [imp, altura] of [["bbl-p1s", 240], ["acu-k3", 250]] as const) {
+    const { r } = planos(f, [M(60), B(160)], imp);
+    ok(`${nome} na ${imp}: motor a 60 e bateria a 160 saem em peças diferentes`, r.amparos.length === 2 && separa(r, "motor", "bateria") && longeDosCortes(r) && cabem(r, altura) && r.amparos[0].recuo <= 5, [r.cortes, r.falhas]);
+  }
+  const k3 = planos(TUBO, [M(60), B(160)], "acu-k3").r, sempre = deSempre(TUBO, 250, k3);
+  ok("tubo na Kobra 3: a regra de sempre deixava os dois juntos; a busca soma uma parte e avisa", sempre.length === 2 && sempre[0] > 160 && k3.partes.length === 4 && k3.avisos.some((x) => /4 partes, uma a mais/.test(x)), [sempre, k3.cortes, k3.avisos]);
+  ok("a ordem dos componentes não muda os cortes", planos(TUBO, [B(160), M(60)], "acu-k3").r.cortes.join() === k3.cortes.join());
+  // a menos de 34 mm (17 de cada lado) não há corte que separe: tudo como antes
+  const colada = planos(TUBO, [M(60), B(150)], "acu-k3").r;
+  ok("bateria perto demais: não há corte que separe, e os cortes são os de sempre", colada.amparos.length === 2 && colada.cortes.join() === deSempre(TUBO, 250, colada).join() && !colada.avisos.length, [colada.cortes, colada.avisos]);
+  // lugar tomado por outra coisa entre os dois (a junta da asa, uma caverna)
+  const tomado = planos(TUBO, [M(60), B(160)], "acu-k3", { evitar: [90] }).r;
+  ok("lugar proibido entre os dois: não corta ali nem soma parte", tomado.partes.length === 3 && !separa(tomado, "motor", "bateria") && tomado.cortes.every((c) => Math.abs(c - 90) >= 17), tomado.cortes);
+  const mao = planos(TUBO, [M(60), B(160)], "acu-k3", { aMao: [230, 420] });
+  ok("corte à mão nunca muda", mao.r.cortes === mao.antes.cortes && mao.r.cortes.join() === "230,420");
+  const longe = planos(TUBO, [M(60), B(420)]).r;
+  ok("bateria já noutra peça: os cortes de sempre", separa(longe, "motor", "bateria") && longe.cortes.join() === deSempre(TUBO, 240, longe).join(), longe.cortes);
+  // motor na última parte, com a bateria atrás: agora há corte entre os dois, e a placa tem por onde entrar
+  const fim = planos(TUBO, [M(440), B(545)]).r;
+  ok("motor e bateria na última parte: o corte passa a ficar entre os dois", separa(fim, "motor", "bateria") && fim.amparos.length === 2, [fim.cortes, fim.falhas]);
+  // dois motores que se fecham: o corpo do primeiro vai até 110 e o batente do segundo começa em 144
+  const dois = planos(TUBO, [M(60, "a", 0), M(150, "b", 0)]).r;
+  ok("dois motores que se fecham: mesma regra, uma parte a mais", separa(dois, "a", "b") && dois.partes.length === 4 && dois.avisos.length === 1 && cabem(dois, 240), [dois.cortes, dois.avisos]);
+  // fuselagem que engorda depressa: a placa do primeiro passa por dentro do batente do segundo
+  const engorda = planos(cilindro(400, 80, 160), [M(60, "a"), M(190, "b")]).r;
+  ok("dois motores em fuselagem que engorda: ninguém fecha ninguém, e o corte é o da busca de antes (B10a-6)", engorda.amparos.length === 2 && engorda.cortes.join() === "222" && !separa(engorda, "a", "b"), [engorda.cortes, engorda.falhas]);
 }
 
 console.log("--- bandejas");

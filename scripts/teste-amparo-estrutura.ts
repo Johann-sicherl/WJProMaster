@@ -263,14 +263,23 @@ for (const c of CS) for (const l of [lugarDaPose(c.pose), ...(c.espelhar ? [espe
 
   // bateria atrás da placa na mesma peça impressa: a placa não teria por onde entrar
   const m = comp("motor", "MOTOR", { x: 60 }), c = await novo(DOC, [m, comp("bateria", "BATERIA", { x: 160, y: -20 })]);
-  ok("bateria no caminho da placa: recusada com a saída, e o motor fica", resumoDe(c.r) === "bateria:recusado motor:pronto" && /caminho por onde a placa.*corte à mão/.test(motivoDe(c.r, "bateria")), daFus(c.r).amparos);
+  ok("bateria no caminho da placa: recusada com a saída, e o motor fica", resumoDe(c.r) === "bateria:recusado motor:pronto" && /caminho por onde a placa.*Afaste-o do motor pelo menos/.test(motivoDe(c.r, "bateria")), daFus(c.r).amparos);
+  const falta = Number(/pelo menos ([\d,]+) mm, para caber um corte/.exec(motivoDe(c.r, "bateria"))?.[1].replace(",", ".")), afastada = await novo(DOC, [m, comp("bateria", "BATERIA", { x: 160 + falta + 0.1, y: -20 })]);
+  ok("e afastada quanto a mensagem diz, sai", falta > 30 && falta < 40 && resumoDe(afastada.r) === "bateria:pronto motor:pronto", [falta, daFus(afastada.r).amparos.map((a) => a.motivo)]);
   const semEla = await novo(DOC, [m]);
   ok("e ela deixa de empurrar os cortes", stl(c.g, c.r) === stl(semEla.g, semEla.r));
-  const e180 = comp("esc", "ESC", { x: 180, y: -20 }), junto = await novo(DOC, [m, e180]), dica = /entre ([\d,]+) mm e ([\d,]+) mm/.exec(motivoDe(junto.r, "esc"));
-  const corte = dica ? (Number(dica[1].replace(",", ".")) + Number(dica[2].replace(",", "."))) / 2 : 0;
-  const feito = await novo([AERONAVE, TUBO, linha({ cortes: [corte, 330, 460].map((valor, i) => ({ id: i + 1, modo: "mm", valor })) })], [m, e180]);
-  ok("o corte à mão que a mensagem sugere resolve", !!dica && resumoDe(junto.r) === "esc:recusado motor:pronto" && resumoDe(feito.r) === "esc:pronto motor:pronto" && daFus(feito.r).pecas.every((x) => !x.erro), [motivoDe(junto.r, "esc"), daFus(feito.r).amparos.map((a) => a.motivo)]);
-  ok("com lugar para um corte automático entre os dois, nem precisa", resumoDe((await novo(DOC, [m, comp("bateria", "BATERIA", { x: 215, y: -20 })])).r) === "bateria:pronto motor:pronto");
+  // ESC mais atrás: antes também era recusado, e pedia o corte à mão
+  const e180 = comp("esc", "ESC", { x: 180, y: -20 }), aMao = (...l: number[]) => [AERONAVE, TUBO, linha({ cortes: l.map((valor, i) => ({ id: i + 1, modo: "mm", valor })) })];
+  const junto = await novo(DOC, [m, e180]);
+  ok("com lugar entre os dois, o corte automático os separa", resumoDe(junto.r) === "esc:pronto motor:pronto" && daFus(junto.r).amparos.every((a) => a.numero === (a.componente === "motor" ? 1 : 2)) && daFus(junto.r).pecas.every((x) => !x.erro), daFus(junto.r).amparos);
+  const preso = await novo(aMao(226, 412), [m, e180]), dica = /corte à mão entre ([\d,]+) mm e ([\d,]+) mm/.exec(motivoDe(preso.r, "esc")), corte = dica ? (Number(dica[1].replace(",", ".")) + Number(dica[2].replace(",", "."))) / 2 : 0;
+  const feito = await novo(aMao(corte, 330, 460), [m, e180]);
+  ok("corte à mão não muda; o que a mensagem sugere resolve", !!dica && resumoDe(preso.r) === "esc:recusado motor:pronto" && daFus(preso.r).pecas.filter((x) => !x.placa).length === 3 && resumoDe(feito.r) === "esc:pronto motor:pronto" && daFus(feito.r).pecas.every((x) => !x.erro), [motivoDe(preso.r, "esc"), daFus(feito.r).amparos.map((a) => a.motivo)]);
+  // o lugar entre os dois tomado pela junta da asa: recusa com a medida
+  const doisJuntos = amparosDaAeronave(E, DOC, amparosPedidos([...DOC, m, e180], FICHAS), () => formaDaFuselagem(TUBO)).partes.get("fus")!.amparados, tomado = unirAmparos(k, E, estruturaDaPartePadrao("fus"), { ...plano, evitar: [130] }, inteira, doisJuntos, []);
+  ok("sem lugar para o corte automático: recusado, dizendo entre que medidas ele procurou", tomado.prontos.map((x) => x.componente).join() === "motor" && /corte automático não achou lugar entre [\d,]+ mm e [\d,]+ mm do começo/.test(tomado.falhas[0]?.motivo ?? ""), tomado.falhas);
+  tomado.corpo?.delete();
+  tomado.placas.forEach((x) => x.placa.delete());
 
   // Amparo que estraga a peça depois de unido. Nenhuma ficha faz isso hoje: a oficina solta um bloco no ar quando ele entra.
   const sabotada = (x: number, cai = false) => async () => {
@@ -294,6 +303,30 @@ for (const c of CS) for (const l of [lugarDaPose(c.pose), ...(c.espelhar ? [espe
   const garrafa = { ...TUBO, secoes: ([[0, 100], [600, 100], [640, 40], [800, 40]] as const).map(([x, d], i) => ({ id: i + 1, x, altura: d, largura: d, centroY: 0, canto: 0 })) } as Feature;
   const s3 = await novo([AERONAVE, garrafa, linha({ cortes: [200, 400, 620].map((valor, i) => ({ id: i + 1, modo: "mm", valor })) })], [comp("bateria", "BATERIA", { x: 500, y: -20 })]);
   ok("peça que já era ruim por causa do corte: o erro é dela, e o amparo não leva a culpa", resumoDe(s3.r) === "bateria:pronto" && daFus(s3.r).amparos[0].numero === 3 && /inclina/.test(daFus(s3.r).pecas[2].erro ?? "") && !daFus(s3.r).pecas[0].erro, daFus(s3.r));
+}
+
+// ---------- 4b. motor a 60 com a bateria logo atrás, na mesma peça se o corte não procurasse lugar ----------
+{
+  const CONE = { ...TUBO, secoes: [100, 60].map((d, i) => ({ id: i + 1, x: 600 * i, altura: d, largura: d, centroY: 0, canto: 0 })) } as unknown as FeatureFuselagem;
+  const nariz = comp("motor", "MOTOR", { x: 60, ry: 180 }), bat = comp("bateria", "BATERIA", { x: 160, y: -20 });
+  const casos: [string, FeatureFuselagem, string, FeatureComponente[]][] = [
+    ["tubo na P1S", TUBO, "bbl-p1s", [nariz, bat]], ["tubo na Kobra 3", TUBO, "acu-k3", [nariz, bat]], ["cone na P1S", CONE, "bbl-p1s", [nariz, bat]], ["cone na Kobra 3", CONE, "acu-k3", [nariz, bat]],
+    ["dois motores no tubo", TUBO, "bbl-p1s", [comp("motor", "MOTOR", { x: 60 }), comp("outro", "MOTOR", { x: 150 })]],
+  ];
+  for (const [nome, f, imp, cs] of casos) {
+    const e = estrutura({ impressora: imp }), l: Feature[] = [AERONAVE, f, e], { g, r } = await novo(l, cs), p = daFus(r);
+    ok(`${nome}: os dois saem prontos, em peças diferentes`, p.amparos.length === 2 && p.amparos.every((a) => a.estado === "pronto") && p.amparos[0].numero !== p.amparos[1].numero && p.pecas.every((x) => !x.erro), p.amparos);
+    pedidosAgora = amparosPedidos([...l, ...cs], FICHAS);
+    const am = amparosDaAeronave(e, l, pedidosAgora, () => formaDaFuselagem(f)).partes.get("fus")!.amparados, linhaP = estruturaDaPartePadrao("fus"), pl = planoDe(e, f), q = planejarAmparos(e, linhaP, pl, am), ms = malhasDosMotores(k, e, { ...pl, cortes: q.cortes, partes: q.partes }, q.amparos);
+    for (const w of ms.paredes) k.escopo((s) => {
+      s(w.placa); s(w.batente); s(w.abrir);
+      const numero = p.amparos.find((a) => a.componente === w.componente)!.numero!, stl = doStl(g, r, p.pecas.findIndex((x) => !x.placa && x.numero === numero)), c = conferir(stl, { eixo: 0 }), peca = s(k.deMalha(stl)), x0 = conferir(w.placa, { eixo: 0 }).min[0];
+      ok(`${nome}: a peça de ${w.nome}, no STL, tem 1 pedaço e zero aresta aberta`, c.pedacos === 1 && c.abertas === 0, c);
+      // o que a placa varre, do lugar dela até sair inteira
+      const varrido = s(k.wasm.Manifold.hull([s(w.placa.translate([0.05, 0, 0])), s(w.placa.translate([c.max[0] + 1 - x0, 0, 0]))]));
+      ok(`${nome}: a placa de ${w.nome} entra por trás sem tocar em nada`, comum(varrido, peca) < 0.01, comum(varrido, peca));
+    });
+  }
 }
 
 // ---------- 5. em que parte, espelho, asa e treliça ----------
