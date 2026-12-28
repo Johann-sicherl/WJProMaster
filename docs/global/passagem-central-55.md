@@ -27,12 +27,15 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
 | E11a parte 1: `moveis.ts`, malha e teste | terminada | claude/estrutura-e11 (f1c49ea) | pronta; abrir a parte 2 no mesmo ramo |
 | CG1: `massas.ts` e `cg.ts` | terminada | claude/aeronave-cg-cp (12e685c) | pronta, por juntar |
 | CG2: `cp.ts` | terminada | claude/aeronave-cp (1f55400) | pronta, com um erro conhecido; por juntar |
-| B15a: conjunto do servo, em ramo limpo | session_01MWdNygzMu58amtPpN2QWyF | claude/comando-servo | rodando |
+| B15a: conjunto do servo, motor | terminada (arquivar session_01MWdNygzMu58amtPpN2QWyF) | claude/comando-servo (7222b99) | pronta; por juntar |
 | Script de fichas | session_01MWdNyhfxt7XLawgK3sYhiR | claude/componentes-script-fichas | rodando |
 | TP0: trem de pouso | terminada | claude/trem-tp0 (23d6e1f) | nenhum critério com fonte |
 
 - **claude/comando-b15 NÃO PODE SER MESCLADO:** o histórico tem medidas do projeto do Johann. Pedido a ele, sem resposta ainda: apagar o
   ramo depois que claude/comando-servo estiver enviado.
+- **B15a (relato):** teste-comando 131 ok, histórico limpo conferido pela central. O arraste só garante o horn: servo colado na dobradiça é
+  recusado por `montarConjunto`, e a tela mantém a última posição boa. No kernel, só servo em pé e uma asa. Falta: tela, recurso no
+  `model.ts`, fusão no `regenerar.ts` e berço (B13, campo `apoio`); contrato na §9 de `componentes-aeromodelo.md`.
 - **CG1 (relato):** teste-cg 41 ok. Falta para a tela (CG3): volume, área e centro de cada casca; onde guardar material, enchimento, lastros
   e massas digitadas; diâmetro interno ou g/m em `TuboEstrutura`; ao mover a bateria, passar o que está montado nela. Não testada com
   estrutura vinda do kernel.
