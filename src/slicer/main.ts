@@ -263,11 +263,28 @@ async function abrirDoCofreSTL() {
   abrirBytes(arq.nome, r.bytes);
 }
 
-/** Peça mandada pelo WJCAD (Peça → menu → Estimar impressão 3D). */
+/**
+ * Peça da estrutura da Aeronave: a parede fina pede filete da largura dela e largura variável (um filete de 0,45 mm com
+ * o gerador clássico sai com buracos) e nada de suporte. Vale como ajuste do painel, com o selo ↺ para voltar.
+ */
+function ajustarParaParede({ paredes, filete }: { paredes: number; filete: number }) {
+  const largura = Math.min(0.8, Math.max(0.25, filete));
+  const valores: [string, string | number][] = [["paredes", paredes], ["lParedeExt", largura], ["lParedeInt", largura], ["geradorParedes", "larguraVariavel"], ["suporte", "nenhum"]];
+  let plano = pref.plano;
+  for (const [id, v] of valores) plano = definirValor(pref.maquina, plano, id, v);
+  gravarPlano(plano);
+  guardar();
+  preencherPainel();
+  avisar(`Parede da estrutura: ${paredes} ${paredes === 1 ? "filete" : "filetes"} de ${num(largura, 2)} mm, largura variável e sem suporte. Toque em Fatiar.`, 9000);
+}
+
+/** Peça mandada pelo WJCAD (Peça → menu → Estimar impressão 3D, ou uma peça da estrutura da Aeronave). */
 async function pecaDoCad() {
-  const p = await pegar<{ nome: string; vertices: Float32Array; triangulos: Uint32Array }>("slicer:peca").catch(() => null);
+  const p = await pegar<{ nome: string; vertices: Float32Array; triangulos: Uint32Array; stl?: Uint8Array; parede?: { paredes: number; filete: number } }>("slicer:peca").catch(() => null);
   history.replaceState(null, "", location.pathname);
   if (!p) return avisar("Nenhuma peça recebida do WJCAD. No WJCAD, use o menu → Estimar impressão 3D.");
+  if (p.parede) ajustarParaParede(p.parede);
+  if (p.stl) return abrirBytes(p.nome, p.stl); // já em pé, com a base na mesa
   pedir({ tipo: "cad", nome: p.nome, vertices: p.vertices, triangulos: p.triangulos });
 }
 

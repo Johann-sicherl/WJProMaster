@@ -17,6 +17,26 @@ export function nomeDaPeca(p: ParteDaEstrutura, x: PecaDaEstrutura): string {
   return `${p.nome} · ${[x.lado && LADOS[x.lado], total > 1 && `${x.numero} de ${total}`].filter(Boolean).join(" ") || "peça única"}`;
 }
 
+/** Nome da peça num arquivo: "Asa esquerda 2 de 3", sem o que o sistema de arquivos recusa. */
+export const nomeDeArquivoDaPeca = (p: ParteDaEstrutura, x: PecaDaEstrutura) => nomeDaPeca(p, x).replace(" · ", " ").replace(/[\\/:*?"<>|]/g, "_");
+
+/** Peças que podem virar STL (as que estão na vista). */
+export const pecasProntas = (r: ResultadoEstrutura | undefined) =>
+  (r?.partes ?? []).flatMap((p) => p.pecas.filter((x) => x.copia !== undefined).map((x) => ({ p, x, nome: nomeDeArquivoDaPeca(p, x) })));
+
+/** O que avisar antes de exportar; null = tudo em dia. */
+export function pendenciaDaExportacao(r: ResultadoEstrutura): string | null {
+  const nomes = (l: ParteDaEstrutura[]) => l.map((p) => p.nome).join(", ");
+  const de = (s: ParteDaEstrutura["estado"]) => r.partes.filter((p) => p.estado === s);
+  const falhas = r.partes.filter((p) => p.estado === "falhou" || p.pecas.some((x) => x.erro));
+  const l = [
+    de("desatualizada").length && `A estrutura está desatualizada: ${nomes(de("desatualizada"))} mudou depois de gerada.`,
+    de("naoGerada").length && `Falta gerar: ${nomes(de("naoGerada"))}.`,
+    falhas.length && `Há peças que não saíram: ${nomes(falhas)}.`,
+  ].filter(Boolean);
+  return l.length ? l.join(" ") : null;
+}
+
 /** Nome do corpo `copia` na vista; undefined = não é desta estrutura. */
 export function nomeDoCorpo(r: ResultadoEstrutura | undefined, copia: number): string | undefined {
   for (const p of r?.partes ?? []) for (const x of p.pecas) if (x.copia === copia) return nomeDaPeca(p, x);

@@ -6,7 +6,7 @@ import type { Parte } from "./aeronave/modelos";
 import type { ParteDoGrupo } from "./aeronave/painel";
 import { lerDadosAssistente } from "./aeronave/dadosAssistente";
 import type { FeatureAeronave } from "./aeronave/tipos";
-import { acaoDeGerar, malhaSemEstrutura, nomeDoCorpo, partesCobertas, RECUSA_CORPO, retratoDaGeracao, textoDoProgresso, tomDaPeca } from "./aeronave/estrutura/resumo";
+import { acaoDeGerar, malhaSemEstrutura, nomeDoCorpo, pecasProntas, pendenciaDaExportacao, partesCobertas, RECUSA_CORPO, retratoDaGeracao, textoDoProgresso, tomDaPeca } from "./aeronave/estrutura/resumo";
 import { erroDaEstrutura } from "./aeronave/estrutura/regras";
 import type { FeatureEstrutura } from "./aeronave/estrutura/tipos";
 import type { ProgressoEstrutura } from "./kernel/estrutura";
@@ -87,7 +87,7 @@ import { ISO } from "./kernel/furos";
 import { lerDxf, resumoImportacao, type DxfLido, type OpcoesImportarDxf, type RelatorioDxf } from "./esboco/importarDxf";
 import { abrirDialogoImportarDxf } from "./ui/importarDxf";
 import { escolherArquivo } from "./comum/casca";
-import { abrirCopias, abrirDoCofre, desligar, escolherDoCofre, exportarComo, instalarPainelCofre, lerDoCofre, ligar, perguntar, salvarNoCofre, sincronizarAoAbrir } from "./comum/cofre";
+import { abrirCopias, abrirDoCofre, desligar, escolherDoCofre, exportarComo, exportarVarios, instalarPainelCofre, lerDoCofre, ligar, perguntar, salvarNoCofre, sincronizarAoAbrir } from "./comum/cofre";
 import { botaoDiagnostico, registrarMetrica } from "./comum/diagnostico";
 import { Armazem } from "./comum/armazem";
 import {
@@ -1849,7 +1849,59 @@ function opcoesEstrutura(f: FeatureEstrutura): Parameters<typeof esquemaEstrutur
     gerar: () => void gerarEstrutura(f.id),
     cancelar: () => geracao?.controle.abort(),
     mostrarForma: (v) => mostrarForma(f.id, v),
+    salvarStl: (copia) => void exportarEstrutura(f.id, copia),
+    abrirNoSlicer: (copia) => void abrirPecaNoSlicer(f.id, copia),
   };
+}
+
+/**
+ * Peças da estrutura prontas para sair em STL, com a reconstrução em dia; desatualizada (ou faltando) avisa antes e nada é
+ * refeito sozinho. `copia` = só aquela peça. null = não exportar.
+ */
+async function pecasParaExportar(id: string, copia?: number) {
+  if (geracao && !geracao.fim) return void avisar("A estrutura está sendo gerada: espere ou cancele."), null;
+  // quem foi tocado, pelo nome: a numeração dos corpos pode mudar na reconstrução
+  const tocada = copia === undefined ? undefined : pecasProntas(estruturasCalculadas[id]).find((a) => a.x.copia === copia)?.nome;
+  clearTimeout(temporizador);
+  await reconstruir();
+  const r = estruturasCalculadas[id];
+  if (!r) return void avisar("A estrutura ainda não foi gerada."), null;
+  const todas = pecasProntas(r), pecas = copia === undefined ? todas : todas.filter((a) => a.nome === tocada);
+  const pendencia = pendenciaDaExportacao(r);
+  if (!pecas.length) return void avisar(`${pendencia ?? "Não há peça pronta."} Gere a estrutura antes de exportar.`, 8000), null;
+  if (pendencia && (await perguntar("Estrutura fora de dia", `${pendencia} Nada é refeito sozinho: para levar tudo, toque Atualizar estrutura antes.`,
+    [["sim", pecas.length > 1 ? `Exportar as ${pecas.length} peças em dia` : "Exportar esta peça, que está em dia", true], ["nao", "Cancelar"]])) !== "sim") return null;
+  return pecas;
+}
+
+const stlDaPeca = async (id: string, copia: number) => new Blob([await kernel.stlDaPeca(id, copia)], { type: "model/stl" });
+
+async function exportarEstrutura(id: string, copia?: number) {
+  try {
+    const pecas = await pecasParaExportar(id, copia);
+    if (!pecas) return;
+    if (copia !== undefined) {
+      return avisar(await exportarComo("cad", `${doc.nome} - ${pecas[0].nome}`, [{ ext: "stl", rotulo: "STL (*.stl) — em pé, para imprimir" }], () => stlDaPeca(id, pecas[0].x.copia!)), 9000);
+    }
+    const itens = pecas.map((a) => ({ nome: a.nome, gerar: () => stlDaPeca(id, a.x.copia!) }));
+    avisar(await exportarVarios("cad", doc.nome, "stl", itens, (n) => avisar(`Exportando ${n + 1} de ${itens.length}…`, 60_000)), 9000);
+  } catch (e) {
+    avisar(`Não foi possível exportar: ${(e as Error).message}`, 9000);
+  }
+}
+
+/** A peça vai em pé, já com a parede da estrutura: o WJSlicer3D ajusta filetes, largura do filete e gerador de paredes. */
+async function abrirPecaNoSlicer(id: string, copia: number) {
+  try {
+    const pecas = await pecasParaExportar(id, copia);
+    const e = doc.features.find((f): f is FeatureEstrutura => f.id === id && f.tipo === "estrutura");
+    if (!pecas || !e) return;
+    const stl = new Uint8Array(await kernel.stlDaPeca(id, pecas[0].x.copia!));
+    await deixar("slicer:peca", { nome: `${doc.nome} - ${pecas[0].nome}`, stl, parede: { paredes: e.paredes, filete: e.filete } });
+    abrirEmNovaJanela(new URL(`${import.meta.env.BASE_URL}slicer/#peca-do-cad`, location.href).href);
+  } catch (e) {
+    avisar(`Não foi possível abrir no WJSlicer3D: ${(e as Error).message}`, 9000);
+  }
 }
 
 function mostrarForma(id: string, v: boolean) {

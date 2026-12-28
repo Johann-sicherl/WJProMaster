@@ -16,3 +16,5 @@ summary.est-nome::after { content: "▸"; color: var(--texto-2); }
 .est-peca.com-erro small { color: var(--erro); }
 body.disp-tablet #painel-comando:has(.est-largo) :is(.num button, .campo select, .campo input),
 body.disp-celular #painel-comando:has(.est-largo) :is(.num button, .campo select, .campo input) { min-height: var(--toque); }
+.est-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.est-acoes button { flex: 1 1 auto; min-height: var(--toque); }

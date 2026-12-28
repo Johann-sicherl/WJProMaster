@@ -492,3 +492,12 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **Testado:** `teste-estrutura-resumo.ts` e `scripts/roteiro-estrutura.cjs` (43 conferências com o Worker real: tablet, celular e computador). No pacote publicado (`vite preview`), a aeronave de fábrica de 1 m, com 1 filete, sai em 9,5 s (13 peças, 469 g), com no máximo 0,17 s sem a tela responder. **Tempo e memória no tablet do Johann: não medidos.**
 
 **Falta:** E7 (tubo, tipo e passo por parte, Explodir e Corte, tocar na peça para isolar), E8 (STL por peça no cofre e no WJSlicer3D), E5 (encontro asa/fuselagem, carenagem) e E9.
+
+### 10.10 E8: STL por peça no cofre e no WJSlicer3D (28/12/2026)
+
+- **STL** (`emPe` e `EstruturasGuardadas.stl` em `src/kernel/estrutura.ts`): eixo da parte para cima, o lado liso do corte na mesa e a luva no topo, girado para caber, base em Z = 0; a cópia espelhada sai espelhada, com as faces para fora.
+- **Painel:** em cada peça, "Salvar STL" (explorador do cofre, com "No dispositivo") e "Abrir no WJSlicer3D"; em cima, "Salvar as N peças em STL" (uma pasta e um começo de nome; `exportarVarios` em `src/comum/cofre.ts`, com uma sincronia só no fim).
+- **WJSlicer3D:** recebe a peça já em pé e ajusta paredes = as da estrutura, largura = filete, gerador "Largura variável" e sem suporte (fica no painel, com o ↺).
+- **Fora de dia:** avisa antes de exportar ou abrir; só saem as peças em dia e nada é refeito sozinho.
+- **Escolhas da sessão:** não há seletor novo de filetes (vale o campo Parede da estrutura, de fábrica 1); peça desatualizada não sai, nem com aviso.
+- **Testado:** `scripts/teste-estrutura-exportar.ts` (convencional de 800 mm, STL relido). **Não testado:** tela (tablet, celular, computador), cofre, abertura no WJSlicer3D e o tempo de fatiar parede de 2 filetes com "Largura variável" (§3.6: não terminou na medição antiga).

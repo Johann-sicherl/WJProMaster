@@ -899,8 +899,47 @@ export async function exportarComo(app: ChaveApp, nomeBase: string, tipos: { ext
   return gravarExportacao(db, app, r.pasta, r.nome, dados, !!opcoes.semVersoes);
 }
 
-/** Grava a exportação no cofre: arquivo novo publicado, ou versão seguinte do que tem o mesmo nome. */
-async function gravarExportacao(db: Armazem, app: ChaveApp, pasta: string, nome: string, dados: Blob, semVersoes = false, cartao: Record<string, string> = {}): Promise<string> {
+/**
+ * Várias exportações de uma vez: o explorador abre uma só, para escolher a pasta e o começo dos nomes
+ * ("<começo> - <nome>.<ext>"); "No dispositivo" baixa todas. A sincronia com as cópias é uma só, no fim.
+ */
+export async function exportarVarios(app: ChaveApp, comeco: string, ext: string, itens: { nome: string; gerar: () => Promise<Blob> }[], aoProgredir?: (feitos: number) => void): Promise<string> {
+  const db = await abrirCofre();
+  const r = await explorarCofre({
+    titulo: `Exportar ${itens.length} arquivos .${ext} — escolha a pasta`, modo: "salvar", exts: [ext], rotuloFiltro: "", ext, nome: comeco,
+    inicio: (await pastaDoDocumento(app))?.id ?? (await pastaInicial(app)), dispositivo: true, substituir: true, botao: "Salvar no cofre",
+  });
+  if (!r) return "Exportação cancelada.";
+  const base = r.nome.replace(new RegExp(`\\.${ext}$`, "i"), "").replace(/[\\/:*?"<>|]/g, "_");
+  const fora: string[] = [];
+  for (const [i, item] of itens.entries()) {
+    aoProgredir?.(i);
+    const nome = `${base} - ${item.nome}.${ext}`, dados = await item.gerar();
+    if (r.dispositivo) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([dados], { type: "application/octet-stream" }));
+      a.download = nome;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      await new Promise((ok) => setTimeout(ok, 150)); // o navegador descarta downloads em rajada
+    } else {
+      const recusa = await gravarExportacao(db, app, r.pasta, nome, dados, false, {}, true);
+      if (recusa) fora.push(recusa);
+    }
+  }
+  if (r.dispositivo) return `✓ ${itens.length} arquivos salvos no dispositivo (pasta Downloads).`;
+  const sinc = await sincronizarCofre({ pedir: true, publicar: true });
+  const destino = ondeChegou(sinc);
+  if (destino.faltou) faixaConexoes(sinc);
+  const onde = caminhoDaPasta(await db.todos<Pasta>("pastas"), r.pasta);
+  return `✓ ${itens.length - fora.length} arquivos exportados${onde ? ` em ${onde}` : ""}. ${destino.texto}${fora.length ? ` ${fora.join(" ")}` : ""}`;
+}
+
+/**
+ * Grava a exportação no cofre: arquivo novo publicado, ou versão seguinte do que tem o mesmo nome.
+ * `semSincronia`: quem chama sincroniza depois; devolve "" quando gravou, ou o motivo da recusa.
+ */
+async function gravarExportacao(db: Armazem, app: ChaveApp, pasta: string, nome: string, dados: Blob, semVersoes = false, cartao: Record<string, string> = {}, semSincronia = false): Promise<string> {
   const usuario = await usuarioDo(db);
   const t = agora();
   const existente = (await db.todos<Arquivo>("arquivos")).find((x) => x.pasta === pasta && x.nome.toLowerCase() === nome.toLowerCase() && !x.lixeira);
@@ -937,6 +976,7 @@ async function gravarExportacao(db: Armazem, app: ChaveApp, pasta: string, nome:
   }
   await db.por("arquivos", a);
   avisarMudanca();
+  if (semSincronia) return "";
   const sinc = await sincronizarCofre({ pedir: true, publicar: true });
   const destino = ondeChegou(sinc);
   if (destino.faltou) faixaConexoes(sinc);
