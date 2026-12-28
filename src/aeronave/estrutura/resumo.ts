@@ -13,7 +13,8 @@ const gramas = (g: number) => `${g.toLocaleString("pt-BR", { maximumFractionDigi
 
 /** "Asa · esquerda 2 de 3"; "Deriva · peça única", para não repetir o nome do corpo sólido. */
 export function nomeDaPeca(p: ParteDaEstrutura, x: PecaDaEstrutura): string {
-  const total = p.pecas.filter((y) => y.lado === x.lado).length;
+  if (x.placa) return `${p.nome} · ${[x.lado && LADOS[x.lado], `parede de fogo de ${x.placa.nome}${x.placa.lado === "espelho" ? " (espelho)" : ""}`].filter(Boolean).join(" ")}`;
+  const total = p.pecas.filter((y) => !y.placa && y.lado === x.lado).length;
   return `${p.nome} · ${[x.lado && LADOS[x.lado], total > 1 && `${x.numero} de ${total}`].filter(Boolean).join(" ") || "peça única"}`;
 }
 

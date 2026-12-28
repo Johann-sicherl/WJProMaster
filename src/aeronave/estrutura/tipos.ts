@@ -2,6 +2,7 @@
 // mudou um campo, mudar o §4.3 junto. O recurso só entra em `Feature` (src/model.ts) na E6.
 
 import type { FeatureBase } from "../../model";
+import type { AjusteAmparo } from "./amparo/tipos";
 
 export type TipoEstrutura = "casca" | "semimonocoque" | "trelica";
 
@@ -40,6 +41,8 @@ export interface EstruturaDaParte {
   cortes: Marca[];
   tubos: TuboEstrutura[];
   aberturas: AberturaEstrutura[];
+  /** amparos mexidos à mão; ausente = tudo automático */
+  amparos?: AjusteAmparo[];
 }
 
 export interface TuboEstrutura {

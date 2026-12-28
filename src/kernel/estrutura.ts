@@ -7,16 +7,20 @@
 
 import type { CurvasDaAsa } from "../aerofolios/asaCurvas";
 import { asaPorCurvas } from "../aerofolios/asaCurvas";
+import { ajustesQueValem, amparosDaAeronave, chaveDosAmparos, type AmparosDaAeronave, type AmparosPedidos } from "../aeronave/estrutura/amparo/doDocumento";
+import type { AjusteAmparo, ComponenteAmparado, FalhaDoAmparo, PlanoDoAmparo, TipoAmparo } from "../aeronave/estrutura/amparo/tipos";
+import { unirAmparos } from "../aeronave/estrutura/amparo/unir";
 import { malhaDaAsa } from "../aeronave/estrutura/asa";
 import { formaDaAsa, formaDaFuselagem, type Forma } from "../aeronave/estrutura/forma";
 import { malhaDaFuselagem } from "../aeronave/estrutura/fuselagem";
 import { abrirMalha, conferir as medir, ErroMalha, paraMalha, paraStl, type M, type Malha, type OficinaMalha } from "../aeronave/estrutura/malha";
-import { massaDaParte, partesDaAsa, partesDaFuselagem } from "../aeronave/estrutura/partes";
+import { massaDaParte, partesDaAsa, partesDaFuselagem, type ParteCortada } from "../aeronave/estrutura/partes";
 import { planejarParte, type PlanoDaParte } from "../aeronave/estrutura/plano";
 import { ErroEstrutura, estruturaDaPartePadrao, NOMES_TIPO } from "../aeronave/estrutura/regras";
 import type { EstruturaDaParte, FeatureEstrutura } from "../aeronave/estrutura/tipos";
 import { estaSuprimida, partesDe } from "../aeronave/grupo";
 import type { FeatureFuselagem, Pose } from "../aeronave/tipos";
+import { aplicar, type Lado, type Lugar as LugarRigido } from "../componentes/lugar";
 import { descarregarManifold } from "../joia/uniao";
 import type { Feature, FeatureAsa, Vec3 } from "../model";
 import { dadosDoRecurso } from "./partes";
@@ -32,8 +36,10 @@ export type PartesLidas = ReadonlyMap<string, { asa: FeatureAsa; curvas?: Curvas
 
 export type LadoDaPeca = "esquerda" | "direita" | "cima" | "baixo";
 export interface PecaDaEstrutura {
-  /** a partir de 1, da raiz ou do nariz */
+  /** a partir de 1, da raiz ou do nariz; as placas vêm depois das partes */
   numero: number;
+  /** placa da parede de fogo deste motor: impressa à parte, deitada, e colada no batente */
+  placa?: { componente: string; lado: Lado; nome: string };
   /** ausente = a parte existe uma vez só */
   lado?: LadoDaPeca;
   /** corpo na vista: o mesmo `copia` da malha em `corpos`; ausente = a peça falhou */
@@ -51,6 +57,19 @@ export interface PecaDaEstrutura {
   /** altura na impressora com a luva, o que ocupa da mesa e o giro para caber nela */
   impressao: { altura: number; mesa: [number, number]; giro: number };
 }
+/** O amparo de uma unidade de componente (o espelho é outra). */
+export interface AmparoDaEstrutura {
+  componente: string;
+  lado: Lado;
+  nome: string;
+  /** "recusado" = a parte saiu sem ele, pelo `motivo`; as outras peças e os outros amparos valem */
+  estado: "pronto" | "recusado";
+  motivo?: string;
+  tipo?: TipoAmparo;
+  /** peça impressa em que ele está (`PecaDaEstrutura.numero`) */
+  numero?: number;
+  avisos: string[];
+}
 export interface ParteDaEstrutura {
   parte: string;
   nome: string;
@@ -61,6 +80,8 @@ export interface ParteDaEstrutura {
   oferecerCasca: boolean;
   avisos: string[];
   pecas: PecaDaEstrutura[];
+  /** da última geração, mais os que a ficha ou o lugar já recusam; só os de agora, nunca de uma parte desatualizada */
+  amparos: AmparoDaEstrutura[];
 }
 export interface ResultadoEstrutura {
   /** "pronta" = nenhuma parte por gerar (pode haver parte com falha) */
@@ -68,6 +89,8 @@ export interface ResultadoEstrutura {
   partes: ParteDaEstrutura[];
   /** do conjunto; os de cada parte ficam nela */
   avisos: string[];
+  /** componentes com amparo que não estão dentro de nenhuma parte */
+  amparosSemParte: AmparoDaEstrutura[];
   /** g, só da estrutura gerada: não entra na massa da peça */
   massa: number;
   /** centro de massa na peça; ausente sem peça gerada */
@@ -84,12 +107,18 @@ export interface OpcoesGerar {
 
 /** Transformação 3×4 por linhas. */
 type Lugar = readonly number[];
-interface PecaGuardada extends Pick<PecaDaEstrutura, "numero" | "erro" | "volume" | "massa" | "centro" | "tamanho" | "impressao"> { malha?: Malha; area: number }
+interface PecaGuardada extends Pick<PecaDaEstrutura, "numero" | "placa" | "erro" | "volume" | "massa" | "centro" | "tamanho" | "impressao"> {
+  malha?: Malha;
+  area: number;
+  /** da forma para a mesa, com Z para cima; ausente = em pé pelo eixo da parte */
+  deitar?: LugarRigido;
+}
 interface Guardada {
   chave: string;
   naPeca: Lugar;
   avisos: string[];
   pecas: PecaGuardada[];
+  amparos: AmparoDaEstrutura[];
   motivo?: string;
   oferecerCasca: boolean;
   triangulos: number;
@@ -97,7 +126,19 @@ interface Guardada {
   vista?: { lugar: string; corpos: (MalhaStl | null)[][] };
 }
 type Parte = FeatureAsa | FeatureFuselagem;
-interface Pedida { parte: Parte; linha: EstruturaDaParte; chave: string; lida: NonNullable<ReturnType<PartesLidas["get"]>> }
+interface Pedida {
+  parte: Parte;
+  linha: EstruturaDaParte;
+  chave: string;
+  /** a chave sem os amparos: a parte inteira só depende dela */
+  base: string;
+  lida: NonNullable<ReturnType<PartesLidas["get"]>>;
+  amparados: ComponenteAmparado[];
+  ajustes: AjusteAmparo[];
+}
+/** O motor de malhas durante um `gerar`: `largar` joga fora a memória do wasm depois de uma pane. */
+interface Motor { abrir(): Promise<OficinaMalha>; largar(): void }
+type Etapa = (n: ProgressoEstrutura["etapa"]) => Promise<void>;
 
 const IGUAL: Lugar = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], ESPELHO_Z: Lugar = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0];
 /** `a` depois de `b`. */
@@ -181,6 +222,24 @@ const pausa = () => new Promise<void>((r) => setTimeout(r));
 
 class Cancelada extends Error {}
 
+const PANE = "O cálculo da malha desta parte falhou. Gere de novo; se repetir, mude a parede ou os cortes.";
+const contar = (l: PecaGuardada[]) => l.reduce((s, x) => s + (x.malha ? x.malha.tri.length / 3 : 0), 0);
+const recusado = ({ componente, lado, nome, motivo }: FalhaDoAmparo): AmparoDaEstrutura => ({ componente, lado, nome, estado: "recusado", motivo, avisos: [] });
+
+/** Mede a peça e tira a malha dela do wasm; aberta ou em pedaços, fica só o motivo. `nome` com o artigo. */
+function medirPeca(corpo: M | undefined, numero: number, nome: string, eixo: 0 | 2, impressao: PecaDaEstrutura["impressao"], erro?: string): PecaGuardada {
+  const vazia = { numero, volume: 0, massa: 0, centro: [0, 0, 0] as Vec3, tamanho: [0, 0, 0] as Vec3, area: 0, impressao };
+  if (!corpo) return { ...vazia, erro };
+  const m = paraMalha(corpo), malha: Malha = { pos: m.pos.slice(), tri: m.tri.slice() }, r = medir(malha, { eixo });
+  if (r.abertas || r.pedacos !== 1) return { ...vazia, erro: r.abertas ? `${nome} saiu com a malha aberta. Mude o corte de lugar.` : `${nome} saiu em ${r.pedacos} pedaços soltos. Mude o corte de lugar.` };
+  const { volume, massa, centro } = massaDaParte(malha, DENSIDADE_ESTRUTURA);
+  return { ...vazia, volume, massa, centro, area: r.area, tamanho: r.max.map((v, j) => v - r.min[j]) as Vec3, malha };
+}
+const medirPartes = (cortadas: ParteCortada[], plano: PlanoDaParte): PecaGuardada[] => cortadas.map((c, i) => {
+  const { altura, mesa, giro } = plano.partes[i];
+  return medirPeca(c.corpo, c.numero, `A parte ${c.numero}`, plano.forma.tipo === "asa" ? 2 : 0, { altura, mesa, giro }, c.erro);
+});
+
 /**
  * A peça em pé para imprimir (Z para cima): o eixo da parte sobe, com o lado de trás do corte (liso) na mesa e a luva no
  * topo; gira `giro`° para caber, e a cópia espelhada na peça sai espelhada, com as faces para fora. Base em Z = 0 e
@@ -202,22 +261,35 @@ export function emPe({ pos, tri }: Malha, eixo: 0 | 2, giro: number, espelha: bo
   return { pos: novo, tri: t };
 }
 
+/** A malha levada pelo giro e pela mudança de lugar. */
+const deitada = ({ pos, tri }: Malha, l: LugarRigido): Malha => {
+  const novo = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 3) novo.set(aplicar(l, [pos[i], pos[i + 1], pos[i + 2]]), i);
+  return { pos: novo, tri };
+};
+
 export class EstruturasGuardadas {
   /** por `estrutura#parte`, da mais antiga à mais nova */
   private guardadas = new Map<string, Guardada>();
-  private ultima: { features: Feature[]; lidas: PartesLidas } = { features: [], lidas: new Map() };
+  private ultima: { features: Feature[]; lidas: PartesLidas; amparos?: AmparosPedidos } = { features: [], lidas: new Map() };
   private pedido = 0;
   /** chaves de `guardadas` que a última `conferir` mostrou */
   private mostradas = new Set<string>();
   /** peças da última `conferir` que podem virar STL, por `estrutura#copia` */
-  private paraExportar = new Map<string, { malha: Malha; eixo: 0 | 2; giro: number; espelha: boolean }>();
+  private paraExportar = new Map<string, { malha: Malha; eixo: 0 | 2; giro: number; espelha: boolean; deitar?: LugarRigido }>();
+  /** a última fuselagem inteira com amparo, antes dele: mexer no componente não refaz o oco nem as nervuras */
+  private inteira: { chave: string; de: OficinaMalha["wasm"]; corpo: M } | null = null;
+  /** formas já lidas para achar em que parte um componente está, por parte */
+  private formas = new Map<string, { chave: string; forma: Forma | null }>();
+  /** fuselagens inteiras calculadas para receber amparo (testes) */
+  inteirasFeitas = 0;
 
   /** `local` = URL do manifold.wasm (no navegador); `abrir` só muda nos testes. */
   constructor(private local?: string, private abrir: (local?: string) => Promise<OficinaMalha> = abrirMalha) {}
 
   /** O que cada estrutura tem agora e os corpos para a vista. Não calcula malha. Chamar no fim de toda reconstrução. */
-  conferir(features: Feature[], lidas: PartesLidas): { estruturas: Record<string, ResultadoEstrutura>; corpos: CorpoDaEstrutura[] } {
-    this.ultima = { features, lidas: new Map(lidas) };
+  conferir(features: Feature[], lidas: PartesLidas, amparos?: AmparosPedidos): { estruturas: Record<string, ResultadoEstrutura>; corpos: CorpoDaEstrutura[] } {
+    this.ultima = { features, lidas: new Map(lidas), amparos };
     this.mostradas.clear();
     this.paraExportar.clear();
     const estruturas: Record<string, ResultadoEstrutura> = {}, corpos: CorpoDaEstrutura[] = [];
@@ -228,11 +300,15 @@ export class EstruturasGuardadas {
     return { estruturas, corpos };
   }
 
+  /** O mesmo, com a peça da última `conferir` e outros componentes. */
+  reconferir(amparos?: AmparosPedidos) { return this.conferir(this.ultima.features, this.ultima.lidas, amparos); }
+  get features(): Feature[] { return this.ultima.features; }
+
   /** STL binário, em mm, da peça `copia` mostrada na última `conferir` (ver `emPe`). Desatualizada não sai. */
   stl(id: string, copia: number): ArrayBuffer {
     const p = this.paraExportar.get(`${id}#${copia}`);
     if (!p) throw new ErroEstrutura("Esta peça mudou ou não existe mais: gere a estrutura de novo antes de exportar.");
-    return paraStl(emPe(p.malha, p.eixo, p.giro, p.espelha));
+    return paraStl(p.deitar ? emPe(deitada(p.malha, p.deitar), 2, p.giro, p.espelha) : emPe(p.malha, p.eixo, p.giro, p.espelha));
   }
 
   /**
@@ -241,12 +317,13 @@ export class EstruturasGuardadas {
    * não existe: falha de parte fica na parte.
    */
   async gerar(id: string, o: OpcoesGerar = {}): Promise<{ cancelado: boolean; refeitas: string[] }> {
-    const meu = ++this.pedido, { features, lidas } = this.ultima, e = features.find((f): f is FeatureEstrutura => f.id === id && f.tipo === "estrutura");
+    const meu = ++this.pedido, { features, lidas, amparos } = this.ultima, e = features.find((f): f is FeatureEstrutura => f.id === id && f.tipo === "estrutura");
     if (!e) throw new ErroEstrutura("Esta estrutura não existe mais na peça.");
     if (estaSuprimida(e, features)) throw new ErroEstrutura("A estrutura está suprimida: ative-a para gerar.");
-    const fila = this.partes(e, features, lidas).flatMap(({ pedida }) => (pedida && this.precisa(id, pedida) ? [pedida] : []));
+    const fila = this.partes(e, features, lidas, this.amparosDe(e, features, lidas, amparos)).flatMap(({ pedida }) => (pedida && this.precisa(id, pedida) ? [pedida] : []));
     const refeitas: string[] = [];
     let k: OficinaMalha | null = null;
+    const motor: Motor = { abrir: async () => (k ??= await this.carregar()), largar: () => { descarregarManifold(); k = null; this.inteira = null; } };
     for (const [feitas, p] of fila.entries()) {
       const etapa = async (nome: ProgressoEstrutura["etapa"]) => {
         o.aoProgredir?.({ feitas, total: fila.length, parte: p.parte.nome, etapa: nome });
@@ -254,8 +331,8 @@ export class EstruturasGuardadas {
         if (meu !== this.pedido || o.cancelado?.()) throw new Cancelada();
       };
       try {
-        const { g, pane } = await this.calcular(e, p, etapa, async () => (k ??= await this.carregar()));
-        if (pane) { descarregarManifold(); k = null; }
+        const { g, pane } = await this.calcular(e, p, etapa, motor);
+        if (pane) motor.largar();
         const chave = `${id}#${p.parte.id}`;
         this.guardadas.delete(chave);
         this.guardadas.set(chave, g);
@@ -274,7 +351,7 @@ export class EstruturasGuardadas {
   get comVista(): number { return [...this.guardadas.values()].filter((g) => g.vista).length; }
 
   /** Esquece tudo e cancela o cálculo em curso (troca de documento). */
-  esvaziar() { this.pedido++; this.guardadas.clear(); this.paraExportar.clear(); this.ultima = { features: [], lidas: new Map() }; }
+  esvaziar() { this.pedido++; this.guardadas.clear(); this.paraExportar.clear(); this.formas.clear(); this.soltarInteira(); this.ultima = { features: [], lidas: new Map() }; }
 
   private async carregar(): Promise<OficinaMalha> {
     try { return await this.abrir(this.local); }
@@ -289,19 +366,36 @@ export class EstruturasGuardadas {
     return !g || g.chave !== p.chave || !!g.motivo || g.pecas.some((x) => x.erro);
   }
 
+  /** Em que parte entra o amparo de cada componente. A forma de cada parte só é lida se houver componente solto na aeronave. */
+  private amparosDe(e: FeatureEstrutura, features: Feature[], lidas: PartesLidas, pedidos: AmparosPedidos | undefined): AmparosDaAeronave {
+    return amparosDaAeronave(e, features, pedidos, (id) => {
+      const lida = lidas.get(id);
+      if (!lida) return null;
+      const chave = JSON.stringify(lida), pronta = this.formas.get(id);
+      if (pronta?.chave === chave) return pronta.forma;
+      let forma: Forma | null = null;
+      try { forma = formaDe(lida); } catch { /* a parte sem forma não recebe componente, e a estrutura dela já diz por quê */ }
+      this.formas.set(id, { chave, forma });
+      return forma;
+    });
+  }
+
   /** Asas e fuselagens ativas do grupo; sem `pedida`, a parte está com erro. */
-  private partes(e: FeatureEstrutura, features: Feature[], lidas: PartesLidas): { parte: Parte; pedida?: Pedida }[] {
+  private partes(e: FeatureEstrutura, features: Feature[], lidas: PartesLidas, amparos: AmparosDaAeronave): { parte: Parte; pedida?: Pedida }[] {
     return (e.aeronave ? partesDe(e.aeronave, features) : []).flatMap((parte) => {
       if ((parte.tipo !== "asa" && parte.tipo !== "fuselagem") || estaSuprimida(parte, features)) return [];
       const lida = lidas.get(parte.id), linha = linhaDe(e, parte.id);
-      return [{ parte, pedida: lida && { parte, linha, lida, chave: chaveDe(e, parte, linha, "curvas" in lida ? lida.curvas : null) } }];
+      if (!lida) return [{ parte }];
+      const amparados = amparos.partes.get(parte.id)?.amparados ?? [], ajustes = ajustesQueValem(linha.amparos), base = chaveDe(e, parte, linha, "curvas" in lida ? lida.curvas : null);
+      // sem componente amparado, a chave é a de sempre
+      return [{ parte, pedida: { parte, linha, lida, base, amparados, ajustes, chave: amparados.length ? `${base}#${JSON.stringify(chaveDosAmparos(amparados, ajustes))}` : base } }];
     });
   }
 
   private async calcular(
-    e: FeatureEstrutura, p: Pedida, etapa: (n: ProgressoEstrutura["etapa"]) => Promise<void>, abrir: () => Promise<OficinaMalha>,
+    e: FeatureEstrutura, p: Pedida, etapa: Etapa, motor: Motor,
   ): Promise<{ g: Guardada; pane: boolean }> {
-    const g: Guardada = { chave: p.chave, naPeca: IGUAL, avisos: [], pecas: [], oferecerCasca: false, triangulos: 0 }, soltos: M[] = [];
+    const g: Guardada = { chave: p.chave, naPeca: IGUAL, avisos: [], pecas: [], amparos: [], oferecerCasca: false, triangulos: 0 }, soltos: M[] = [];
     let pane = false;
     await etapa("forma");
     let plano: PlanoDaParte;
@@ -316,7 +410,9 @@ export class EstruturasGuardadas {
       g.oferecerCasca = x instanceof ErroEstrutura && x.oferecerCasca;
       return { g, pane };
     }
-    const asa = plano.forma.tipo === "asa", k = await abrir();
+    if (p.amparados.length) return this.comAmparos(e, p, plano, g, etapa, motor);
+    // A junta da asa (campo `junta`) entra aqui: muda a malha da asa e da fuselagem antes dos cortes, com e sem amparo.
+    const asa = plano.forma.tipo === "asa", k = await motor.abrir();
     try {
       await etapa("malha");
       const corpo = (asa ? malhaDaAsa : malhaDaFuselagem)(k, plano);
@@ -327,20 +423,13 @@ export class EstruturasGuardadas {
       // `cortarEmPartes` segura o erro de cada peça: não dá para saber se foi recusa ou pane
       pane = cortadas.some((c) => c.erro);
       await etapa("medidas");
-      g.pecas = cortadas.map((c, i): PecaGuardada => {
-        const { altura, mesa, giro } = plano.partes[i], vazia = { numero: c.numero, volume: 0, massa: 0, centro: [0, 0, 0] as Vec3, tamanho: [0, 0, 0] as Vec3, area: 0, impressao: { altura, mesa, giro } };
-        if (!c.corpo) return { ...vazia, erro: c.erro };
-        const m = paraMalha(c.corpo), malha: Malha = { pos: m.pos.slice(), tri: m.tri.slice() }, r = medir(malha, { eixo: asa ? 2 : 0 });
-        if (r.abertas || r.pedacos !== 1) return { ...vazia, erro: r.abertas ? `A parte ${c.numero} saiu com a malha aberta. Mude o corte de lugar.` : `A parte ${c.numero} saiu em ${r.pedacos} pedaços soltos. Mude o corte de lugar.` };
-        const { volume, massa, centro } = massaDaParte(malha, DENSIDADE_ESTRUTURA);
-        return { ...vazia, volume, massa, centro, area: r.area, tamanho: r.max.map((v, j) => v - r.min[j]) as Vec3, malha };
-      });
-      g.triangulos = g.pecas.reduce((s, x) => s + (x.malha ? x.malha.tri.length / 3 : 0), 0);
+      g.pecas = medirPartes(cortadas, plano);
+      g.triangulos = contar(g.pecas);
     } catch (x) {
       if (x instanceof Cancelada) throw x;
       pane = ehPane(x);
       g.pecas = [];
-      g.motivo = pane ? "O cálculo da malha desta parte falhou. Gere de novo; se repetir, mude a parede ou os cortes." : (x as Error).message;
+      g.motivo = pane ? PANE : (x as Error).message;
       g.oferecerCasca = x instanceof ErroEstrutura && x.oferecerCasca;
     } finally {
       for (const m of soltos) try { m.delete(); } catch { /* depois de pane a memória do manifold já não vale */ }
@@ -348,15 +437,106 @@ export class EstruturasGuardadas {
     return { g, pane };
   }
 
+  private soltarInteira() {
+    try { this.inteira?.corpo.delete(); } catch { /* a memória do manifold já não vale */ }
+    this.inteira = null;
+  }
+
+  /** A fuselagem sem amparo, guardada entre um `gerar` e outro. */
+  private inteiraDe(k: OficinaMalha, chave: string, plano: PlanoDaParte): M {
+    if (this.inteira?.chave === chave && this.inteira.de === k.wasm) return this.inteira.corpo;
+    this.soltarInteira();
+    const corpo = malhaDaFuselagem(k, plano);
+    this.inteirasFeitas++;
+    this.inteira = { chave, de: k.wasm, corpo };
+    return corpo;
+  }
+
+  /**
+   * Fuselagem com componentes amparados. O amparo que estraga uma peça sai, com o motivo, e a parte é refeita sem ele: a
+   * falha de um não derruba a parte nem os outros. Só refaz quando há peça ruim, e nunca deixa a parte pior.
+   */
+  private async comAmparos(e: FeatureEstrutura, p: Pedida, plano: PlanoDaParte, g: Guardada, etapa: Etapa, motor: Motor): Promise<{ g: Guardada; pane: boolean }> {
+    interface Tentativa { pecas: PecaGuardada[]; plano: PlanoDaParte; prontos: PlanoDoAmparo[]; falhas: FalhaDoAmparo[]; avisos: string[]; ruins: number; motivo?: string; oferecerCasca?: boolean }
+    type Quem = Pick<ComponenteAmparado, "componente" | "lado">;
+    const mesmo = (a: Quem, b: Quem) => a.componente === b.componente && a.lado === b.lado;
+    const tentar = async (fora: readonly Quem[]): Promise<Tentativa> => {
+      const k = await motor.abrir(), soltos: M[] = [], componentes = p.amparados.filter((c) => !fora.some((x) => mesmo(x, c)));
+      let suspeita = false;
+      try {
+        await etapa("malha");
+        const inteira = this.inteiraDe(k, p.base, plano), r = unirAmparos(k, e, p.linha, plano, inteira, componentes, p.ajustes);
+        soltos.push(...r.placas.map((x) => x.placa));
+        if (r.corpo) soltos.push(r.corpo);
+        // o gerador de cada amparo segura o erro dele; se não foi recusa nossa, a memória é suspeita
+        suspeita = r.falhas.some((x) => /^(Não foi possível gerar|A malha de) .*(memory access|unreachable|table index)/.test(x.motivo));
+        await etapa("cortes");
+        const cortadas = partesDaFuselagem(k, r.plano, r.corpo ?? inteira);
+        for (const c of cortadas) if (c.corpo) soltos.push(c.corpo);
+        suspeita ||= cortadas.some((c) => c.erro);
+        await etapa("medidas");
+        const pecas = [...medirPartes(cortadas, r.plano), ...r.placas.map((x, i): PecaGuardada => ({
+          ...medirPeca(x.placa, cortadas.length + i + 1, "A placa da parede de fogo", 0, x.mesa), placa: { componente: x.componente, lado: x.lado, nome: x.nome }, deitar: x.deitar,
+        }))];
+        return { pecas, plano: r.plano, prontos: r.prontos, falhas: r.falhas, avisos: r.avisos, ruins: pecas.filter((x) => x.erro).length };
+      } catch (x) {
+        if (x instanceof Cancelada) throw x;
+        suspeita = ehPane(x);
+        return { pecas: [], plano, prontos: [], falhas: [], avisos: [], ruins: Infinity, motivo: suspeita ? PANE : (x as Error).message, oferecerCasca: x instanceof ErroEstrutura && x.oferecerCasca };
+      } finally {
+        for (const m of soltos) try { m.delete(); } catch { /* depois de pane a memória do manifold já não vale */ }
+        if (suspeita) motor.largar();
+      }
+    };
+
+    let t = await tentar([]);
+    const fora: FalhaDoAmparo[] = [];
+    for (let livre = true; t.ruins && livre;) {
+      livre = false;
+      const ruins = t.pecas.flatMap((x, i) => (x.erro ? [{ x, trecho: t.plano.partes[i] }] : []));
+      // sem peça nenhuma não dá para saber de quem é a culpa
+      const suspeitos: (Quem & { nome: string })[] = t.motivo ? p.amparados.filter((c) => !fora.some((x) => mesmo(x, c)))
+        : t.prontos.filter((a) => ruins.some(({ x, trecho }) => (x.placa ? mesmo(x.placa, a) : a.faixa[1] > trecho.de && a.faixa[0] < trecho.ate)));
+      if (!suspeitos.length) break;
+      const erro = t.motivo ?? ruins[0].x.erro!;
+      let melhor = await tentar([...fora, ...suspeitos]), culpados = suspeitos;
+      // a peça continua ruim sem eles: o defeito é da parte, e eles ficam
+      if (melhor.ruins >= t.ruins) break;
+      if (suspeitos.length > 1) for (const s of suspeitos) {
+        const so = await tentar([...fora, s]);
+        if (so.ruins <= melhor.ruins) { melhor = so; culpados = [s]; break; }
+      }
+      fora.push(...culpados.map(({ componente, lado, nome }) => ({ componente, lado, nome, motivo: `Com este amparo a peça não sai: ${erro}` })));
+      t = melhor;
+      livre = true;
+    }
+
+    g.pecas = t.pecas;
+    g.triangulos = contar(t.pecas);
+    g.avisos = [...plano.avisos, ...t.avisos];
+    if (t.motivo) { g.motivo = t.motivo; g.oferecerCasca = !!t.oferecerCasca; }
+    g.amparos = [
+      ...t.prontos.map(({ componente, lado, nome, tipo, avisos, faixa }): AmparoDaEstrutura => {
+        const meio = (faixa[0] + faixa[1]) / 2, em = t.plano.partes.find((x) => meio < x.ate) ?? t.plano.partes[t.plano.partes.length - 1];
+        return { componente, lado, nome, estado: "pronto", tipo, numero: em.numero, avisos };
+      }),
+      ...[...t.falhas, ...fora].map(recusado),
+    ];
+    return { g, pane: false };
+  }
+
   private resultado(e: FeatureEstrutura, corpos: CorpoDaEstrutura[]): ResultadoEstrutura {
-    const { features, lidas } = this.ultima, doGrupo = e.aeronave ? partesDe(e.aeronave, features) : [], avisos: string[] = [];
+    const { features, lidas, amparos: pedidos } = this.ultima, amparos = this.amparosDe(e, features, lidas, pedidos), doGrupo = e.aeronave ? partesDe(e.aeronave, features) : [], avisos: string[] = [];
     let copia = 0, massa = 0, falhas = 0;
     const soma: Vec3 = [0, 0, 0];
-    const partes = this.partes(e, features, lidas).map(({ parte, pedida }): ParteDaEstrutura => {
-      const g = this.guardadas.get(`${e.id}#${parte.id}`), r: ParteDaEstrutura = { parte: parte.id, nome: parte.nome, estado: "naoGerada", oferecerCasca: false, avisos: [], pecas: [] };
+    // o nome pode ter mudado depois de gerada
+    const nome = (id: string, antigo: string) => pedidos?.componentes.find((c) => c.id === id)?.nome ?? antigo, comNome = (a: AmparoDaEstrutura) => ({ ...a, nome: nome(a.componente, a.nome) });
+    const partes = this.partes(e, features, lidas, amparos).map(({ parte, pedida }): ParteDaEstrutura => {
+      const g = this.guardadas.get(`${e.id}#${parte.id}`), r: ParteDaEstrutura = { parte: parte.id, nome: parte.nome, estado: "naoGerada", oferecerCasca: false, avisos: [], pecas: [], amparos: (amparos.partes.get(parte.id)?.recusados ?? []).map(recusado) };
       if (!pedida) return { ...r, estado: "falhou", motivo: `${parte.nome} está com erro. A estrutura dela volta quando ele for corrigido.` };
       if (!g) return r;
       if (g.chave !== pedida.chave) return { ...r, estado: "desatualizada" };
+      r.amparos = [...g.amparos.map(comNome), ...r.amparos];
       if (g.motivo) return { ...r, estado: "falhou", motivo: g.motivo, oferecerCasca: g.oferecerCasca, avisos: g.avisos };
       this.mostradas.add(`${e.id}#${parte.id}`);
       const onde = lugares(parte, g.naPeca), lugar = JSON.stringify(onde);
@@ -365,12 +545,12 @@ export class EstruturasGuardadas {
       falhas += g.pecas.filter((x) => x.erro).length;
       const pecas = onde.flatMap((l, i) => g.pecas.map((x, j): PecaDaEstrutura => {
         const { numero, erro, volume, tamanho, impressao } = x, centro = levar(l, x.centro), vista = g.vista!.corpos[i][j];
-        const comum = { numero, ...(nomes[i] && { lado: nomes[i] }), volume, massa: x.massa, centro, tamanho, impressao };
+        const comum = { numero, ...(x.placa && { placa: { ...x.placa, nome: nome(x.placa.componente, x.placa.nome) } }), ...(nomes[i] && { lado: nomes[i] }), volume, massa: x.massa, centro, tamanho, impressao };
         if (!vista) return { ...comum, erro };
         massa += x.massa;
         for (let q = 0; q < 3; q++) soma[q] += x.massa * centro[q];
         corpos.push({ ...vista, idCorpo: e.id, copia });
-        this.paraExportar.set(`${e.id}#${copia}`, { malha: x.malha!, eixo: parte.tipo === "asa" ? 2 : 0, giro: impressao.giro, espelha: determinante(l) < 0 });
+        this.paraExportar.set(`${e.id}#${copia}`, { malha: x.malha!, eixo: parte.tipo === "asa" ? 2 : 0, giro: impressao.giro, espelha: determinante(l) < 0, deitar: x.deitar });
         return { ...comum, copia: copia++ };
       }));
       return { ...r, estado: "pronta", avisos: g.avisos, pecas };
@@ -382,7 +562,7 @@ export class EstruturasGuardadas {
     if (falhas) avisos.push(falhas > 1 ? `${falhas} peças não puderam ser geradas.` : "Uma peça não pôde ser gerada.");
     const tem = (...s: ParteDaEstrutura["estado"][]) => partes.some((p) => s.includes(p.estado));
     const estado = !tem("naoGerada", "desatualizada") ? (partes.length ? "pronta" : "naoGerada") : tem("pronta", "desatualizada") ? "desatualizada" : "naoGerada";
-    return { estado, partes, avisos, massa, ...(massa > 0 && { centro: soma.map((v) => v / massa) as Vec3 }) };
+    return { estado, partes, avisos, amparosSemParte: amparos.semParte.map(recusado), massa, ...(massa > 0 && { centro: soma.map((v) => v / massa) as Vec3 }) };
   }
 
   /** O kernel não distingue apagar de retroceder a árvore: o que saiu do documento espera, até `LIMITE_FORA`, para poder voltar. */
@@ -402,6 +582,10 @@ export class EstruturasGuardadas {
 export function avisosDaEstrutura(r: ResultadoEstrutura): string[] {
   const nomes = (s: ParteDaEstrutura["estado"]) => r.partes.filter((p) => p.estado === s).map((p) => p.nome).join(", ");
   const mudou = nomes("desatualizada"), falta = nomes("naoGerada");
+  const dosAmparos = ({ nome, lado, motivo, avisos }: AmparoDaEstrutura) => {
+    const quem = `${nome}${lado === "espelho" ? " (espelho)" : ""}`;
+    return [...(motivo ? [`${quem}, sem amparo: ${motivo}`] : []), ...avisos.map((a) => `${quem}, amparo: ${a}`)];
+  };
   return [
     ...(r.estado === "naoGerada" && r.partes.length ? ["Estrutura ainda não gerada."] : falta ? [`Falta gerar a estrutura: ${falta}.`] : []),
     ...(mudou ? [`Mudou depois de gerada: ${mudou}. Gere a estrutura de novo.`] : []),
@@ -409,7 +593,9 @@ export function avisosDaEstrutura(r: ResultadoEstrutura): string[] {
       ...(p.motivo ? [`${p.nome}: ${p.motivo}`] : []),
       ...[...new Set(p.pecas.flatMap((x) => (x.erro ? [x.erro] : [])))].map((m) => `${p.nome}: ${m}`),
       ...p.avisos.map((a) => `${p.nome}: ${a}`),
+      ...p.amparos.flatMap(dosAmparos),
     ]),
+    ...r.amparosSemParte.flatMap(dosAmparos),
     ...r.avisos,
   ];
 }

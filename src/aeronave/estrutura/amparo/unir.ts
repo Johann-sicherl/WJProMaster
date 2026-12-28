@@ -1,0 +1,85 @@
+// Amparos unidos à fuselagem inteira, antes de cortar em partes (docs/global/componentes-aeromodelo.md §5.3 e §5.11).
+//
+//   inteira → abre o lugar do motor e o caminho da placa → une batentes, bandejas e berços → subtrai os componentes
+//
+// Os vãos saem depois de tudo unido, senão o amparo de um encheria o lugar do outro. A inteira não muda e continua de
+// quem chamou; o que volta também é de quem chamou.
+
+import type { M, OficinaMalha } from "../malha";
+import type { GeralEstrutura, PlanoDaParte } from "../plano";
+import { mm } from "../regras";
+import type { EstruturaDaParte } from "../tipos";
+import { malhasDasBandejasEBercos } from "./bandejas";
+import { comBatente, malhasDosMotores, type ParedeDeFogo } from "./motor";
+import { planejarAmparos } from "./plano";
+import { LONGE_DO_AMPARO } from "./regras";
+import type { AjusteAmparo, ComponenteAmparado, FalhaDoAmparo, PlanoDoAmparo } from "./tipos";
+
+/** mm³ em comum a partir dos quais dois corpos se atrapalham; e o pedaço solto que é só apara */
+const TOCA = 1, APARA = 50;
+
+export interface FuselagemAmparada {
+  /** null = nenhum amparo saiu: vale a inteira */
+  corpo: M | null;
+  /** com os cortes e as partes refeitos longe dos amparos */
+  plano: PlanoDaParte;
+  /** impressas à parte e coladas no batente */
+  placas: Pick<ParedeDeFogo, "componente" | "lado" | "nome" | "placa" | "deitar" | "mesa">[];
+  /** os que entraram, com os avisos do plano e da malha */
+  prontos: PlanoDoAmparo[];
+  falhas: FalhaDoAmparo[];
+  avisos: string[];
+}
+
+export function unirAmparos(k: OficinaMalha, g: GeralEstrutura, linha: EstruturaDaParte, plano: PlanoDaParte, inteira: M, componentes: readonly ComponenteAmparado[], ajustes: readonly AjusteAmparo[]): FuselagemAmparada {
+  // Quadros e janelas da treliça saem dos cortes, e o amparo muda os cortes (§5.8). Enquanto a malha da treliça não
+  // existe (E3b), recusa: refazer os itens aqui sem malha para conferir deixaria passar peça errada.
+  if (plano.tipo !== "casca") return { corpo: null, plano, placas: [], prontos: [], avisos: [], falhas: componentes.map(({ componente, lado, nome }) => ({ componente, lado, nome, motivo: "Amparo só sai na fuselagem em casca com reforço: mude o tipo da estrutura desta parte." })) };
+
+  const r = planejarAmparos(g, linha, plano, componentes, ajustes), novo: PlanoDaParte = { ...plano, cortes: r.cortes, partes: r.partes }, falhas = [...r.falhas], placas: M[] = [];
+  const plano1 = (x: { componente: string; lado: string }) => r.amparos.find((a) => a.componente === x.componente && a.lado === x.lado)!;
+  try {
+    return k.escopo((s) => {
+      const motores = malhasDosMotores(k, g, novo, r.amparos);
+      for (const w of motores.paredes) { placas.push(w.placa); s(w.batente); s(w.abrir); }
+      const outras = malhasDasBandejasEBercos(k, novo, r);
+      for (const m of outras.malhas) { s(m.corpo); s(m.vazio); }
+      falhas.push(...motores.falhas, ...outras.falhas);
+      const tocam = (a: M, b: M) => k.interferencia(a, b) > TOCA;
+      const falhar = ({ componente, lado, nome }: Omit<FalhaDoAmparo, "motivo">, motivo: string) => { falhas.push({ componente, lado, nome, motivo }); return false; };
+
+      // A placa entra por trás, reta, até o lugar dela: nada desta parte impressa pode ficar no caminho.
+      const noCaminho = (x: Omit<FalhaDoAmparo, "motivo">, w: ParedeDeFogo) => {
+        const doComeco = (v: number) => mm(v - plano.forma.de), de = plano1(w).faixa[1] + LONGE_DO_AMPARO, ate = plano1(x).faixa[0] - LONGE_DO_AMPARO;
+        return falhar(x, `Ele fecha o lugar do motor "${w.nome}" ou o caminho por onde a placa da parede de fogo entra por trás. ${ate >= de ? `Faça um corte à mão entre ${doComeco(de)} e ${doComeco(ate)} do começo, para os dois ficarem em partes diferentes (com um corte à mão, todos os outros também passam a ser à mão)` : `Afaste-o do motor pelo menos ${mm(de - ate)}, para caber um corte entre os dois`}.`);
+      };
+      const paredes: ParedeDeFogo[] = [];
+      for (const w of motores.paredes) {
+        const outra = paredes.find((v) => tocam(v.abrir, w.batente) || tocam(w.abrir, v.batente));
+        if (outra) noCaminho(w, outra); else paredes.push(w);
+      }
+      const malhas = outras.malhas.filter((m) => {
+        const w = paredes.find((v) => tocam(m.corpo, v.abrir));
+        if (w) return noCaminho(m, w);
+        const v = paredes.find((x) => tocam(m.vazio, x.batente) || tocam(m.vazio, x.placa));
+        return v ? falhar(m, `O componente atravessa a parede de fogo do motor "${v.nome}". Afaste um do outro.`) : true;
+      });
+
+      const avisosDe = new Map<PlanoDoAmparo, string[]>([...paredes, ...malhas].map((m) => [plano1(m), m.avisos]));
+      const prontos = r.amparos.filter((a) => avisosDe.has(a)).map((a) => ({ ...a, avisos: [...new Set([...a.avisos, ...avisosDe.get(a)!])] }));
+      let corpo: M | null = null;
+      if (prontos.length) {
+        let m = inteira;
+        for (const w of paredes) m = s(comBatente(k, m, w));
+        if (malhas.length) m = s(s(k.unir([m, ...malhas.map((x) => x.corpo)])).subtract(s(k.unir(malhas.map((x) => x.vazio)))));
+        corpo = k.semRestos(m, APARA);
+      }
+      const ficam = paredes.map(({ componente, lado, nome, placa, deitar, mesa }) => ({ componente, lado, nome, placa, deitar, mesa }));
+      for (const w of motores.paredes) if (!paredes.includes(w)) s(w.placa);
+      return { corpo, plano: novo, placas: ficam, prontos, falhas, avisos: r.avisos };
+    });
+  } catch (x) {
+    for (const m of placas) try { m.delete(); } catch { /* já liberada ou memória perdida */ }
+    throw x;
+  }
+}
