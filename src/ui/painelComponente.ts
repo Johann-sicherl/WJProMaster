@@ -5,9 +5,10 @@ import { componentesDe } from "../aeronave/grupo";
 import { CATEGORIAS, faltaPara } from "../componentes/campos";
 import { colocadosDe, fichaDe } from "../componentes/edicao";
 import { receitaDa } from "../componentes/geradores/registro";
-import { unidades, type Lado, type Lugar } from "../componentes/lugar";
+import { compor, girar, inverso, lugarDaPose, PARADO, unidades, type Lado, type Lugar } from "../componentes/lugar";
 import { malhaDaReceita, type MalhaDoComponente } from "../componentes/malha";
 import { ehReceita } from "../componentes/receita";
+import type { V3 } from "../componentes/tipos";
 import type { Documento, Feature, FeatureComponente } from "../model";
 import type { Campo, Esquema } from "./formulario";
 
@@ -74,4 +75,12 @@ export function componentesDaPeca(doc: Documento, ativas: readonly Feature[]): {
     }
   }
   return { itens, avisos };
+}
+
+/** Quem anda com o componente (ele e o que está montado nele) e para onde vai, na aeronave, cada eixo da pose dele. */
+export function arrasteDoComponente(doc: Documento, f: FeatureComponente): { ids: Set<string>; eixos: Record<"x" | "y" | "z", V3> } {
+  const { componentes, partes } = colocadosDe(doc, f.aeronave), ids = new Set([f.id]);
+  for (let n = 0; n !== ids.size;) { n = ids.size; for (const c of componentes) if (c.montadoEm !== undefined && ids.has(c.montadoEm)) ids.add(c.id); }
+  const u = unidades(componentes, partes).unidades.find((x) => x.id === f.id), base = u ? compor(u.lugar, inverso(lugarDaPose(f.pose))) : PARADO;
+  return { ids, eixos: { x: girar(base, [1, 0, 0]), y: girar(base, [0, 1, 0]), z: girar(base, [0, 0, 1]) } };
 }

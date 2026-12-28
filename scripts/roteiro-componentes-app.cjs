@@ -278,7 +278,7 @@ async function naVista(b, disp, viewport) {
   /** Aproxima em volta de um ponto: `meio` mm para cada lado. */
   const perto = async (q, meio) => {
     await p.evaluate(([c, m]) => {
-      const v = window.__cad.viewport, r = v.container.getBoundingClientRect(), a = v.mundoParaTela(c.map((k, i) => (i < 2 ? k - m : k))), z = v.mundoParaTela(c.map((k, i) => (i < 2 ? k + m : k)));
+      const v = window.__cad.viewport, r = v.container.getBoundingClientRect(), a = v.mundoParaTela(c.map((k) => k - m)), z = v.mundoParaTela(c.map((k) => k + m));
       v.ampliarArea(r.left + Math.min(a.x, z.x), r.top + Math.min(a.y, z.y), r.left + Math.max(a.x, z.x), r.top + Math.max(a.y, z.y));
     }, [q, meio]);
     await p.waitForTimeout(700);
@@ -338,6 +338,88 @@ async function naVista(b, disp, viewport) {
   await noPonto(await tela(pBat));
   ok(t("com o painel aberto, tocar noutro diz para concluir"), (await aviso.innerText()).includes(`antes de escolher ${bat.nome}`), await aviso.innerText());
   await okDoPainel();
+  // ---------- arrastar ----------
+  const cdp = await ctx.newCDPSession(p);
+  /** Um ponteiro: "mouse", "pen" ou "touch". `fim`: "soltar", "Escape" ou "segundo" (outro dedo encosta). `no` = no meio do arraste. */
+  const arrastar = async (tipo, de, ate, { fim = "soltar", no } = {}) => {
+    const ev = (type, q) => (tipo === "touch"
+      ? cdp.send("Input.dispatchTouchEvent", { type: { mousePressed: "touchStart", mouseMoved: "touchMove", mouseReleased: "touchEnd" }[type], touchPoints: type === "mouseReleased" ? [] : [{ x: q.x, y: q.y, id: 1 }] })
+      : cdp.send("Input.dispatchMouseEvent", { type, x: q.x, y: q.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: tipo }));
+    await ev("mousePressed", de);
+    for (let i = 1; i <= 8; i++) { await ev("mouseMoved", { x: de.x + ((ate.x - de.x) * i) / 8, y: de.y + ((ate.y - de.y) * i) / 8 }); await p.waitForTimeout(16); }
+    const meio = no ? await no() : undefined;
+    if (fim === "Escape") await p.keyboard.press("Escape");
+    if (fim === "segundo") await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...ate, id: 1 }, { x: ate.x + 60, y: ate.y + 60, id: 2 }] });
+    await ev("mouseReleased", ate);
+    await pronto();
+    return meio;
+  };
+  const naCena = () => p.evaluate(() => window.__cad.viewport.grupoComponentes.children.filter((m) => m.isMesh).map((m) => [m.userData.componente, m.userData.lado, ...m.matrix.elements.slice(12, 15).map((v) => Math.round(v * 100) / 100 + 0)]));
+  const onde = async (id, lado = "original") => (await naCena()).find((x) => x[0] === id && x[1] === lado).slice(2);
+  const pose = async (id) => { const { x, y, z } = (await comps()).find((c) => c.id === id).pose; return [x, y, z]; };
+  const nosCampos = () => painel.locator('input[data-cam^="pose."]').evaluateAll((l) => l.slice(0, 3).map((i) => Number(i.value.replace(",", "."))));
+  const direcao = () => p.evaluate(() => window.__cad.viewport.eixosCamera().dir.map((v) => Math.round(v * 1000) / 1000 + 0).join());
+  const reconstrucoes = () => p.evaluate(() => window.__cad.kernel().ms);
+  const TIPOS = mouse ? ["mouse"] : ["touch", "pen"];
+  await vista("frontal"); await perto([130, 60, 0], 160);
+  await noPonto(await tela(pServo), 2);
+  await gaveta(false);
+  for (const tipo of TIPOS) {
+    const antes = await pose(ser.id), dir = await direcao(), k0 = await reconstrucoes();
+    const pega = [antes[0], antes[1] + 5, antes[2]], de = await tela(pega), ate = await tela([pega[0] + 40, pega[1] - 30, pega[2]]);
+    const meio = await arrastar(tipo, de, ate, { no: async () => { await captura(`23-arraste-${tipo}`); return { vista: await onde(ser.id), doc: await pose(ser.id), campos: await nosCampos() }; } });
+    const d = await pose(ser.id);
+    ok(t(`${tipo}: arrastar no componente o move no plano da tela`), Math.abs(d[0] - antes[0] - 40) <= 2 && Math.abs(d[1] - antes[1] + 30) <= 2 && d[2] === antes[2] && (await direcao()) === dir, `${antes} → ${d}`);
+    ok(t(`${tipo}: no meio, a vista e os campos já acompanham, e o documento não`), JSON.stringify(meio.vista) === JSON.stringify(d) && JSON.stringify(meio.campos) === JSON.stringify(d) && JSON.stringify(meio.doc) === JSON.stringify(antes), JSON.stringify(meio));
+    ok(t(`${tipo}: sem pedir nada ao kernel`), (await reconstrucoes()) === k0);
+    await apertar(p.locator("#btn-desfazer"));
+    ok(t(`${tipo}: um arraste é um passo do ↶, com o painel aberto`), JSON.stringify(await pose(ser.id)) === JSON.stringify(antes) && JSON.stringify(await onde(ser.id)) === JSON.stringify(antes) && (await painel.count()) === 1);
+    await arrastar(tipo, de, ate, { fim: "Escape" });
+    ok(t(`${tipo}: Esc cancela e o painel continua`), JSON.stringify(await pose(ser.id)) === JSON.stringify(antes) && JSON.stringify(await onde(ser.id)) === JSON.stringify(antes) && JSON.stringify(await nosCampos()) === JSON.stringify(antes) && (await p.locator("#st-estado").innerText()).startsWith("Componente"));
+  }
+  if (!mouse) {
+    const antes = await pose(ser.id), de = await tela([antes[0], antes[1] + 5, 0]);
+    await arrastar("touch", de, { x: de.x + 50, y: de.y + 40 }, { fim: "segundo" });
+    ok(t("segundo dedo cancela o arraste"), JSON.stringify(await pose(ser.id)) === JSON.stringify(antes) && JSON.stringify(await onde(ser.id)) === JSON.stringify(antes));
+    // pinça que começa com um dedo em cima do componente
+    const zoom = () => p.evaluate(() => window.__cad.viewport.camera.zoom), z0 = await zoom();
+    const dois = (type, k) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x: de.x, y: de.y, id: 1 }, { x: de.x + 40 + k, y: de.y + 40 + k, id: 2 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: de.x, y: de.y, id: 1 }] });
+    await dois("touchStart", 0);
+    for (let i = 1; i <= 6; i++) { await dois("touchMove", i * 8); await p.waitForTimeout(16); }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await pronto();
+    ok(t("pinça com um dedo no componente aproxima a vista e não o move"), (await zoom()) > z0 * 1.2 && JSON.stringify(await pose(ser.id)) === JSON.stringify(antes), `${z0} → ${await zoom()}`);
+    await vista("frontal"); await perto([130, 60, 0], 160);
+    const dir = await direcao(), vazio = await tela([200, 170, 0]);
+    await arrastar("touch", vazio, { x: vazio.x + 60, y: vazio.y + 30 });
+    ok(t("fora do componente o dedo gira a vista"), (await direcao()) !== dir && JSON.stringify(await pose(ser.id)) === JSON.stringify(antes));
+  }
+  await vista("iso");
+  {
+    const antes = await pose(ser.id), seta = p.locator(".arraste-aer-seta.eixo-z"), c = await seta.boundingBox();
+    ok(t("na vista inclinada, uma seta por eixo"), (await p.locator(".arraste-aer-seta:visible").count()) === 3);
+    await captura("24-setas");
+    const de = { x: c.x + c.width / 2, y: c.y + c.height / 2 }, a = await tela(antes), b1 = await tela([antes[0], antes[1], antes[2] + 60]);
+    await arrastar(TIPOS[0], de, { x: de.x + b1.x - a.x, y: de.y + b1.y - a.y });
+    const d = await pose(ser.id);
+    ok(t("a seta Z move só em Z"), d[0] === antes[0] && d[1] === antes[1] && Math.abs(d[2] - antes[2] - 60) <= 5, `${antes} → ${d}`);
+  }
+  await okDoPainel();
+  // espelhado: puxar a cópia para fora leva o original para o outro lado
+  {
+    const d = await doc();
+    Object.assign(d.features.find((f) => f.id === ser.id), { espelhar: true, pose: { x: 100, y: 150, z: 60, rx: 0, ry: 0, rz: 0 } });
+    await abrir(d);
+    await vista("superior"); await perto([100, 150, 0], 160);
+    await noPonto(await tela([100, 155, -60]), 2);
+    await gaveta(false);
+    await arrastar(TIPOS[0], await tela([100, 155, -60]), await tela([100, 155, -90]));
+    const q = await pose(ser.id);
+    ok(t("arrastar a cópia espelhada move o par"), Math.abs(q[2] - 90) <= 2 && (await onde(ser.id, "espelho"))[2] === -q[2], q.join());
+    await captura("25-espelho");
+    await okDoPainel();
+  }
   /*MAIS*/
   await ctx.close();
 }

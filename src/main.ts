@@ -81,7 +81,7 @@ import { facesDaParte } from "./aeronave/arraste";
 import { ligarArrasteAeronave, type ArrasteAeronave, type ParteArrastavel } from "./ui/arrasteAeronave";
 import { esquemaCarenagem } from "./ui/painelCarenagem";
 import { abrirComponentes, type FichaPropria, type PainelComponentes } from "./ui/painelComponentes";
-import { componentesDaPeca, componentesPorCategoria, esquemaComponente, rotuloDaCategoria } from "./ui/painelComponente";
+import { arrasteDoComponente, componentesDaPeca, componentesPorCategoria, esquemaComponente, rotuloDaCategoria } from "./ui/painelComponente";
 import { fichasParaGravar, porComponente } from "./componentes/edicao";
 import { esquemaEstrutura, mostrarProgresso, RECOLHIDAS_ESTRUTURA } from "./ui/painelEstrutura";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
@@ -1684,8 +1684,32 @@ function mensagensDoComando(f: Feature): string {
   return mensagensDe(f.id);
 }
 
-/** Arraste das partes na vista 3D: ligado só com o painel da Aeronave aberto. */
+/** Arraste das partes e dos componentes na vista 3D: ligado só com o painel da Aeronave ou do componente aberto. */
 let arraste: ArrasteAeronave | null = null;
+
+const EIXOS_DA_POSE = ["x", "y", "z"] as const;
+/** Eixo cujo campo segue uma expressão não se arrasta: o motivo, por eixo. */
+function eixosPresos(f: Feature): ParteArrastavel["presos"] {
+  return Object.fromEntries(EIXOS_DA_POSE.flatMap((e) => {
+    const expr = doc.equacoes?.[`${f.id}.pose.${e}`];
+    return expr ? [[e, `${e.toUpperCase()} de ${f.nome} segue a expressão "${expr}": mude no campo.`]] : [];
+  }));
+}
+
+/** O componente do painel aberto; o que está montado nele anda junto. */
+function componenteDoArraste(): ParteArrastavel | null {
+  const f = comando?.f;
+  if (f?.tipo !== "componente" || !viewport.centroDoComponente(f.id)) return null;
+  const { ids, eixos } = arrasteDoComponente(doc, f);
+  return {
+    id: f.id, pose: f.pose, eixos, dedo: true, presos: eixosPresos(f),
+    alvo: {
+      sob: (x, y) => { const c = viewport.picarComponente(x, y, 0, f.id); return c && (c.lado === "espelho" ? "copia" : "parte"); },
+      centro: () => viewport.centroDoComponente(f.id),
+      deslocar: () => viewport.deslocarComponentes(ids),
+    },
+  };
+}
 
 /** A parte escolhida no painel, com as faces que andam com ela. */
 function parteDoArraste(): ParteArrastavel | null {
@@ -1701,35 +1725,32 @@ function parteDoArraste(): ParteArrastavel | null {
     facesPorRecurso, corpos, nomes: ultimaTopologia.faces.map((x) => x.nome),
   });
   if (!faces.mover.length && !faces.espelho.length) return null;
-  const presos: ParteArrastavel["presos"] = {};
-  for (const e of ["x", "y", "z"] as const) {
-    const expr = doc.equacoes?.[`${p.id}.pose.${e}`];
-    if (expr) presos[e] = `${e.toUpperCase()} de ${p.nome} segue a expressão "${expr}": mude no campo.`;
-  }
-  return { id: p.id, pose: p.pose ?? { x: 0, y: 0, z: 0 }, faces, presos };
+  return { id: p.id, pose: p.pose ?? { x: 0, y: 0, z: 0 }, faces, presos: eixosPresos(p) };
 }
 
 /** Liga ou desliga o arraste conforme o painel aberto e redesenha as setas. */
 function atualizarArraste() {
-  if (comando?.f.tipo !== "aeronave") {
+  if (comando?.f.tipo !== "aeronave" && comando?.f.tipo !== "componente") {
     arraste?.desligar();
     arraste = null;
     return;
   }
   arraste ??= ligarArrasteAeronave(viewport, {
-    parte: parteDoArraste,
+    parte: () => componenteDoArraste() ?? parteDoArraste(),
     avisar: (t) => avisar(t, 5000),
     // os campos de posição acompanham (os presos ficam com a expressão deles)
     aoArrastar: (id, pos) => {
-      for (const e of ["x", "y", "z"] as const) {
-        const campo = $("painel-comando").querySelector<HTMLInputElement>(`input[data-cam="parte.pose.${e}"]`);
+      const cam = comando?.f.tipo === "componente" ? "pose" : "parte.pose";
+      for (const e of EIXOS_DA_POSE) {
+        const campo = $("painel-comando").querySelector<HTMLInputElement>(`input[data-cam="${cam}.${e}"]`);
         if (campo && !doc.equacoes?.[`${id}.pose.${e}`]) campo.value = pos[e].toLocaleString("pt-BR", { maximumFractionDigits: 3, useGrouping: false });
       }
     },
     aoSoltar: (id, pos) => {
       const p = doc.features.find((x) => x.id === id);
-      if (p?.tipo !== "asa" && p?.tipo !== "fuselagem") return;
-      Object.assign((p.pose ??= { x: 0, y: 0, z: 0, giro: 0 }), pos);
+      if (p?.tipo === "componente") Object.assign(p.pose, pos);
+      else if (p?.tipo === "asa" || p?.tipo === "fuselagem") Object.assign((p.pose ??= { x: 0, y: 0, z: 0, giro: 0 }), pos);
+      else return;
       aoMudarComando(true); // um passo só do ↶
     },
   });

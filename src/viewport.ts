@@ -1464,10 +1464,10 @@ export class Viewport {
   /**
    * Componente sob o ponteiro, se é ele que se vê ali. A peça opaca na frente o esconde; a translúcida, a oculta, a
    * cortada pela seção e a do estilo só arestas, não. Aresta ou vértice da peça bem embaixo do ponteiro (um terço da
-   * tolerância) e na frente dele continuam ganhando: `null`.
+   * tolerância) e na frente dele continuam ganhando: `null`. Com `so`, os outros componentes não contam.
    */
-  picarComponente(clientX: number, clientY: number, tolPx = 0): { id: string; lado: Lado } | null {
-    const corpos = this.corposDosComponentes();
+  picarComponente(clientX: number, clientY: number, tolPx = 0, so?: string): { id: string; lado: Lado } | null {
+    const corpos = this.corposDosComponentes().filter((c) => so === undefined || c.userData.componente === so);
     if (!corpos.length) return null;
     const ray = this.raio(clientX, clientY), corte = this.secao, solido = this.solido();
     // onde o raio entra no lado que ficou à vista: dali para trás, a tampa do corte mostra quem está sendo atravessado
@@ -1493,6 +1493,25 @@ export class Viewport {
     if (solido && ver(solido, (h) => h.faceIndex == null || !this.modoTri?.[h.faceIndex]) < prof - 1e-6) return null;
     if (tolPx && this.entidadesSobCursor(clientX, clientY, tolPx / 3).some((e) => e.tipo !== "face" && e.prof < prof && !cortado(ray.ray.at(e.prof, new THREE.Vector3())) && !(e.tipo === "aresta" && this.arestaOculta?.[e.indice]))) return null;
     return { id: melhor.userData.componente as string, lado: melhor.userData.lado as Lado };
+  }
+
+  /** Centro da caixa do componente (o original, não o espelho); `null` = sem desenho. */
+  centroDoComponente(id: string): Vec3 | null {
+    const c = this.corposDosComponentes().find((m) => m.userData.componente === id && m.userData.lado === "original");
+    return c ? (new THREE.Box3().setFromObject(c).getCenter(new THREE.Vector3()).toArray() as Vec3) : null;
+  }
+
+  /** Arraste: move os desenhos de `ids` (o espelho, com o Z ao contrário) sem refazer nada; `fim(false)` devolve ao lugar. */
+  deslocarComponentes(ids: ReadonlySet<string>) {
+    const itens = this.grupoComponentes.children.filter((m) => ids.has(m.userData.componente)).map((m) => ({ m, z: m.userData.lado === "espelho" ? -1 : 1, t: m.matrix.elements.slice(12, 15) }));
+    const mover = (d: Vec3) => {
+      for (const { m, z, t } of itens) {
+        m.matrix.setPosition(t[0] + d[0], t[1] + d[1], t[2] + z * d[2]);
+        m.updateMatrixWorld(true);
+      }
+      this.precisaRender = true;
+    };
+    return { mover, fim: (manter: boolean) => { if (!manter) mover([0, 0, 0]); } };
   }
 
   /** Montada uma vez por ficha: mover troca só a matriz. `limparGrupo` libera a GPU; a volta à cena reenvia. */
@@ -1532,7 +1551,7 @@ export class Viewport {
     for (const c of corpos) for (const mat of lados) {
       const m = new THREE.Mesh(c.geometry, mat);
       m.matrixAutoUpdate = false;
-      m.matrix.copy(c.matrix);
+      m.matrix = c.matrix; // a mesma: o corte acompanha o arraste
       m.renderOrder = 1.2;
       this.grupoSecaoComponentes.add(m);
     }
