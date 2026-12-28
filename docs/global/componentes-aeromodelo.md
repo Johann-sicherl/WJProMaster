@@ -299,7 +299,7 @@ Geradores em `src/componentes/geradores/`, ainda sem ligação ao app. Todas sã
 - **Forma desconhecida** (como `"padrao"` numa ficha própria) sai como a comum: servo padrão, motor outrunner, hélice fixa.
 - **Dois valores para a mesma medida** da forma contam como falta. Medidas que se contradizem dão `ErroReceita`, com o motivo.
 - **`ilustrativas`** guarda as chaves de `CAMPOS` que saíram de proporção, mais `saidaDoFio` (nenhum campo diz onde fica).
-- **Servo:** a origem fica no centro do **fundo do corpo**, com ou sem abas; o `assento` é a face de baixo da aba. O de asa é a mesma peça em pé, com o assento na lateral (−Z): continua simétrico em Z, e quem deita é a posição.
+- **Servo:** a origem fica no centro do **fundo do corpo**, com ou sem abas; o `assento` é a face de baixo da aba. O de asa é a mesma peça em pé, com o assento na lateral (−Z): continua simétrico em Z, e quem deita é a posição. Furo de fixação que alcança a ponta da aba (folga de 0,01 mm) sai como rasgo aberto, com lados paralelos na largura do Ø; `apoio.furos` guarda o furo real (nas folhas de HS-82MG, HS-85MG, HS-5085MG e D85MG a boca é mais estreita, sem cota).
 - **Furo nunca é inventado:** com medida faltando, a aba, a base ou o cubo sai sem furo. No motor, sem a quantidade no círculo ou com rosca fora do padrão "M3", a chave entra em `ilustrativas`, e o amparo é recusado.
 - **Motor:** `comprimento` é o total, com o eixo; sem `comprimentoCarcaca`, a carcaça sai ilustrativa. `furosX` × `furosY` é cruz (16 × 19: dois furos a 16 e dois a 19, em direções perpendiculares); no círculo, o primeiro furo fica em +Y.
 - **Inrunner:** preso pela face do eixo, com o corpo para −X e normal do assento −X. O amparo (B9) precisa seguir a normal, e não supor +X.

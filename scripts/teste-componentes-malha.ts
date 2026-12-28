@@ -1,8 +1,10 @@
 // Componentes B2a: receita → malha fechada. Volume contra conta à mão (com o erro do facetamento previsto), furo no lugar e no diâmetro, recusas.
 // As fichas daqui são FICTÍCIAS ("Fábrica de Teste"): os números não são de produto nenhum e não podem ir para src/componentes/dados.
+import { readFileSync } from "node:fs";
 import { conferir, lerStl, paraStl, type Malha } from "../src/aeronave/estrutura/malha";
 import { conferirBase, fazerId, numero } from "../src/componentes/base";
 import { faltaPara } from "../src/componentes/campos";
+import { gerarServo } from "../src/componentes/geradores/servo";
 import { AREA_DA_SECAO, ErroReceita, malhaDaPrimitiva, malhaDaReceita } from "../src/componentes/malha";
 import { circulo, DESVIO, ehReceita, fatorDoPoligono, lados, retangulo, type Gerador, type P2, type PecaDaReceita, type Primitiva, type Receita } from "../src/componentes/receita";
 import type { Apoio, Categoria, Furo, Registro, V3 } from "../src/componentes/tipos";
@@ -288,6 +290,53 @@ const peca = (r: Registro, nome: string): Malha => { const m = malhaDaReceita(re
   let msg = "";
   try { malhaDaReceita({ ...receitaDe(FICHAS.servo), pecas: [{ nome: "abas", cor: 0, p: ex(Q, [circulo(9, 0, 4)]) }] }); } catch (e) { msg = (e as Error).message; }
   ok("erro na receita diz a peça", msg.startsWith("abas: "), msg);
+}
+
+// ------------------------------------------------ servos da base, pelo gerador de verdade
+{
+  const base = JSON.parse(readFileSync("src/componentes/dados/servo.json", "utf8")).registros as Registro[];
+  const v = (r: Registro, k: string): number | undefined => { const x = r.p[k]?.v; return typeof x === "number" ? x : undefined; };
+  ok("base de servos: 14 fichas", base.length === 14, String(base.length));
+  const abertos: string[] = [];
+  for (const r of base) {
+    const x = gerarServo(r);
+    if (!ehReceita(x)) { ok(`${r.modelo}: tem receita`, false, x.falta.join()); continue; }
+    let m;
+    try { m = malhaDaReceita(x); } catch (e) { ok(`${r.modelo}: desenha`, false, (e as Error).message); continue; }
+    const d = defeito(m.malha), sozinhas = m.pecas.every((p) => !defeitoDoTrecho(m.malha, p.inicio, p.total));
+    ok(`${r.modelo}: desenha, malha fechada e simétrica em Z`, !d && sozinhas && simetricaEmZ(m.malha), d);
+    const p = m.pecas.find((q) => q.nome === "abas");
+    if (!p) continue;
+    // área da aba = retângulo − furos; o aberto tira meio círculo e o trecho reto até a ponta
+    const comp = v(r, "comprimento")!, t = (v(r, "comprimentoComAbas") ?? comp * 1.35) / 2, w = v(r, "largura")! / 2;
+    const esp = v(r, "abaEspessura") ?? v(r, "altura")! * 0.07;
+    let area = 4 * t * w, rasgos = 0;
+    for (const f of x.apoio.furos) {
+      const raio = f.d / 2, resto = t - Math.abs(f.x);
+      if (resto <= raio + 0.01) { rasgos++; area -= disco(raio) / 2 + 2 * raio * resto; } else area -= disco(raio);
+    }
+    if (rasgos) abertos.push(r.modelo);
+    const abas = trecho(m.malha, p.inicio, p.total), deu = medir(abas).volume;
+    ok(`${r.modelo}: volume das abas à mão (${(area * esp).toFixed(2)} mm³)`, perto(deu, area * esp), `deu ${deu}`);
+    if (r.modelo === "D85MG") {
+      // 39,8 × 13 × 2 e dois rasgos de Ø4,5 (12 lados) com o centro a 2,25 da ponta: meio dodecágono = 1,5 r²
+      const meio = 1.5 * 2.25 ** 2;
+      ok("D85MG: volume com os rasgos por fórmula", perto(deu, 2 * (39.8 * 13 - 2 * (meio + 4.5 * 2.25))), `deu ${deu}`);
+      const y = x.apoio.furos[0].y + 1;
+      ok("D85MG: rasgo aberto até a ponta, cheio ao lado", [-1, 1].every((l) => voltas(abas, [l * 19.85, y, 0.1]) === 0 && voltas(abas, [l * 19.85, y, 2.3]) === 1 && voltas(abas, [l * 15.3, y, 0.1]) === 1));
+      ok("D85MG: apoio guarda os furos reais", x.apoio.furos.length === 2 && x.apoio.furos.every((f) => Math.abs(Math.abs(f.x) - 17.65) < 1e-9 && f.d === 4.5 && f.z === 0));
+    }
+  }
+  ok("rasgo aberto só nas quatro fichas conferidas nas folhas", abertos.sort().join() === "D85MG,HS-5085MG,HS-82MG,HS-85MG", abertos.join());
+
+  // fictícios: dois furos por aba, fechados e abertos, padrão e deitado
+  for (const forma of ["padrao", "asa"]) for (const [nome, entreX, rasgos] of [["fechados", 48, 0], ["abertos", 50, 4]] as const) {
+    const x = gerarServo(ficha("servo", "Servo de Exemplo", forma, { ...Object.fromEntries(Object.keys(FICHAS.servo.p).map((k) => [k, v(FICHAS.servo, k)!])), furosEntreX: entreX }));
+    if (!ehReceita(x)) { ok(`servo fictício ${forma}: tem receita`, false); continue; }
+    const m = malhaDaReceita(x), p = m.pecas.find((q) => q.nome === "abas")!, abas = trecho(m.malha, p.inicio, p.total);
+    const area = 1080 - (4 - rasgos) * disco(2.2) - rasgos * (disco(2.2) / 2 + 4.4 * 2);
+    ok(`servo ${forma}, dois furos ${nome} por aba: fechada e com o volume certo`, !defeito(abas) && perto(medir(abas).volume, 2.5 * area), `${defeito(abas)} ${medir(abas).volume}`);
+  }
 }
 
 {
