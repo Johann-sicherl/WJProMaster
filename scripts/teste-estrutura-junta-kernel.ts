@@ -62,7 +62,9 @@ const MOTOR = comp("motor", "MOTOR", { x: -150 }), BATERIA = comp("bateria", "BA
 const ANTES: Record<string, string> = {
   "um filete": "13 63564564906e7165 3f8a66cbfeb845cc",
   "dois filetes, com tubo na asa": "13 7d9675a4f0d5409f 262f1e2ff808c597",
-  "motor e bateria": "15 9b1afae4560bc3b6 7a4aed6b0c520370",
+  // Refeita em 28/12/2026 (era 9b1afae4560bc3b6): o caminho da placa passou a ir 1 mm além do corte, e os anéis do oco dele
+  // caem noutras estações. Só a parte 1 da fuselagem mudou: mesma caixa, 0,002 mm³ a mais em 46777, bordas do recorte até 0,03 mm.
+  "motor e bateria": "15 1aadebc6479abbdb 7a4aed6b0c520370",
 };
 const SEM: [string, FeatureEstrutura, FeatureComponente[]][] = [["um filete", estrutura(), []], ["dois filetes, com tubo na asa", estrutura({ paredes: 2, partes: [linha("asa", { tubos: [regras.tuboPadrao(1, 8)] })] }), []], ["motor e bateria", estrutura({ paredes: 2 }), [MOTOR, BATERIA]]];
 for (const [nome, e, cs] of SEM) GRUPOS[`sem junta, ${nome}`] = async () => {

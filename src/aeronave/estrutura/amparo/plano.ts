@@ -258,6 +258,7 @@ function planejarUm(P: Parte, c: ComponenteAmparado, tipo: TipoAmparo, aj: Ajust
     conferirNoOco(P, ocupa);
     conferirAssento();
     conferirNaVolta(P, a, ponto, n, raioDoMotor(c, vaos, n, folga), R.batente.altura);
+    conferirInteira(P, vaos, n);
     const volta = miolo(P, limitar(ponto[0], a, b), P.plano.parede)!.map(([z, y]): V3 => [ponto[0], y, z]);
     const casca: Candidato = { ligar: "casca", de: volta[0], ate: volta[0], distancia: 0, linha: volta.map((p) => ({ de: p, ate: p })) };
     if (aj?.ligar && aj.ligar !== "casca") throw new ErroEstrutura("A parede de fogo se prende sempre à casca, em toda a volta.");
@@ -317,6 +318,17 @@ const sobraNaVolta = (P: Parte, xs: number[], ponto: V3, n: V3, raio: number) =>
   const r = menos([s, y, z], ponto);
   return Math.hypot(...soma(r, n, -escalar(r, n))) - raio;
 })));
+
+/** O motor mais largo que a fuselagem corta o corpo de lado a lado: a ponta sairia solta. Aberta até o fim da parte, não sobra ponta. */
+function conferirInteira(P: Parte, vaos: Caixa[], n: V3) {
+  const { f } = P;
+  if (f.tipo !== "fuselagem") return;
+  const cilindros = vaos.map((c) => { const i = c.eixos.findIndex((x) => Math.abs(escalar(x, n)) > 0.5); return { c, eixo: c.eixos[i], meia: c.meia[i], raio: raioDoCorpo([c], n) }; });
+  const some = (x: number) => { const l = contornoDaFuselagem(f, x, 0); return cilindros.some(({ c, eixo, meia, raio }) => l.every(([z, y]) => { const r = menos([x, y, z], c.centro), s = escalar(r, eixo); return Math.abs(s) <= meia && Math.hypot(...soma(r, eixo, -s)) <= raio; })); };
+  const [a, b] = trecho(vaos.flatMap(cantos), 0), de = Math.max(f.de, a - 1), ate = Math.min(f.ate, b + 1), k = Math.max(1, Math.ceil(ate - de));
+  const xs = Array.from({ length: k + 1 }, (_, i) => de + ((ate - de) * i) / k), cortadas = xs.map(some), i = cortadas.findIndex((v, j) => v && cortadas.indexOf(false) < j && cortadas.lastIndexOf(false) > j);
+  if (i >= 0) throw new ErroEstrutura(`O motor é mais largo que a fuselagem a ${doComeco(P, xs[i])} do começo: o lugar dele a cortaria de lado a lado e a ponta sairia solta. Leve-o para onde ela é mais larga ou use um motor menor.`);
+}
 
 /** O batente corre a volta toda por dentro da pele: o motor, quando está desse lado, precisa deixar lugar para ele. */
 function conferirNaVolta(P: Parte, x: number, ponto: V3, n: V3, raio: number, altura: number, porque = "") {
