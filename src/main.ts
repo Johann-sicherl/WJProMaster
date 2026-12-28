@@ -1755,7 +1755,7 @@ function opcoesAeronave(grupo: string): OpcoesAeronave {
     })(),
     menu: (linha, itens) => {
       let longo = false;
-      const abrir = (x: number, y: number) => { fecharPopover(); abrirPopover({ x, y }, itens()); };
+      const abrir = (x: number, y: number) => { fecharPopover(); abrirPopover({ x, y }, itens()); popoverAberto?.classList.add("menu-parte"); };
       linha.oncontextmenu = (ev) => { ev.preventDefault(); if (!longo) abrir(ev.clientX, ev.clientY); };
       linha.addEventListener("pointerdown", () => (longo = false), true);
       aoToqueLongo(linha, (x, y) => { longo = true; abrir(x, y); });
