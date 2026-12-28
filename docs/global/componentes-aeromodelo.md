@@ -593,12 +593,12 @@ corpo = comBatente(oficina, corpo, paredes[0]);   // (corpo − abrir) ∪ baten
     | Ø100 a Ø30 | 200 e 400; recusado | 89, 259 e 429; 3,49; 4, com aviso |
     | Ø100 a Ø30, corpo atrás, motor a 300 | recusado | recusado: o melhor, a 353, daria 5,1 |
     | Tubo de Ø100 | 200 e 400; 1,10 | igual |
-  - **Película no plano do corte (corrigida em parte na B10a-6):** `abrir` acabava no plano do corte e, em cerca de metade dos lugares, deixava ali nervura de espessura zero, fechando a passagem da placa. Agora passa 1 mm dele, que a luva já limpa na parte seguinte. **Só quando a placa encolhe:** a que passa inteira guarda a malha de antes, com o defeito.
+  - **Película no plano do corte (B10a-6 e B11b):** `abrir` acabava no plano do corte e, em cerca de metade dos lugares, deixava ali nervura de espessura zero, fechando a passagem da placa. Agora passa 1 mm dele, que a luva já limpa na parte seguinte, sempre que há corte atrás. Na B10a-6 valia só quando a placa encolhia; a B11b estendeu à que passa inteira, medido na malha (caixote que engorda, corte a 144: a película fechava o caminho; agora sai livre).
   - **Passa com menos que a folga:** não encolhe, só avisa que talvez precise lixar.
   - **O aviso diz a causa:** a luva da emenda ou a fuselagem que afina.
   - **Motor atrás da placa que come a saia é recusado, mesmo sem recuo:** a saia pede folga + recuo + 1,8 mm entre o corpo e a pele. Ø95 em tubo de Ø100 antes era aceito; com emenda atrás, Ø92 já não cabe e Ø90 cabe.
   - **Sem corte atrás:** não encolhe; a malha avisa que a placa não tem por onde entrar.
-  - **Conferido na malha:** em tubo, tubo a 15°, folga de 0,6, caixote e cone logo abaixo do teto, e nos cortes que a busca achou (P1S, Kobra 3, uma parte a mais, dois motores, com a junta da asa), o volume varrido pela placa até sair da parte cortada não toca em nada, e o menor vão é a folga pedida (±0,02 mm). Sem recuo, placa, batente, abertura e corpo saem iguais, byte a byte, aos de antes dele.
+  - **Conferido na malha:** em tubo, tubo a 15°, folga de 0,6, caixote e cone logo abaixo do teto, e nos cortes que a busca achou (P1S, Kobra 3, uma parte a mais, dois motores, com a junta da asa), o volume varrido pela placa até sair da parte cortada não toca em nada, e o menor vão é a folga pedida (±0,02 mm). Sem recuo, placa e batente saem iguais aos de antes dele; a abertura passa 1 mm do corte (item da película).
 - **Recusa:** folga acima de 1 mm (a placa pegaria menos de 1 mm do batente), recuo acima de 5 mm, seção pequena para a saia, placa maior que a mesa, malha aberta ou em pedaços.
 - **Fichas reais:** nenhuma passa no plano hoje. As 6 da Scorpion geram placa e batente com o diâmetro livre atrás inventado só no teste.
 

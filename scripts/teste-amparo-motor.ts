@@ -381,7 +381,9 @@ function entraPorTras(nome: string, r: Caso, c: ComponenteAmparado, [menor, maio
     // tudo o que a placa varre do lugar dela (1 mm atrás do batente) até sair inteira: a casca convexa das duas pontas
     const varre = (placa: M) => g(k.wasm.Manifold.hull([g(placa.translate([1, 0, 0])), g(placa.translate([q.max[0] + 1 - x.min[0], 0, 0]))]));
     const passa = varre(r.w.placa), vao = passa.minGap(parte.corpo, 5);
-    ok(`${nome}: no caminho todo a placa não toca em nada e o menor vão é a folga de ${pede}`, k.interferencia(passa, parte.corpo) < 1e-6 && vao >= pede - 0.01 && vao <= pede + 0.02, vao);
+    // sem recuo ela passa com o vão que tiver, às vezes menor que a folga (o plano avisa que talvez precise lixar)
+    ok(`${nome}: no caminho todo a placa não toca em nada e o menor vão é ${r.amparo.recuo ? `a folga de ${pede}` : "maior que 0,1"}`, k.interferencia(passa, parte.corpo) < 1e-6 && vao >= (r.amparo.recuo ? pede - 0.01 : 0.1) && vao <= pede + 0.02, vao);
+    if (!r.amparo.recuo) return;
     // a conferência tem de saber reprovar: a placa de antes, sem recuo, bate na luva
     const antiga = malhaDaParedeDeFogo(k, G, r.plano, semRecuo(r.amparo));
     [antiga.placa, antiga.batente, antiga.abrir].forEach(g);
@@ -439,6 +441,19 @@ if (grupo(7, "o corte automático que a busca achou, medido na malha")) {
       ok(`corte a ${c}: nenhuma película no plano dele, dos dois lados`, ruins.join() === "0,0", ruins);
     });
     soltar({ plano, amparo: r.amparos[0], w });
+  }
+  // a placa que passa inteira, sem recuo, também: a fuselagem engorda para trás. A 144 a película de antes fechava a passagem
+  const ENGORDA = secoes([0, 90, 80, 0.8], [400, 130, 110, 0.8]), noCaixote = comp(FICTICIO, { x: 40, ry: 180 });
+  for (const c of [130, 144]) {
+    const r = fazer(ENGORDA, noCaixote, [], G, { cortes: [{ id: 1, modo: "mm", valor: c }, { id: 2, modo: "mm", valor: 270 }] });
+    entraPorTras(`sem recuo, corte a ${c}`, r, noCaixote, [0, 0]);
+    k.escopo((g) => {
+      const l = partesDaFuselagem(k, r.plano, g(comBatente(k, corpo(r.plano), r.w)));
+      l.forEach((x) => x.corpo && g(x.corpo));
+      const ruins = l.slice(0, 2).map((x) => (x.corpo ? trincas(lerStl(paraStl(x.corpo)), [c - 3, c + 14]).ruins : -1));
+      ok(`sem recuo, corte a ${c}: nenhuma película no plano dele, dos dois lados`, ruins.join() === "0,0", ruins);
+    });
+    soltar(r);
   }
   // com a junta da asa na mesma fuselagem: Ø130 a Ø60 em 836 mm, tubo de Ø8
   const [asa, fus] = ["asa", "fuselagem"].map((q) => partesDoModelo("convencional").find((x) => x.tipo === q)!) as [ParamAsa & { pose: FeatureFuselagem["pose"] }, FeatureFuselagem];
