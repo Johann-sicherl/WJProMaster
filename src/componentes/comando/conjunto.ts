@@ -67,6 +67,9 @@ export interface ConjuntoPronto {
   avisos: AvisoComando[];
 }
 
+/** As fichas do documento que o conjunto usa. */
+export interface Fichas { servo: Registro | undefined; braco?: Registro }
+
 const colunas = (x: V3, y: V3, z: V3): M3 => [0, 1, 2].map((i) => [x[i], y[i], z[i]]) as M3;
 const br = (v: number, casas = 1) => (Math.round(v * 10 ** casas) / 10 ** casas + 0).toLocaleString("pt-BR", { maximumFractionDigits: casas }).replace("-", "−");
 
@@ -132,25 +135,22 @@ function desenharHaste(L: number, c: ConjuntoComando["haste"], furoDoHorn: numbe
   return [arame(c.pontas === "garfo" ? m * 0.6 : 0, L - (c.pontas === "garfo" ? m * 0.6 : 0)), ...bloco(0, 1), ...bloco(L, -1)];
 }
 
-/**
- * Monta tudo. `sup` = a superfície como sai de `prepararSuperficies`; `fichas` = as do documento.
- * Medida impossível lança `ErroComando` com o motivo; o que dá para montar mas não serve sai em `avisos`.
- */
-export function montarConjunto(pele: Pele, sup: SuperficiePronta, c: ConjuntoComando, fichas: { servo: Registro | undefined; braco?: Registro }): ConjuntoPronto {
-  const erro = conferirCampos(c);
-  if (erro) throw new ErroComando(erro);
-  if (sup.tipo.forma !== "articulada") throw new ErroComando(`O conjunto de comando ainda não vale para ${sup.nome}: só para superfície articulada (aileron, flap simples, profundor, leme).`);
-  if (c.servo.s > pele.semi) throw new ErroComando(`O servo fica fora da asa: a ponta está a ${br(pele.semi)} mm da raiz.`);
+interface Pecas { servo: Receita; braco: Receita; furo: Furo; rBraco: number; yFuro: number; fichaBraco: Registro }
+/** Receitas e o furo do braço em uso: não mudam no arraste. */
+function lerPecas(c: ConjuntoComando, fichas: Fichas): Pecas {
   if (c.braco.ficha && !fichas.braco) throw new ErroComando("A ficha do braço não está no arquivo.");
   const servo = receitaOuErro(fichas.servo, "Servo"), fichaBraco = c.braco.ficha ? fichas.braco! : bracoGenerico(c.braco.raio), braco = receitaOuErro(fichaBraco, "Braço");
-  const { eixo } = sup, { face } = c.servo, f = paraFora(face), avisos: AvisoComando[] = [], avisar = (codigo: CodigoAviso, texto: string) => void avisos.push({ codigo, texto });
-
-  // ---- servo e braço
-  const assento = assentar(pele, eixo, c.servo, servo), S = assento.lugar, E = compor(S, servo.encaixe ?? PARADO), u = girar(E, [0, 1, 0]);
   const furos = braco.apoio.furos.filter((x) => x.uso === "acionamento").sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
   const furo: Furo | undefined = furos[c.braco.ficha ? c.braco.furo ?? furos.length - 1 : 0];
   if (!furo) throw new ErroComando(`Braço: ele só tem ${furos.length} furos.`);
-  const rBraco = Math.hypot(furo.x, furo.z), yFuro = furo.y + (numero(fichaBraco, "espessura") ?? 0) / 2, centro = aplicar(E, [0, yFuro, 0]);
+  return { servo, braco, furo, fichaBraco, rBraco: Math.hypot(furo.x, furo.z), yFuro: furo.y + (numero(fichaBraco, "espessura") ?? 0) / 2 };
+}
+
+/** Servo assentado e braço parado, com o horn alinhado com ele. A montagem e o limite do arraste usam esta mesma conta. */
+function posicionar(pele: Pele, sup: SuperficiePronta, c: ConjuntoComando, { servo, rBraco, yFuro }: Pecas) {
+  const { eixo } = sup, { face } = c.servo, f = paraFora(face);
+  const assento = assentar(pele, eixo, c.servo, servo), S = assento.lugar, E = compor(S, servo.encaixe ?? PARADO), u = girar(E, [0, 1, 0]);
+  const centro = aplicar(E, [0, yFuro, 0]);
 
   // ---- braço parado: perpendicular à haste, que por sua vez aponta para o horn alinhado com o braço
   const quadroEm = (t: number): QuadroDoHorn => ({ origem: mais(eixo.origem, eixo.a, t), x: eixo.e1, h: mais([0, 0, 0], eixo.e2, f), w: eixo.a, face });
@@ -165,14 +165,32 @@ export function montarConjunto(pele: Pele, sup: SuperficiePronta, c: ConjuntoCom
     if (i < 59) dir = cruz(u, unitario(mais(B, A, -1)));
   }
   const t = tDe(A), quadro = quadroEm(t);
+  return { assento, S, E, u, centro, A, B, t, quadro };
+}
 
-  // ---- horn
+/** O horn no lugar dele; lança `ErroComando` quando não cabe na móvel. */
+function colocarHorn(pele: Pele, sup: SuperficiePronta, c: ConjuntoComando, t: number, quadro: QuadroDoHorn): HornPronto {
+  const { eixo } = sup, { face } = c.servo;
   const meia = c.horn.base.largura / 2, lateral = sup.sup.folga + LIMITES.lateral;
   const cabe = t - meia >= lateral && t + meia <= eixo.comprimento - lateral;
   if (!cabe) throw new ErroComando(`O horn cai fora do ${sup.nome}: ele fica a ${br(t)} mm da ponta de dentro da dobradiça, que tem ${br(eixo.comprimento)} mm. Leve o servo para o meio dele ou ajuste o desvio do horn.`);
   // a móvel levanta para o lado do horn quando ele está em cima
   const horn = gerarHorn(pele, quadro, c.horn, face === "baixo" ? c.deflexao.sobe : c.deflexao.desce, sup.sup.folga);
-  if (sup.movel.planos.some((p) => horn.borda.some((q) => ponto(p.n, q) < p.d + LIMITES.lateral))) throw new ErroComando(`O horn passa da lateral do ${sup.nome}: leve o servo para o meio dele.`);
+  if (sup.movel.planos.some((p) => [...horn.borda, ...horn.base.secoes.flat()].some((q) => ponto(p.n, q) < p.d + LIMITES.lateral))) throw new ErroComando(`O horn passa da lateral do ${sup.nome}: leve o servo para o meio dele.`);
+  return horn;
+}
+
+/**
+ * Monta tudo. `sup` = a superfície como sai de `prepararSuperficies`; `fichas` = as do documento.
+ * Medida impossível lança `ErroComando` com o motivo; o que dá para montar mas não serve sai em `avisos`.
+ */
+export function montarConjunto(pele: Pele, sup: SuperficiePronta, c: ConjuntoComando, fichas: Fichas): ConjuntoPronto {
+  const erro = conferirCampos(c);
+  if (erro) throw new ErroComando(erro);
+  if (sup.tipo.forma !== "articulada") throw new ErroComando(`O conjunto de comando ainda não vale para ${sup.nome}: só para superfície articulada (aileron, flap simples, profundor, leme).`);
+  if (c.servo.s > pele.semi) throw new ErroComando(`O servo fica fora da asa: a ponta está a ${br(pele.semi)} mm da raiz.`);
+  const pecas = lerPecas(c, fichas), { servo, braco, furo, fichaBraco } = pecas, { eixo } = sup, { face } = c.servo, avisos: AvisoComando[] = [], avisar = (codigo: CodigoAviso, texto: string) => void avisos.push({ codigo, texto });
+  const { assento, S, E, u, centro, A, B, t, quadro } = posicionar(pele, sup, c, pecas), horn = colocarHorn(pele, sup, c, t, quadro);
 
   // ---- mecanismo: círculos no sentido da deflexão (positivo = fuga para baixo)
   const m90 = matrizDaDeflexao(sup, 90), desce = mais(m90.map((l) => l[0] * (eixo.origem[0] + eixo.e1[0]) + l[1] * (eixo.origem[1] + eixo.e1[1]) + l[2] * (eixo.origem[2] + eixo.e1[2]) + l[3]) as V3, eixo.origem, -1);
@@ -206,7 +224,7 @@ export function montarConjunto(pele: Pele, sup: SuperficiePronta, c: ConjuntoCom
     return q[0] < x0 || q[0] > x1 || q[2] < 0 || q[2] > pele.semi ? Infinity : pele.folga(q, face);
   };
   // quina da asa na frente da móvel: onde a abertura corta a pele
-  const [ab0, ab1] = sup.abertura.secoes, rAb = ab0.raio + ((ab1.raio - ab0.raio) * (t - sup.abertura.t[0])) / (sup.abertura.t[1] - sup.abertura.t[0]), h0 = peleNoQuadro(pele, quadro, 0, 0);
+  const [ab0, ab1] = sup.abertura.secoes, raioDaAbertura = (x: number) => ab0.raio + ((ab1.raio - ab0.raio) * (x - sup.abertura.t[0])) / (sup.abertura.t[1] - sup.abertura.t[0]), rAb = raioDaAbertura(t), h0 = peleNoQuadro(pele, quadro, 0, 0);
   const labio = Math.sqrt(Math.max(0, rAb * rAb - h0 * h0)), hLabio = peleNoQuadro(pele, quadro, -labio, 0);
   let folgaDaHaste = Infinity, desvio = 0, hornNaAsa = Infinity;
   for (const g of passos) {
@@ -246,7 +264,7 @@ export function montarConjunto(pele: Pele, sup: SuperficiePronta, c: ConjuntoCom
   const cantos = assento.corpo.flatMap((b) => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => aplicar(S, [b.centro[0] + i * b.meia[0], b.centro[1] + j * b.meia[1], b.centro[2] + k * b.meia[2]])))));
   const outra = face === "cima" ? "baixo" : "cima", sobra = Math.min(...cantos.map((p) => -pele.folga(p, outra)));
   if (sobra < LIMITES.sobraDoServo) avisar("servoAtravessa", sobra < 0 ? `O servo passa ${br(-sobra)} mm da outra pele da asa. Leve-o para onde ela é mais grossa, deite-o ou use um menor.` : `Sobra só ${br(sobra)} mm de asa atrás do servo.`);
-  const nariz = Math.max(sup.abertura.secoes[0].raio, sup.abertura.secoes[1].raio), avanca = Math.max(...cantos.filter((p) => pele.folga(p, face) < 0.5).map((p) => ponto(mais(p, eixo.origem, -1), eixo.e1))) + nariz;
+  const avanca = Math.max(...cantos.filter((p) => pele.folga(p, face) < 0.5).map((p) => { const v = mais(p, eixo.origem, -1); return ponto(v, eixo.e1) + raioDaAbertura(ponto(v, eixo.a)); }));
   if (avanca > 0) avisar("servoNaMovel", `O servo entra ${br(avanca)} mm no vão do ${sup.nome}: leve-o para a frente.`);
 
   const fixacao = c.servo.montagem === "emPe" ? servo.apoio.furos.filter((x) => x.uso === "fixacao").map((x): FixacaoNaPele => { const p = aplicar(S, [x.x, servo.apoio.assento.ponto[1], x.z]); return { ponto: p, direcao: mais([0, 0, 0], assento.normal, -1), d: x.d, vao: pele.folga(p, face) }; }) : [];
@@ -263,32 +281,41 @@ export function montarConjunto(pele: Pele, sup: SuperficiePronta, c: ConjuntoCom
 
 // ---------- arraste ----------
 
-/** Onde o horn cai ao longo da dobradiça com o servo em `s`; só a parte da conta que o arraste precisa. */
-function hornCom(pele: Pele, sup: SuperficiePronta, c: ConjuntoComando, servo: Receita, r: number, s: number): number {
-  const S = assentar(pele, sup.eixo, { ...c.servo, s }, servo), E = compor(S.lugar, servo.encaixe ?? PARADO);
-  const lado = c.servo.montagem === "emPe" ? (c.servo.lado === "ponta" ? r : -r) : 0;
-  return ponto(mais(E.t, sup.eixo.origem, -1), sup.eixo.a) + lado + c.horn.desvio;
-}
+/** mm de sobra no limite, para o número arredondado na tela ainda caber [escolha] */
+const SOBRA_DO_LIMITE = 0.1;
 
-/** mm da raiz entre os quais o servo pode andar com o horn dentro da móvel; null = não cabe em lugar nenhum. */
-export function limitesDoArraste(pele: Pele, sup: SuperficiePronta, c: ConjuntoComando, fichas: { servo: Registro | undefined; braco?: Registro }): [number, number] | null {
-  const servo = receitaOuErro(fichas.servo, "Servo"), braco = c.braco.ficha ? receitaOuErro(fichas.braco, "Braço") : null;
-  const raios = braco?.apoio.furos.filter((x) => x.uso === "acionamento").map((x) => Math.hypot(x.x, x.z)).sort((a, b) => a - b), r = raios ? raios[c.braco.furo ?? raios.length - 1] ?? 0 : c.braco.raio;
-  // 1 mm de sobra: a posição exata do furo muda pouco com a inclinação da haste
-  const margem = c.horn.base.largura / 2 + sup.sup.folga + LIMITES.lateral + 1, [m0, m1] = [margem, sup.eixo.comprimento - margem], em = (s: number) => hornCom(pele, sup, c, servo, r, s);
+/**
+ * mm da raiz entre os quais o servo pode andar, na posição da corda em que está, com o horn dentro da móvel;
+ * null = não cabe em lugar nenhum. Muda com a corda: na dobradiça enflechada o horn anda ao recuar o servo.
+ */
+export function limitesDoArraste(pele: Pele, sup: SuperficiePronta, c: ConjuntoComando, fichas: Fichas): [number, number] | null {
+  const pecas = lerPecas(c, fichas), com = (s: number): ConjuntoComando => ({ ...c, servo: { ...c.servo, s } }), em = (s: number) => posicionar(pele, sup, com(s), pecas).t;
+  const margem = c.horn.base.largura / 2 + sup.sup.folga + LIMITES.lateral + SOBRA_DO_LIMITE, [m0, m1] = [margem, sup.eixo.comprimento - margem];
   if (m0 > m1) return null;
-  const achar = (alvo: number): number => { let a = 0, b = pele.semi; for (let i = 0; i < 40; i++) { const x = (a + b) / 2; if (em(x) < alvo) a = x; else b = x; } return (a + b) / 2; };
-  const l: [number, number] = [achar(m0), achar(m1)];
-  return l[0] < l[1] && em(l[0]) >= m0 - 0.01 && em(l[1]) <= m1 + 0.01 ? l : null;
+  /** o último ponto bom entre um bom e um ruim */
+  const borda = (bom: number, ruim: number, serve: (s: number) => boolean): number => { if (serve(ruim)) return ruim; for (let i = 0; i < 30; i++) { const x = (bom + ruim) / 2; if (serve(x)) bom = x; else ruim = x; } return bom; };
+  const a = borda(pele.semi, 0, (s) => em(s) >= m0), b = borda(0, pele.semi, (s) => em(s) <= m1);
+  if (!(a < b) || em(a) < m0 || em(b) > m1) return null;
+  // o horn ainda pode não caber por outro motivo perto de uma ponta (lateral inclinada, móvel curta demais para a base)
+  const cabe = (s: number): boolean => { try { const p = posicionar(pele, sup, com(s), pecas); colocarHorn(pele, sup, com(s), p.t, p.quadro); return true; } catch (e) { if (e instanceof ErroComando) return false; throw e; } };
+  if (cabe(a) && cabe(b)) return [a, b];
+  const pontos = Array.from({ length: 41 }, (_, i) => a + ((b - a) * i) / 40), bons = pontos.map(cabe), perto = pontos.reduce((m, s, i) => (bons[i] && (m < 0 || Math.abs(s - c.servo.s) < Math.abs(pontos[m] - c.servo.s)) ? i : m), -1);
+  if (perto < 0) return null;
+  let i = perto, j = perto;
+  while (i > 0 && bons[i - 1]) i--;
+  while (j < 40 && bons[j + 1]) j++;
+  return [i ? borda(pontos[i], pontos[i - 1], cabe) : a, j < 40 ? borda(pontos[j], pontos[j + 1], cabe) : b];
 }
 
 /**
  * Arraste do servo: `destino` = onde o encaixe do braço foi solto, visto de fora da asa (X e S das contas).
- * Muda só o lugar dele, preso ao vão da móvel; braço, haste e horn vão junto e guardam os ajustes.
+ * Muda só o lugar dele, preso ao vão da móvel; braço, haste e horn vão junto e guardam os ajustes. Se o horn não cabe
+ * em lugar nenhum naquela posição da corda, devolve `c` como estava.
  */
-export function moverServo(pele: Pele, c: ConjuntoComando, destino: { x: number; s: number }, limites: [number, number]): ConjuntoComando {
-  const s = Math.min(limites[1], Math.max(limites[0], destino.s)), [a, b] = pele.corda(s), corda = Math.min(90, Math.max(5, (100 * (destino.x - a)) / (b - a)));
-  return { ...c, servo: { ...c.servo, s, corda } };
+export function moverServo(pele: Pele, sup: SuperficiePronta, c: ConjuntoComando, destino: { x: number; s: number }, fichas: Fichas): ConjuntoComando {
+  const naCorda = (s: number): ConjuntoComando => { const [a, b] = pele.corda(s); return { ...c, servo: { ...c.servo, s, corda: Math.min(90, Math.max(5, (100 * (destino.x - a)) / (b - a))) } }; };
+  const livre = naCorda(Math.min(pele.semi, Math.max(0, destino.s))), l = limitesDoArraste(pele, sup, livre, fichas);
+  return l ? { ...livre, servo: { ...livre.servo, s: Math.min(l[1], Math.max(l[0], livre.servo.s)) } } : c;
 }
 
 // ---------- sistema da asa ----------

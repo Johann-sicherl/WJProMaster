@@ -2,7 +2,7 @@
 // A cinemática é conferida contra uma solução à parte: gira o furo do braço com o three.js e o do horn com a matriz da
 // própria superfície (`giro`), e procura por bisseção a deflexão em que a distância volta a ser a da haste.
 import opencascade from "replicad-opencascadejs";
-import { assembleWire, basicFaceExtrusion, loft, makeCylinder, makeFace, makeLine, measureDistanceBetween, setOC, type Shape3D, type Wire } from "replicad";
+import { assembleWire, basicFaceExtrusion, loft, makeCylinder, makeFace, makeLine, measureDistanceBetween, setOC, Vector, type Shape3D, type Wire } from "replicad";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { Matrix4, Vector3 } from "three";
@@ -163,7 +163,12 @@ for (const montagem of ["emPe", "deitado"] as const) for (const face of ["baixo"
   verdade("braço adiantado dá diferencial", Math.abs(d.cinematica.diferencial! - 1) > 0.15, `(${d.cinematica.diferencial!.toFixed(3)} contra ${montar().cinematica.diferencial!.toFixed(3)} sem ajuste)`);
   const i = montar((c) => { c.servo.lado = "raiz"; });
   verdade("braço para o outro lado inverte o sentido", i.cinematica.sentido === -montar().cinematica.sentido);
-  verdade("transmissão baixa avisa", tem(montar((c) => { c.braco.raio = 24; c.horn.raio = 14; c.deflexao = { sobe: 35, desce: 35 }; }), "transmissao"));
+  // braço longo e horn curto: a haste sai perto da perpendicular ao horn, então ele perde perto de 1° de transmissão por grau de deflexão
+  for (const [pedido, avisa] of [[35, false], [45, true]] as const) {
+    const t = montar((c) => { c.braco.raio = 24; c.horn.raio = 14; c.deflexao = { sobe: pedido, desce: pedido }; }), h = 1e-3;
+    const pior = Math.min(...[-pedido, pedido].map((d) => { const l = t.naDeflexao(d)!, x = girar(l.haste, [1, 0, 0]), v = unitario(mais(naMovel(A.sup, t.horn.furos[0], d + h), naMovel(A.sup, t.horn.furos[0], d - h), -1)); return 90 - (Math.acos(Math.min(1, Math.abs(ponto(x, v)))) * 180) / Math.PI; }));
+    verdade(`transmissão a ±${pedido}°: ${avisa ? "abaixo de 40°, avisa" : "acima de 40°, não avisa"}`, pior < 40 === avisa && tem(t, "transmissao") === avisa && Math.abs(t.cinematica.transmissaoMinima - pior) < 1e-3, `(${pior.toFixed(2)}° pela definição, ${t.cinematica.transmissaoMinima.toFixed(2)}° no motor)`);
+  }
 }
 {
   const L = montar().haste.comprimento, r = montar((c) => { c.haste.comprimento = L + 1; });
@@ -174,7 +179,7 @@ for (const montagem of ["emPe", "deitado"] as const) for (const face of ["baixo"
 // ---------- arraste ao longo do vão ----------
 for (const montagem of ["emPe", "deitado"] as const) {
   const c = pedir((x) => { x.horn.desvio = 3; x.braco.neutro = 4; x.haste.diametro = 2; }, montagem), lim = limitesDoArraste(A.pele, A.sup, c, { servo: hs65 })!, t0 = performance.now();
-  const passos = Array.from({ length: 61 }, (_, i) => { const s = lim[0] + ((lim[1] - lim[0]) * i) / 60, [a, b] = A.pele.corda(s), q = moverServo(A.pele, c, { x: a + 0.35 * (b - a), s }, lim); return { q, r: montarConjunto(A.pele, A.sup, q, { servo: hs65 }) }; }), ms = (performance.now() - t0) / 61;
+  const passos = Array.from({ length: 61 }, (_, i) => { const s = lim[0] + ((lim[1] - lim[0]) * i) / 60, [a, b] = A.pele.corda(s), q = moverServo(A.pele, A.sup, c, { x: a + 0.35 * (b - a), s }, { servo: hs65 }); return { q, r: montarConjunto(A.pele, A.sup, q, { servo: hs65 }) }; }), ms = (performance.now() - t0) / 61;
   verdade(`arraste ${montagem}: monta nas 61 posições de ${lim.map((x) => x.toFixed(1)).join(" a ")} mm`, passos.length === 61, `(${ms.toFixed(1)} ms cada)`);
   const e = A.sup.eixo, t = (p: V3) => ponto(mais(p, e.origem, -1), e.a);
   const preso = passos.map(({ r }) => { const l = r.em(0)!; return Math.max(Math.abs(t(r.horn.furos[0]) - t(l.haste.t) - 3), norma(mais(aplicar(l.haste, [r.haste.comprimento, 0, 0]), r.horn.furos[0], -1)), norma(mais(l.servo.t, aplicar(l.servo, [0, 0, 0]), -1))); });
@@ -183,9 +188,33 @@ for (const montagem of ["emPe", "deitado"] as const) {
   verdade(`arraste ${montagem}: sem salto`, [salto((r) => r.em(0)!.servo.t), salto((r) => r.em(0)!.haste.t), salto((r) => r.horn.furos[0])].every((x) => x < passo), `(passo até ${salto((r) => r.em(0)!.servo.t).toFixed(1)} mm)`);
   verdade(`arraste ${montagem}: os ajustes ficam`, passos.every(({ q }) => q.horn.desvio === 3 && q.braco.neutro === 4 && q.haste.diametro === 2 && Math.abs(q.servo.corda - 35) < 1e-9));
   verdade(`arraste ${montagem}: o horn fica dentro do aileron`, passos.every(({ r }) => r.horn.borda.every((p) => t(p) > 1 && t(p) < e.comprimento - 1)));
-  const longe = moverServo(A.pele, c, { x: 300, s: 5000 }, lim), antes = moverServo(A.pele, c, { x: -500, s: -10 }, lim);
-  verdade(`arraste ${montagem}: solto fora do vão, para no fim dele`, longe.servo.s === lim[1] && antes.servo.s === lim[0] && antes.servo.corda === 5);
+  const solto = (x: number, s: number) => { const q = moverServo(A.pele, A.sup, c, { x, s }, { servo: hs65 }); return { q, lim: limitesDoArraste(A.pele, A.sup, q, { servo: hs65 })! }; }, longe = solto(300, 5000), antes = solto(-500, -10);
+  verdade(`arraste ${montagem}: solto fora do vão, para no fim dele`, longe.q.servo.s === longe.lim[1] && antes.q.servo.s === antes.lim[0] && antes.q.servo.corda === 5);
   console.log(`     haste de ${Math.max(...passos.map((x) => x.r.haste.comprimento)).toFixed(1)} a ${Math.min(...passos.map((x) => x.r.haste.comprimento)).toFixed(1)} mm; servo para +20° de ${Math.min(...passos.map((x) => x.r.cinematica.servoPara.desce!)).toFixed(2)}° a ${Math.max(...passos.map((x) => x.r.cinematica.servoPara.desce!)).toFixed(2)}°`);
+}
+
+{ // o limite é o de verdade: monta nele, e logo depois dele o horn não cabe; em qualquer ajuste e corda
+  const casos: [string, "emPe" | "deitado", Muda][] = [
+    ["braço a +60°", "emPe", (c) => { c.braco.neutro = 60; }], ["braço a −60°", "emPe", (c) => { c.braco.neutro = -60; }], ["braço para a raiz", "emPe", (c) => { c.servo.lado = "raiz"; c.braco.neutro = 20; }],
+    ["por cima, girado 25°", "emPe", (c) => { c.servo.face = "cima"; c.servo.giro = 25; }], ["corda de 10 %", "emPe", (c) => { c.servo.corda = 10; }], ["horn desviado 60 mm", "emPe", (c) => { c.horn.desvio = 60; c.haste.pontas = "rotula"; }],
+    ["eixo para a raiz", "deitado", (c) => { c.servo.lado = "raiz"; }], ["deitado, braço a 40°", "deitado", (c) => { c.braco.neutro = 40; }], ["deitado, girado 15°, por cima", "deitado", (c) => { c.servo.giro = 15; c.servo.face = "cima"; }],
+    ["base de 21 mm, que só cabe perto da raiz", "emPe", (c) => { c.horn.base.comprimento = 21; }], ["horn alto e base larga", "deitado", (c) => { c.horn.raio = 60; c.horn.base.largura = 40; }],
+  ];
+  for (const [nome, montagem, muda] of casos) {
+    const c = pedir(muda, montagem), l = limitesDoArraste(A.pele, A.sup, c, { servo: hs65 }), monta = (s: number) => { try { montarConjunto(A.pele, A.sup, { ...c, servo: { ...c.servo, s } }, { servo: hs65 }); return true; } catch (e) { if (e instanceof ErroComando) return false; throw e; } };
+    verdade(`limite do arraste, ${nome}`, !!l && Array.from({ length: 21 }, (_, i) => l[0] + ((l[1] - l[0]) * i) / 20).every(monta) && !monta(l[0] - 0.3) && !monta(l[1] + 0.3), `(${l?.map((x) => x.toFixed(1)).join(" a ")} mm)`);
+  }
+  // em diagonal, a corda muda junto com o vão: o limite tem que ser o da corda nova
+  let n = 0, pior = 0;
+  for (const montagem of ["emPe", "deitado"] as const) for (let i = 0; i < 60; i++) {
+    const c = pedir(undefined, montagem), x = -20 + i * 5, s = i % 2 ? 900 - 5 * i : 5 * i, t0 = performance.now(), q = moverServo(A.pele, A.sup, c, { x, s }, { servo: hs65 });
+    pior = Math.max(pior, performance.now() - t0);
+    if (q.servo.corda > 60) continue; // perto da dobradiça a haste é que não cabe, e a montagem diz isso
+    montarConjunto(A.pele, A.sup, q, { servo: hs65 }); n++;
+  }
+  verdade(`arraste em diagonal, com a corda mudando: ${n} posições montam`, n > 60, `(até ${pior.toFixed(1)} ms cada)`);
+  const c = pedir((x) => { x.horn.base.comprimento = 80; });
+  verdade("horn que não cabe em lugar nenhum: sem limite, e o arraste não mexe", limitesDoArraste(A.pele, A.sup, c, { servo: hs65 }) === null && moverServo(A.pele, A.sup, c, { x: 80, s: 300 }, { servo: hs65 }) === c);
 }
 
 // ---------- limites e recusas ----------
@@ -201,7 +230,12 @@ recusa("base maior que a móvel", () => montar((c) => { c.horn.base.comprimento 
 recusa("servo em cima do horn", () => montar((c) => { c.servo.corda = 73; }), "leve o servo para a frente");
 recusa("sem ficha", () => montarConjunto(A.pele, A.sup, pedir(), { servo: undefined }), "Servo", "ficha");
 recusa("superfície que não é articulada", () => montar(undefined, "emPe", 450, cena("23112", { ladoOposto: "igual" }, {}, "flapBipartido")), "articulada");
-verdade("aviso: servo no vão do aileron", tem(montar((c) => { c.servo.corda = 60; }), "servoNaMovel"));
+for (const [corda, entra] of [[60, false], [66, true]] as const) {
+  // à parte: quina de trás do corpo até o vão, que é um cilindro em volta da dobradiça afilado de ponta a ponta
+  const r = montar((c) => { c.servo.corda = corda; }), S = r.em(0)!.servo, e = A.sup.eixo, { t, secoes: [i, f] } = A.sup.abertura;
+  const v = Math.max(...r.receitas.servo.apoio.blocos.filter((b) => b.que === "corpo").flatMap((b) => [-1, 1].flatMap((x) => [-1, 1].map((z) => { const p = mais(aplicar(S, [b.centro[0] + x * b.meia[0], b.centro[1] - b.meia[1], b.centro[2] + z * b.meia[2]]), e.origem, -1); return ponto(p, e.e1) + i.raio + ((f.raio - i.raio) * (ponto(p, e.a) - t[0])) / (t[1] - t[0]); }))));
+  verdade(`servo a ${corda} % da corda: ${entra ? "entra no vão do aileron, avisa" : "não chega ao vão, não avisa"}`, v > 0 === entra && tem(r, "servoNaMovel") === entra, `(${v.toFixed(1)} mm)`);
+}
 {
   const x = cena("0009");
   verdade("aviso: servo atravessa a asa fina em pé, e deitado cabe", tem(montar(undefined, "emPe", 600, x), "servoAtravessa") && !tem(montar(undefined, "deitado", 450, x), "servoAtravessa"), texto(montar(undefined, "emPe", 600, x)));
@@ -284,20 +318,23 @@ setOC(await (opencascade as any)({ locateFile: () => require.resolve("replicad-o
   for (const face of ["baixo", "cima"] as const) {
     const r = montar((c) => { c.servo.face = face; }), h = r.horn, q = h.placa.quadro, em = (x: number, y: number, w: number): V3 => mais(mais(mais(q.origem, q.x, x), q.h, y), q.w, w), e = h.placa.espessura;
     const base = loft(h.base.secoes.map(arame), { ruled: true });
-    let placa = basicFaceExtrusion(makeFace(arame(h.placa.contorno.map(([x, y]) => em(x, y, -e / 2)))), mais([0, 0, 0], q.w, e) as never) as Shape3D;
+    let placa = basicFaceExtrusion(makeFace(arame(h.placa.contorno.map(([x, y]) => em(x, y, -e / 2)))), new Vector(mais([0, 0, 0], q.w, e))) as Shape3D;
     for (const f of h.placa.furos) placa = placa.cut(makeCylinder(f.d / 2, e + 2, em(f.x, f.h, -e / 2 - 1), q.w));
     const horn = base.fuse(placa), vm = conferirMalha(h.malha).volume;
     verdade(`kernel, ${face}: horn é um sólido, com o volume da malha`, verificar(horn).valida && listarSolidos(horn).length === 1 && Math.abs(volumeFino(horn) / vm - 1) < 0.005, `(${volumeFino(horn).toFixed(2)} e ${vm.toFixed(2)} mm³)`);
     const junto = movel.solido.fuse(horn), comum = volumeFino(movel.solido.intersect(horn)), falta = volumeFino(junto) - volumeFino(movel.solido) - volumeFino(horn) + comum;
     verdade(`kernel, ${face}: funde no aileron num sólido só`, verificar(junto).valida && listarSolidos(junto).length === 1 && comum > 30 && Math.abs(falta) < 0.05, `(${comum.toFixed(1)} mm³ dentro dele)`);
     // no fim do curso pedido, o horn não toca a asa
-    const longe = [-20, 20].map((d) => { const m = giro(A.sup, d), f = cortarAsa, s = defletir(p, { ...movel, solido: horn } as typeof movel, 1, d).solido; void f; void m; return measureDistanceBetween(s, corte.solido); });
+    const longe = [-20, 20].map((d) => { const s = defletir(p, { ...movel, solido: horn } as typeof movel, 1, d).solido; return measureDistanceBetween(s, corte.solido); });
     verdade(`kernel, ${face}: horn livre da asa a ±20°`, Math.min(...longe) > 0.25, `(${longe.map((x) => x.toFixed(2)).join(" e ")} mm)`);
     const so = montar((c) => { c.servo.face = face; c.deflexao = { sobe: 0, desce: 0 }; c.horn.raio = 12; c.servo.altura = -3; }), l = so.em(0)!.haste, L = so.haste.comprimento, cil = makeCylinder(0.75, L, l.t, girar(l, [1, 0, 0]));
     perto(`kernel, ${face}: folga da haste até a asa e o aileron`, so.folgaDaHaste, Math.min(measureDistanceBetween(cil, corte.solido), measureDistanceBetween(cil, movel.solido)), 0.06);
   }
-  const baixo = montar((c) => { c.servo.altura = -9; c.horn.raio = 12; });
-  verdade("haste dentro da pele: avisa quanto", tem(baixo, "hasteNaPele") && baixo.folgaDaHaste < 0, texto(baixo));
+  // servo cada vez mais fundo: o motor avisa quando, e só quando, a haste corta a asa de verdade
+  for (const altura of [-9, -13, -17, -21, -25]) {
+    const r = montar((c) => { c.servo.altura = altura; c.horn.raio = 12; c.deflexao = { sobe: 0, desce: 0 }; }), l = r.em(0)!.haste, dentro = volumeFino(makeCylinder(0.75, r.haste.comprimento, l.t, girar(l, [1, 0, 0])).intersect(corte.solido));
+    verdade(`kernel: servo a ${altura} mm, ${dentro > 0 ? "a haste entra na pele e avisa" : "a haste passa livre"}`, dentro > 0.01 === r.folgaDaHaste < 0 && tem(r, "hasteNaPele") === r.folgaDaHaste < 1, `(folga ${r.folgaDaHaste.toFixed(2)} mm; ${dentro.toFixed(1)} mm³ dentro)`);
+  }
 }
 
 console.log(`\n${falhas ? `${falhas} FALHA(S)` : "tudo certo"} em ${((performance.now() - inicio) / 1000).toFixed(1)} s`);

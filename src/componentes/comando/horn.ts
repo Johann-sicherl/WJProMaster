@@ -58,7 +58,7 @@ export function gerarHorn(pele: Pele, q: QuadroDoHorn, c: ConjuntoComando["horn"
   const x0 = comecoDaBase(h0, giro, folga), x1 = x0 + b.comprimento, ws = [-b.largura / 2, -e / 2, e / 2, b.largura / 2];
   // a fuga também é enflechada: anda pela linha da corda até encontrá-la
   const ate = Math.min(...ws.map((w) => { const p = noQuadro(q, 0, 0, w); let x = 0; for (let i = 0; i < 20; i++) x = (pele.corda(p[2] + x * q.x[2])[1] - p[0]) / q.x[0]; return x; }));
-  if (x1 > 0.9 * ate) throw new ErroComando(`A base do horn vai até ${br(x1)} mm da dobradiça e a móvel só tem ${br(ate)} mm ali. Diminua o comprimento da base.`);
+  if (x1 > 0.9 * ate) throw new ErroComando(`A base do horn vai até ${br(x1)} mm da dobradiça, e ali ela só cabe até ${br(0.9 * ate)} mm. Diminua o comprimento da base.`);
 
   // grade ao longo da corda; o meio da placa (linha dos furos) entra nela quando cai sobre o pé
   const pes = Array.from({ length: CELULAS + 1 }, (_, i) => x0 + (b.comprimento * i) / CELULAS), i0 = 1;
