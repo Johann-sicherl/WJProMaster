@@ -12,9 +12,10 @@ import { cortar } from "../cortes";
 import { secaoDaAsa, type Forma } from "../forma";
 import { medidasDaParte, type GeralEstrutura, type PlanoDaParte } from "../plano";
 import type { Caverna, Nervura } from "../posicoes";
-import { ErroEstrutura, espacoUtil, impressora, mm, posicaoDaMarca } from "../regras";
+import { ErroEstrutura, espacoUtil, impressora, mm, posicaoDaMarca, REGRAS } from "../regras";
 import { contornoDaFuselagem, secaoInterna } from "../secao";
 import type { EstruturaDaParte } from "../tipos";
+import { causaDoAperto, medidorDaSaida, naoPassa, placaNoLugar, rampaDoBatente, recuoParaPassar, REGRAS_PLACA, saidaDaPlaca, trechoDaPlaca } from "./placa";
 import { conferirFicha, LONGE_DO_AMPARO, medidasDoAmparo, REGRAS_AMPARO, tipoDoAmparo } from "./regras";
 import type { AjusteAmparo, Candidato, ComponenteAmparado, FalhaDoAmparo, FuroDoAmparo, Ligar, PlanoDoAmparo, PlanoDosAmparos, TipoAmparo } from "./tipos";
 
@@ -256,7 +257,7 @@ function planejarUm(P: Parte, c: ComponenteAmparado, tipo: TipoAmparo, aj: Ajust
     const [a, b] = trecho(cantos(base), 0), ocupa: [number, number] = [a - R.batente.comprimento, b + R.saia];
     conferirNoOco(P, ocupa);
     conferirAssento();
-    conferirNaVolta(P, a, ponto, n, corpos, apoio.furos.map((f) => Math.hypot(...menos([f.x, f.y, f.z], apoio.assento.ponto)) + f.d / 2), folga);
+    conferirNaVolta(P, a, ponto, n, raioDoMotor(c, vaos, n, folga), R.batente.altura);
     const volta = miolo(P, limitar(ponto[0], a, b), P.plano.parede)!.map(([z, y]): V3 => [ponto[0], y, z]);
     const casca: Candidato = { ligar: "casca", de: volta[0], ate: volta[0], distancia: 0, linha: volta.map((p) => ({ de: p, ate: p })) };
     if (aj?.ligar && aj.ligar !== "casca") throw new ErroEstrutura("A parede de fogo se prende sempre à casca, em toda a volta.");
@@ -265,10 +266,6 @@ function planejarUm(P: Parte, c: ComponenteAmparado, tipo: TipoAmparo, aj: Ajust
     envelope = caixaEm(ponto, E, limites([base, ...corpos]));
     const doCorpo = trecho(corpos.flatMap(cantos), 0);
     faixa = [Math.min(ocupa[0], doCorpo[0]), Math.max(ocupa[1], doCorpo[1])];
-    if (P.f.tipo === "fuselagem") {
-      const s = (x: number) => (P.f as Extract<Forma, { tipo: "fuselagem" }>).pele.secaoEm(limitar(x, P.f.de, P.f.ate)), [q, r] = [s(b), s(b + 10)];
-      if (r.meiaAltura < q.meiaAltura - 1e-6 || r.meiaLargura < q.meiaLargura - 1e-6) avisos.push("A fuselagem afina atrás da parede de fogo: a placa entra por trás e pode não passar. Confira a montagem.");
-    }
   } else {
     base = caixaEm(ponto, E, [[-espessura, 0], ...emVolta] as [number, number][]);
     envelope = caixaEm(ponto, E, [[Math.min(-espessura, L[0][0] - folga), Math.max(0, L[0][1] + folga)], ...emVolta] as [number, number][]);
@@ -307,20 +304,64 @@ function planejarUm(P: Parte, c: ComponenteAmparado, tipo: TipoAmparo, aj: Ajust
   return {
     componente: c.componente, lado: c.lado, nome: c.nome, tipo, lugar, assento: { ponto, normal: n }, folga, parede, fixacao: M.fixacao, base, envelope, vaos,
     livres: apoio.blocos.filter((b) => b.que !== "corpo").map((b) => caixaDoBloco(b, lugar)), furos,
-    passagens: apoio.saidas.map((s) => ({ ...s, ponto: aplicar(lugar, s.ponto), direcao: girar(lugar, s.direcao) })), retirada, tampa, batente, candidatos, ligacoes, faixa, avisos,
+    passagens: apoio.saidas.map((s) => ({ ...s, ponto: aplicar(lugar, s.ponto), direcao: girar(lugar, s.direcao) })), retirada, tampa, recuo: 0, batente, candidatos, ligacoes, faixa, avisos,
   };
 }
 
+/** Do eixo ao mais longe do motor, com a folga. */
+const raioDoMotor = ({ apoio }: ComponenteAmparado, vaos: Caixa[], n: V3, folga: number) => Math.max(raioDoCorpo(vaos, n), ...apoio.furos.map((f) => Math.hypot(...menos([f.x, f.y, f.z], apoio.assento.ponto)) + f.d / 2 + folga));
+const raioDoCorpo = (vaos: Caixa[], n: V3) => Math.max(...vaos.map((c) => Math.max(...c.meia.filter((_, i) => Math.abs(escalar(c.eixos[i], n)) < 0.5))));
+
+/** O que sobra entre um cilindro de `raio` no eixo do motor e a face de dentro da parede, nas estações `xs`. */
+const sobraNaVolta = (P: Parte, xs: number[], ponto: V3, n: V3, raio: number) => Math.min(...xs.flatMap((s) => miolo(P, limitar(s, P.f.de, P.f.ate), P.plano.parede)!.map(([z, y]) => {
+  const r = menos([s, y, z], ponto);
+  return Math.hypot(...soma(r, n, -escalar(r, n))) - raio;
+})));
+
 /** O batente corre a volta toda por dentro da pele: o motor, quando está desse lado, precisa deixar lugar para ele. */
-function conferirNaVolta(P: Parte, x: number, ponto: V3, n: V3, corpos: Caixa[], furos: number[], folga: number) {
+function conferirNaVolta(P: Parte, x: number, ponto: V3, n: V3, raio: number, altura: number, porque = "") {
   // corpo atrás da placa não encontra o batente
   if (n[0] > 0) return;
-  const B = REGRAS_AMPARO.batente, raio = Math.max(...furos, ...corpos.map((c) => Math.max(...c.meia.filter((_, i) => Math.abs(escalar(c.eixos[i], n)) < 0.5)))) + folga;
-  const sobra = Math.min(...[x, x - B.comprimento].flatMap((s) => miolo(P, s, P.plano.parede)!.map(([z, y]) => {
-    const r = menos([s, y, z], ponto);
-    return Math.hypot(...soma(r, n, -escalar(r, n))) - raio;
-  })));
-  if (sobra < B.altura - 1e-6) throw new ErroEstrutura(`Entre o motor e a pele ${sobra > 0 ? `sobram ${mm(sobra)}` : "não sobra lugar"}, e o batente da parede de fogo pede ${mm(B.altura)} em toda a volta. Leve o motor para onde a fuselagem é mais larga.`);
+  const sobra = sobraNaVolta(P, [x, x - REGRAS_AMPARO.batente.comprimento], ponto, n, raio);
+  if (sobra < altura - 1e-6) throw new ErroEstrutura(`Entre o motor e a pele ${sobra > 0 ? `sobram ${mm(sobra)}` : "não sobra lugar"}, e o batente da parede de fogo pede ${mm(altura)} em toda a volta${porque}. Leve o motor para onde a fuselagem é mais larga.`);
+}
+
+/**
+ * Parede de fogo com os cortes já no lugar: a placa entra por trás, e quando a luva da emenda ou a pele não deixam ela
+ * encolhe e o batente cresce o mesmo tanto. Confere de novo o que depende da altura do batente. Devolve um plano novo.
+ */
+function comRecuo(P: Parte, c: ComponenteAmparado, a: PlanoDoAmparo, partes: PlanoDaParte["partes"]): PlanoDoAmparo {
+  const { f, plano: p } = P, { ponto, normal: n } = a.assento;
+  if (f.tipo !== "fuselagem" || !a.batente) return a;
+  const q = placaNoLugar(f, a), t0 = p.parede + a.folga, [x0, x1] = trechoDaPlaca(q, t0), saida = saidaDaPlaca(f, { ocos: p.ocos, partes }, x0), avisos = [...a.avisos];
+  let recuo = 0, porque = "";
+  // parte fechada atrás: encolher não adianta, e a malha já avisa que falta um corte
+  if (!saida.fechada) {
+    const medir = medidorDaSaida(f, p, q, x1, saida), antes = medir(t0);
+    recuo = recuoParaPassar(medir, t0, a.folga);
+    if (naoPassa(antes)) {
+      const causa = causaDoAperto(antes);
+      porque = `, porque ${causa} e a placa sai menor para entrar por trás`;
+      avisos.push(`A placa da parede de fogo sai ${mm(recuo)} menor de cada lado para entrar por trás, porque ${causa}; o batente sobe para ${mm(a.batente.altura + recuo)}. Centre a placa ao colar.`);
+    } else if (antes.falta > 1e-3 - a.folga) avisos.push(`A placa da parede de fogo entra por trás com só ${mm(Math.max(0, -antes.falta))} de folga de um lado: talvez precise lixar.`);
+  }
+
+  if (n[0] > 0) {
+    // o corpo do motor atrás da placa fica por dentro da saia
+    const pede = a.folga + recuo + REGRAS_PLACA.filetes.reforco * P.filete, sobra = sobraNaVolta(P, [x0, x1], ponto, n, raioDoCorpo(a.vaos, n));
+    if (sobra < pede - 1e-6) throw new ErroEstrutura(`Entre o motor e a pele ${sobra > 0 ? `sobram ${mm(sobra)}` : "não sobra lugar"}, e a saia da placa da parede de fogo pede ${mm(pede)} em toda a volta${porque}. Leve o motor para onde a fuselagem é mais larga.`);
+  }
+  if (!recuo) return { ...a, avisos };
+
+  const altura = a.batente.altura + recuo, { minimo, bom } = REGRAS_AMPARO.emVoltaDoFuro;
+  conferirNaVolta(P, trecho(cantos(a.base), 0)[0], ponto, n, raioDoMotor(c, a.vaos, n, a.folga), altura, porque);
+  const emVolta = Math.min(...a.furos.flatMap((o) => [o.ponto, soma(o.ponto, o.direcao, a.parede)].map((v) => -P.passa(v) - o.diametro / 2 - altura)));
+  if (emVolta < minimo * P.filete - 1e-6) throw new ErroEstrutura(`Entre um furo da placa e o batente ${emVolta > 0 ? `sobram ${mm(emVolta)}` : "não sobra material"}; o mínimo é ${mm(minimo * P.filete)}. O batente pede ${mm(altura)} em toda a volta${porque}. Leve o motor para onde a fuselagem é mais larga.`);
+  if (emVolta < bom * P.filete - 1e-6 && !avisos.some((x) => /^Em volta de um furo/.test(x))) avisos.push(`Em volta de um furo de fixação há só ${mm(emVolta)} de material; o recomendado é ${mm(bom * P.filete)}.`);
+  // a rampa cresce com o batente e não pode chegar ao lugar da luva da emenda da frente
+  const ponta = Math.min(...q.anel(-a.batente.comprimento - rampaDoBatente(f, q.N, altura, [x0, x1]), p.parede / 2).map((v) => v[0]));
+  const faixa: [number, number] = [Math.max(f.de, Math.min(a.faixa[0], ponta + REGRAS.longeDoCorte - p.folga)), a.faixa[1]];
+  return { ...a, recuo, batente: { ...a.batente, altura }, faixa, avisos };
 }
 
 /** Furos no amparo, com a parede em volta conferida contra o vão do componente, os outros furos e a pele. */
@@ -382,12 +423,17 @@ export function planejarAmparos(g: GeralEstrutura, p: EstruturaDaParte, plano: P
   for (const a of ajustes) if (!componentes.some((c) => c.componente === a.componente && (a.lado === undefined || (a.lado === 1) === (c.lado === "original")))) avisos.push(`A mudança feita no amparo de "${a.componente}" não tem mais onde valer: o componente não está nesta parte.`);
 
   const aMao = p.cortes.map((c) => posicaoDaMarca(c, f.de, f.ate)), tirar = (a: PlanoDoAmparo, motivo: string) => { falhar(a, motivo); amparos = amparos.filter((x) => x !== a); };
-  for (const a of [...amparos]) {
-    const c = aMao.find((x) => x > a.faixa[0] - LONGE_DO_AMPARO + 1e-9 && x < a.faixa[1] + LONGE_DO_AMPARO - 1e-9);
+  const corteNaFaixa = (l: readonly number[], a: PlanoDoAmparo) => l.find((x) => x > a.faixa[0] - LONGE_DO_AMPARO + 1e-9 && x < a.faixa[1] + LONGE_DO_AMPARO - 1e-9);
+  const conferirAMao = (a: PlanoDoAmparo) => {
+    const c = corteNaFaixa(aMao, a);
     if (c !== undefined) tirar(a, `O corte feito à mão a ${doComeco(P, c)} do começo está perto demais: o amparo vai de ${doComeco(P, a.faixa[0])} a ${doComeco(P, a.faixa[1])} e o corte precisa ficar a ${mm(LONGE_DO_AMPARO)} ou mais dele.`);
-  }
+  };
+  amparos.forEach(conferirAMao);
   let { cortes, partes } = plano;
-  if (!aMao.length && amparos.length) {
+  const recortar = () => {
+    if (aMao.length) return;
+    ({ cortes, partes } = plano);
+    if (!amparos.length) return;
     const longe = [...plano.itens.flatMap((i) => (i.tipo === "caverna" ? [i.em] : [])), ...(f.tipo === "asa" ? f.z.slice(1, -1) : [])], espaco = espacoUtil(impressora(g.impressora));
     const tentar = (l: PlanoDoAmparo[]) => { try { return cortar(f, espaco, [...longe, ...l.flatMap((a) => pontosDaFaixa(a.faixa))]); } catch (e) { if (e instanceof ErroEstrutura) return null; throw e; } };
     let r = tentar(amparos);
@@ -398,7 +444,26 @@ export function planejarAmparos(g: GeralEstrutura, p: EstruturaDaParte, plano: P
       r = amparos.length ? tentar(amparos) : null;
     }
     if (r) ({ cortes, partes } = r);
+  };
+  recortar();
+
+  // a placa do motor depende do corte de trás, e a rampa do batente dela pode mudar os cortes: repete até assentar
+  const doMotor = new Map<PlanoDoAmparo, PlanoDoAmparo>();
+  for (let volta = 0, refazer = true; refazer; volta++) {
+    refazer = false;
+    for (const a of amparos.filter((x) => x.tipo === "paredeDeFogo")) try {
+      if (volta > 20) throw new ErroEstrutura("Os cortes da fuselagem e o batente da parede de fogo não assentam: leve o motor um pouco para a frente ou para trás.");
+      const r = comRecuo(P, componentes.find((c) => c.componente === a.componente && c.lado === a.lado)!, a, partes);
+      doMotor.set(a, r);
+      a.faixa = r.faixa;
+      if (aMao.length) conferirAMao(a); else if (corteNaFaixa(cortes, a) !== undefined) refazer = true;
+    } catch (e) {
+      tirar(a, e instanceof Error ? e.message : String(e));
+      refazer = true;
+    }
+    if (refazer) recortar();
   }
+  amparos = amparos.map((a) => doMotor.get(a) ?? a);
 
   // um componente no amparo ou no caminho de saída do outro
   const corpos = componentes.map((c) => ({ c, l: c.apoio.blocos.filter((b) => b.que === "corpo").map((b) => caixaDoBloco(b, compor(P.daPeca, c.lugar))) }));
