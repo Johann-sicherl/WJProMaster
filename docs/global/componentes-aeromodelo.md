@@ -358,7 +358,7 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 - **X, Y, Z em mm e giros em X, Y, Z em graus**, aplicados nessa ordem sobre eixos fixos (R = Rz · Ry · Rx), a ordem de `k.placa` da malha da estrutura.
 - **Armadilha de sinal:** o `giro` das partes (`src/kernel/pose.ts`) leva +Z para +Y, o contrário da regra da mão direita em X. O componente usa a mão direita nos três [escolha]. O painel desenha a seta do sentido, e um teste fixa os dois.
 - **Preso a uma parte (`em`):** ao soltar numa asa ou fuselagem, o componente fica preso a ela e a acompanha; "Soltar da parte" converte a posição sem mover [escolha]. Excluir a parte também converte, com aviso.
-- **Arrastar:** `ligarArrasteAeronave` já move partes por vista alinhada, passo e encaixe no zero; ganha o componente como mais uma parte arrastável. Só caneta e mouse; o dedo gira a vista. Giro por número, botões de ±90° e anel de giro na vista (o anel na B7b).
+- **Arrastar:** `ligarArrasteAeronave` já move partes por vista alinhada, passo e encaixe no zero; ganha o componente como mais uma parte arrastável. Caneta, mouse e dedo (o dedo só quando pega no componente, §3.7). Giro por número, botões de ±90° e anel de giro na vista (o anel na B7b).
 - **Posição sugerida** é só partida: motor no nariz, bateria perto do centro de massa, servos a 25–40 % da corda, receptor atrás da bateria [escolha].
 
 ### 3.4 Copiar, espelhar, excluir
@@ -420,14 +420,25 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 - **Enquadrar** conta os componentes.
 - **Celular:** a barra de ações do item da árvore ficava atrás da gaveta, para qualquer recurso, e não dava para excluir por ali. Passou para a frente.
 
+**B7a-2 entregue (28/12/2026)**, vista no navegador em tablet, celular e computador (`scripts/roteiro-componentes-app.cjs`; contas em `scripts/teste-componentes-vista.ts`):
+
+- **Tocar na vista [escolha]:** o toque é do componente quando é ele que se vê ali: fora da peça, no corte da seção, ou com a peça translúcida, oculta ou só em arestas. Dentro da peça opaca, o toque continua sendo da peça. Aresta ou vértice da peça na frente dele e bem embaixo do ponteiro (um terço da tolerância) ganham. Com o filtro de seleção ligado, ou com outro comando aberto, o componente não entra.
+- **Toque duplo** abre o painel; botão direito e toque longo abrem as ações dele. Com o painel aberto, tocar noutro pede para concluir. O escolhido tem contorno azul, visto também através da peça.
+- **Arrastar** com o painel aberto, pelo mesmo módulo das partes: de frente, de lado e de cima, no plano da tela; na vista inclinada, uma seta por eixo. Mouse, caneta **e dedo** [escolha]: o dedo arrasta só quando pega no componente ou na seta; fora dali navega, e a pinça que começa em cima dele continua pinça. Isto muda a §3.3, que dizia só caneta e mouse; as partes da aeronave seguem sem o dedo.
+- **Puxar a cópia espelhada** move o par. O que está montado nele anda junto. Preso a uma parte girada, os eixos são os dela.
+- **Avisos** (`src/componentes/conferencia.ts`): refeitos depois de cada reconstrução, em pedaços de até ≈ 8 ms, nunca durante o arraste. Saem no painel, na árvore e no contorno âmbar; tocar no componente diz o motivo. Três por componente e "E mais N". O texto é o de `avisos.ts` ("A e B podem se tocar: 3,0 mm de invasão."), porque a conta é por caixas.
+- **Fora da casca sem parte escolhida [escolha]:** vale a união das partes: cada ponto precisa estar dentro de alguma. Sem Estrutura na aeronave, a parede é zero (só a forma externa). Se alguma parte não dá para conferir (asa com móveis, winglet ou curvas; fuselagem por extrusão), quem passaria recebe "não conferido" com o motivo, e não um aviso.
+- **Hélice no eixo do motor e braço na estria do servo** (até 1 mm) contam como montados na conferência, enquanto o painel não tem "montado em" [escolha].
+- **Posição sugerida** (`src/componentes/sugestao.ts`) [escolha]: motor no nariz com o eixo para a frente; hélice e braço no encaixe do primeiro motor ou servo que não tem; bateria a 30 % da corda média; servo a 32,5 % da corda, no meio da semienvergadura; horn a 75 %; receptor atrás da bateria; ESC entre o nariz e o centro. O próximo da fila vai para o lugar vago. O servo nasce em pé, e na asa fina costuma avisar que passa da casca.
+- **60 componentes** (14 mil triângulos, 270 trechos), no navegador do teste, sem placa de vídeo: orbitar custa o mesmo que sem nenhum (≈ 20 a 28 ms por quadro), arrastar 17 a 40 ms, pôr sem travar mais que 69 ms. A conferência leva ≈ 0,4 s na primeira vez, em pedaços, e ≈ 20 ms depois de mover um. A geometria por ficha e os materiais já eram divididos; mover passou a não refazer nada. **Não medido no tablet real.**
+- **Celular:** a aba "Cofre" some enquanto a base de componentes ou um diálogo está aberto.
+
 **Falta:**
 
-- **Posição sugerida da §3.3:** não há função pronta em `src/`; o componente nasce em (0, 0, 0).
-- **B7a-2:** arrastar, copiar e repetir, separar o par, 60 componentes, atalhos.
+- Copiar e repetir, separar o par, atalhos, anel de giro.
 - **No painel:** "preso a", "montado em", amparo e "Atualizar ficha".
-- **Avisos de `src/componentes/avisos.ts`** (colisão, fora da casca): prontos e testados, sem ninguém que os chame.
-- **Tocar no componente na vista** não o seleciona: o toque pega a peça atrás dele. Pela árvore funciona.
-- **Fichas sem desenho:** os 8 horns (falta a espessura) e 6 dos 13 motores (falta o comprimento total). Entram na aeronave com aviso e com o peso, sem forma.
+- **Contorno âmbar dentro da peça opaca** não se vê; a árvore mostra.
+- **Fichas sem desenho:** os 8 horns (falta a espessura) e 6 dos 13 motores (falta o comprimento total). Entram na aeronave com aviso e com o peso, sem forma: não se tocam, não se arrastam e não são conferidas.
 
 ## 4. Tela
 

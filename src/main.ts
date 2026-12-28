@@ -61,6 +61,7 @@ import {
   type Vec3, nomeUnico, type AssinaturaFace,
   deBase64,
   paraBase64,
+  type FeatureComponente, type Ficha,
 } from "./model";
 import { Viewport, type Entidade, type EstiloExibicao, type IdReferencia, type TipoEntidade, type Vista } from "./viewport";
 import { EditorEsboco, type Ferramenta, type Hospedeiro } from "./esboco/editor";
@@ -80,8 +81,10 @@ import { facesDaParte } from "./aeronave/arraste";
 import { ligarArrasteAeronave, type ArrasteAeronave, type ParteArrastavel } from "./ui/arrasteAeronave";
 import { esquemaCarenagem } from "./ui/painelCarenagem";
 import { abrirComponentes, type FichaPropria, type PainelComponentes } from "./ui/painelComponentes";
-import { componentesDaPeca, componentesPorCategoria, esquemaComponente, rotuloDaCategoria } from "./ui/painelComponente";
+import { arrasteDoComponente, componentesDaPeca, componentesPorCategoria, esquemaComponente, rotuloDaCategoria } from "./ui/painelComponente";
+import { conferirComponentes, type Conferencia } from "./componentes/conferencia";
 import { fichasParaGravar, porComponente } from "./componentes/edicao";
+import { posicaoSugerida } from "./componentes/sugestao";
 import { esquemaEstrutura, mostrarProgresso, RECOLHIDAS_ESTRUTURA } from "./ui/painelEstrutura";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -264,6 +267,8 @@ let pontoTocado: Vec3 | null = null;
 let errosPorFeature = new Map<string, string>();
 /** avisos que não impedem o recurso (corpo separado no "mesclar"); um por linha */
 let avisosPorFeature = new Map<string, string>();
+/** os mesmos sem a conferência dos componentes, que chega depois */
+let avisosSemConferencia = new Map<string, string>();
 let tempos: { id: string; ms: number }[] = [];
 let referenciasKernel: InfoReferencia[] = [];
 /** Faces da peça final de cada recurso (destaque ao selecionar na árvore). */
@@ -520,6 +525,9 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     avisosPorFeature.set(a.id, antes ? `${antes}\n${a.mensagem}` : a.mensagem);
   }
   for (const [id, m] of comps.avisos) avisosPorFeature.set(id, m);
+  avisosSemConferencia = avisosPorFeature;
+  juntarConferencia(); // a anterior vale até a nova chegar
+  agendarConferencia();
   tempos = r.tempos;
   referenciasKernel = r.referencias;
   planosResolvidos.clear();
@@ -568,6 +576,39 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   }
   atualizarAlcas();
   atualizarArraste(); // setas e faces da malha nova
+}
+
+/** Componentes que podem se tocar ou passam da casca; refeita depois de cada reconstrução, fora do arraste. */
+let conferencia: Conferencia = { avisos: new Map(), naoConferidos: new Map() };
+let conferindo = 0;
+function juntarConferencia() {
+  avisosPorFeature = new Map(avisosSemConferencia);
+  for (const [id, l] of conferencia.avisos) if (doc.features.some((f) => f.id === id)) avisosPorFeature.set(id, [avisosPorFeature.get(id), ...l].filter(Boolean).join("\n"));
+}
+/** Em pedaços de até 8 ms, para a vista não travar; reconstruir de novo larga a conta no meio. */
+function agendarConferencia() {
+  clearTimeout(conferindo);
+  const passos = conferirComponentes(doc, ativas());
+  const andar = () => {
+    const fim = performance.now() + 8;
+    let r = passos.next();
+    while (!r.done && performance.now() < fim) r = passos.next();
+    if (!r.done) {
+      conferindo = window.setTimeout(andar);
+      return;
+    }
+    conferindo = 0;
+    const texto = (c: Conferencia) => JSON.stringify([[...c.avisos], [...c.naoConferidos]]), mudou = texto(r.value) !== texto(conferencia);
+    conferencia = r.value;
+    if (!mudou) return;
+    juntarConferencia();
+    atualizarStatus();
+    renderizarArvore();
+    atualizarDestaques();
+    const digitando = document.activeElement instanceof HTMLInputElement && $("painel-comando").contains(document.activeElement);
+    if (comando?.f.tipo === "componente" && comando.mensagens !== mensagensDoComando(comando.f) && !digitando) renderizarComando();
+  };
+  conferindo = window.setTimeout(andar);
 }
 
 function atualizarStatus() {
@@ -1500,7 +1541,7 @@ function esquemaComando(c: { f: Feature; modo?: "chapa" | "corpo" }): Esquema<Fe
       usado: carenagensCalculadas[f.id],
     }) as unknown as Esquema<Feature>;
   }
-  if (c.f.tipo === "componente") return esquemaComponente(c.f, doc, avisosPorFeature.get(c.f.id)) as unknown as Esquema<Feature>;
+  if (c.f.tipo === "componente") return esquemaComponente(c.f, doc, avisosPorFeature.get(c.f.id), conferencia.naoConferidos.get(c.f.id)) as unknown as Esquema<Feature>;
   if (c.f.tipo === "estrutura") return esquemaEstrutura(c.f, opcoesEstrutura(c.f)) as unknown as Esquema<Feature>;
   if (c.modo === "corpo") {
     const corpo = (c as ComandoAtivo).corpo!;
@@ -1679,12 +1720,37 @@ const redesenhaPorMensagens = (f: Feature) => f.tipo === "fuselagem" || f.tipo =
 function mensagensDoComando(f: Feature): string {
   if (f.tipo === "aeronave") return partesDe(f.id, doc.features).map((p) => mensagensDe(p.id)).join() + mensagensDe(f.id);
   if (f.tipo === "carenagem") return mensagensDe(f.id) + JSON.stringify(carenagensCalculadas[f.id]);
+  if (f.tipo === "componente") return mensagensDe(f.id) + (conferencia.naoConferidos.get(f.id) ?? "");
   if (f.tipo === "estrutura") return mensagensDe(f.id) + JSON.stringify(estruturasCalculadas[f.id]) + (geracao?.id === f.id);
   return mensagensDe(f.id);
 }
 
-/** Arraste das partes na vista 3D: ligado só com o painel da Aeronave aberto. */
+/** Arraste das partes e dos componentes na vista 3D: ligado só com o painel da Aeronave ou do componente aberto. */
 let arraste: ArrasteAeronave | null = null;
+
+const EIXOS_DA_POSE = ["x", "y", "z"] as const;
+/** Eixo cujo campo segue uma expressão não se arrasta: o motivo, por eixo. */
+function eixosPresos(f: Feature): ParteArrastavel["presos"] {
+  return Object.fromEntries(EIXOS_DA_POSE.flatMap((e) => {
+    const expr = doc.equacoes?.[`${f.id}.pose.${e}`];
+    return expr ? [[e, `${e.toUpperCase()} de ${f.nome} segue a expressão "${expr}": mude no campo.`]] : [];
+  }));
+}
+
+/** O componente do painel aberto; o que está montado nele anda junto. */
+function componenteDoArraste(): ParteArrastavel | null {
+  const f = comando?.f;
+  if (f?.tipo !== "componente" || !viewport.centroDoComponente(f.id)) return null;
+  const { ids, eixos } = arrasteDoComponente(doc, f);
+  return {
+    id: f.id, pose: f.pose, eixos, dedo: true, presos: eixosPresos(f),
+    alvo: {
+      sob: (x, y) => { const c = viewport.picarComponente(x, y, 0, f.id); return c && (c.lado === "espelho" ? "copia" : "parte"); },
+      centro: () => viewport.centroDoComponente(f.id),
+      deslocar: () => viewport.deslocarComponentes(ids),
+    },
+  };
+}
 
 /** A parte escolhida no painel, com as faces que andam com ela. */
 function parteDoArraste(): ParteArrastavel | null {
@@ -1700,35 +1766,32 @@ function parteDoArraste(): ParteArrastavel | null {
     facesPorRecurso, corpos, nomes: ultimaTopologia.faces.map((x) => x.nome),
   });
   if (!faces.mover.length && !faces.espelho.length) return null;
-  const presos: ParteArrastavel["presos"] = {};
-  for (const e of ["x", "y", "z"] as const) {
-    const expr = doc.equacoes?.[`${p.id}.pose.${e}`];
-    if (expr) presos[e] = `${e.toUpperCase()} de ${p.nome} segue a expressão "${expr}": mude no campo.`;
-  }
-  return { id: p.id, pose: p.pose ?? { x: 0, y: 0, z: 0 }, faces, presos };
+  return { id: p.id, pose: p.pose ?? { x: 0, y: 0, z: 0 }, faces, presos: eixosPresos(p) };
 }
 
 /** Liga ou desliga o arraste conforme o painel aberto e redesenha as setas. */
 function atualizarArraste() {
-  if (comando?.f.tipo !== "aeronave") {
+  if (comando?.f.tipo !== "aeronave" && comando?.f.tipo !== "componente") {
     arraste?.desligar();
     arraste = null;
     return;
   }
   arraste ??= ligarArrasteAeronave(viewport, {
-    parte: parteDoArraste,
+    parte: () => componenteDoArraste() ?? parteDoArraste(),
     avisar: (t) => avisar(t, 5000),
     // os campos de posição acompanham (os presos ficam com a expressão deles)
     aoArrastar: (id, pos) => {
-      for (const e of ["x", "y", "z"] as const) {
-        const campo = $("painel-comando").querySelector<HTMLInputElement>(`input[data-cam="parte.pose.${e}"]`);
+      const cam = comando?.f.tipo === "componente" ? "pose" : "parte.pose";
+      for (const e of EIXOS_DA_POSE) {
+        const campo = $("painel-comando").querySelector<HTMLInputElement>(`input[data-cam="${cam}.${e}"]`);
         if (campo && !doc.equacoes?.[`${id}.pose.${e}`]) campo.value = pos[e].toLocaleString("pt-BR", { maximumFractionDigits: 3, useGrouping: false });
       }
     },
     aoSoltar: (id, pos) => {
       const p = doc.features.find((x) => x.id === id);
-      if (p?.tipo !== "asa" && p?.tipo !== "fuselagem") return;
-      Object.assign((p.pose ??= { x: 0, y: 0, z: 0, giro: 0 }), pos);
+      if (p?.tipo === "componente") Object.assign(p.pose, pos);
+      else if (p?.tipo === "asa" || p?.tipo === "fuselagem") Object.assign((p.pose ??= { x: 0, y: 0, z: 0, giro: 0 }), pos);
+      else return;
       aoMudarComando(true); // um passo só do ↶
     },
   });
@@ -1875,7 +1938,8 @@ function escolherComponente(dona?: string) {
       baseAberta = null;
       if (!doc.features.some((f) => f.id === grupo.id)) return avisar("A Aeronave não existe mais.", 6000);
       const origem = (r as Partial<FichaPropria>).origem === "propria" ? "propria" : "base";
-      abrirComando(porComponente(doc, grupo.id, { ...r, origem }), true);
+      const ficha = { ...r, origem } as Ficha;
+      abrirComando(porComponente(doc, grupo.id, ficha, { pose: posicaoSugerida(doc, grupo.id, ficha) }), true);
     },
     aoFechar: () => { baseAberta = null; },
   });
@@ -2404,6 +2468,7 @@ function atualizarDestaques(realce: Referencia | Referencia[] | null = null) {
   const ents = refs.map(entidadeDeRef).filter((e): e is Entidade => !!e);
   const real = Array.isArray(realce) ? realce.map(entidadeDeRef).filter((e): e is Entidade => !!e) : realce ? entidadeDeRef(realce) : null;
   viewport.destacarEntidades(ents, real, facesDosSelecionados(), facesDaPrevia());
+  viewport.destacarComponentes(new Set(comando ? [comando.f.id] : selArvore().map((s) => s.id)), new Set(avisosPorFeature.keys()));
   // planos de referência usados pelo comando aparecem destacados
   const planoUsado = refs.find((r): r is Extract<Referencia, { tipo: "plano" }> => r.tipo === "plano");
   const principal = planoUsado && ["XY", "XZ", "YZ"].includes(planoUsado.id) ? (planoUsado.id as Plano) : null;
@@ -2795,10 +2860,30 @@ function abrirFiltroSelecao(b: HTMLElement) {
   ]);
 }
 
+/** Componente de aeromodelo que se vê sob o ponteiro (regra em `picarComponente`); com o filtro de seleção ligado, nenhum. */
+function componenteSob(e: MouseEvent): FeatureComponente | undefined {
+  if (filtroLigado()) return undefined;
+  // com um comando aberto não há aresta a disputar o toque
+  const id = viewport.picarComponente(e.clientX, e.clientY, comando ? 0 : "pointerType" in e && e.pointerType === "touch" ? 22 : 9)?.id;
+  return id === undefined ? undefined : doc.features.find((f): f is FeatureComponente => f.id === id && f.tipo === "componente");
+}
+
+/** Componente tocado, na vista ou na árvore: o motivo do contorno âmbar. */
+function dizerAvisos(f: Feature) {
+  const m = avisosPorFeature.get(f.id);
+  if (f.tipo === "componente" && m) avisar(m, 6000);
+}
+
 function instalarToqueCurto() {
   viewport.aoToqueDuplo = (e) => {
     // duplo clique numa face: mostra as cotas do recurso que a criou, para editar no modelo
     if (editor || comando || aguardando) return;
+    const comp = componenteSob(e);
+    if (comp) {
+      esconderBarraContexto();
+      limparSelPeca();
+      return abrirComando(comp, false);
+    }
     const ent = viewport.picarEntidade(e.clientX, e.clientY, new Set<TipoEntidade>(["face"]), e.pointerType === "touch" ? 22 : 9);
     const f = ent?.tipo === "face" ? recursoDaFace(ent.indice) : null;
     if (!f) {
@@ -2845,6 +2930,10 @@ function instalarToqueCurto() {
     }
     if (comando) {
       const c = comando.campo;
+      if (comando.f.tipo === "componente") {
+        const outro = componenteSob(e);
+        return outro && outro.id !== comando.f.id ? avisar(`Conclua ${comando.f.nome} (✓) antes de escolher ${outro.nome}.`) : undefined;
+      }
       if (!c) return avisar("Toque um campo de seleção (rosa) no painel para escolher geometria.");
       if (c.aceita.includes("corpo")) {
         const tri = viewport.picarTriangulo(e.clientX, e.clientY);
@@ -2914,6 +3003,15 @@ function instalarToqueCurto() {
       return;
     }
     // modo peça: pré-seleção (Ctrl/Shift soma)
+    const comp = componenteSob(e);
+    if (comp) {
+      const somar = e.ctrlKey || e.shiftKey || e.metaKey;
+      if (!somar) limparSelPeca();
+      selecionar({ tipo: "feature", id: comp.id }, somar);
+      $("arvore").querySelector(".item.componente.ativo")?.scrollIntoView({ block: "nearest" });
+      dizerAvisos(comp);
+      return mostrarBarra(acoesDaFeature(comp), e.clientX, e.clientY);
+    }
     const ent = refPrioritaria ? null : viewport.picarEntidade(e.clientX, e.clientY, filtrar(TODAS), tol);
     if (!ent && refViewport) {
       // plano/eixo de referência: seleciona como na árvore (Esboço, Normal a, Ocultar…)
@@ -3080,7 +3178,8 @@ viewport.canvas().addEventListener("pointermove", (e) => {
   quadroRealce = requestAnimationFrame(() => {
     quadroRealce = 0;
     const filtro = filtrar(comando?.campo ? filtroEntidades(comando.campo.aceita) : comando ? new Set<TipoEntidade>() : TODAS);
-    const ent = viewport.picarEntidade(e.clientX, e.clientY, filtro, 9);
+    // componente à vista: o toque vai nele, e não na face de trás
+    const ent = (!comando || comando.f.tipo === "componente") && componenteSob(e) ? null : viewport.picarEntidade(e.clientX, e.clientY, filtro, 9);
     viewport.destacarEntidades(refsDestacadas().map(entidadeDeRef).filter((x): x is Entidade => !!x), ent, facesDosSelecionados(), facesDaPrevia());
     const refB = !ent && (!comando || comando.campo?.aceita.some((a) => a === "plano" || a === "eixo" || a === "curva" || a === "vertice")) ? viewport.picarReferencia(e.clientX, e.clientY, 9) : null;
     const ref = refB && refPermitida(refB.tipo) ? refB : null;
@@ -3229,6 +3328,12 @@ viewport.aoMenuContexto = (e) => {
       { rotulo: "Enquadrar", icone: "enquadrar", acao: () => viewport.enquadrar() },
     ], e.clientX, e.clientY);
     return;
+  }
+  const comp = componenteSob(e);
+  if (comp) {
+    limparSelPeca();
+    selecionar({ tipo: "feature", id: comp.id });
+    return mostrarBarra(acoesDaFeature(comp), e.clientX, e.clientY);
   }
   const ent = viewport.picarEntidade(e.clientX, e.clientY, filtrar(TODAS), 9);
   if (ent) {
@@ -3912,7 +4017,10 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       if (ev.ctrlKey || ev.shiftKey || ev.metaKey) return selecionar({ tipo: "feature", id: f.id }, true);
       limparSelPeca();
       selecionar(f.id === idSelecionado() ? null : { tipo: "feature", id: f.id });
-      if (selecao) mostrarBarraNoItem(li, acoesDaFeature(f));
+      if (selecao) {
+        mostrarBarraNoItem(li, acoesDaFeature(f));
+        dizerAvisos(f);
+      }
     };
     li.ondblclick = () => {
       esconderBarraContexto();

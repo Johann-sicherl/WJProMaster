@@ -5,21 +5,23 @@ import { componentesDe } from "../aeronave/grupo";
 import { CATEGORIAS, faltaPara } from "../componentes/campos";
 import { colocadosDe, fichaDe } from "../componentes/edicao";
 import { receitaDa } from "../componentes/geradores/registro";
-import { unidades, type Lugar } from "../componentes/lugar";
+import { compor, girar, inverso, lugarDaPose, PARADO, unidades, type Lado, type Lugar } from "../componentes/lugar";
 import { malhaDaReceita, type MalhaDoComponente } from "../componentes/malha";
 import { ehReceita } from "../componentes/receita";
+import type { V3 } from "../componentes/tipos";
 import type { Documento, Feature, FeatureComponente } from "../model";
 import type { Campo, Esquema } from "./formulario";
 
 type C = Campo<FeatureComponente>;
 const eComponente = (f: Feature): f is FeatureComponente => f.tipo === "componente";
 
-export function esquemaComponente(f: FeatureComponente, doc: Documento, avisos: string | undefined): Esquema<FeatureComponente> {
+export function esquemaComponente(f: FeatureComponente, doc: Documento, avisos: string | undefined, naoConferido?: string): Esquema<FeatureComponente> {
   const ficha = fichaDe(doc, f), num = (rot: string, k: string, un: string): C => ({ t: "num", rot, cam: `pose.${k}`, un, passo: un === "mm" ? 1 : 5 });
   return { titulo: "Componente", caixas: [
     { titulo: "Ficha", campos: [
       { t: "info", texto: () => (ficha ? [ficha.fabricante, ficha.modelo].filter(Boolean).join(" ") || "Ficha sem nome" : "A ficha deste componente não está no arquivo.") },
-      ...(avisos ? [{ t: "info", texto: () => `⚠ ${avisos}` } as C] : []),
+      ...(avisos?.split("\n") ?? []).map((a): C => ({ t: "info", texto: () => `⚠ ${a}` })),
+      ...(naoConferido ? [{ t: "info", texto: () => naoConferido } as C] : []),
     ] },
     { titulo: "Posição", campos: [num("X", "x", "mm"), num("Y", "y", "mm"), num("Z", "z", "mm"),
       { t: "check", rot: "Espelhar do outro lado (Z = 0)", cam: "espelhar" }] },
@@ -38,7 +40,7 @@ export function componentesPorCategoria(doc: Documento, aeronave: string): Featu
   return componentesDe(aeronave, doc.features).sort((a, b) => ordem(a) - ordem(b));
 }
 
-export interface NaVista { id: string; malha: MalhaDoComponente; lugar: Lugar }
+export interface NaVista { id: string; lado: Lado; malha: MalhaDoComponente; lugar: Lugar }
 
 /** A malha depende só da ficha: mover um componente troca a matriz, sem refazer triângulo. */
 const malhas = new Map<string, MalhaDoComponente | string>();
@@ -69,9 +71,17 @@ export function componentesDaPeca(doc: Documento, ativas: readonly Feature[]): {
       const l = soltos.has(f.id) ? ["A parte ou o componente em que ele se prende não existe mais: não dá para saber onde ele fica."] : [];
       const m = malhaDe(fichaDe(doc, f));
       if (typeof m === "string") l.push(m);
-      else for (const u of r.unidades) if (u.id === f.id) itens.push({ id: f.id, malha: m, lugar: u.lugar });
+      else for (const u of r.unidades) if (u.id === f.id) itens.push({ id: f.id, lado: u.lado, malha: m, lugar: u.lugar });
       if (l.length) avisos.set(f.id, l.join("\n"));
     }
   }
   return { itens, avisos };
+}
+
+/** Quem anda com o componente (ele e o que está montado nele) e para onde vai, na aeronave, cada eixo da pose dele. */
+export function arrasteDoComponente(doc: Documento, f: FeatureComponente): { ids: Set<string>; eixos: Record<"x" | "y" | "z", V3> } {
+  const { componentes, partes } = colocadosDe(doc, f.aeronave), ids = new Set([f.id]);
+  for (let n = 0; n !== ids.size;) { n = ids.size; for (const c of componentes) if (c.montadoEm !== undefined && ids.has(c.montadoEm)) ids.add(c.id); }
+  const u = unidades(componentes, partes).unidades.find((x) => x.id === f.id), base = u ? compor(u.lugar, inverso(lugarDaPose(f.pose))) : PARADO;
+  return { ids, eixos: { x: girar(base, [1, 0, 0]), y: girar(base, [0, 1, 0]), z: girar(base, [0, 0, 1]) } };
 }
