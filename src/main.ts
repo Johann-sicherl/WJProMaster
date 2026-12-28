@@ -61,6 +61,7 @@ import {
   type Vec3, nomeUnico, type AssinaturaFace,
   deBase64,
   paraBase64,
+  type FeatureComponente,
 } from "./model";
 import { Viewport, type Entidade, type EstiloExibicao, type IdReferencia, type TipoEntidade, type Vista } from "./viewport";
 import { EditorEsboco, type Ferramenta, type Hospedeiro } from "./esboco/editor";
@@ -2404,6 +2405,7 @@ function atualizarDestaques(realce: Referencia | Referencia[] | null = null) {
   const ents = refs.map(entidadeDeRef).filter((e): e is Entidade => !!e);
   const real = Array.isArray(realce) ? realce.map(entidadeDeRef).filter((e): e is Entidade => !!e) : realce ? entidadeDeRef(realce) : null;
   viewport.destacarEntidades(ents, real, facesDosSelecionados(), facesDaPrevia());
+  viewport.destacarComponentes(new Set(comando ? [comando.f.id] : selArvore().map((s) => s.id)), new Set(avisosPorFeature.keys()));
   // planos de referência usados pelo comando aparecem destacados
   const planoUsado = refs.find((r): r is Extract<Referencia, { tipo: "plano" }> => r.tipo === "plano");
   const principal = planoUsado && ["XY", "XZ", "YZ"].includes(planoUsado.id) ? (planoUsado.id as Plano) : null;
@@ -2795,10 +2797,24 @@ function abrirFiltroSelecao(b: HTMLElement) {
   ]);
 }
 
+/** Componente de aeromodelo que se vê sob o ponteiro (regra em `picarComponente`); com o filtro de seleção ligado, nenhum. */
+function componenteSob(e: MouseEvent): FeatureComponente | undefined {
+  if (filtroLigado()) return undefined;
+  // com um comando aberto não há aresta a disputar o toque
+  const id = viewport.picarComponente(e.clientX, e.clientY, comando ? 0 : "pointerType" in e && e.pointerType === "touch" ? 22 : 9)?.id;
+  return id === undefined ? undefined : doc.features.find((f): f is FeatureComponente => f.id === id && f.tipo === "componente");
+}
+
 function instalarToqueCurto() {
   viewport.aoToqueDuplo = (e) => {
     // duplo clique numa face: mostra as cotas do recurso que a criou, para editar no modelo
     if (editor || comando || aguardando) return;
+    const comp = componenteSob(e);
+    if (comp) {
+      esconderBarraContexto();
+      limparSelPeca();
+      return abrirComando(comp, false);
+    }
     const ent = viewport.picarEntidade(e.clientX, e.clientY, new Set<TipoEntidade>(["face"]), e.pointerType === "touch" ? 22 : 9);
     const f = ent?.tipo === "face" ? recursoDaFace(ent.indice) : null;
     if (!f) {
@@ -2845,6 +2861,10 @@ function instalarToqueCurto() {
     }
     if (comando) {
       const c = comando.campo;
+      if (comando.f.tipo === "componente") {
+        const outro = componenteSob(e);
+        return outro && outro.id !== comando.f.id ? avisar(`Conclua ${comando.f.nome} (✓) antes de escolher ${outro.nome}.`) : undefined;
+      }
       if (!c) return avisar("Toque um campo de seleção (rosa) no painel para escolher geometria.");
       if (c.aceita.includes("corpo")) {
         const tri = viewport.picarTriangulo(e.clientX, e.clientY);
@@ -2914,6 +2934,14 @@ function instalarToqueCurto() {
       return;
     }
     // modo peça: pré-seleção (Ctrl/Shift soma)
+    const comp = componenteSob(e);
+    if (comp) {
+      const somar = e.ctrlKey || e.shiftKey || e.metaKey;
+      if (!somar) limparSelPeca();
+      selecionar({ tipo: "feature", id: comp.id }, somar);
+      $("arvore").querySelector(".item.componente.ativo")?.scrollIntoView({ block: "nearest" });
+      return mostrarBarra(acoesDaFeature(comp), e.clientX, e.clientY);
+    }
     const ent = refPrioritaria ? null : viewport.picarEntidade(e.clientX, e.clientY, filtrar(TODAS), tol);
     if (!ent && refViewport) {
       // plano/eixo de referência: seleciona como na árvore (Esboço, Normal a, Ocultar…)
@@ -3080,7 +3108,8 @@ viewport.canvas().addEventListener("pointermove", (e) => {
   quadroRealce = requestAnimationFrame(() => {
     quadroRealce = 0;
     const filtro = filtrar(comando?.campo ? filtroEntidades(comando.campo.aceita) : comando ? new Set<TipoEntidade>() : TODAS);
-    const ent = viewport.picarEntidade(e.clientX, e.clientY, filtro, 9);
+    // componente à vista: o toque vai nele, e não na face de trás
+    const ent = (!comando || comando.f.tipo === "componente") && componenteSob(e) ? null : viewport.picarEntidade(e.clientX, e.clientY, filtro, 9);
     viewport.destacarEntidades(refsDestacadas().map(entidadeDeRef).filter((x): x is Entidade => !!x), ent, facesDosSelecionados(), facesDaPrevia());
     const refB = !ent && (!comando || comando.campo?.aceita.some((a) => a === "plano" || a === "eixo" || a === "curva" || a === "vertice")) ? viewport.picarReferencia(e.clientX, e.clientY, 9) : null;
     const ref = refB && refPermitida(refB.tipo) ? refB : null;
@@ -3229,6 +3258,12 @@ viewport.aoMenuContexto = (e) => {
       { rotulo: "Enquadrar", icone: "enquadrar", acao: () => viewport.enquadrar() },
     ], e.clientX, e.clientY);
     return;
+  }
+  const comp = componenteSob(e);
+  if (comp) {
+    limparSelPeca();
+    selecionar({ tipo: "feature", id: comp.id });
+    return mostrarBarra(acoesDaFeature(comp), e.clientX, e.clientY);
   }
   const ent = viewport.picarEntidade(e.clientX, e.clientY, filtrar(TODAS), 9);
   if (ent) {

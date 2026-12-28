@@ -5,7 +5,7 @@ import { componentesDe } from "../aeronave/grupo";
 import { CATEGORIAS, faltaPara } from "../componentes/campos";
 import { colocadosDe, fichaDe } from "../componentes/edicao";
 import { receitaDa } from "../componentes/geradores/registro";
-import { unidades, type Lugar } from "../componentes/lugar";
+import { unidades, type Lado, type Lugar } from "../componentes/lugar";
 import { malhaDaReceita, type MalhaDoComponente } from "../componentes/malha";
 import { ehReceita } from "../componentes/receita";
 import type { Documento, Feature, FeatureComponente } from "../model";
@@ -38,7 +38,7 @@ export function componentesPorCategoria(doc: Documento, aeronave: string): Featu
   return componentesDe(aeronave, doc.features).sort((a, b) => ordem(a) - ordem(b));
 }
 
-export interface NaVista { id: string; malha: MalhaDoComponente; lugar: Lugar }
+export interface NaVista { id: string; lado: Lado; malha: MalhaDoComponente; lugar: Lugar }
 
 /** A malha depende só da ficha: mover um componente troca a matriz, sem refazer triângulo. */
 const malhas = new Map<string, MalhaDoComponente | string>();
@@ -69,7 +69,7 @@ export function componentesDaPeca(doc: Documento, ativas: readonly Feature[]): {
       const l = soltos.has(f.id) ? ["A parte ou o componente em que ele se prende não existe mais: não dá para saber onde ele fica."] : [];
       const m = malhaDe(fichaDe(doc, f));
       if (typeof m === "string") l.push(m);
-      else for (const u of r.unidades) if (u.id === f.id) itens.push({ id: f.id, malha: m, lugar: u.lugar });
+      else for (const u of r.unidades) if (u.id === f.id) itens.push({ id: f.id, lado: u.lado, malha: m, lugar: u.lugar });
       if (l.length) avisos.set(f.id, l.join("\n"));
     }
   }

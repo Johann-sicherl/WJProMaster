@@ -2,7 +2,8 @@
 // e no celular (390×844): abrir pelo menu, pôr, editar, espelhar, ↶ e ↷ dentro e fora do painel, pasta na árvore, toque
 // duplo, seção, enquadrar, excluir, ficha própria, salvar no cofre e abrir de novo.
 //   pnpm dev --port 5199 e depois: SO=tablet node scripts/roteiro-componentes-app.cjs [pasta-das-capturas]
-// SO= tablet | celular (vazio: os dois ao mesmo tempo).
+// SO= tablet | celular | computador (vazio: todos ao mesmo tempo). PARTE= app | vista (vazio: as duas).
+// "vista": tocar, arrastar, avisos, posição sugerida e 60 componentes; é a única parte do computador (mouse).
 const { chromium } = require("playwright");
 const URL_CAD = process.env.URL_WJCAD ?? "http://localhost:5199/cad/", PASTA = process.argv[2];
 let falhas = 0;
@@ -243,10 +244,112 @@ async function rodar(b, disp, viewport) {
   await ctx.close();
 }
 
+// ---------- na vista: tocar, arrastar, avisos e posição sugerida ----------
+/** `entrada`: "touch" (dedo), "pen" ou "mouse". */
+async function naVista(b, disp, viewport) {
+  const mouse = disp === "computador", celular = disp === "celular";
+  const ctx = await b.newContext({ viewport, hasTouch: !mouse, isMobile: !mouse, deviceScaleFactor: 1 }), p = await ctx.newPage();
+  const t = (n) => `[${disp}, vista] ${n}`;
+  p.setDefaultTimeout(15000);
+  p.on("pageerror", (e) => ok(t(`erro na página: ${e.message}`), false));
+  p.on("console", (m) => m.type() === "error" && ok(t(`erro no console: ${m.text().slice(0, 200)}`), false));
+  await p.addInitScript((d) => {
+    localStorage.setItem("jlscad:interface", JSON.stringify({ dispositivo: d, caixaFlutuante: false }));
+    localStorage.setItem("wjpdm:semAvisoConexoes", "1");
+  }, disp);
+  const pronto = async () => { await p.waitForTimeout(300); await p.waitForFunction(() => !window.__cad.kernel().ocupado, null, { timeout: 60000 }); await p.waitForTimeout(150); };
+  await p.goto(`${URL_CAD}#novo`);
+  await p.waitForFunction(() => window.__cad?.kernel().ms !== null, null, { timeout: 60000 });
+  await pronto();
+  const painel = p.locator("#painel-comando"), base = p.locator(".comp"), barra = p.locator("#barra-contexto"), aviso = p.locator("#aviso");
+  const apertar = async (l) => { await l.scrollIntoViewIfNeeded(); await (mouse ? l.click() : l.tap()); await pronto(); };
+  const captura = async (nome) => { if (PASTA) await p.screenshot({ path: `${PASTA}/${disp}-${nome}.png` }); };
+  const gaveta = async (abrir) => { if (celular && (await p.locator("body").evaluate((e) => e.classList.contains("lateral-aberta"))) !== abrir) await apertar(p.locator("#btn-lateral")); };
+  const doc = () => p.evaluate(() => window.__cad.doc()), comps = async () => (await doc()).features.filter((f) => f.tipo === "componente");
+  const abrir = async (d) => { await p.evaluate((x) => window.__cad.abrir(x), d); await pronto(); };
+  /** Ponto do mundo → tela (px da janela). */
+  const tela = (q) => p.evaluate((x) => { const v = window.__cad.viewport, r = v.container.getBoundingClientRect(), s = v.mundoParaTela(x); return { x: r.left + s.x, y: r.top + s.y }; }, q);
+  const noPonto = async ({ x, y }, vezes = 1) => {
+    for (let i = 0; i < vezes; i++) { await (mouse ? p.mouse.click(x, y) : p.touchscreen.tap(x, y)); if (vezes > 1) await p.waitForTimeout(110); }
+    if (vezes === 1) await p.waitForTimeout(450); // o próximo toque não vira duplo
+    await pronto();
+  };
+  const vista = async (v) => { await p.evaluate((x) => { window.__cad.viewport.definirVista(x); }, v); await p.waitForTimeout(700); };
+  /** Aproxima em volta de um ponto: `meio` mm para cada lado. */
+  const perto = async (q, meio) => {
+    await p.evaluate(([c, m]) => {
+      const v = window.__cad.viewport, r = v.container.getBoundingClientRect(), a = v.mundoParaTela(c.map((k, i) => (i < 2 ? k - m : k))), z = v.mundoParaTela(c.map((k, i) => (i < 2 ? k + m : k)));
+      v.ampliarArea(r.left + Math.min(a.x, z.x), r.top + Math.min(a.y, z.y), r.left + Math.max(a.x, z.x), r.top + Math.max(a.y, z.y));
+    }, [q, meio]);
+    await p.waitForTimeout(700);
+  };
+  const toolbox = async (nome) => {
+    await gaveta(false);
+    await apertar(p.getByRole("tab", { name: "Toolbox" }).first());
+    if (!nome) return apertar(p.locator("button", { hasText: /^Aeronave$/ }).first());
+    await apertar(p.getByRole("button", { name: "Aeronave: outras opções" }));
+    await apertar(p.locator(".popover button", { hasText: nome }).first());
+  };
+  const por = async (categoria, qual = 0) => {
+    await toolbox("Componentes");
+    await apertar(base.getByRole("button", { name: categoria }).first());
+    await apertar(typeof qual === "number" ? base.locator(".comp-abrir").nth(qual) : base.locator(".comp-abrir", { hasText: qual }).first());
+    await apertar(base.getByRole("button", { name: "Pôr na aeronave" }));
+  };
+  const okDoPainel = async () => { await gaveta(true); await apertar(painel.locator(".pc-ok")); await gaveta(false); };
+  const selecionado = () => p.evaluate(() => [...document.querySelectorAll("#arvore .item.componente.ativo strong")].map((e) => e.textContent));
+
+  await toolbox();
+  await apertar(painel.getByRole("button", { name: "Criar as partes do ponto de partida" }));
+  await okDoPainel();
+  await por("Baterias");
+  await okDoPainel();
+  await por("Servos");
+  await okDoPainel();
+  /** O documento com a bateria e o servo onde o teste quer. */
+  const [bat, ser] = await comps();
+  const montar = async (pb, ps) => {
+    const d = await doc();
+    for (const [id, q] of [[bat.id, pb], [ser.id, ps]]) Object.assign(d.features.find((f) => f.id === id).pose, { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, q);
+    await abrir(d);
+  };
+
+  // ---------- tocar ----------
+  const FORA = { x: 100, y: 0, z: 400 }, DENTRO = { x: 150, y: 0, z: 0 };
+  await montar(DENTRO, { x: FORA.x, y: 150, z: 0 });
+  await vista("frontal");
+  await perto([130, 60, 0], 160);
+  await captura("20-toque");
+  const pServo = [FORA.x, 155, 0], pBat = [DENTRO.x, 6, 0];
+  await noPonto(await tela(pServo));
+  ok(t("tocar no componente à vista o seleciona, com a barra dele"), JSON.stringify(await selecionado()) === JSON.stringify([ser.nome]) && (await barra.isVisible()) && /Excluir/.test(await barra.innerText()), (await selecionado()).join());
+  if (!celular) ok(t("a árvore rola até o item marcado"), await p.evaluate(() => { const r = document.querySelector("#arvore .item.componente.ativo").getBoundingClientRect(); return r.top > 100 && r.bottom <= innerHeight; }));
+  await captura("21-selecionado");
+  await noPonto(await tela(pBat));
+  ok(t("dentro da peça opaca, o toque é da peça"), !(await selecionado()).length && /1 entidade/.test(await p.locator("#st-estado").innerText()), await p.locator("#st-estado").innerText());
+  await p.evaluate(() => window.__cad.viewport.definirSecao({ normal: [0, 0, 1], ponto: [0, 0, 0] }));
+  await noPonto(await tela(pBat));
+  ok(t("na seção, tocar no componente cortado o seleciona"), JSON.stringify(await selecionado()) === JSON.stringify([bat.nome]), (await selecionado()).join());
+  await captura("22-secao");
+  await p.evaluate(() => window.__cad.viewport.definirSecao(null));
+  await noPonto(await tela(pServo), 2);
+  ok(t("toque duplo abre o painel dele"), (await painel.isVisible()) && (await painel.locator(".pc-titulo").innerText()) === "Componente" && (await selecionado())[0] === ser.nome);
+  await gaveta(false);
+  await noPonto(await tela(pBat));
+  ok(t("com o painel aberto, tocar noutro diz para concluir"), (await aviso.innerText()).includes(`antes de escolher ${bat.nome}`), await aviso.innerText());
+  await okDoPainel();
+  /*MAIS*/
+  await ctx.close();
+}
+
 (async () => {
-  const b = await chromium.launch(), so = process.env.SO;
-  await Promise.all([["tablet", { width: 1280, height: 800 }], ["celular", { width: 390, height: 844 }]].filter(([d]) => !so || d === so)
-    .map(([d, v]) => rodar(b, d, v).catch((e) => ok(`[${d}] parou: ${e.stack.split("\n").filter((l, i) => !i || /roteiro-componentes/.test(l)).join(" ").slice(0, 900)}`, false))));
+  const b = await chromium.launch(), so = process.env.SO, so1 = process.env.PARTE;
+  const parou = (d) => (e) => ok(`[${d}] parou: ${e.stack.split("\n").filter((l, i) => !i || /roteiro-componentes/.test(l)).join(" ").slice(0, 900)}`, false);
+  await Promise.all([["tablet", { width: 1280, height: 800 }], ["celular", { width: 390, height: 844 }], ["computador", { width: 1440, height: 900 }]].filter(([d]) => !so || d === so)
+    .map(async ([d, v]) => {
+      if (d !== "computador" && so1 !== "vista") await rodar(b, d, v).catch(parou(d));
+      if (so1 !== "app") await naVista(b, d, v).catch(parou(`${d}, vista`));
+    }));
   await b.close();
   console.log(falhas ? `${falhas} falha(s).` : "Tudo certo.");
   process.exit(falhas ? 1 : 0);
