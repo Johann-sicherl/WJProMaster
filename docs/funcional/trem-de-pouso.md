@@ -1,7 +1,7 @@
 # Trem de pouso na Aeronave (TP0)
 
-> **RASCUNHO INCOMPLETO (28/12/2026).** Estrutura, contrato, painel e fatias prontos. **Nenhuma fonte externa foi lida ainda**: todo limite
-> numérico de critério está "sem fonte". A sessão parou no teto de contexto; a rede recusou (403) por `curl` os sites do §3.3.
+> **RASCUNHO (28/12/2026).** Estrutura, contrato, painel e fatias prontos. **Nenhum limite de critério tem fonte ainda** (§3.2): a rede da sessão
+> só libera uma lista curta de sites, e nenhum dos documentos de projeto de trem achados está nela. Lido na fonte: só três dados de exemplo (§3.3).
 > Nada em `src/`. Depende do CG/CP (CG1 a CG3, `docs/global/passagem-central-55.md`).
 
 ## 1. Pedido do Johann (textual)
@@ -47,7 +47,7 @@ Solo = plano pelos pontos mais baixos das rodas, com a compressão estática. To
 | Velocidade de descida | sem fonte | |
 | Fator de carga | sem fonte | |
 | Eficiência η (arame, lâmina, mola, óleo) | sem fonte | |
-| Diâmetro de roda, grama e asfalto | sem fonte | |
+| Diâmetro de roda, grama e asfalto | sem fonte de critério (dois exemplos no §3.3) | |
 | Avanço (trail) e ângulo do eixo contra a trepidação | sem fonte | |
 | Admissível do arame, lâmina | sem fonte: campo digitado, sem valor de fábrica (como na longarina) | |
 | Arrasto de roda, carenagem e perna | sem fonte | |
@@ -55,16 +55,42 @@ Solo = plano pelos pontos mais baixos das rodas, com a compressão estática. To
 Enquanto "sem fonte": o app calcula e mostra o número, **sem julgar**; o campo de limite fica vazio e editável. Limite adotado de aeronave tripulada
 aparece na tela com a origem e **[escolha]** na adaptação.
 
-### 3.3 O que ler (nada daqui foi lido; endereços e conteúdo a confirmar)
+### 3.3 Lido na fonte (28/12/2026): exemplos de **aeromodelo**, não são critério
 
-- Chai e Mason, *Landing Gear Integration in Aircraft Conceptual Design* (Virginia Tech): posição, β, Ψ, carga no nariz, energia.
-  <https://archive.aoe.vt.edu/mason/Mason_f/M96SC01.pdf>
-- 14 CFR 23 (edição 2016, govinfo): §23.473, §23.479, §23.725 (pouso), §23.925 (hélice).
-  <https://www.govinfo.gov/content/pkg/CFR-2016-title14-vol1/xml/CFR-2016-title14-vol1-sec23-473.xml>
-- EASA CS-VLA, subpartes C e E. <https://www.easa.europa.eu>
-- NASA NTRS: arrasto de rodas e carenagens (relatórios NACA) e trepidação de roda. <https://ntrs.nasa.gov>
+Manuais de montagem de dois modelos triciclo, texto extraído do PDF. Endereço comum:
+`https://www.horizonhobby.com/on/demandware.static/Sites-horizon-us-Site/Sites-horizon-master/default/Manuals/`
 
-Usar o agente `web-fetch`; `curl` é bloqueado. Site que recusar, não contornar.
+| Dado | Documento e página | Trecho |
+|---|---|---|
+| Massa 2,49 a 2,72 kg | Arrow .40 ARF, p. 1, [`HAN2625-manual.pdf`](https://www.horizonhobby.com/on/demandware.static/Sites-horizon-us-Site/Sites-horizon-master/default/Manuals/HAN2625-manual.pdf) | "Weight: 5.5–6.0 lb (2.49 kg–2.72 kg)" |
+| Rodas 70 mm (principais) e 64 mm (nariz); pista não informada | idem, p. 3 e 24 | "23/4\" Wheels" · "21/2\" nose wheel" |
+| Triciclo serve em grama aparada; diâmetro não impresso; 1,14 a 1,28 kg | Apprentice RTF, p. 2 (massa p. 1), [`EFL2725-Apprentice-Manual.pdf`](https://www.horizonhobby.com/on/demandware.static/Sites-horizon-us-Site/Sites-horizon-master/default/Manuals/EFL2725-Apprentice-Manual.pdf) | "allow takeoffs and landings on maintained grass runways" |
+
+A adaptação destes dados a outra massa ou escala é **[escolha]**, nunca fonte.
+
+### 3.4 O que falta ler (achado só por busca: endereços e conteúdo **não conferidos**)
+
+Projeto (avião tripulado): <https://www.fzt.haw-hamburg.de/pers/Scholz/HOOU/AircraftDesign_12_LandingGear.pdf>,
+<https://webpage-a360a5.gitlab.io/pdf/7-LandingGear.pdf>; norma vigente à época: FAA AC 23-19A,
+<https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_23-19A.pdf>. Aeromodelo: <https://library.modelaviation.com/article/radio-control-scale-102>.
+Os quatro hosts estão fora da lista liberada da sessão. NASA, EASA, govinfo e Virginia Tech recusaram (403): não contornar.
+
+### 3.5 Pedido de busca pronto (para o Johann colar no ChatGPT)
+
+```text
+INTENÇÃO: achar documentos com os critérios de projeto de trem de pouso para um pré-dimensionador de aeromodelos (elétrico, asa fixa).
+ACHAR, com valor ou faixa: (1) % do peso na roda do nariz; (2) ângulo de tombamento para trás; (3) ângulo de tombamento lateral e como é medido;
+(4) folga da hélice ao solo; (5) ângulo de toque da cauda na rotação; (6) fator de carga e velocidade de descida no pouso; (7) diâmetro de roda
+para grama e asfalto, por peso do modelo; (8) avanço (trail) e inclinação do eixo contra trepidação (shimmy) da roda do nariz.
+FONTES: documento oficial ou acadêmico (norma, circular, livro aberto, notas de universidade, relatório SAE Aero Design, manual de fabricante).
+Preferir aeromodelo/UAV; dizer sempre se é de avião tripulado ou de aeromodelo. Anexar ou dar link direto do PDF.
+NÃO FAZER: não responder de memória nem por resumo de busca; não usar fórum como fonte única; não converter escala; não inventar página.
+JÁ TEMOS: nomes dos candidatos Scholz (HAW Hamburg, cap. 12), FAA AC 23-19A, Chai e Mason (Virginia Tech); não repetir sem o PDF anexo.
+RESPOSTA: uma linha por critério: valor | documento | seção e página | link do PDF | trecho copiado (até 25 palavras) | tripulado ou aeromodelo.
+Sem fonte = escrever "sem fonte".
+```
+
+Para ler aqui o que ele trouxer: anexar o PDF na conversa ou liberar o site na rede do ambiente.
 
 ## 4. Contrato de dados (`src/aeronave/trem/tipos.ts`)
 
@@ -141,4 +167,4 @@ fixação por braçadeira ou tampa parafusada, trocável. Bloco entra nas faixas
 | TP4 retrátil | `src/aeronave/trem/retratil.ts` | 0 interferência no curso, ou o ângulo da primeira colisão |
 | TP5 tela e lista | `src/ui/painelTrem.ts`, `src/main.ts`, roteiro Playwright | tablet 1280×800 com toque: criar, mover, recolher, salvar, reabrir |
 
-Antes da TP1: completar o §3.2 com documento, seção e link lidos.
+Antes da TP1: completar o §3.2 com documento, seção e link lidos (pedido no §3.5). As contas de geometria (§3.1) não dependem disso.
