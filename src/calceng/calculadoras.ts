@@ -884,8 +884,9 @@ const trabalho: DefCalculadora = {
       return r;
     }
     const F = num(v.F), d = num(v.d), th = num(v.th), t = num(v.t);
-    const W = F * d * Math.cos(th * RAD);
-    r.passos.push({ titulo: "W = F·d·cos θ", linhas: [`W = ${fmt(F)}·${fmt(d)}·cos ${fmt(th)}° = ${fmt(W)} J`, Math.abs(th % 180 - 90) < 1e-9 ? "θ = 90°: a força é perpendicular ao deslocamento e não realiza trabalho." : W >= 0 ? "Trabalho motor (a força favorece o movimento)." : "Trabalho resistente (a força se opõe ao movimento)."] });
+    const perpendicular = Math.abs(th % 180) === 90;
+    const W = perpendicular ? 0 : F * d * Math.cos(th * RAD) + 0;
+    r.passos.push({ titulo: "W = F·d·cos θ", linhas: [`W = ${fmt(F)}·${fmt(d)}·cos ${fmt(th)}° = ${fmt(W)} J`, perpendicular ? `θ = ${fmt(th)}°: a força é perpendicular ao deslocamento e não realiza trabalho.` : W === 0 ? "Trabalho nulo: sem força ou sem deslocamento." : W > 0 ? "Trabalho motor (a força favorece o movimento)." : "Trabalho resistente (a força se opõe ao movimento)."] });
     r.destaques.push(["Trabalho W", `${fmt(W)} J`]);
     r.numeros.W = W;
     if (t > 0) {

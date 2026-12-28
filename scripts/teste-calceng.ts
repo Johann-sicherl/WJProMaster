@@ -378,6 +378,15 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
     const setaFat = (r: { svg?: string }) => { const m = /x1="([\d.]+)" y1="145.0" x2="([\d.]+)"/.exec(r.svg ?? ""); return m ? Math.sign(+m[2] - +m[1]) : 0; };
     igual("E7 atrito: seta do atrito contra F", `${setaFat(R("atrito"))} ${setaFat(tras)}`, "-1 1");
   }
+  // E9 da aferição: trabalho nulo não é motor nem resistente
+  {
+    const tipo = (v: Valores) => { const r = R("trabalho", v); return `${r.numeros.W} ${r.passos[0].linhas?.[1]}`; };
+    for (const [th, t] of [[90, "90"], [-90, "−90"], [270, "270"], [-270, "−270"], [450, "450"], [-450, "−450"]] as [number, string][]) igual(`E9: θ = ${th}°`, tipo({ F: 1e6, d: 1000, th }), `0 θ = ${t}°: a força é perpendicular ao deslocamento e não realiza trabalho.`);
+    igual("E9: F = 0", tipo({ F: 0, th: 180 }), "0 Trabalho nulo: sem força ou sem deslocamento.");
+    igual("E9: θ = 0° continua motor", /motor/.test(tipo({})), true);
+    igual("E9: θ = −180° continua resistente", /^-500 .*resistente/.test(tipo({ th: -180 })), true);
+    igual("E9: θ = 89,99° é motor", /motor/.test(tipo({ th: 89.99 })), true);
+  }
   igual("todas as calculadoras do catálogo existem", MATERIAS.flatMap((m) => m.calculadoras).every((c) => c.id === "cg2d" || CALCULADORAS[c.id] || CALCULO[c.id]), true);
 }
 

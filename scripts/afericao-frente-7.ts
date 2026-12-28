@@ -17,7 +17,6 @@ const REPROVADOS = new Set<string>([
   "1.12 Iy de massa: retângulo 10×10 a 100 m da origem",
   "1.13 Iz de massa: retângulo 10×10 a 100 m da origem",
   "2.15 massa negativa (F = −10 N, a = 2): avisa",
-  "2.23 S7.5 θ = -90°: não diz \"motor\" nem \"resistente\"",
   "2.25 massa negativa: avisa",
   "3.2 f = ln(x) em −1 (f não existe): não mostra derivada finita",
   "3.2 f = √(x)·√(x) em −2 (f não existe): não mostra derivada finita",
