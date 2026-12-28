@@ -231,6 +231,7 @@ Alinhadas à B2b (§2.4) em 27/12/2026:
 - **Entraram:** `eixoBorda` nos 10 servos Hitec (calculado, medido no STEP anexo na loja Multiplex, até a parede do corpo, sem aba e sem ressalto de cabo); `polos` nos 6 motores E-flite e `eixoComprimento` no Power 52; `ladoConectores` no AR620.
 - **Seguem vazios:** `eixoBorda` dos 2 Multiplex (sem STEP e o desenho do PDF não cota) e `eixoComprimento` dos outros 5 E-flite (a página não dá). Os E-flite continuam sem comprimento total, e por isso o gerador não os desenha.
 - **Divergência:** Power 10, 25, 32 e 46 têm 14 polos na página e 12 no manual.
+- **Scorpion SII-4025-520KV (28/12/2026):** 13º motor. O desenho cota 54,10 até o fim do ressalto de trás, sem altura nem diâmetro dele: `livreAtras` fica vazio e a parede de fogo é recusada, como nos outros. Massa divergente na própria página (353 g e 11,96 oz = 339 g).
 
 ### 1.10 Editor de furos (27/12/2026)
 
