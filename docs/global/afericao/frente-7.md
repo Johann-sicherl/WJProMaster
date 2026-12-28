@@ -1,24 +1,28 @@
 # Aferição — frente 7: WJCalcEng
 
 Conferência independente: quem aferiu não escreveu o código. Inventário: `inventario-outras-faces.md`, frente 7. Teste:
-`scripts/afericao-frente-7.ts`. O código do app não foi alterado.
+`scripts/afericao-frente-7.ts`. A aferição não alterou o código do app; as correções vieram depois.
+
+**Situação em 28/12/2026: E1, E2, E3 e E6 corrigidos. 629 de 675 comparações dentro da tolerância** (eram 599), 46 conhecidas
+fora. Grandezas: 26 certas, 16 certas com limite, 6 erradas. Abertos: E4, E5 e E7 a E10. O texto abaixo guarda o que foi medido
+na aferição; o que mudou está marcado com "Corrigido".
 
 ## Resumo
 
 **48 grandezas: 19 certas, 17 certas com limite, 12 erradas, 0 sem referência.** São 675 comparações, 599 dentro da
-tolerância. Os 76 casos reprovados estão em `REPROVADOS`, no script: avisam sem derrubar e acusam quando passarem.
+tolerância. Os 76 casos reprovados na aferição (hoje 46) estão em `REPROVADOS`, no script: avisam sem derrubar e acusam quando passarem.
 
 O uso comum está certo (334 de 340 comparações; as 6 que falham são o eixo y dos gráficos sem números, 5, e um número pequeno
 arredondado). Os erros aparecem em casos que um aluno ou engenheiro digita sem saber que são perigosos:
 
-| # | Gravidade | Erro | Exemplo |
+| # | Gravidade | Erro | Exemplo (na aferição) |
 |---|---|---|---|
-| E1 | **alta** | Integral definida de função periódica sai errada, e o app manda usar o valor errado | ∫₀^4π sen²x = **0** (certo: 2π) |
-| E2 | **alta** | Integral que diverge sai com número finito, sem dizer que é imprópria (S7.1) | ∫₋₁² 1/x² = **4,652 × 10¹³**; ∫₀² tg x = **5,255724** |
-| E3 | **alta** | Sistema com solução é dado como impossível ou indeterminado quando os coeficientes têm escalas diferentes | Cramer: 10⁴x = 2·10⁴, y = 300, 10⁻³z = 4 → "**impossível**" |
+| E1 ✓ corrigido | **alta** | Integral definida de função periódica sai errada, e o app manda usar o valor errado | ∫₀^4π sen²x = **0** (certo: 2π) |
+| E2 ✓ corrigido | **alta** | Integral que diverge sai com número finito, sem dizer que é imprópria (S7.1) | ∫₋₁² 1/x² = **4,652 × 10¹³**; ∫₀² tg x = **5,255724** |
+| E3 ✓ corrigido | **alta** | Sistema com solução é dado como impossível ou indeterminado quando os coeficientes têm escalas diferentes | Cramer: 10⁴x = 2·10⁴, y = 300, 10⁻³z = 4 → "**impossível**" |
 | E4 | média | Raízes erradas no 2º grau: Δ pequeno vira zero e a raiz pequena perde algarismos (S7.2) | 10⁻⁵x² + 10⁻⁶x + 2·10⁻⁸: raiz dupla **−0,05** (certo: −0,0724 e −0,0276) |
 | E5 | média | Número de 0,0001 a 0,01 aparece com 1 ou 2 algarismos | 0,00015 m/s² na tela: **0,0002** |
-| E6 | média | ∫₀¹ 1/√x e ∫₀¹ ln x: "não existe (diverge)", mas valem 2 e −1 | |
+| E6 ✓ corrigido | média | ∫₀¹ 1/√x e ∫₀¹ ln x: "não existe (diverge)", mas valem 2 e −1 | |
 | E7 | média | Atrito aceita μc > μe, μ negativo e θ fora de 0°–90° sem avisar (S7.4) | μe 0,5 e μc 0,9: parte do repouso com a = **−1,2 m/s²** |
 | E8 | baixa | "= fração" ao lado de número grande não é igual a ele | 25 000,31831 "= 8325106/333" |
 | E9 | baixa | θ = −90°: o passo diz "Trabalho motor" com W = 0 (S7.5) | |
@@ -26,6 +30,7 @@ arredondado). Os erros aparecem em casos que um aluno ou engenheiro digita sem s
 
 **Suspeitas do inventário:** S7.1, S7.2, S7.4 e S7.5 confirmadas. S7.3 confirmada só como perda pequena: em 10 000 sistemas
 sorteados com primeiro pivô de 10⁻³ a 10⁻¹⁰, o pior erro foi 4·10⁻⁴ (com troca de linhas, nos mesmos casos, 10⁻¹² ou menos).
+Corrigida junto com o E3: o Gauss troca de linha quando o pivô é desprezível na própria linha.
 
 ## 1. Método (gravado no git antes da primeira medição)
 
@@ -77,7 +82,8 @@ Nenhuma tolerância mudou. Quatro alterações, todas registradas aqui:
 
 ## 2. Veredito por grandeza
 
-"Com limite" = certo na faixa normal, sem que a tela diga onde deixa de valer.
+"Com limite" = certo na faixa normal, sem que a tela diga onde deixa de valer. Contagem de 28/12/2026; onde a correção mudou o
+veredito, o da aferição está entre parênteses.
 
 | Nº | Grandeza | Casos (ok/total) | Veredito |
 |---|---|---|---|
@@ -102,11 +108,11 @@ Nenhuma tolerância mudou. Quatro alterações, todas registradas aqui:
 | 2.5 | Raízes complexas | 6/8 | com limite (E4, Δ < 10⁻¹²) |
 | 2.6 | Soma e produto | 19/20 | com limite (abaixo de 10⁻¹² mostra 0) |
 | 2.7 | Vértice | 17/18 | **errado** E4 (yv) |
-| 2.8 | Sistema até 6×6 e classe | 17/19 | **errado** E3 |
+| 2.8 | Sistema até 6×6 e classe | 19/19 | certo (era 17/19, errado, E3) |
 | 2.9 | Solução geral | 8/8 | certo |
-| 2.10 | D, Dx, Dy, Dz | 24/25 | **errado** E3 (D = 10 aparece 0) |
-| 2.11 | Cramer | 5/8 | **errado** E3 |
-| 2.12 | Gauss 3×3 | 7/7 | com limite (S7.3) |
+| 2.10 | D, Dx, Dy, Dz | 25/25 | certo (era 24/25, errado, E3) |
+| 2.11 | Cramer | 8/8 | certo (era 5/8, errado, E3) |
+| 2.12 | Gauss 3×3 | 7/7 | certo (era com limite, S7.3) |
 | 2.13 | Produto de matrizes | 3/3 | certo |
 | 2.14 | Inequação | 3/4 (127 400 pontos na grade, 0 erros) | **errado** E4, só com coeficientes pequenos |
 | 2.15 | F, m, a | 6/7 | com limite E10, E5 |
@@ -125,9 +131,9 @@ Nenhuma tolerância mudou. Quatro alterações, todas registradas aqui:
 | 3.2 | Valor no ponto | 83/85 | com limite E10 |
 | 3.3 | Reta tangente | 21/22 | com limite E5 |
 | 3.4 | Primitiva | 29/29 | certo |
-| 3.5 | Integral definida exata | 10/15 | **errado** E1 (o exato certo é descartado) |
-| 3.6 | Integral definida numérica | 18/34 | **errado** E1, E2, E6 |
-| 3.7 | Área total | 4/7 | **errado** E1 |
+| 3.5 | Integral definida exata | 15/15 | certo (era 10/15, errado, E1) |
+| 3.6 | Integral definida numérica | 34/34 | certo (era 18/34, errado, E1, E2 e E6) |
+| 3.7 | Área total | 7/7 | certo (era 4/7, errado, E1) |
 | 3.8 | Valor no editor | 16/17 | com limite E10 |
 | G | Gráficos | 18/23 | curva, marcas, linha y = 0 e setas no lugar; eixo y sem números (§4) |
 | T | Número na tela | 6/10 | **errado** E5 |
@@ -140,6 +146,7 @@ Nenhuma tolerância mudou. Quatro alterações, todas registradas aqui:
 ## 3. Erros
 
 Caminhos a partir de `src/calceng/`. "Resultados antigos": o que o Johann pode ter anotado errado.
+Linhas de código citadas: as da época da aferição.
 
 **E1. Integral de função periódica (alta).** Caso mínimo: `sen(x)^2` de 0 a 4π. App: valor 0, área total 0, com o aviso "O valor
 pela primitiva (6,283185) não confere com a integração numérica (0): use o valor numérico". Certo: 2π. O gráfico na mesma tela
@@ -150,6 +157,9 @@ mostra a área cheia. Também cos²x de 0 a 4π = 12,566371 (certo 6,283185) e (
 - Resultados antigos: valor eficaz, potência média e energia de sinal alternado, em número inteiro de períodos; e a "área
   total" de seno e cosseno em 2 ou mais períodos. Sinal: o aviso amarelo "não confere". Nesses casos o certo era o valor da
   primitiva. Sem primitiva (ex.: `|sen(x)|` de 0 a 4π = 0, certo 8), não há aviso que denuncie.
+- **Corrigido (27/12/2026):** o número de trechos segue a oscilação de seno e cosseno, e, quando a primitiva e a conta numérica não
+  batem, uma segunda conta por outro método decide. As 128 combinações acima saem certas. Se nem assim batem, a tela diz "não
+  foi possível decidir".
 
 **E2. Integral divergente com número finito (alta, S7.1).** Caso mínimo: `1/x` de −1 a 2.
 
@@ -165,6 +175,8 @@ mostra a área cheia. Também cos²x de 0 a 4π = 12,566371 (certo 6,283185) e (
   (1 a 5) passa sem aviso em 12 de 25 pares.
 - Resultados antigos: integral com assíntota dentro do intervalo. O mesmo aviso "não confere" aparece, mas aqui os dois números
   estão errados.
+- **Corrigido (27/12/2026):** os pontos em que f pode não existir saem da própria expressão (zeros de denominador, argumento de ln,
+  raiz, tg), não da amostra. Perto de cada um mede-se o expoente p de 1/δᵖ: "não existe (diverge)" só com p ≥ 1 medido.
 
 **E3. Sistema com solução dado como sem solução (alta).** Caso mínimo no Cramer: 10⁴x = 2·10⁴; y = 300; 10⁻³z = 4 (D = 10). App:
 "D = 0, Sistema impossível (SI)". Certo: x = 2, y = 300, z = 4000. Todos os coeficientes na casa de 10⁻⁴ também dão "D = 0". Em Sistemas:
@@ -173,6 +185,13 @@ mostra a área cheia. Também cos²x de 0 a 4π = 12,566371 (certo 6,283185) e (
   Sistemas e Gauss, com o maior da matriz inteira (`:297` e `:338`), e não com o da linha.
 - Resultados antigos: respostas SPI ou SI de sistemas com unidades misturadas (Pa com mm, por exemplo) ou coeficientes muito
   pequenos. Quando o app deu x, y, z, os valores estavam certos.
+- **Corrigido (28/12/2026):** cada elemento da matriz leva o limite do erro de arredondamento das contas que o formaram, e só vira
+  zero o que fica dentro dele. Isso não depende da unidade de linha ou coluna. No Cramer, D é comparado com as suas próprias seis
+  parcelas. Um D muito pequeno aparece em notação científica, não "0". Conferência extra com frações exatas: 7 500 sistemas
+  sorteados (2×2 a 6×6, inteiros, decimais, unidades de 10⁻¹⁶ a 10¹⁶ misturadas, cerca de 40 % montados com linha dependente),
+  nenhuma classe errada; pior erro relativo 3·10⁻¹².
+- **O que muda para quem usa:** o número vale como foi digitado. Um sistema quase indeterminado (1/3 escrito 0,33333333333, por
+  exemplo) agora tem solução única, com valores muito sensíveis; escrito como conta, 1/3, continua indeterminado.
 
 **E4. 2º grau (média, S7.2).** Dois defeitos em `raizes2` (`calculadoras.ts:222-228`, usada também pela inequação):
 - Δ abaixo de 10⁻¹² vira zero, sem olhar o tamanho de a·c. Raízes −0,0724 e −0,0276 viram raiz dupla −0,05; x² = 10⁻¹³ dá 0;
@@ -187,6 +206,8 @@ certo. O painel do CG usa outra função, com 6 casas, e não tem o problema.
 
 **E6. Imprópria que converge dita divergente (média).** `calculo.ts:793` escreve "não existe (diverge)" sempre que a conta
 numérica não sai. ∫₀¹ 1/√x = 2 e ∫₀¹ ln x = −1 existem.
+- **Corrigido (27/12/2026):** com p < 1 a integral converge: a tela dá o valor (2 e −1) e avisa que é imprópria. Quando a conta não
+  permite afirmar nada, como em ∫₀^0,5 1/(x·ln x), aparece "não foi possível decidir".
 
 **E7. Atrito sem conferir a entrada (média, S7.4).** `calculadoras.ts:667` `comAtrito`:
 - μc > μe: bloco "em movimento, desce o plano" com a = −1,2 m/s² a partir do repouso (μe 0,5, μc 0,9);

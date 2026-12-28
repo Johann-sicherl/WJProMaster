@@ -586,20 +586,420 @@ export function integrar(f: No, x: string): { F: No; passos: PassoCalc[] } | nul
   return conferir(Fs, simplificar(f, x), x) ? { F: Fs, passos: it.passos } : null;
 }
 
-/** Integral numérica (Simpson adaptativo); NaN se a função não for finita no intervalo. */
-export function integralNumerica(g: (t: number) => number, a: number, b: number): number {
-  const simpson = (a: number, b: number, fa: number, fm: number, fb: number) => ((b - a) / 6) * (fa + 4 * fm + fb);
-  const rec = (a: number, b: number, fa: number, fm: number, fb: number, todo: number, tol: number, prof: number): number => {
-    const m = (a + b) / 2, lm = (a + m) / 2, rm = (m + b) / 2;
-    const flm = g(lm), frm = g(rm);
-    const esq = simpson(a, m, fa, flm, fm), dir = simpson(m, b, fm, frm, fb);
-    if (prof > 40 || Math.abs(esq + dir - todo) <= 15 * tol) return esq + dir + (esq + dir - todo) / 15;
-    return rec(a, m, fa, flm, fm, esq, tol / 2, prof + 1) + rec(m, b, fm, frm, fb, dir, tol / 2, prof + 1);
+// ---------------------------------------------------------------------------------------------
+// integral numérica
+//
+// A amostragem não é às cegas: os pontos delicados (polos, bicos, picos) saem da própria expressão, como zeros e extremos
+// dos denominadores, dos argumentos de ln, raiz, tg…, e o número de trechos segue a oscilação dos argumentos de seno e cosseno.
+
+const EPS = Number.EPSILON;
+
+/** Valor e limite do erro de arredondamento da conta em ponto flutuante (diz se um zero é zero mesmo); `amb["±x"]`: erro de x. */
+function comErro(n: No, amb: Record<string, number>): [number, number] {
+  const val = n.t === "+" || n.t === "*" ? 0 : avaliar(n, amb);
+  switch (n.t) {
+    case "n": return [val, Number.isInteger(val) ? 0 : EPS * Math.abs(val)];
+    case "c": return [val, EPS * val];
+    case "v": return [val, amb[`±${n.n}`] ?? 0];
+    case "+": {
+      let s = 0, e = 0;
+      for (const a of n.a) {
+        const [va, ea] = comErro(a, amb);
+        s += va;
+        e += ea + EPS * Math.abs(s);
+      }
+      return [s, e];
+    }
+    case "*": {
+      let m = 1, e = 0;
+      for (const a of n.a) {
+        const [va, ea] = comErro(a, amb);
+        e = e * Math.abs(va) + Math.abs(m) * ea + e * ea;
+        m *= va;
+        e += EPS * Math.abs(m);
+      }
+      return [m, e];
+    }
+    case "^": {
+      const [b, eb] = comErro(n.b, amb), [ex, ee] = comErro(n.e, amb), ab = Math.abs(b);
+      if (eb >= ab) return [val, ex > 0 ? (ab + eb) ** ex : ex === 0 ? 0 : eb ? Infinity : 0];
+      return [val, Math.abs(val) * ((Math.abs(ex) * eb) / ab + (ee ? Math.abs(Math.log(ab)) * ee : 0) + EPS)];
+    }
+    case "f": {
+      const [a, ea] = comErro(n.a, amb), av = Math.abs(val);
+      const inclinacao = (): number => {
+        switch (n.n) {
+          case "sen": return Math.abs(Math.cos(a)) + ea;
+          case "cos": return Math.abs(Math.sin(a)) + ea;
+          case "tg": case "cotg": return 1 + val * val;
+          case "sec": case "cossec": return av * (1 + av);
+          case "arcsen": case "arccos": return 1 / Math.sqrt(Math.max(1 - a * a, ea, EPS));
+          case "ln": case "log": return 1 / Math.abs(a);
+          case "senh": case "cosh": return Math.cosh(a);
+          default: return 1;
+        }
+      };
+      return [val, (ea ? ea * inclinacao() : 0) + EPS * av];
+    }
+  }
+}
+
+/** Expressões cujos zeros são pontos delicados de f ("zero") ou cujos extremos marcam um pico ("extremo"). */
+function delicadas(f: No, x: string): { h: No; soExtremo: boolean }[] {
+  const m = new Map<string, { h: No; soExtremo: boolean }>();
+  const por = (h: No, soExtremo = false) => {
+    if (contem(h, x) && !m.has(chave(h))) m.set(chave(h), { h, soExtremo });
   };
-  if (a === b) return 0;
-  const fa = g(a), fb = g(b), fm = g((a + b) / 2);
-  if (![fa, fb, fm].every(Number.isFinite)) return NaN;
-  return rec(a, b, fa, fm, fb, simpson(a, b, fa, fm, fb), 1e-11, 0);
+  const ver = (n: No): void => {
+    if (!contem(n, x)) return;
+    if (n.t === "+" || n.t === "*") n.a.forEach(ver);
+    else if (n.t === "^") {
+      if (!(n.e.t === "n" && n.e.q === 1 && n.e.p >= 0)) por(n.b);
+      por(n.e, true);
+      ver(n.b);
+      ver(n.e);
+    } else if (n.t === "f") {
+      if (n.n === "tg" || n.n === "sec") por(fn("cos", n.a));
+      else if (n.n === "cotg" || n.n === "cossec") por(fn("sen", n.a));
+      else if (n.n === "arcsen" || n.n === "arccos") [UM, MENOS_UM].forEach((k) => por(soma(n.a, k)));
+      else if (n.n === "ln" || n.n === "log" || n.n === "abs" || n.n === "arctg" || n.n === "tgh") por(n.a);
+      ver(n.a);
+    }
+  };
+  ver(f);
+  return [...m.values()];
+}
+
+/** Meias-voltas que os argumentos de seno, cosseno e tangente dão no intervalo. */
+function meiasVoltas(f: No, x: string, lo: number, hi: number): number {
+  let total = 0;
+  const ver = (n: No): void => {
+    if (n.t === "+" || n.t === "*") n.a.forEach(ver);
+    else if (n.t === "^") [n.b, n.e].forEach(ver);
+    else if (n.t === "f") {
+      ver(n.a);
+      if (!["sen", "cos", "tg", "cotg", "sec", "cossec"].includes(n.n) || !contem(n.a, x)) return;
+      let antes = NaN;
+      for (let i = 0; i <= 300; i++) {
+        const u = avaliar(n.a, { [x]: lo + ((hi - lo) * i) / 300 });
+        if (Number.isFinite(u - antes)) total += Math.abs(u - antes) / Math.PI;
+        antes = u;
+      }
+    }
+  };
+  ver(f);
+  return total;
+}
+
+interface Ponto {
+  c: number;
+  /** Incerteza da posição (arredondamento). */
+  inc: number;
+  /** Zero garantido (h troca de sinal ou zera exato); sem isso, pode ser só um pico mais estreito do que a conta distingue. */
+  certo: boolean;
+  /** "polo": f pode não existir ali; "pico": f existe, mas pode variar muito depressa; "corte": só separa trechos. */
+  tipo: "polo" | "pico" | "corte";
+}
+
+/** Zeros de h (com troca de sinal ou só encostando no eixo) e, se pedido, os extremos em que h não zera; `erros`: dos limites. */
+function zerosDe(h: No, x: string, lo: number, hi: number, erros: [number, number], n: number, extremos: boolean, soExtremo = false): Ponto[] {
+  const amb: Record<string, number> = {};
+  const em = (t: number, no = h) => ((amb[x] = t), avaliar(no, amb));
+  const nulo = (t: number, no = h, erro = 0) => {
+    amb[x] = t;
+    const [val, e] = comErro(no, { ...amb, [`±${x}`]: erro });
+    return Math.abs(val) <= 4 * e;
+  };
+  const dh = extremos ? derivar(h, x) : ZERO;
+  /** Raiz de `no` entre a e b, onde ele troca de sinal. */
+  const bissecao = (a: number, b: number, no = h) => {
+    const sa = Math.sign(em(a, no));
+    for (let i = 0; i < 120 && b - a > EPS * Math.max(Math.abs(a), Math.abs(b)); i++) {
+      const meio = (a + b) / 2;
+      if (meio <= a || meio >= b) break;
+      if (Math.sign(em(meio, no)) === sa) a = meio;
+      else b = meio;
+    }
+    return Math.abs(em(a, no)) <= Math.abs(em(b, no)) ? a : b;
+  };
+  const incerteza = (c: number, no = h) => {
+    let d = Math.max(EPS * Math.abs(c), (hi - lo) * 1e-30);
+    while (d < hi - lo && nulo(c + d, no) && nulo(c - d, no)) d *= 4;
+    return d;
+  };
+  const achados: Ponto[] = [];
+  const zero = (c: number, certo = true, inc = incerteza(c)) => achados.push({ c, inc, certo, tipo: "polo" });
+  // trinômio do 2º grau que encosta no eixo: o Δ exato diz se a raiz é dupla
+  const duplo = (): boolean | null => {
+    const q = polinomio(h, x);
+    // coeficiente que virou decimal, ou fração enorme, já não é exato
+    if (q?.length !== 3 || /"p":(-?\d*\.|-?\d+e|-?\d{9})|"q":\d{9}/.test(JSON.stringify(h))) return null;
+    const delta = simplificar(sub(pot(q[1], Q(2)), mult(Q(4), q[0], q[2])));
+    return delta.t === "n" ? ehZero(delta) : null;
+  };
+  const ts = Array.from({ length: n + 1 }, (_, i) => (i === 0 ? lo : i === n ? hi : lo + ((hi - lo) * (i + 0.35 * ((i * 0.618034) % 1))) / n));
+  const vs = ts.map((t) => em(t));
+  for (let i = 0; i <= n; i++) {
+    const erro = i === 0 ? erros[0] : i === n ? erros[1] : 0;
+    if (!soExtremo && vs[i] === 0) zero(ts[i], true, i === 0 || i === n ? 4 * erro : undefined);
+    else if (!soExtremo && (i === 0 || i === n) && nulo(ts[i], h, erro)) zero(ts[i], em(ts[i] - 4 * erro) * em(ts[i] + 4 * erro) < 0 || !!duplo(), erro ? 4 * erro : undefined);
+    if (!soExtremo && i < n && vs[i] * vs[i + 1] < 0 && Number.isFinite(vs[i] * vs[i + 1])) zero(bissecao(ts[i], ts[i + 1]));
+    if (!extremos || i === 0 || i === n || !Number.isFinite(vs[i - 1] + vs[i] + vs[i + 1]) || !((vs[i] - vs[i - 1]) * (vs[i + 1] - vs[i]) < 0)) continue;
+    const a = ts[i - 1], b = ts[i + 1];
+    const pelaDerivada = em(a, dh) * em(b, dh) < 0;
+    const c = pelaDerivada ? bissecao(a, b, dh) : ts[i];
+    const raizDupla = !soExtremo && pelaDerivada && nulo(c) ? (duplo() ?? (em(c) === 0 || null)) : false;
+    if (raizDupla !== false) zero(c, !!raizDupla, incerteza(c, dh));
+    else {
+      achados.push({ c, inc: EPS * Math.abs(c), certo: true, tipo: "pico" });
+      // h passa do eixo entre duas amostras e volta: dois zeros vizinhos
+      if (!soExtremo && em(c) * vs[i] < 0) zero(bissecao(a, c)), zero(bissecao(c, b));
+    }
+  }
+  return achados;
+}
+
+/** Pontos em que f troca de sinal (separam a área acima e abaixo do eixo). */
+const trocasDeSinal = (f: No, x: string, lo: number, hi: number, n: number): Ponto[] => {
+  const g = (t: number) => avaliar(f, { [x]: t });
+  const saida: Ponto[] = [];
+  let a = lo, ga = g(lo);
+  for (let i = 1; i <= n; i++) {
+    const t = i === n ? hi : lo + ((hi - lo) * (i + 0.35 * ((i * 0.618034) % 1))) / n, gt = g(t);
+    if (ga * gt < 0) {
+      let e = a, d = t;
+      for (let k = 0; k < 50; k++) {
+        const m = (e + d) / 2;
+        if (g(m) * ga > 0) e = m;
+        else d = m;
+      }
+      saida.push({ c: e, inc: EPS * Math.abs(e), certo: true, tipo: "corte" });
+    }
+    if (gt) [a, ga] = [t, gt];
+  }
+  return saida;
+};
+
+/** Comportamento de f de um lado de um ponto delicado; f ≈ k/δᵖ, com δ = distância ao ponto. */
+interface Lado {
+  estado: "finita" | "converge" | "diverge" | "indeciso";
+  p: number;
+  /** Menor δ em que a conta de f é confiável, a integral de 0 até ele e o erro dela. */
+  d0: number;
+  resto: number;
+  erro: number;
+}
+
+/** Aproxima-se do ponto por δ cada vez menores e mede o expoente p: com p ≥ 1 a integral diverge, com p < 1 converge. */
+function estudarLado(f: No, x: string, pt: Ponto, sentido: 1 | -1, largura: number): Lado {
+  const amb: Record<string, number> = {};
+  const em = (d: number) => ((amb[x] = pt.c + sentido * d), avaliar(f, amb));
+  if (pt.tipo === "pico") {
+    const topo = em(0), piso = 8 * EPS * Math.abs(pt.c);
+    let d = largura * 1e-12;
+    while (d > piso && d > 1e-290 && Math.abs(em(d) - topo) > 1e-7 * Math.abs(topo)) d /= 10;
+    d = Math.max(d, Math.min(piso, largura / 2));
+    const plano = Math.abs(em(d) - topo) <= 0.01 * Math.abs(topo) || d * Math.abs(topo) < 1e-13 * largura;
+    return { estado: plano ? "finita" : "indeciso", p: 0, d0: d, resto: d * em(d), erro: Math.abs(d * (em(d) - topo)) };
+  }
+  const inc = Math.max(pt.inc, EPS * Math.abs(pt.c)), piso = Math.max(inc * 1e5, largura * 1e-14);
+  const ds: number[] = [], gs: number[] = [];
+  let ruins = 0;
+  for (let d = largura; d >= piso; d /= 10 ** 0.25) {
+    amb[x] = pt.c + sentido * d;
+    const [val, e] = comErro(f, amb);
+    if (!Number.isFinite(val) || !(e <= 1e-6 * Math.abs(val))) {
+      if (val === 0 && e === 0) ds.push(d), gs.push(0);
+      else if (ds.length > 4 && ++ruins > 8) break;
+      continue;
+    }
+    ruins = 0;
+    ds.push(d);
+    gs.push(val);
+  }
+  const n = ds.length, k = Math.min(4, (n - 1) >> 1);
+  if (n < 5) {
+    // sem contas confiáveis para medir p: só passa se f não crescer nada na direção do ponto (o trecho todo entra como erro)
+    const borda = Math.abs(em(largura));
+    let calma = Number.isFinite(borda);
+    for (let d = largura; calma && d > largura * 1e-14; d /= 10) calma = Math.abs(em(d)) <= borda * (1 + 1e-9);
+    return calma ? { estado: "finita", p: 0, d0: largura, resto: largura * em(largura / 2), erro: largura * borda } : { estado: "indeciso", p: NaN, d0: largura, resto: 0, erro: Infinity };
+  }
+  // p medido na última década (k passos) e, para ver se está parado, no meio do caminho
+  const expo = (i: number, j: number) => (gs[i] && gs[j] ? -Math.log(Math.abs(gs[j] / gs[i])) / Math.log(ds[j] / ds[i]) : 0);
+  const fim = n - 1, d0 = ds[fim], g0 = gs[fim], ultimos = gs.slice(-2 * k - 1);
+  const p = expo(fim - k, fim), antes = Math.max(k, fim >> 1), pAntes = expo(antes - k, antes);
+  const locais = Array.from({ length: k }, (_, i) => expo(fim - k + i, fim - k + 1 + i));
+  const mesmoSinal = ultimos.every((g) => g * g0 > 0);
+  const subindo = mesmoSinal && ultimos.every((g, i) => i === 0 || Math.abs(g) > Math.abs(ultimos[i - 1]));
+  const folga = 1e-5 + (10 * inc) / d0;
+  if (subindo && p >= 1 - folga && locais.every((q) => q >= 1 - 10 * folga)) return { estado: pt.certo ? "diverge" : "indeciso", p, d0, resto: NaN, erro: Infinity };
+  // sem passar do que já valia longe do ponto (ou caindo): f é limitada ali
+  const passo1 = Math.abs(g0) - Math.abs(gs[fim - k]), passo0 = Math.abs(gs[fim - k]) - Math.abs(gs[fim - 2 * k]);
+  if (!subindo || passo1 <= 1e-9 * Math.abs(g0) || passo1 < 0.3 * passo0) {
+    const maior = Math.max(...gs.slice(0, -2 * k).map(Math.abs)), agora = Math.max(...ultimos.map(Math.abs));
+    if (agora <= 3 * maior || mesmoSinal) {
+      const resto = Math.abs(p) < 0.9 ? (d0 * g0) / (1 - p) : 0;
+      return { estado: "finita", p: 0, d0, resto, erro: d0 * (mesmoSinal ? Math.abs(g0 - gs[fim - k]) + 1e-6 * agora : agora) };
+    }
+  }
+  // perto de p = 1 só vale se p estiver parado: 1/(x·ln x) e 1/(x·ln²x) têm p → 1 e uma diverge, a outra não
+  if (subindo && p < 1 - folga && (p < 0.7 || Math.abs(p - pAntes) < (p < 0.9 ? 0.02 : 1e-3))) {
+    const resto = (d0 * g0) / (1 - p);
+    const espalha = Math.max(...locais) - Math.min(...locais);
+    return { estado: "converge", p, d0, resto, erro: (Math.abs(resto) * (1e-6 + espalha + (10 * inc) / d0)) / (1 - p) };
+  }
+  return { estado: "indeciso", p, d0, resto: 0, erro: Infinity };
+}
+
+const GK_X = [0.9914553711208126, 0.9491079123427585, 0.8648644233597691, 0.7415311855993944, 0.5860872354676911, 0.4058451513773972, 0.20778495500789848, 0];
+const GK_K = [0.022935322010529224, 0.06309209262997856, 0.10479001032225019, 0.14065325971552592, 0.1690047266392679, 0.19035057806478542, 0.20443294007529889, 0.20948214108472782];
+const GK_G = [0, 0.1294849661688697, 0, 0.27970539148927664, 0, 0.3818300505051189, 0, 0.4179591836734694];
+
+type Trecho = { h: (u: number) => number; a: number; b: number };
+
+/** Gauss-Kronrod de 15 pontos: valor, ∫|h| e erro estimado. */
+function gk15({ h, a, b }: Trecho): [number, number, number] {
+  const c = (a + b) / 2, r = (b - a) / 2;
+  let k = 0, g = 0, abs = 0;
+  const vs: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    for (const s of i === 7 ? [0] : [-1, 1]) {
+      const val = h(c + s * r * GK_X[i]);
+      vs.push(val);
+      k += GK_K[i] * val;
+      g += GK_G[i] * val;
+      abs += GK_K[i] * Math.abs(val);
+    }
+  }
+  let desvio = 0;
+  vs.forEach((val, j) => (desvio += GK_K[j >> 1] * Math.abs(val - k / 2)));
+  const d = Math.abs(k - g) * r;
+  desvio *= r;
+  const erro = d && desvio ? desvio * Math.min(1, ((200 * d) / desvio) ** 1.5) : d;
+  return [k * r, abs * r, Math.max(erro, 5 * EPS * abs * r)];
+}
+
+/** Soma os trechos, dividindo ao meio os que ainda têm erro; o total de contas tem teto. */
+function somarTrechos(trechos: Trecho[]): { valor: number; area: number; erro: number } {
+  const contas = trechos.map((t) => ({ t, r: gk15(t), prof: 0 }));
+  const total = contas.reduce((s, q) => s + q.r[1], 0);
+  const teto = Math.max(1e-300, 1e-12 * total);
+  let valor = 0, area = 0, erro = 0, sobram = 8000;
+  while (contas.length) {
+    const { t, r, prof } = contas.pop()!;
+    if (r[2] <= Math.max(teto, 1e-13 * r[1]) || prof >= 50 || sobram <= 0 || !Number.isFinite(r[0])) {
+      valor += r[0];
+      area += r[1];
+      erro += r[2];
+      continue;
+    }
+    sobram--;
+    const m = (t.a + t.b) / 2;
+    for (const q of [{ ...t, b: m }, { ...t, a: m }]) contas.push({ t: q, r: gk15(q), prof: prof + 1 });
+  }
+  return { valor, area, erro };
+}
+
+/** A mesma soma por outro método (Romberg, pontos igualmente espaçados), para decidir quando duas contas divergem. */
+function romberg({ h, a, b }: Trecho): number {
+  let antes = [((b - a) / 2) * (h(a) + h(b))];
+  for (let k = 1; k <= 14; k++) {
+    const n = 2 ** (k - 1), passo = (b - a) / n;
+    let s = 0;
+    for (let i = 0; i < n; i++) s += h(a + (i + 0.5) * passo);
+    const linha = [antes[0] / 2 + (s * passo) / 2];
+    for (let j = 1; j <= Math.min(k, 6); j++) linha.push(linha[j - 1] + (linha[j - 1] - antes[j - 1]) / (4 ** j - 1));
+    const d = Math.abs(linha[linha.length - 1] - antes[antes.length - 1]);
+    antes = linha;
+    if (k >= 4 && d <= 1e-11 * Math.abs(linha[linha.length - 1]) + 1e-300) break;
+  }
+  return antes[antes.length - 1];
+}
+
+export interface ContaIntegral {
+  /** "indeciso": a conta não permite afirmar nem o valor nem que diverge. */
+  estado: "ok" | "diverge" | "indeciso" | "indefinida";
+  /** NaN quando não há valor a mostrar. */
+  valor: number;
+  /** ∫|f| (área total), com os limites em ordem crescente. */
+  area: number;
+  erro: number;
+  /** Onde f cresce sem limite: p é o expoente de 1/δᵖ. */
+  singulares: { x: number; p: number; estado: Lado["estado"] }[];
+  /** Onde f não está definida, mas é limitada (não altera a integral). */
+  furos: number[];
+  segunda: () => number;
+}
+
+/** Integral numérica de f(x) de a até b, com o estudo dos pontos em que f não existe. */
+export function integralNumerica(f: No, x: string, a: number, b: number, erroA = 0, erroB = 0): ContaIntegral {
+  const lo = Math.min(a, b), hi = Math.max(a, b), L = hi - lo, sinal = b < a ? -1 : 1;
+  const conta = (estado: ContaIntegral["estado"], extra: Partial<ContaIntegral> = {}): ContaIntegral => ({ estado, valor: NaN, area: NaN, erro: Infinity, singulares: [], furos: [], segunda: () => NaN, ...extra });
+  const amb: Record<string, number> = {};
+  const g = (t: number) => ((amb[x] = t), avaliar(f, amb));
+  if (!Number.isFinite(L)) return conta("indeciso");
+  if (L === 0) return Number.isFinite(g(a)) ? conta("ok", { valor: 0, area: 0, erro: 0, segunda: () => 0 }) : conta("indefinida");
+  const voltas = meiasVoltas(f, x, lo, hi);
+  const nAmostras = Math.round(Math.min(40000, 600 + 8 * voltas));
+  const erros: [number, number] = a <= b ? [erroA, erroB] : [erroB, erroA];
+  const achados = delicadas(f, x).flatMap(({ h, soExtremo }) => zerosDe(h, x, lo, hi, erros, nAmostras, !(h.t === "f" && (h.n === "sen" || h.n === "cos")), soExtremo));
+  achados.push(...trocasDeSinal(f, x, lo, hi, nAmostras));
+  // junta os repetidos (vale o tipo mais delicado); os limites são pontos exatos
+  const peso = { polo: 2, pico: 1, corte: 0 };
+  const pontos: Ponto[] = [{ c: lo, inc: erros[0], certo: false, tipo: "corte" }];
+  achados.forEach((q) => Math.abs(q.c) < 1e-14 * L && lo < 0 && hi > 0 && (q.c = 0));
+  for (const q of [...achados, { c: hi, inc: erros[1], certo: false, tipo: "corte" } as Ponto].sort((r, s) => r.c - s.c)) {
+    const u = pontos[pontos.length - 1];
+    if (q.c - u.c > 8 * (q.inc + u.inc) + 4 * EPS * Math.abs(q.c) + 1e-14 * L) pontos.push({ ...q });
+    else {
+      // o limite do intervalo manda na posição; o tipo mais delicado manda no estudo
+      if (u.c !== lo && (q.c === hi || peso[q.tipo] > peso[u.tipo])) u.c = q.c;
+      u.inc = Math.max(u.inc, q.inc);
+      u.certo = (u.certo && u.tipo === "polo") || (q.certo && q.tipo === "polo");
+      if (peso[q.tipo] > peso[u.tipo]) u.tipo = q.tipo;
+    }
+  }
+  const h0 = L / Math.min(5000, Math.max(10, voltas / 2));
+  const trechos: Trecho[] = [], singulares: ContaIntegral["singulares"] = [], furos: number[] = [];
+  let resto = 0, restoArea = 0, erroResto = 0, indefinida = false;
+  for (let i = 0; i + 1 < pontos.length; i++) {
+    const A = pontos[i], B = pontos[i + 1], w = B.c - A.c;
+    if ([0.13, 0.37, 0.61, 0.89].some((k) => Number.isNaN(g(A.c + k * w)))) {
+      indefinida = true;
+      break;
+    }
+    let ini = A.c, fim = B.c;
+    for (const [pt, s] of [[A, 1], [B, -1]] as [Ponto, 1 | -1][]) {
+      if (pt.tipo === "corte") continue;
+      const largura = Math.min(w / 2, h0), lado = estudarLado(f, x, pt, s, largura);
+      if (lado.estado !== "finita") singulares.push({ x: pt.c, p: lado.p, estado: lado.estado });
+      else if (pt.tipo === "polo" && !Number.isFinite(g(pt.c))) furos.push(pt.c);
+      // perto do ponto a variável é ln δ: cada década de distância recebe a mesma atenção
+      const h = (u: number) => g(pt.c + s * Math.exp(u)) * Math.exp(u);
+      const u0 = Math.log(lado.d0), u1 = Math.log(largura), k = Math.max(1, Math.ceil((u1 - u0) / 3));
+      if (u1 > u0) for (let j = 0; j < k; j++) trechos.push({ h, a: u0 + ((u1 - u0) * j) / k, b: u0 + ((u1 - u0) * (j + 1)) / k });
+      resto += lado.resto;
+      restoArea += Math.abs(lado.resto);
+      erroResto += lado.erro;
+      if (s === 1) ini += largura;
+      else fim -= largura;
+    }
+    // trechos desiguais: os pontos não acompanham o período de f
+    const k = Math.max(1, Math.ceil((fim - ini) / h0));
+    let t = ini;
+    for (let j = 1; j <= k && fim > ini; j++) {
+      const prox = j === k ? fim : ini + ((fim - ini) * (j + 0.4 * ((j * 0.618034) % 1) - 0.2)) / k;
+      trechos.push({ h: g, a: t, b: prox });
+      t = prox;
+    }
+  }
+  if (indefinida) return conta("indefinida");
+  if (singulares.some((q) => q.estado === "diverge")) return conta("diverge", { singulares });
+  if (singulares.some((q) => q.estado === "indeciso")) return conta("indeciso", { singulares, furos });
+  const s = somarTrechos(trechos), erro = s.erro + erroResto, area = s.area + restoArea;
+  if (!Number.isFinite(s.valor) || !(erro <= 0.01 * area || area < 1e-290) || voltas > 40000) return conta("indeciso", { singulares, furos });
+  return conta("ok", { valor: sinal * (s.valor + resto), area, erro, singulares, furos, segunda: () => sinal * (trechos.reduce((q, t) => q + romberg(t), 0) + resto) });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -753,50 +1153,78 @@ const integralDefinida: DefCalculadora = {
     const a = avaliar(A, {}), b = avaliar(B, {});
     const g = (t: number) => avaliar(f, { [x]: t });
     r.passos.push({ titulo: "Integral definida", linhas: [`∫ de ${texto(A)} a ${texto(B)} de ${texto(f)} d${x}`], html: [`<span class="m-int">∫<sub>${html(A)}</sub><sup>${html(B)}</sup></span> ${html(f)} d<i>${x}</i>`] });
-    // descontinuidade no intervalo (integral imprópria)
-    const lo = Math.min(a, b), hi = Math.max(a, b);
-    let impropria = false;
-    for (let i = 0; i <= 400; i++) {
-      const t = lo + ((hi - lo) * i) / 400;
-      if (!Number.isFinite(g(t))) {
-        impropria = true;
-        break;
-      }
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+      r.avisos.push("Os limites precisam ser números finitos.");
+      return r;
     }
-    if (impropria) r.avisos.push(`f não é contínua em [${fmt(lo)}; ${fmt(hi)}] (integral imprópria): o Teorema Fundamental não vale direto; o resultado pode não existir.`);
-    const numerica = integralNumerica(g, a, b);
-    r.numeros.numerica = numerica;
-    const F = impropria ? null : primitiva(r, f, x);
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    const c = integralNumerica(f, x, a, b, comErro(A, {})[1], comErro(B, {})[1]);
+    const numerica = c.valor;
+    if (Number.isFinite(numerica)) r.numeros.numerica = numerica;
+    const onde = (q: { x: number }) => `${x} ${Math.abs(q.x) < 1e-12 || Number.isInteger(q.x) ? "=" : "≈"} ${fmt(q.x, 6)}`;
+    const impropria = c.singulares.length > 0;
+    if (c.estado === "diverge") {
+      const q = c.singulares.find((s) => s.estado === "diverge")!;
+      r.avisos.push(`Integral imprópria: f cresce sem limite em ${onde(q)}, dentro de [${fmt(lo)}; ${fmt(hi)}], depressa demais para ter valor finito. A integral diverge.`);
+      r.passos.push({ titulo: "Por que diverge", linhas: [q.p < 100 ? `Perto de ${onde(q)}, |f| cresce como 1/δᵖ, com δ = distância ao ponto e p ≈ ${fmt(q.p, 3)}.` : `Perto de ${onde(q)}, |f| cresce mais depressa que qualquer potência de 1/δ (δ = distância ao ponto).`, "Com p ≥ 1 a área junto do ponto não tem limite; F(b) − F(a) não vale aqui."] });
+    } else if (c.estado === "indefinida") r.avisos.push(`f não existe em parte de [${fmt(lo)}; ${fmt(hi)}] (ex.: raiz ou ln de número negativo): a integral não está definida nesse intervalo.`);
+    else if (c.estado === "indeciso") {
+      const q = c.singulares.find((s) => s.estado === "indeciso");
+      r.avisos.push(`${q ? `Integral imprópria em ${onde(q)}: não` : "Não"} foi possível decidir o valor com a conta numérica${q ? `, nem se ela existe${q.p >= 1 ? " (pode ser um pico muito estreito ou um ponto em que f não existe)" : ""}` : " (f varia depressa demais ou passa do maior número que a conta aceita)"}. Confira por outro caminho.`);
+    } else if (impropria) {
+      r.avisos.push(`Integral imprópria: f cresce sem limite em ${[...new Set(c.singulares.map(onde))].join(" e ")}, mas a integral converge (tem valor finito).`);
+      r.passos.push({ titulo: "Por que converge", linhas: c.singulares.map((q) => q.p < 0.2 ? `Perto de ${onde(q)}, |f| cresce muito devagar (como um logaritmo): a área junto do ponto é finita.` : `Perto de ${onde(q)}, |f| cresce como 1/δᵖ, com δ = distância ao ponto e p ≈ ${fmt(q.p, 3)} < 1: a área junto do ponto é finita.`).filter((l, i, todas) => todas.indexOf(l) === i) });
+    }
+    if (c.furos.length) r.passos.push({ titulo: "Ponto em que f não está definida", linhas: [`${[...new Set(c.furos)].map((q) => onde({ x: q })).join("; ")}: f é limitada em volta, e um ponto só não altera a integral.`] });
+    const F = c.estado === "ok" || (c.estado === "indeciso" && !impropria) ? primitiva(r, f, x) : null;
     let valor = numerica;
+    // folga da comparação entre as contas: 1e-6 do tamanho da área, ou o erro da própria conta numérica
+    const folga = Math.max(1e-6 * c.area, 3 * c.erro);
     if (F) {
       const Fb = simplificar(trocar(F, x, B)), Fa = simplificar(trocar(F, x, A));
       const exato = simplificar(sub(Fb, Fa));
       const ve = avaliar(exato, {});
+      const existe = Number.isFinite(ve);
       r.passos.push({
         titulo: "Teorema Fundamental do Cálculo: F(b) − F(a)",
-        linhas: [`F(${x}) = ${texto(F)}`, `F(${texto(B)}) = ${texto(Fb)}`, `F(${texto(A)}) = ${texto(Fa)}`, `F(b) − F(a) = ${texto(exato)} ≈ ${fmt(ve, 6)}`],
-        html: [`<i>F</i>(<i>${x}</i>) = ${html(F)}`, `<i>F</i>(${html(B)}) = ${html(Fb)}`, `<i>F</i>(${html(A)}) = ${html(Fa)}`, `<i>F</i>(<i>b</i>) − <i>F</i>(<i>a</i>) = ${html(exato)} ≈ ${fmt(ve, 6)}`],
+        linhas: [`F(${x}) = ${texto(F)}`, ...(existe ? [`F(${texto(B)}) = ${texto(Fb)}`, `F(${texto(A)}) = ${texto(Fa)}`, `F(b) − F(a) = ${texto(exato)} ≈ ${fmt(ve, 6)}`] : ["F não pode ser calculada direto num dos limites (seria preciso o limite de F): o valor vem da conta numérica."])],
+        html: [`<i>F</i>(<i>${x}</i>) = ${html(F)}`, ...(existe ? [`<i>F</i>(${html(B)}) = ${html(Fb)}`, `<i>F</i>(${html(A)}) = ${html(Fa)}`, `<i>F</i>(<i>b</i>) − <i>F</i>(<i>a</i>) = ${html(exato)} ≈ ${fmt(ve, 6)}`] : ["F não pode ser calculada direto num dos limites (seria preciso o limite de F): o valor vem da conta numérica."])],
       });
-      if (Number.isFinite(ve) && Number.isFinite(numerica) && Math.abs(ve - numerica) > 1e-6 * Math.max(1, Math.abs(numerica))) {
-        r.avisos.push(`O valor pela primitiva (${fmt(ve, 6)}) não confere com a integração numérica (${fmt(numerica, 6)}): use o valor numérico.`);
-      } else {
+      const aceitar = () => {
         valor = ve;
         r.formula = `<span class="m-int">∫<sub>${html(A)}</sub><sup>${html(B)}</sup></span> ${html(f)} d<i>${x}</i> = ${html(exato)}${exato.t === "n" && exato.q === 1 ? "" : ` ≈ ${fmt(ve, 6)}`}`;
         r.destaques.push(["Valor exato", texto(exato)]);
         r.textos.exato = texto(exato);
-      }
-      r.passos.push({ titulo: "Conferência numérica (Simpson adaptativo)", linhas: [`≈ ${fmt(numerica, 8)}`] });
-    } else if (!impropria) {
-      r.passos.push({ titulo: "Integração numérica (Simpson adaptativo)", linhas: [`∫ ≈ ${fmt(numerica, 8)}`] });
+      };
+      if (existe && Number.isFinite(numerica)) {
+        // F(b) − F(a) também perde casas quando F é muito maior que a diferença
+        const perto = (u: number, w: number) => Math.abs(u - w) <= folga + 1e-12 * (Math.abs(avaliar(Fa, {})) + Math.abs(avaliar(Fb, {})));
+        if (perto(ve, numerica)) aceitar();
+        else {
+          const segunda = c.segunda();
+          r.passos.push({ titulo: "Segunda conta numérica (Romberg), para decidir", linhas: [`≈ ${fmt(segunda, 8)}`] });
+          if (perto(segunda, numerica)) r.avisos.push(`F(b) − F(a) dá ${fmt(ve, 6)}, mas duas contas numéricas diferentes dão ${fmt(numerica, 6)}: a primitiva tem um salto dentro do intervalo e o Teorema Fundamental não vale direto. O valor é o numérico.`);
+          else if (perto(segunda, ve)) {
+            r.avisos.push(`A primeira conta numérica (${fmt(numerica, 6)}) não confere; a segunda confirma o valor pela primitiva (${fmt(ve, 6)}), que é o mostrado.`);
+            aceitar();
+          } else {
+            r.avisos.push(`As contas não conferem: pela primitiva ${fmt(ve, 6)}; numéricas ${fmt(numerica, 6)} e ${fmt(segunda, 6)}. Não foi possível decidir o valor.`);
+            valor = NaN;
+          }
+        }
+      } else if (existe) r.avisos.push(`Pela primitiva seria ${fmt(ve, 6)}, mas sem a conferência numérica esse valor não é garantido (a primitiva pode ter salto no intervalo).`);
+      if (Number.isFinite(numerica)) r.passos.push({ titulo: "Conferência numérica (Gauss-Kronrod adaptativo)", linhas: [`≈ ${fmt(numerica, 8)}`] });
+    } else if (c.estado === "ok") {
+      r.passos.push({ titulo: "Integração numérica (Gauss-Kronrod adaptativo)", linhas: [`∫ ≈ ${fmt(numerica, 8)}`] });
     }
+    if (!r.textos.exato && Number.isFinite(valor) && c.erro > 1e-6 * c.area && c.area > 0) r.avisos.push(`A conta numérica só garante o valor até ± ${fmt(c.erro, 6)}.`);
     if (!r.formula && Number.isFinite(valor)) r.formula = `<span class="m-int">∫<sub>${html(A)}</sub><sup>${html(B)}</sup></span> ${html(f)} d<i>${x}</i> ≈ ${fmt(valor, 6)}`;
-    r.destaques.push(["Valor", Number.isFinite(valor) ? fmt(valor, 6) : "não existe (diverge)"]);
+    r.destaques.push(["Valor", Number.isFinite(valor) ? fmt(valor, 6) : c.estado === "diverge" ? "não existe (diverge)" : c.estado === "indefinida" ? "não existe (f não está definida em todo o intervalo)" : "não foi possível decidir"]);
     r.numeros.valor = valor;
     // área geométrica (com sinal) e área total
-    if (!impropria) {
-      const absoluta = integralNumerica((t) => Math.abs(g(t)), lo, hi);
-      if (Math.abs(absoluta - Math.abs(valor)) > 1e-6 * Math.max(1, absoluta)) r.passos.push({ titulo: "Atenção ao sinal", linhas: [`A função troca de sinal no intervalo: a integral (${fmt(valor, 6)}) desconta as partes abaixo do eixo; a área total entre a curva e o eixo é ≈ ${fmt(absoluta, 6)}.`] });
-      r.numeros.areaTotal = absoluta;
+    if (Number.isFinite(valor)) {
+      if (Math.abs(c.area - Math.abs(valor)) > Math.max(folga, 1e-300)) r.passos.push({ titulo: "Atenção ao sinal", linhas: [`A função troca de sinal no intervalo: a integral (${fmt(valor, 6)}) desconta as partes abaixo do eixo; a área total entre a curva e o eixo é ≈ ${fmt(c.area, 6)}.`] });
+      r.numeros.areaTotal = c.area;
     }
     const meia = Math.max(1, (hi - lo) * 0.4);
     r.svg = grafico(g, lo - meia, hi + meia, [], [], { area: [lo, hi] });
