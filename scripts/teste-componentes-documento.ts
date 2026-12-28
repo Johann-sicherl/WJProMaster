@@ -2,11 +2,11 @@
 // 1 corpo, volume contra a união das malhas da receita a 1 %, gravar e abrir, e variáveis mudadas contra o
 // gerador com a ficha mudada. `--todas` passa por todas as fichas da base (lento, fora do `pnpm teste`).
 import opencascade from "replicad-opencascadejs";
-import { setOC } from "replicad";
+import { getOC, setOC } from "replicad";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { validarDocumento, type Documento } from "../src/model";
-import { regenerar } from "../src/kernel/regenerar";
+import { pecaAtual, regenerar } from "../src/kernel/regenerar";
 import { aplicarEquacoes } from "../src/equacoes";
 import { SolverEsboco } from "../src/esboco/solver";
 import { abrirMalha, conferir } from "../src/aeronave/estrutura/malha";
@@ -80,6 +80,12 @@ function daReceita(r: Registro) {
   const caixa = [0, 1, 2].flatMap((i) => [pos.reduce((s, q) => Math.min(s, q[i]), 1e9), pos.reduce((s, q) => Math.max(s, q[i]), -1e9)]);
   return { bruto: medir(x.pecas.map((q) => q.p)).volume, certo: medir(x.pecas.map((q) => areaCerta(q.p))).volume, caixa };
 }
+/** O sólido passa no BRepCheck: volume certo não garante forma sem defeito. */
+function valido(forma: any): boolean {
+  const oc = getOC() as any, a = new oc.BRepCheck_Analyzer(forma, true, false), v: boolean = a.IsValid_1 ? a.IsValid_1() : a.IsValid();
+  a.delete();
+  return v;
+}
 /** Como o app: equações, solver nos esboços e kernel. */
 function construir(entrada: Documento) {
   const doc = structuredClone(entrada), problemas: string[] = aplicarEquacoes(doc).erros;
@@ -90,6 +96,8 @@ function construir(entrada: Documento) {
   const r = regenerar(doc.features) as any;
   problemas.push(...r.erros.map((e: any) => `erro: ${e.mensagem ?? JSON.stringify(e)}`), ...(r.avisos ?? []).map((e: any) => `aviso: ${e.mensagem ?? JSON.stringify(e)}`));
   if (r.corpos?.length !== 1) problemas.push(`${r.corpos?.length} corpos`);
+  const peca = pecaAtual();
+  if (!peca || !valido(peca.wrapped)) problemas.push("sólido inválido (BRepCheck)");
   const v = Array.from((r.malha?.vertices ?? []) as number[]);
   const lado = (i: number, f: (a: number, b: number) => number, z: number) => v.reduce((s, x, j) => (j % 3 === i ? f(s, x) : s), z);
   return { problemas, volume: (r.volume ?? 0) as number, caixa: [0, 1, 2].flatMap((i) => [lado(i, Math.min, 1e9), lado(i, Math.max, -1e9)]) };
