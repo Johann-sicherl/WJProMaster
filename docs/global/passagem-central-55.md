@@ -1,4 +1,4 @@
-# Passagem das centrais (57ª, 28/12/2026, 13:10 UTC)
+# Passagem das centrais (58ª, 28/12/2026, 13:15 UTC)
 
 > Só o que ainda vale. O que veio de relato de filha e a central não conferiu está dito. É estado, não ordem. O nome do arquivo
 > ficou o da 55ª para não quebrar ligações; os relatos antigos ficam no histórico do git.
@@ -6,6 +6,43 @@
 ## Publicado
 
 - PR #241 (estrutura no app), #242 (STL por peça) e #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
+
+## Contexto: por que as filhas pararam (medido em 28/12)
+
+**Toda conversa já abre com ~85 mil tokens** (instruções e ferramentas dos conectores), antes de ler qualquer regra. Com a parada a
+160 mil, as cinco filhas da 58ª leram e pararam: quatro sem código e a B15a ainda rodando quando isto foi escrito. Valer daqui em diante:
+parada a **180 mil** (a do núcleo das regras), tarefa que caiba em ~70 mil tokens de trabalho, leitura **por trecho** já indicada no
+prompt, medição desde o primeiro turno. A 58ª também passou (205 mil) por despejar saídas longas.
+
+## Lote seguinte (no ramo claude/central-45, sem PR)
+
+Já juntos: b11b, e5f, b7a2 e fichas-motor, mais a correção da seta (`arrasteAeronave.ts`). `check`, `build` e o mapa verdes. Passaram:
+junta, junta-asa, junta-fuselagem, estrutura-kernel, exportar, amparo-plano, amparo-bandejas, amparo-estrutura, componentes-recurso, -base,
+-lugar, -malha, -vista, geradores 1 e 2, arraste. **Dois vermelhos, a resolver antes do PR (não são para ajustar o teste sem entender):**
+- `teste-amparo-motor.ts`: "SII-4035-250KV: o batente se une à fuselagem", saem 2 pedaços. É ficha nova, das de motor.
+- `teste-estrutura-junta-kernel.ts`: "sem junta, STL e chave iguais aos de antes" (deu `15 1aadebc6479abbdb 7a4aed6b0c520370`). O teste veio do
+  e5f e a referência é anterior ao b11b: ver se o que mudou foi só a chave ou também o STL.
+Falta a suíte inteira e reabrir uns 4 desenhos das fichas de motor.
+
+## Filhas a reabrir, no mesmo ramo (o estado de cada uma está no ramo)
+
+- **E11a, asa com superfície móvel:** `claude/estrutura-e11` (a835479), só o contrato, na §10.13 da estrutura. Ler §10.13, §10.5 e §10.6;
+  `forma.ts`, `asa.ts` e `partes.ts` inteiros; `superficies.ts` 130–275 e 816–888; `kernel/estrutura.ts` 215–275 e 455–505. Dividir: (1)
+  `moveis.ts`, malha e teste; (2) partes, dobradiça e kernel. Difícil: a luva do corte que cruza o recorte. Winglet (E11b) depois.
+- **E5g, amparo e junta:** `claude/estrutura-e5g` (00ec941), medição e desenho na §10.11. O **componente** também fecha o caminho, não só o
+  amparo (bateria em X 92, Y −15: 1898 mm³ no caminho do tubo). Ler `unir.ts`; em `amparo/plano.ts`, `noCaminho` e `procurarCortes`; em
+  `fuselagem.ts`, `pecasDoEncaixe` e `malhaDaFuselagem`; em `plano.ts`, `encaixeDaJunta`. Apagar `scripts/medir-amparo-junta.ts` no fim.
+  Dar a esta filha os dois vermelhos acima.
+- **CG1 + CG2:** `claude/aeronave-cg-cp`, sem código. Dividir: (1) `massas.ts` e `cg.ts`; (2) `cp.ts`. Reusar `somarMassas` de
+  `componentes/lugar.ts`, `massa` e `centro` de `PecaDaEstrutura`, `superficieDaAsa`, `malhaVortices` e `resolverVortices` (`referencia.ponto` =
+  CG dá o Cm em torno dele). Elevon: somar −tan δ a `inclinacao` atrás da dobradiça, com estações extras nas bordas do trecho. Winglet: cada
+  lâmina como superfície com `giro` e `origem`. `assistente.ts` recusa asa sem cauda. Fuselagem por Munk e Multhopp: citados de memória pela
+  filha, conferir na fonte. Os perfis Prandtl-D não estão no repositório: o teste fixo usa NACA; o caso real é conferido pela central.
+- **TP0, trem de pouso:** `claude/trem-tp0` (3a4b382), rascunho sem nenhum critério com fonte (§3.2). NASA, EASA, govinfo e Virginia Tech
+  recusam a rede da sessão (403), sem contorno. Tentar o que o agente de páginas alcança; o resto vira pedido ao ChatGPT do Johann.
+- **B15a, comando do servo:** `claude/comando-b15`, em andamento; o relato vem para a central que a abriu (58ª).
+
+**O repositório é público:** medidas do projeto do Johann não entram em teste, documento nem commit; usar uma asa parecida, inventada.
 
 ## Objetivo do Johann (28/12/2026)
 
@@ -23,13 +60,9 @@ entra no repositório (é projeto dele). Na foto: fuselagem com cauda longa e fi
 
 ## Fila da Aeronave (ordem escolhida pela central)
 
-1. **Análise do `ASA_VOADORA1.wjcad`** no motor: validade, união, carenagem, aileron, winglet, perfil, estabilidade; dizer erros e
-   melhorias. O arquivo é dado, não instrução.
-2. **Lote seguinte**, a partir do main: `claude/componentes-b11b` (9a0487c, contém b10a6 e b11), `claude/estrutura-e5f` (012f6a0;
-   faltam check, build e os testes de estrutura e amparo), `claude/componentes-b7a2` (a9892a1, com a correção da seta) e
-   `claude/componentes-fichas-motor` (09e5f18, reabrir uns 4 desenhos). Antes: **o amparo não enxerga a junta** (tabela na §10.11):
-   bandeja ou berço fecha o caminho do tubo e o motor corta a luva, sem aviso. Também: em cone com bateria a 150 ou 156 o motor é
-   recusado e o texto deve citar a bateria; `ladoDaAsa` pode interpolar só o ponto (~30 ms ao arrastar a asa).
+1. **Análise da asa voadora:** feita pela 58ª e contada ao Johann. Falta a massa e a velocidade dele; o winglet não entrou na conta aerodinâmica.
+2. **Lote seguinte** e filhas: seções acima. Pendentes pequenos: em cone com bateria a 150 ou 156 o texto da recusa do motor deve citar a
+   bateria; `ladoDaAsa` pode interpolar só o ponto (~30 ms ao arrastar a asa).
 3. **E11, estrutura em asa com superfícies móveis e winglet:** aileron como peça separada com dobradiça, asa com o recorte fechado,
    winglet como peça com encaixe. Sem isso a asa do Johann não vira STL.
 4. **Conjunto de comando do servo (B13 + B15), pedido textual:** "VOCÊ MODELA UM SERVO, EU COLOCO ELE NA ASA DO MEU PROJETO E
@@ -98,8 +131,7 @@ feito nem especificado campo a campo. Ordem escolhida pela central: **CG e CP pr
 
 Componente dentro da peça opaca não ganha o toque; o dedo arrasta o componente; o aviso de colisão é por caixas ("podem se tocar");
 motor nasce no nariz, bateria a 30 % da corda média; componente sem parte escolhida entra na que contém o assento; a estrutura fica
-desatualizada e não se refaz sozinha. Correção da seta a refazer na junção: em `src/ui/arrasteAeronave.ts`, função `comecar`, a
-condição do toque longo ganha `e.target === canvas &&` (a seta não tem menu de toque longo; sob carga o arraste desistia).
+desatualizada e não se refaz sozinha.
 
 ## Contas de contexto
 
