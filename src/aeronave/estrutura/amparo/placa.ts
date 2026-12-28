@@ -5,7 +5,7 @@ import type { P2 } from "../../../aerofolios/curva";
 import type { V3 } from "../../../componentes/tipos";
 import type { FormaFuselagem } from "../forma";
 import type { PlanoDaParte } from "../plano";
-import { ErroEstrutura, REGRAS } from "../regras";
+import { ErroEstrutura, mm, REGRAS } from "../regras";
 import { contornoDaFuselagem, contornoDoTunel, inclinacaoDaPele } from "../secao";
 import { REGRAS_AMPARO } from "./regras";
 import type { PlanoDoAmparo } from "./tipos";
@@ -24,6 +24,8 @@ export const REGRAS_PLACA = {
   passagem: { maior: 12, menor: 4 },
   /** quanto a placa pega do batente, no mínimo */
   encosto: 1,
+  /** mm por lado que a placa pode encolher para passar por trás: o batente sobe o mesmo tanto e come o espaço do motor */
+  recuoMaximo: 5,
   /** Ø livre para a porca e a arruela, ou a cabeça do parafuso: `vezes` × furo + `mais` */
   porca: { vezes: 2, mais: 1.5 },
 } as const;
@@ -152,12 +154,18 @@ export function medidorDaSaida(f: FormaFuselagem, p: Pick<PlanoDaParte, "parede"
 /** A placa recuada `t` não passa? */
 export const naoPassa = (a: Aperto) => a.falta > NADA;
 
-/** Quanto a placa, já recuada `t0`, precisa encolher por lado para passar com `folga`; 0 se já passa. */
+/** O que não deixa a placa passar, para os avisos e as recusas. */
+export const causaDoAperto = (a: Aperto) => (a.afina ? "a fuselagem afina atrás dela" : "a luva da emenda é mais estreita que ela");
+
+/** Quanto a placa, já recuada `t0`, precisa encolher por lado para passar com `folga`; 0 se já passa. Acima do teto, recusa. */
 export function recuoParaPassar(medir: (t: number) => Aperto, t0: number, folga: number): number {
   let a = medir(t0), recuo = 0;
   if (!naoPassa(a)) return 0;
+  const causa = causaDoAperto(a), { recuoMaximo } = REGRAS_PLACA;
   for (let i = 0; i < 12; i++) {
     recuo += a.falta + folga;
+    // cada volta só aumenta o recuo: passou do teto, não volta
+    if (recuo > recuoMaximo + 1e-6) throw new ErroEstrutura(`Para entrar por trás, a placa da parede de fogo teria de encolher mais de ${mm(recuoMaximo)} de cada lado, porque ${causa}, e o batente subiria o mesmo tanto, comendo o espaço do motor. Mude o corte de trás de lugar, para mais perto da placa, ou leve o motor para onde a fuselagem afina menos.`);
     a = medir(t0 + recuo);
     if (a.falta <= NADA - folga) return recuo;
   }

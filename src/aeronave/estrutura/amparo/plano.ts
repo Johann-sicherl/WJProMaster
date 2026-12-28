@@ -15,7 +15,7 @@ import type { Caverna, Nervura } from "../posicoes";
 import { ErroEstrutura, espacoUtil, impressora, mm, posicaoDaMarca, REGRAS } from "../regras";
 import { contornoDaFuselagem, secaoInterna } from "../secao";
 import type { EstruturaDaParte } from "../tipos";
-import { medidorDaSaida, naoPassa, placaNoLugar, rampaDoBatente, recuoParaPassar, REGRAS_PLACA, saidaDaPlaca, trechoDaPlaca } from "./placa";
+import { causaDoAperto, medidorDaSaida, naoPassa, placaNoLugar, rampaDoBatente, recuoParaPassar, REGRAS_PLACA, saidaDaPlaca, trechoDaPlaca } from "./placa";
 import { conferirFicha, LONGE_DO_AMPARO, medidasDoAmparo, REGRAS_AMPARO, tipoDoAmparo } from "./regras";
 import type { AjusteAmparo, Candidato, ComponenteAmparado, FalhaDoAmparo, FuroDoAmparo, Ligar, PlanoDoAmparo, PlanoDosAmparos, TipoAmparo } from "./tipos";
 
@@ -340,7 +340,7 @@ function comRecuo(P: Parte, c: ComponenteAmparado, a: PlanoDoAmparo, partes: Pla
     const medir = medidorDaSaida(f, p, q, x1, saida), antes = medir(t0);
     recuo = recuoParaPassar(medir, t0, a.folga);
     if (naoPassa(antes)) {
-      const causa = antes.afina ? "a fuselagem afina atrás dela" : "a luva da emenda é mais estreita que ela";
+      const causa = causaDoAperto(antes);
       porque = `, porque ${causa} e a placa sai menor para entrar por trás`;
       avisos.push(`A placa da parede de fogo sai ${mm(recuo)} menor de cada lado para entrar por trás, porque ${causa}; o batente sobe para ${mm(a.batente.altura + recuo)}. Centre a placa ao colar.`);
     } else if (antes.falta > 1e-3 - a.folga) avisos.push(`A placa da parede de fogo entra por trás com só ${mm(Math.max(0, -antes.falta))} de folga de um lado: talvez precise lixar.`);

@@ -3,7 +3,7 @@
 // são descritos aqui por fórmula de ponto ("está dentro?"), somada em cubinhos; o batente reto também sai por conta fechada.
 // Nenhuma ficha real de motor passa no plano hoje (falta o diâmetro livre atrás). Aqui há uma ficha FICTÍCIA e as reais da
 // Scorpion com essa única medida INVENTADA para o teste.
-// Rodar: pnpm exec tsx scripts/teste-amparo-motor.ts (com um número de 1 a 5, só aquele grupo: dá para rodar em paralelo)
+// Rodar: pnpm exec tsx scripts/teste-amparo-motor.ts (com um número de 1 a 6, só aquele grupo: dá para rodar em paralelo)
 import { readFileSync } from "node:fs";
 import { comBatente, malhaDaParedeDeFogo, malhasDosMotores, REGRAS_PLACA, type ParedeDeFogo } from "../src/aeronave/estrutura/amparo/motor";
 import { planejarAmparos } from "../src/aeronave/estrutura/amparo/plano";
@@ -68,22 +68,28 @@ const corpo = (p: PlanoDaParte): M => { let m = corpos.get(p.forma); if (!m) cor
 const soltar = ({ w }: Caso) => { w.placa.delete(); w.batente.delete(); w.abrir.delete(); };
 
 // ---------- medida independente
-/** Meridiano da placa redonda, no sistema da placa (s para a cauda, r do eixo da fuselagem). */
+/**
+ * Quanto a placa encolhe no tubo de Ø100 com emenda atrás, à mão: a luva fica com 50 − 0,9 (parede) − 0,2 (folga) − 0,9
+ * (luva) = 48,0 de raio por dentro e a placa teria 50 − 0,9 − 0,3 = 48,8. Faltam 0,8 e mais 0,3 de folga: 1,1, e raio de
+ * 47,7. O batente sobe o mesmo: 2 + 1,1 = 3,1.
+ */
+const RECUO = 1.1;
+/** Meridiano da placa redonda, no sistema da placa (s para a cauda, r do eixo da fuselagem); o raio perde o recuo. */
 const RP = 50 - 0.9 - 0.3, W = 1.8, RAIO = 2, E = 3.6, TOPO = 11.6;
 /** altura do raio de concordância a `d` mm da face do reforço */
 const pe = (d: number) => (d <= 0 ? Infinity : d >= RAIO ? 0 : RAIO - Math.sqrt(RAIO ** 2 - (RAIO - d) ** 2));
 interface Furo { u: number; v: number; d: number; de: number; ate: number }
-interface Descricao { inclina: number; miolo: number; nervuras: number; furos: Furo[] }
+interface Descricao { recuo: number; inclina: number; miolo: number; nervuras: number; furos: Furo[] }
 /**
  * O ponto (u, v, s) é material? `v` é o eixo em torno do qual a placa se inclina. A parede da saia é o cilindro da
  * fuselagem, e não o plano da placa: longe dele se mede ao eixo da fuselagem, com o ponto levado para o sistema dela.
  */
 function dentro(o: Descricao, u: number, v: number, s: number): boolean {
   if (s < 0 || s > TOPO) return false;
-  const c = Math.cos(o.inclina), t = Math.sin(o.inclina), R = Math.hypot(u * c + s * t, v);
-  if (R > RP) return false;
+  const c = Math.cos(o.inclina), t = Math.sin(o.inclina), R = Math.hypot(u * c + s * t, v), rp = RP - o.recuo;
+  if (R > rp) return false;
   if (o.furos.some((f) => s >= f.de && s <= f.ate && Math.hypot(u - f.u, v - f.v) < f.d / 2)) return false;
-  if (s <= E + pe(RP - W - R)) return true;
+  if (s <= E + pe(rp - W - R)) return true;
   const r = Math.hypot(u, v), a = Math.atan2(v, u), passo = (2 * Math.PI) / o.nervuras;
   if (r < o.miolo || s > E + (r - o.miolo) / 1.4) return false;
   const meio = (Math.floor(a / passo) + 0.5) * passo, lado = Math.abs(r * Math.sin(a - meio));
@@ -182,41 +188,48 @@ console.log("--- a própria conferência de trincas");
 
 const erros: Record<string, number> = {};
 const conta = (nome: string, m: M, esperado: number) => { const v = conferir(lerStl(paraStl(m)), { eixo: 0 }).volume, e = (100 * (v - esperado)) / esperado; erros[nome] = e; ok(`${nome}: volume ${n2(v)} mm³ contra ${n2(esperado)} da conta`, Math.abs(e) <= 1, `${n2(e)} %`); };
+/** O plano como era antes do recuo: placa inteira e batente de 2 mm. */
+const semRecuo = (a: PlanoDoAmparo): PlanoDoAmparo => ({ ...a, recuo: 0, batente: { ...a.batente!, altura: 2 } });
 /** O que a placa do motor FICTÍCIO tem; tudo sai das medidas dele, à mão. */
 const NERVURAS = 8;
-function furosDoFicticio(naFrente: boolean): { furos: Furo[]; miolo: number } {
+function furosDoFicticio(naFrente: boolean, recuo: number): { furos: Furo[]; miolo: number } {
   // M3 passante de 3,3 no círculo de 25; porca: (2 × 3,3 + 1,5) = 8,1 atrás da placa; centro livre 8 + 2 × 0,3
   const furos: Furo[] = [0, 1, 2, 3].flatMap((i) => { const a = (i * Math.PI) / 2, [u, v] = [12.5 * Math.cos(a), 12.5 * Math.sin(a)]; return [{ u, v, d: 3.3, de: -1, ate: E }, ...(naFrente ? [{ u, v, d: 8.1, de: E, ate: 99 }] : [])]; });
-  // passagem de 12 encostada no pé da saia (48,8 − 1,8 − 2 = 45): centro a 39
-  for (const [u, v] of [[39, 0], [0, 39], [-39, 0], [0, -39]]) furos.push({ u, v, d: 12, de: -1, ate: 99 });
+  // passagem de 12 encostada no pé da saia (48,8 − 1,8 − 2 = 45): centro a 39; com o recuo de 1,1, pé a 43,9 e centro a 37,9
+  const c = 39 - recuo;
+  for (const [u, v] of [[c, 0], [0, c], [-c, 0], [0, -c]]) furos.push({ u, v, d: 12, de: -1, ate: 99 });
   furos.push({ u: 0, v: 0, d: 8.6, de: -1, ate: 99 });
   // nervura: a partir da porca (12,5 + 4,05) ou do corpo do motor (17,5 + 0,3), mais 1
   return { furos, miolo: (naFrente ? 16.55 : 17.8) + 1 };
 }
 if (grupo(1, "puxando, reto, no cilindro de Ø100")) {
-  const c = comp(FICTICIO, { x: 60, ry: 180 }), r = fazer(TUBO, c), { w } = r, m = naMesaDela(w), { furos, miolo } = furosDoFicticio(true);
+  const c = comp(FICTICIO, { x: 60, ry: 180 }), r = fazer(TUBO, c), { w } = r, m = naMesaDela(w), { furos, miolo } = furosDoFicticio(true, RECUO);
   conferirTudo("puxando", r, c);
-  ok("contorno: Ø97,6 = 100 − 2 × (0,9 + 0,3)", (() => { let x = 0; for (let i = 0; i < m.pos.length; i += 3) x = Math.max(x, Math.hypot(m.pos[i], m.pos[i + 1])); return perto(x, RP, 0.01); })());
+  ok("recuo de 1,1 e batente de 3,1", perto(r.amparo.recuo, RECUO, 1e-3) && perto(r.amparo.batente!.altura, 2 + RECUO, 1e-3), [r.amparo.recuo, r.amparo.batente!.altura]);
+  ok("contorno: Ø95,4 = 100 − 2 × (0,9 + 0,3 + 1,1)", (() => { let x = 0; for (let i = 0; i < m.pos.length; i += 3) x = Math.max(x, Math.hypot(m.pos[i], m.pos[i + 1])); return perto(x, RP - RECUO, 0.01); })());
   ok("quatro furos M3 de 3,3, no círculo de 25", furos.filter((f) => f.d === 3.3).every((f) => { const q = medirFuro(m, f.u, f.v, 0, 3); return q.quantos >= 48 && perto(q.menor, 1.65, 0.01) && perto(q.maior, 1.65, 0.01); }), medirFuro(m, 12.5, 0, 0, 3));
   ok("furo central de 8,6", ((q) => q.quantos >= 48 && perto(q.menor, 4.3, 0.01) && perto(q.maior, 4.3, 0.01))(medirFuro(m, 0, 0, 0, 6)));
   const pas = medidasDasPassagens(w);
-  // a mais de fora possível: 45 − 6 = 39 do centro; a busca anda de 0,25 em 0,25
-  ok("quatro passagens de Ø12 encostadas no pé da saia, em cima, embaixo e dos lados", pas.length === 4 && pas.every((f) => perto(f.d, 12, 0.03) && Math.hypot(f.u, f.v) > 38.7 && Math.hypot(f.u, f.v) <= 39.01), pas.map((f) => [n2(f.u), n2(f.v), n2(f.d)]));
+  // a mais de fora possível: 43,9 − 6 = 37,9 do centro; a busca anda de 0,25 em 0,25
+  ok("quatro passagens de Ø12 encostadas no pé da saia, em cima, embaixo e dos lados", pas.length === 4 && pas.every((f) => perto(f.d, 12, 0.03) && Math.hypot(f.u, f.v) > 37.6 && Math.hypot(f.u, f.v) <= 37.91), pas.map((f) => [n2(f.u), n2(f.v), n2(f.d)]));
   ok("furos redondos: em pé na mesa nenhum pede a gota", r.amparo.furos.every((q) => perto(Math.abs(w.deitar.r[2].reduce((s, x, i) => s + x * q.direcao[i], 0)), 1, 1e-9)));
-  conta("placa puxando", w.placa, volume({ inclina: 0, miolo, nervuras: NERVURAS, furos }));
-  // conta fechada: anel de 49,55 a 47,1 em 2 mm, mais a rampa de 2,8 mm até 49,1 (tronco de cone por dentro)
-  const cone = (Math.PI * 2.8 * (47.1 ** 2 + 47.1 * 49.1 + 49.1 ** 2)) / 3;
-  conta("batente", w.batente, Math.PI * 49.55 ** 2 * 4.8 - Math.PI * 47.1 ** 2 * 2 - cone);
+  conta("placa puxando", w.placa, volume({ recuo: RECUO, inclina: 0, miolo, nervuras: NERVURAS, furos }));
+  // conta fechada: batente de 3,1 = anel de 49,55 a 49,1 − 3,1 = 46,0 em 2 mm, mais a rampa de 1,4 × 3,1 = 4,34 mm até 49,1
+  // (tronco de cone por dentro). π × (49,55² × 6,34 − 46² × 2) − 30 839 = 4 768 mm³; com o de 2 mm eram 2 730
+  const cone = (Math.PI * 4.34 * (46 ** 2 + 46 * 49.1 + 49.1 ** 2)) / 3;
+  conta("batente", w.batente, Math.PI * 49.55 ** 2 * 6.34 - Math.PI * 46 ** 2 * 2 - cone);
   const b = conferir(w.batente, { eixo: 0 });
-  ok("batente de x = 55,2 a 60: 2 mm de encosto e 2,8 de rampa", perto(b.min[0], 55.2, 1e-3) && perto(b.max[0], 60, 1e-3), [b.min[0], b.max[0]]);
+  ok("batente de x = 53,66 a 60: 2 mm de encosto e 4,34 de rampa", perto(b.min[0], 53.66, 1e-3) && perto(b.max[0], 60, 1e-3), [b.min[0], b.max[0]]);
   k.escopo((g) => {
     const antes = corpo(r.plano), depois = g(comBatente(k, antes, w)), faixa = (q: M) => conferir(g(g(q.trimByPlane([1, 0, 0], 50)).trimByPlane([-1, 0, 0], -59.99)), { eixo: 0 }).balanco;
     ok("o batente imprime sem suporte: não põe balanço no corpo", faixa(depois) - faixa(antes) < 1, n2(faixa(depois) - faixa(antes)));
   });
   ok("o caminho avisa das nervuras que saem", w.avisos.some((x) => /as nervuras da fuselagem saem do caminho/.test(x)), w.avisos);
-  ok("no cilindro com emenda, a luva é mais estreita que a placa: avisa", w.avisos.some((x) => /não passa por trás.*luva da emenda/.test(x)));
-  // a luva: 0,9 + 0,2 + 0,9 = 2,0 da pele; a placa, 1,2: falta 0,8 de cada lado
-  ok("e diz quanto: 0,8 mm de um lado", w.avisos.some((x) => /0,8 mm mais estreita/.test(x)));
+  ok("o plano avisa que a placa saiu 1,1 menor por causa da luva, e a malha não avisa mais que ela não passa", r.amparo.avisos.some((x) => /1,1 mm menor.*luva da emenda.*3,1 mm/.test(x)) && !w.avisos.some((x) => /não passa/.test(x)), [r.amparo.avisos, w.avisos]);
+  // a mesma placa sem o recuo: a luva fica a 0,9 + 0,2 + 0,9 = 2,0 da pele e a placa a 1,2. Falta 0,8 de cada lado
+  const cheia = malhaDaParedeDeFogo(k, G, r.plano, semRecuo(r.amparo));
+  ok("sem o recuo a malha avisa: a luva é 0,8 mm mais estreita de um lado", cheia.avisos.some((x) => /não passa por trás.*luva da emenda.*0,8 mm mais estreita/.test(x)), cheia.avisos);
+  soltar({ ...r, w: cheia });
   // andando para trás até antes da luva, a placa não toca em nada
   k.escopo((g) => {
     const unido = g(comBatente(k, corpo(r.plano), w)), ate = r.plano.cortes[0] - 14;
@@ -230,17 +243,21 @@ if (grupo(1, "puxando, reto, no cilindro de Ø100")) {
 }
 
 if (grupo(2, "empurrando, na cauda; inrunner; os dois lados")) {
-  const c = comp(FICTICIO, { x: 500 }), r = fazer(TUBO, c), { furos, miolo } = furosDoFicticio(false);
+  const c = comp(FICTICIO, { x: 500 }), r = fazer(TUBO, c), { furos, miolo } = furosDoFicticio(false, 0);
   conferirTudo("empurrando", r, c);
+  ok("empurrando na última parte: sem corte atrás não há recuo", r.amparo.recuo === 0 && r.amparo.batente!.altura === 2);
   const b = conferir(r.w.batente, { eixo: 0 }), p = conferir(r.w.placa, { eixo: 0 });
   ok("empurrando: o motor encosta em x = 500, a placa vai de 496,4 a 508 e o batente acaba em 496,4", perto(p.min[0], 496.4, 1e-3) && perto(p.max[0], 508, 1e-3) && perto(b.max[0], 496.4, 1e-3));
-  const esperado = volume({ inclina: 0, miolo, nervuras: NERVURAS, furos });
+  const esperado = volume({ recuo: 0, inclina: 0, miolo, nervuras: NERVURAS, furos });
   conta("placa empurrando", r.w.placa, esperado);
   ok("parte da cauda é fechada atrás: avisa", r.w.avisos.some((x) => /não tem por onde entrar/.test(x)), r.w.avisos);
   soltar(r);
   const ci = comp(com(FICTICIO, {}, "inrunner"), { x: 60, ry: 180 }), i = fazer(TUBO, ci);
   conferirTudo("inrunner", i, ci);
-  ok("inrunner: a mesma placa do empurrando, com o corpo do lado das nervuras", perto(i.w.placa.volume(), esperado, 0.01 * esperado));
+  // a 60 mm do nariz há emenda atrás: a mesma placa do empurrando, 1,1 menor
+  const menor = volume({ recuo: RECUO, inclina: 0, miolo, nervuras: NERVURAS, furos: furosDoFicticio(false, RECUO).furos });
+  ok("inrunner: recuo de 1,1", perto(i.amparo.recuo, RECUO, 1e-3), i.amparo.recuo);
+  conta("placa do inrunner, com o corpo do lado das nervuras", i.w.placa, menor);
   soltar(i);
 }
 
@@ -248,11 +265,13 @@ if (grupo(3, "inclinado até 15°")) for (const graus of [3, 10, 15]) {
   // rz negativo e positivo; ry = 180 deixa a ponta do eixo para o nariz
   const c = comp(FICTICIO, { x: 80, ry: 180, rz: graus }), r = fazer(TUBO, c);
   conferirTudo(`${graus}°`, r, c);
-  const q = (graus * Math.PI) / 180, { furos } = furosDoFicticio(true), sinal = r.amparo.base.eixos[1];
+  const q = (graus * Math.PI) / 180, { furos } = furosDoFicticio(true, RECUO), sinal = r.amparo.base.eixos[1];
   // o plano escolhe os eixos do assento: aqui só o corpo sem furos nem nervuras entra na conta, pela diferença
   const cheio = conferir(paraMalha(r.w.placa), { eixo: 0 }).volume, passagens = medidasDasPassagens(r.w);
-  const esperado = volume({ inclina: q, miolo: 16.55 + 1, nervuras: NERVURAS, furos: [...furos.filter((f) => f.d !== 12), ...passagens] });
+  // a borda da placa está no cilindro da fuselagem e a luva é reta: o recuo é o mesmo 1,1 em qualquer inclinação
+  const esperado = volume({ recuo: RECUO, inclina: q, miolo: 16.55 + 1, nervuras: NERVURAS, furos: [...furos.filter((f) => f.d !== 12), ...passagens] });
   const erro = (100 * (cheio - esperado)) / esperado;
+  ok(`${graus}°: recuo de 1,1`, perto(r.amparo.recuo, RECUO, 1e-3), r.amparo.recuo);
   ok(`${graus}°: volume ${n2(cheio)} contra ${n2(esperado)}`, Math.abs(erro) <= 1, `${n2(erro)} %, eixo u ${sinal.map(n2).join(" ")}`);
   const m = naMesaDela(r.w);
   ok(`${graus}°: furos no lugar, perpendiculares à placa`, furos.filter((f) => f.d === 3.3).every((f) => [0, E].every((s) => ((x) => x.quantos >= 48 && perto(x.menor, 1.65, 0.01))(medirFuro(m, f.u, f.v, s, 3)))));
@@ -302,10 +321,13 @@ if (grupo(4, "ajustes, avisos e falhas")) {
   const l1 = fazer(TUBO, c, [{ componente: "motor", folga: 1 }]);
   conferirTudo("folga de 1 mm", l1, c);
   soltar(l1);
-  // Ø92 empurrando: o corpo passa rente à saia e as nervuras não cabem
-  const cg = comp(com(FICTICIO, { diametro: 92 }), { x: 300 }), gr = fazer(TUBO, cg);
-  conferirTudo("motor de Ø92 atrás da placa", gr, cg);
-  ok("motor de Ø92 atrás da placa: sem nervuras, com aviso", gr.w.avisos.some((x) => /não sobra lugar para as nervuras/.test(x)), gr.w.avisos);
+  // empurrando, com corte atrás: por dentro da saia sobram 49,1 − raio − 0,3 e ela pede 0,3 + 1,1 + 1,8 = 3,2.
+  // Ø92 deixa 2,8 e é recusado; Ø90 deixa 3,8: o corpo passa rente à saia e as nervuras não cabem (45,3 + 1 + 4 > 45,9)
+  const grande = (diametro: number) => comp(com(FICTICIO, { diametro }), { x: 300 }), largo = planejar(TUBO, [grande(92)]).r;
+  ok("recusa: motor de Ø92 atrás da placa come a saia", !largo.amparos.length && /sobram 2,8 mm.*saia.*pede 3,2 mm.*luva/.test(largo.falhas[0].motivo), largo.falhas);
+  const cg = grande(90), gr = fazer(TUBO, cg);
+  conferirTudo("motor de Ø90 atrás da placa", gr, cg);
+  ok("motor de Ø90 atrás da placa: sem nervuras, com aviso", gr.w.avisos.some((x) => /não sobra lugar para as nervuras/.test(x)), gr.w.avisos);
   soltar(gr);
   const pq = secoes([0, 44, 44], [300, 44, 44]), cp = comp(com(FICTICIO, { furosPcd: 28 }), { x: 60, ry: 180 }), pe = fazer(pq, cp);
   conferirTudo("fuselagem de Ø44", pe, cp);
@@ -313,7 +335,7 @@ if (grupo(4, "ajustes, avisos e falhas")) {
   soltar(pe);
   const caixote = secoes([0, 90, 80, 0.8], [400, 130, 110, 0.8]), cc = comp(FICTICIO, { x: 40, y: 8, ry: 180, rz: -4 }), cx = fazer(caixote, cc);
   conferirTudo("caixote que engorda, motor fora do centro e a −4°", cx, cc);
-  ok("fuselagem que engorda para trás: a placa passa até pela luva", !cx.w.avisos.some((x) => /não passa/.test(x)), cx.w.avisos);
+  ok("fuselagem que engorda para trás: a placa passa até pela luva, sem encolher", cx.amparo.recuo === 0 && !cx.w.avisos.some((x) => /não passa/.test(x)), cx.w.avisos);
   soltar(cx);
   // um bom e um com o plano estragado de propósito (sem batente)
   const { plano, r } = planejar(TUBO, [comp(FICTICIO, { x: 60, ry: 180 }, "bom"), comp(FICTICIO, { x: 150, ry: 180 }, "ruim")]), ruim = { ...r.amparos[1], batente: null };
@@ -341,7 +363,43 @@ if (grupo(5, "fichas reais (Scorpion) com o diâmetro livre atrás INVENTADO, no
   ok("há ficha real, completada, com placa e batente", feitas > 0, `${feitas} feitas`);
   console.log(`     sem a medida inventada, o plano aceita ${puras}`);
 }
+if (grupo(6, "a placa entra por trás, medido na malha das partes cortadas")) {
+  const cortes = (...l: number[]): Partial<EstruturaDaParte> => ({ cortes: l.map((valor, i) => ({ id: i + 1, modo: "mm" as const, valor })) });
+  const casos: [nome: string, f: Forma, c: ComponenteAmparado, recuo: [number, number], ajustes?: AjusteAmparo[], parte?: Partial<EstruturaDaParte>][] = [
+    ["tubo", TUBO, comp(FICTICIO, { x: 60, ry: 180 }), [1.09, 1.11]],
+    ["tubo, 15°", TUBO, comp(FICTICIO, { x: 80, ry: 180, rz: 15 }), [1.09, 1.11]],
+    ["tubo, folga de 0,6", TUBO, comp(FICTICIO, { x: 60, ry: 180 }), [1.09, 1.11], [{ componente: "motor", folga: 0.6 }]],
+    // faces planas: os mesmos 0,8 + 0,3 do tubo, com o canto um pouco pior
+    ["caixote de 110 × 80", secoes([0, 110, 80, 0.8], [600, 110, 80, 0.8]), comp(FICTICIO, { x: 60, ry: 180 }), [1.09, 1.12]],
+    // cone de Ø100 a Ø60 em 600 e corte a 401: (413 − 296,4) ÷ 30 + 1,1 = 4,987, logo abaixo do teto de 5
+    ["cone, logo abaixo do teto", secoes([0, 100, 100], [600, 60, 60]), comp(com(FICTICIO, {}, "inrunner"), { x: 300, ry: 180 }), [4.97, 5], undefined, cortes(200, 401)],
+  ];
+  for (const [nome, f, c, [menor, maior], ajustes, parte] of casos) {
+    const r = fazer(f, c, ajustes, G, parte), pede = r.amparo.folga;
+    ok(`${nome}: recuo entre ${menor} e ${maior}`, r.amparo.recuo >= menor && r.amparo.recuo <= maior, r.amparo.recuo);
+    conferirTudo(nome, r, c);
+    k.escopo((g) => {
+      const x = conferir(r.w.placa, { eixo: 0 }), partes = partesDaFuselagem(k, r.plano, g(comBatente(k, corpo(r.plano), r.w)));
+      partes.forEach((p) => p.corpo && g(p.corpo));
+      const i = r.plano.partes.findIndex((p) => x.min[0] >= p.de && x.min[0] < p.ate), parte = partes[i];
+      if (!parte?.corpo) return ok(`${nome}: a parte da placa foi cortada`, false, parte?.erro);
+      const m = lerStl(paraStl(parte.corpo)), q = conferir(m, { eixo: 0 }), t = trincas(m, [r.plano.partes[i].ate - 16, Infinity]);
+      ok(`${nome}: a parte cortada, com batente e luva, tem 1 pedaço, fechado e sem trinca na luva`, q.pedacos === 1 && q.abertas === 0 && t.ruins === 0 && t.vistos > 100, `${q.pedacos} pedaço(s), ${q.abertas} abertas, ${t.vistos} vistos ${t.onde}`);
+      ok(`${nome}: a luva sai 12 mm da parte`, perto(q.max[0], r.plano.partes[i].ate + 12, 0.01), q.max[0]);
+      // tudo o que a placa varre do lugar dela (1 mm atrás do batente) até sair inteira: a casca convexa das duas pontas
+      const varre = (placa: M) => g(k.wasm.Manifold.hull([g(placa.translate([1, 0, 0])), g(placa.translate([q.max[0] + 1 - x.min[0], 0, 0]))]));
+      const passa = varre(r.w.placa), vao = passa.minGap(parte.corpo, 5);
+      ok(`${nome}: no caminho todo a placa não toca em nada e o menor vão é a folga de ${pede}`, k.interferencia(passa, parte.corpo) < 1e-6 && vao >= pede - 0.01 && vao <= pede + 0.02, vao);
+      // a conferência tem de saber reprovar: a placa de antes, sem recuo, bate na luva
+      const antiga = malhaDaParedeDeFogo(k, G, r.plano, semRecuo(r.amparo));
+      [antiga.placa, antiga.batente, antiga.abrir].forEach(g);
+      ok(`${nome}: a placa sem o recuo bateria`, k.interferencia(varre(antiga.placa), parte.corpo) > 10, n2(k.interferencia(varre(antiga.placa), parte.corpo)));
+    });
+    soltar(r);
+  }
+}
 ok("regras: placa de 3,6, reforço de 1,8 e raio de 2", perto(E, 8 * G.filete, 1e-9) && perto(REGRAS_PLACA.filetes.reforco * G.filete, W, 1e-9) && REGRAS_PLACA.raio === RAIO);
+ok("regras: a placa encolhe até 5 mm de cada lado", REGRAS_PLACA.recuoMaximo === 5);
 
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo");
 process.exit(falhas ? 1 : 0);
