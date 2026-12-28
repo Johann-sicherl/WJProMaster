@@ -306,6 +306,48 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
   igual("trabalho: 60° → metade", R("trabalho", { th: 60 }).numeros.W, 250);
   igual("trabalho: ΔEc", R("trabalho", { modo: "cinetica" }).numeros.W, 100);
   igual("trabalho do peso na subida", R("trabalho", { modo: "peso" }).numeros.W, -2 * 9.81 * 5);
+  // E4 da aferição: 2º grau com Δ pequeno ou raízes de tamanhos muito diferentes (esperados: conta com 60 algarismos, fora do app)
+  const rel = (nome: string, obtido: number | undefined, esperado: number, tol = 1e-14) => igual(nome, (obtido ?? NaN) / esperado, 1, tol);
+  {
+    const casos: [string, number, number, number, number, number, number, number][] = [
+      // a, b, c → Δ, x₁, x₂, yv
+      ["10⁻⁵x² + 10⁻⁶x + 2·10⁻⁸", 1e-5, 1e-6, 2e-8, 2e-13, -0.072360679774997896, -0.027639320225002102, -5e-9],
+      ["x² + 10⁷x + 1", 1, 1e7, 1, 99999999999996, -9999999.9999998994, -1.00000000000001e-7, -24999999999999],
+      ["x² − 10⁸x + 1", 1, -1e8, 1, 9999999999999996, 1e-8, 99999999.999999985, -2499999999999999],
+      ["x² − 10⁻¹³", 1, 0, -1e-13, 4e-13, -3.1622776601683792e-7, 3.1622776601683792e-7, -1e-13],
+      ["3x² + 10⁹x − 7", 3, 1e9, -7, 1000000000000000084, -333333333.33333331, 7e-9, -83333333333333344],
+      ["10⁻¹¹x² − 3·10⁻¹¹x + 2·10⁻¹¹", 1e-11, -3e-11, 2e-11, 1e-22, 1, 2, -2.5e-12],
+      ["inteiros grandes com Δ = 1", 1, 180000001, 8100000090000000, 1, -90000001, -90000000, -0.25],
+      ["inteiros com Δ = 16 e b² acima de 2⁵³", 94906265, 189812534, 94906269, 16, -1.0000000421468487, -1, -4.214684878811741e-8],
+      ["raízes −1,0000002 e −1", 1, 2.0000002, 1.0000002, 4e-14, -1.0000002, -1, -1e-14],
+    ];
+    for (const [nome, a, b, c, delta, x1, x2, yv] of casos) {
+      const n = R("eq2", { a, b, c }).numeros, i = R("inequacoes", { a, b, c, op: "<" });
+      // com decimais e raízes quase iguais, o próprio dado digitado só garante parte dos algarismos
+      const tol = Number.isInteger(a) && Number.isInteger(b) && Number.isInteger(c) ? 2e-15 : delta < 1e-13 && a === 1 && b ? 5e-2 : 1e-12;
+      rel(`E4: Δ de ${nome}`, n.delta, delta, tol);
+      rel(`E4: x₁ de ${nome}`, n.x1, x1, Math.min(tol, 1e-8));
+      rel(`E4: x₂ de ${nome}`, n.x2, x2, Math.min(tol, 1e-8));
+      rel(`E4: yv de ${nome}`, n.yv, yv, tol);
+      igual(`E4: inequação com as mesmas raízes, ${nome}`, `${i.numeros.r1} ${i.numeros.r2}`, `${n.x1} ${n.x2}`);
+    }
+    // o outro lado: raiz dupla continua dupla, com decimais que não fecham em binário e com números grandes
+    for (const [a, b, c, x] of [[0.1, 0.2, 0.1, -1], [0.7, -4.2, 6.3, 3], [1, 2.0000002, 1.00000020000001, -1.0000001], [1 / 3, 2 / 3, 1 / 3, -1], [1e-7, -2e-7, 1e-7, 1], [1.21e12, -2.2e6, 1, 1 / 1.1e6]]) {
+      const n = R("eq2", { a, b, c }).numeros;
+      igual(`E4: raiz dupla de ${a}x² + ${b}x + ${c}`, `${n.delta} ${n.x1 === n.x2} ${n.yv}`, "0 true 0");
+      rel(`E4: valor da raiz dupla de ${a}x² + ${b}x + ${c}`, n.x1, x);
+    }
+    const im = R("eq2", { a: 1, b: 0, c: 1e-13 });
+    rel("E4: x² + 10⁻¹³ tem raízes complexas", im.numeros.im, 3.1622776601683792e-7);
+    igual("E4: x² + 10⁻¹³ na tela", im.destaques.find((d) => d[0] === "Complexas")?.[1], "0 ± 3,162 × 10⁻⁷·i");
+    igual("E4: 10⁻⁵x² + 10⁻⁶x + 2·10⁻⁸ < 0 tem intervalo", R("inequacoes", { a: 1e-5, b: 1e-6, c: 2e-8 }).textos.solucao.startsWith("]−0,07"), true);
+    igual("E4: Δ de x² − 10⁻¹³ não aparece como 0", R("eq2", { a: 1, b: 0, c: -1e-13 }).passos[1].linhas?.[1], "Δ = 0² − 4·1·(-1 × 10⁻¹³) = 4 × 10⁻¹³");
+    igual("E4: raiz zero", (() => { const n = R("eq2", { a: 1, b: -3, c: 0 }).numeros; return `${n.x1} ${n.x2}`; })(), "0 3");
+    igual("E4: 10⁻¹¹x² não vira 1º grau", R("eq2", { a: 1e-11, b: 1, c: 0 }).avisos.length, 0);
+    igual("E4: com a < 0 o passo de Bhaskara dá a raiz que mostra", R("eq2", { a: -1, b: 0, c: 4 }).passos.find((q) => q.titulo.startsWith("Fórmula"))?.linhas?.slice(1).join(" | "), "x₁ = (0 + 4) / (−2) = −2 | x₂ = (0 − 4) / (−2) = 2");
+    igual("E4: 1º grau, 10⁻¹¹x = 10⁻¹¹", R("eq1", { a: 1e-11, b: 0, c: 0, d: 1e-11 }).numeros.x, 1);
+    igual("E4: 1º grau, 0,3x = (0,1 + 0,2)x + 1 é impossível", R("eq1", { a: 0.3, b: 0, c: 0.1 + 0.2, d: 1 }).textos.solucao, "vazio");
+  }
   igual("todas as calculadoras do catálogo existem", MATERIAS.flatMap((m) => m.calculadoras).every((c) => c.id === "cg2d" || CALCULADORAS[c.id] || CALCULO[c.id]), true);
 }
 

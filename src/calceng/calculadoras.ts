@@ -104,21 +104,28 @@ function somaLimpa(...parcelas: number[]): number {
   return Math.abs(s) <= 4e-15 * parcelas.reduce((a, b) => a + Math.abs(b), 0) ? 0 : s;
 }
 
+/** Erro que um número digitado já traz da conversão para binário (relativo): nenhum se for inteiro. */
+const erroDig = (x: number) => (Number.isSafeInteger(x) ? 0 : Number.EPSILON);
+/** x − y de números digitados; 0 quando a diferença cabe no erro com que eles foram guardados. */
+function diferenca(x: number, y: number): number {
+  const d = x - y;
+  return Math.abs(d) <= erroDig(x) * Math.abs(x) + erroDig(y) * Math.abs(y) ? 0 : d;
+}
+
 /** Matriz r×c a partir do valor guardado (completa com zeros). */
 export function matrizDe(v: Valor | undefined, r: number, c: number): Matriz {
   const m = Array.isArray(v) ? v : [];
   return Array.from({ length: r }, (_, i) => Array.from({ length: c }, (_, j) => num(m[i]?.[j], 0)));
 }
 
-/** Polinômio de 1º grau legível: "2·x + 3", "−x − 5". `sistema`: só some o coeficiente que é zero mesmo. */
-function termos(pares: [number, string][], sistema = false): string {
-  const t = pares.filter(([c]) => (sistema ? c !== 0 : !quase0(c)));
-  const fmt1 = sistema ? fmtS : fmt;
+/** Polinômio de 1º grau legível: "2·x + 3", "−x − 5" (só some o coeficiente que é zero mesmo). */
+function termos(pares: [number, string][]): string {
+  const t = pares.filter(([c]) => c !== 0);
   if (!t.length) return "0";
   return t.map(([c, v], i) => {
     const s = c < 0 ? "−" : "+";
     const a = Math.abs(c);
-    const corpo = v ? `${a === 1 ? "" : `${fmt1(a)}·`}${v}` : fmt1(a);
+    const corpo = v ? `${a === 1 ? "" : `${fmtS(a)}·`}${v}` : fmtS(a);
     return i === 0 ? (c < 0 ? `−${corpo}` : corpo) : ` ${s} ${corpo}`;
   }).join("");
 }
@@ -211,32 +218,46 @@ const eq1: DefCalculadora = {
   resolver(v) {
     const r = novo();
     const a = num(v.a), b = num(v.b), c = num(v.c), d = num(v.d);
-    const k = a - c, rhs = d - b;
+    const k = diferenca(a, c), rhs = diferenca(d, b);
     r.passos.push({ titulo: "Equação", linhas: [`${termos([[a, "x"], [b, ""]])} = ${termos([[c, "x"], [d, ""]])}`] });
-    r.passos.push({ titulo: "Termos com x de um lado, números do outro", linhas: [`(${fmt(a)} − ${p(c)})·x = ${fmt(d)} − ${p(b)}`, `${fmt(k)}·x = ${fmt(rhs)}`] });
-    if (quase0(k)) {
-      const inf = quase0(rhs);
-      r.passos.push({ titulo: "Coeficiente de x é zero", linhas: [inf ? "0 = 0 vale para qualquer x." : `0 = ${fmt(rhs)} é impossível.`] });
+    r.passos.push({ titulo: "Termos com x de um lado, números do outro", linhas: [`(${fmtS(a)} − ${pS(c)})·x = ${fmtS(d)} − ${pS(b)}`, `${fmtS(k)}·x = ${fmtS(rhs)}`] });
+    if (k === 0) {
+      const inf = rhs === 0;
+      r.passos.push({ titulo: "Coeficiente de x é zero", linhas: [inf ? "0 = 0 vale para qualquer x." : `0 = ${fmtS(rhs)} é impossível.`] });
       r.destaques.push(["Solução", inf ? "S = ℝ (infinitas soluções)" : "S = ∅ (sem solução)"]);
       r.textos.solucao = inf ? "R" : "vazio";
       return r;
     }
     const x = rhs / k;
-    r.passos.push({ titulo: "Dividir pelo coeficiente de x", linhas: [`x = ${fmt(rhs)} / ${p(k)} = ${nf(x)}`] });
-    r.passos.push({ titulo: "Verificação", linhas: [`${fmt(a)}·${p(x)} + ${p(b)} = ${fmt(a * x + b)}`, `${fmt(c)}·${p(x)} + ${p(d)} = ${fmt(c * x + d)}`] });
-    r.destaques.push(["x", nf(x)]);
+    r.passos.push({ titulo: "Dividir pelo coeficiente de x", linhas: [`x = ${fmtS(rhs)} / ${pS(k)} = ${nfS(x)}`] });
+    r.passos.push({ titulo: "Verificação", linhas: [`${fmtS(a)}·${pS(x)} + ${pS(b)} = ${fmtS(somaLimpa(a * x, b))}`, `${fmtS(c)}·${pS(x)} + ${pS(d)} = ${fmtS(somaLimpa(c * x, d))}`] });
+    r.destaques.push(["x", nfS(x)]);
     r.numeros.x = x;
     return r;
   },
 };
 
-/** Raízes reais de a·x² + b·x + c (ordem crescente) e Δ. */
+/** x·y e o que o arredondamento do produto deixou de fora (a soma dos dois é exata). */
+function produtoExato(x: number, y: number): [number, number] {
+  const partir = (v: number) => {
+    const q = 134217729 * v, alto = q - (q - v);
+    return [alto, v - alto];
+  };
+  const xy = x * y, [xa, xb] = partir(x), [ya, yb] = partir(y);
+  const resto = xb * yb - (xy - xa * ya - xb * ya - xa * yb);
+  return [xy, Number.isFinite(resto) ? resto : 0];
+}
+/**
+ * Raízes reais de a·x² + b·x + c (ordem crescente) e Δ. Δ só é zero quando cabe no erro com que a, b e c
+ * foram guardados (com inteiros, só quando é zero mesmo). A raiz menor sai de c / q, sem subtrair números quase iguais.
+ */
 function raizes2(a: number, b: number, c: number) {
-  const delta = b * b - 4 * a * c;
-  if (delta < -1e-12 * Math.max(1, b * b)) return { delta, r: [] as number[] };
-  if (Math.abs(delta) <= 1e-12 * Math.max(1, b * b)) return { delta: 0, r: [-b / (2 * a)] };
-  const s = Math.sqrt(delta);
-  return { delta, r: [(-b - s) / (2 * a), (-b + s) / (2 * a)].sort((x, y) => x - y) };
+  const [bb, e1] = produtoExato(b, b), [ac4, e2] = produtoExato(4 * a, c);
+  const delta = bb - ac4 + (e1 - e2);
+  if (Math.abs(delta) <= 2 * erroDig(b) * bb + (erroDig(a) + erroDig(c)) * Math.abs(ac4)) return { delta: 0, r: [-b / (2 * a) + 0] };
+  if (delta < 0) return { delta, r: [] as number[] };
+  const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(delta)) / 2;
+  return { delta, r: [q / a, c / q + 0].sort((x, y) => x - y) };
 }
 
 const eq2: DefCalculadora = {
@@ -249,7 +270,7 @@ const eq2: DefCalculadora = {
   ],
   resolver(v) {
     const a = num(v.a), b = num(v.b), c = num(v.c);
-    if (quase0(a)) {
+    if (a === 0) {
       const r = eq1.resolver({ a: b, b: c, c: 0, d: 0 });
       r.avisos.unshift("a = 0: a equação é do 1º grau (b·x + c = 0).");
       return r;
@@ -257,30 +278,31 @@ const eq2: DefCalculadora = {
     const r = novo();
     r.passos.push({ titulo: "Equação", linhas: [`${termos([[a, "x²"], [b, "x"], [c, ""]])} = 0`] });
     const { delta, r: rs } = raizes2(a, b, c);
-    r.passos.push({ titulo: "Discriminante (Δ)", linhas: ["Δ = b² − 4·a·c", `Δ = ${p(b)}² − 4·${p(a)}·${p(c)} = ${nf(delta)}`] });
+    r.passos.push({ titulo: "Discriminante (Δ)", linhas: ["Δ = b² − 4·a·c", `Δ = ${pS(b)}² − 4·${pS(a)}·${pS(c)} = ${nfS(delta)}`] });
     r.numeros.delta = delta;
-    const xv = -b / (2 * a), yv = -delta / (4 * a);
+    const xv = -b / (2 * a) + 0, yv = -delta / (4 * a) + 0;
     if (rs.length === 2) {
-      const sd = Math.sqrt(delta);
-      r.passos.push({ titulo: "Fórmula de Bhaskara: x = (−b ± √Δ) / (2·a)", linhas: [`√Δ = ${nf(sd)}`, `x₁ = (${fmt(-b)} − ${fmt(sd)}) / ${fmt(2 * a)} = ${nf(rs[0])}`, `x₂ = (${fmt(-b)} + ${fmt(sd)}) / ${fmt(2 * a)} = ${nf(rs[1])}`] });
-      r.destaques.push(["x₁", nf(rs[0])], ["x₂", nf(rs[1])]);
+      const sd = Math.sqrt(delta), [m1, m2] = rs.map(Math.abs);
+      const menor = Math.min(m1, m2) > 1e-4 * Math.max(m1, m2) || c === 0 ? null : m1 < m2 ? 0 : 1;
+      r.passos.push({ titulo: "Fórmula de Bhaskara: x = (−b ± √Δ) / (2·a)", linhas: [`√Δ = ${nfS(sd)}`, `x₁ = (${fmtS(-b)} ${a > 0 ? "−" : "+"} ${fmtS(sd)}) / ${pS(2 * a)} = ${nfS(rs[0])}`, `x₂ = (${fmtS(-b)} ${a > 0 ? "+" : "−"} ${fmtS(sd)}) / ${pS(2 * a)} = ${nfS(rs[1])}`, ...(menor === null ? [] : [`x${"₁₂"[menor]} é muito menor que x${"₁₂"[1 - menor]}: para não perder algarismos na subtração, ela sai do produto das raízes, x${"₁₂"[menor]} = c / (a·x${"₁₂"[1 - menor]}).`])] });
+      r.destaques.push(["x₁", nfS(rs[0])], ["x₂", nfS(rs[1])]);
       r.numeros.x1 = rs[0];
       r.numeros.x2 = rs[1];
-      r.passos.push({ titulo: "Forma fatorada", linhas: [`${fmt(a)}·(x − ${p(rs[0])})·(x − ${p(rs[1])}) = 0`] });
+      r.passos.push({ titulo: "Forma fatorada", linhas: [`${fmtS(a)}·(x − ${pS(rs[0])})·(x − ${pS(rs[1])}) = 0`] });
     } else if (rs.length === 1) {
-      r.passos.push({ titulo: "Δ = 0: uma raiz dupla", linhas: [`x = −b / (2·a) = ${fmt(-b)} / ${fmt(2 * a)} = ${nf(rs[0])}`] });
-      r.destaques.push(["x₁ = x₂", nf(rs[0])]);
+      r.passos.push({ titulo: "Δ = 0: uma raiz dupla", linhas: [`x = −b / (2·a) = ${fmtS(-b)} / ${fmtS(2 * a)} = ${nfS(rs[0])}`] });
+      r.destaques.push(["x₁ = x₂", nfS(rs[0])]);
       r.numeros.x1 = r.numeros.x2 = rs[0];
     } else {
       const im = Math.sqrt(-delta) / Math.abs(2 * a);
-      r.passos.push({ titulo: "Δ < 0: sem raízes reais", linhas: ["Raízes complexas: x = (−b ± i·√(−Δ)) / (2·a)", `x = ${nf(xv)} ± ${nf(im)}·i`] });
-      r.destaques.push(["Raízes reais", "nenhuma (Δ < 0)"], ["Complexas", `${fmt(xv)} ± ${fmt(im)}·i`]);
+      r.passos.push({ titulo: "Δ < 0: sem raízes reais", linhas: ["Raízes complexas: x = (−b ± i·√(−Δ)) / (2·a)", `x = ${nfS(xv)} ± ${nfS(im)}·i`] });
+      r.destaques.push(["Raízes reais", "nenhuma (Δ < 0)"], ["Complexas", `${fmtS(xv)} ± ${fmtS(im)}·i`]);
       r.numeros.re = xv;
       r.numeros.im = im;
     }
-    r.passos.push({ titulo: "Soma e produto das raízes", linhas: [`S = −b/a = ${nf(-b / a)}`, `P = c/a = ${nf(c / a)}`] });
-    r.passos.push({ titulo: "Vértice da parábola", linhas: [`xv = −b / (2·a) = ${nf(xv)}`, `yv = −Δ / (4·a) = ${nf(yv)}`, a > 0 ? "a > 0: concavidade para cima (yv é o mínimo)." : "a < 0: concavidade para baixo (yv é o máximo)."] });
-    r.destaques.push(["Vértice", `(${fmt(xv)}; ${fmt(yv)})`]);
+    r.passos.push({ titulo: "Soma e produto das raízes", linhas: [`S = −b/a = ${nfS(-b / a)}`, `P = c/a = ${nfS(c / a)}`] });
+    r.passos.push({ titulo: "Vértice da parábola", linhas: [`xv = −b / (2·a) = ${nfS(xv)}`, `yv = −Δ / (4·a) = ${nfS(yv)}`, a > 0 ? "a > 0: concavidade para cima (yv é o mínimo)." : "a < 0: concavidade para baixo (yv é o máximo)."] });
+    r.destaques.push(["Vértice", `(${fmtS(xv)}; ${fmtS(yv)})`]);
     r.numeros.xv = xv;
     r.numeros.yv = yv;
     const meia = Math.max(rs.length === 2 ? (rs[1] - rs[0]) * 0.9 : 0, Math.sqrt(Math.abs(yv / a)) * 1.6, 2);
@@ -380,7 +402,7 @@ const sistemas: DefCalculadora = {
     const bruto = Array.isArray(v.m) ? v.m : [];
     const n = Math.min(6, Math.max(2, bruto.length || 3));
     const M = matrizDe(v.m, n, n + 1);
-    r.passos.push({ titulo: "Sistema", linhas: M.map((l) => `${termos(l.slice(0, n).map((c, j) => [c, nomeVar(j, n)] as [number, string]), true)} = ${fmtS(l[n])}`) });
+    r.passos.push({ titulo: "Sistema", linhas: M.map((l) => `${termos(l.slice(0, n).map((c, j) => [c, nomeVar(j, n)] as [number, string]))} = ${fmtS(l[n])}`) });
     r.passos.push({ titulo: "Matriz aumentada [A | b]", matriz: { m: matrizTextoS(M), barra: n } });
     const e = escalonar(M, true);
     r.passos.push(...e.passos);
@@ -405,7 +427,7 @@ const sistemas: DefCalculadora = {
     r.destaques.push(["Classificação", `Possível e indeterminado (SPI): ${livres.length} variável(is) livre(s)`]);
     r.passos.push({
       titulo: "Solução geral (variáveis livres: " + livres.map((j) => nomeVar(j, n)).join(", ") + ")",
-      linhas: e.pivos.map((col, i) => `${nomeVar(col, n)} = ${termos([[e.m[i][n], ""], ...livres.map((j) => [-e.m[i][j], nomeVar(j, n)] as [number, string])], true)}`),
+      linhas: e.pivos.map((col, i) => `${nomeVar(col, n)} = ${termos([[e.m[i][n], ""], ...livres.map((j) => [-e.m[i][j], nomeVar(j, n)] as [number, string])])}`),
     });
     return r;
   },
@@ -539,7 +561,7 @@ const inverterOp = (op: string) => ({ "<": ">", "<=": ">=", ">": "<", ">=": "<="
 
 /** Intervalo na notação brasileira: [a; b], ]a; b[, ]−∞; b]… */
 function intervalo(a: number, b: number, fa: boolean, fb: boolean) {
-  return `${fa && Number.isFinite(a) ? "[" : "]"}${fmt(a)}; ${fmt(b)}${fb && Number.isFinite(b) ? "]" : "["}`;
+  return `${fa && Number.isFinite(a) ? "[" : "]"}${fmtS(a)}; ${fmtS(b)}${fb && Number.isFinite(b) ? "]" : "["}`;
 }
 
 const inequacoes: DefCalculadora = {
@@ -562,31 +584,31 @@ const inequacoes: DefCalculadora = {
       r.textos.solucao = s;
       return faixas;
     };
-    if (txt(v.grau, "2") === "1" || quase0(a)) {
+    if (txt(v.grau, "2") === "1" || a === 0) {
       // 1º grau (ou 2º grau com a = 0: b·x + c ⋚ 0)
-      const [k, lado, rot] = txt(v.grau, "2") === "1" ? [a, c - b, `${termos([[a, "x"], [b, ""]])} ${simb(op)} ${fmt(c)}`] : [b, -c, `${termos([[b, "x"], [c, ""]])} ${simb(op)} 0`];
+      const [k, lado, rot] = txt(v.grau, "2") === "1" ? [a, diferenca(c, b), `${termos([[a, "x"], [b, ""]])} ${simb(op)} ${fmtS(c)}`] : [b, -c, `${termos([[b, "x"], [c, ""]])} ${simb(op)} 0`];
       if (txt(v.grau, "2") === "2") r.avisos.push("a = 0: a inequação é do 1º grau.");
-      r.passos.push({ titulo: "Inequação", linhas: [rot, `${fmt(k)}·x ${simb(op)} ${fmt(lado)}`] });
-      if (quase0(k)) {
+      r.passos.push({ titulo: "Inequação", linhas: [rot, `${fmtS(k)}·x ${simb(op)} ${fmtS(lado)}`] });
+      if (k === 0) {
         const vale = op === "<" ? 0 < lado : op === "<=" ? 0 <= lado : op === ">" ? 0 > lado : 0 >= lado;
-        r.passos.push({ titulo: "Coeficiente de x é zero", linhas: [`0 ${simb(op)} ${fmt(lado)} é ${vale ? "verdadeiro para todo x" : "falso"}.`] });
+        r.passos.push({ titulo: "Coeficiente de x é zero", linhas: [`0 ${simb(op)} ${fmtS(lado)} é ${vale ? "verdadeiro para todo x" : "falso"}.`] });
         resposta(vale ? "ℝ" : "∅", vale ? "todos os reais" : "nenhum real", []);
         return r;
       }
       const lim = lado / k;
       const op2 = k < 0 ? inverterOp(op) : op;
-      r.passos.push({ titulo: k < 0 ? "Dividir por número negativo: o sinal inverte" : "Dividir pelo coeficiente de x", linhas: [`x ${simb(op2)} ${fmt(lado)} / ${p(k)}`, `x ${simb(op2)} ${nf(lim)}`] });
+      r.passos.push({ titulo: k < 0 ? "Dividir por número negativo: o sinal inverte" : "Dividir pelo coeficiente de x", linhas: [`x ${simb(op2)} ${fmtS(lado)} / ${pS(k)}`, `x ${simb(op2)} ${nfS(lim)}`] });
       r.numeros.limite = lim;
       const menor = op2 === "<" || op2 === "<=";
       const s = menor ? intervalo(-Infinity, lim, false, !estrito) : intervalo(lim, Infinity, !estrito, false);
       const faixa: [number, number] = menor ? [-Infinity, lim] : [lim, Infinity];
-      resposta(s, `x ${simb(op2)} ${fmt(lim)}`, [faixa]);
-      r.svg = grafico((x) => k * x - lado, lim - 5, lim + 5, [{ x: lim, y: 0, rotulo: fmt(lim) }], [faixa]);
+      resposta(s, `x ${simb(op2)} ${fmtS(lim)}`, [faixa]);
+      r.svg = grafico((x) => k * x - lado, lim - 5, lim + 5, [{ x: lim, y: 0, rotulo: fmtS(lim) }], [faixa]);
       return r;
     }
     r.passos.push({ titulo: "Inequação", linhas: [`${termos([[a, "x²"], [b, "x"], [c, ""]])} ${simb(op)} 0`] });
     const { delta, r: rs } = raizes2(a, b, c);
-    r.passos.push({ titulo: "Raízes de f(x) = a·x² + b·x + c", linhas: [`Δ = ${p(b)}² − 4·${p(a)}·${p(c)} = ${fmt(delta)}`, rs.length ? `Raízes: ${rs.map((x) => nf(x)).join(" e ")}` : "Δ < 0: f(x) não tem raízes reais."] });
+    r.passos.push({ titulo: "Raízes de f(x) = a·x² + b·x + c", linhas: [`Δ = ${pS(b)}² − 4·${pS(a)}·${pS(c)} = ${fmtS(delta)}`, rs.length ? `Raízes: ${rs.map((x) => nfS(x)).join(" e ")}` : "Δ < 0: f(x) não tem raízes reais."] });
     rs.forEach((x, i) => (r.numeros[`r${i + 1}`] = x));
     const sa = a > 0 ? 1 : -1;
     const quer = op === ">" || op === ">=" ? 1 : -1;
@@ -596,23 +618,23 @@ const inequacoes: DefCalculadora = {
       const [r1, r2] = rs;
       if (quer === sa) {
         s = `${intervalo(-Infinity, r1, false, !estrito)} ∪ ${intervalo(r2, Infinity, !estrito, false)}`;
-        conj = `x ${estrito ? "<" : "≤"} ${fmt(r1)} ou x ${estrito ? ">" : "≥"} ${fmt(r2)}`;
+        conj = `x ${estrito ? "<" : "≤"} ${fmtS(r1)} ou x ${estrito ? ">" : "≥"} ${fmtS(r2)}`;
         faixas = [[-Infinity, r1], [r2, Infinity]];
       } else {
         s = intervalo(r1, r2, !estrito, !estrito);
-        conj = `${fmt(r1)} ${estrito ? "<" : "≤"} x ${estrito ? "<" : "≤"} ${fmt(r2)}`;
+        conj = `${fmtS(r1)} ${estrito ? "<" : "≤"} x ${estrito ? "<" : "≤"} ${fmtS(r2)}`;
         faixas = [[r1, r2]];
       }
     } else if (rs.length === 1) {
       const x0 = rs[0];
-      if (quer === sa) [s, conj, faixas] = estrito ? [`ℝ − {${fmt(x0)}}`, `todo x ≠ ${fmt(x0)}`, [[-Infinity, Infinity]]] : ["ℝ", "todos os reais", [[-Infinity, Infinity]]];
-      else [s, conj] = estrito ? ["∅", "nenhum real"] : [`{${fmt(x0)}}`, `só x = ${fmt(x0)}`];
+      if (quer === sa) [s, conj, faixas] = estrito ? [`ℝ − {${fmtS(x0)}}`, `todo x ≠ ${fmtS(x0)}`, [[-Infinity, Infinity]]] : ["ℝ", "todos os reais", [[-Infinity, Infinity]]];
+      else [s, conj] = estrito ? ["∅", "nenhum real"] : [`{${fmtS(x0)}}`, `só x = ${fmtS(x0)}`];
     } else if (quer === sa) [s, conj, faixas] = ["ℝ", "todos os reais", [[-Infinity, Infinity]]];
     else [s, conj] = ["∅", "nenhum real"];
     resposta(s, conj, faixas);
-    const xv = -b / (2 * a);
+    const xv = -b / (2 * a) + 0;
     const meia = Math.max(rs.length === 2 ? (rs[1] - rs[0]) * 0.9 : 0, 3);
-    r.svg = grafico((x) => a * x * x + b * x + c, xv - meia, xv + meia, rs.map((x) => ({ x, y: 0, rotulo: fmt(x) })), faixas);
+    r.svg = grafico((x) => a * x * x + b * x + c, xv - meia, xv + meia, rs.map((x) => ({ x, y: 0, rotulo: fmtS(x) })), faixas);
     return r;
   },
 };
