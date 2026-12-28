@@ -89,6 +89,15 @@ class Montador {
     else this.cota(e, h ? "distanciaH" : "distanciaV", oposto?.id ?? ORIGEM, id, oposto ? 2 * v : v);
     presos.push({ id, v });
   }
+  /** Linha de centro ao longo de X (`emX`) ou Y, cotada: ela anda com as medidas da ficha. */
+  linhaDeCentro(e: FeatureEsboco, [a, b]: P2[], emX: boolean): string {
+    const [ia, ib] = [a, b].map(([x, y]) => op.ponto(e, { x, y })), g = op.linha(e, ia, ib, true);
+    this.prender(e, ia, true, a[0], []);
+    this.prender(e, ia, false, a[1], []);
+    op.restringir(e, { tipo: emX ? "horizontal" : "vertical", a: ia, b: ib } as never);
+    this.prender(e, ib, emX, emX ? b[0] : b[1], []);
+    return g.id;
+  }
   circulo(e: FeatureEsboco, u: number, v: number, r: number) {
     const c = op.ponto(e, { x: u, y: v }), g = op.circulo(e, c, r);
     this.prender(e, c, true, u, []);
@@ -195,11 +204,8 @@ function revolucao(m: Montador, nome: string, p: Extract<Primitiva, { tipo: "rev
   if (Math.abs(fora) > IGUAL || Math.abs(oz) > IGUAL) {
     // linha de centro: o eixo passa fora da origem
     const t = p.perfil.map((q) => q[0]), fim = (s: number): P2 => (emX ? [ox + s, oy] : [ox, oy + s]);
-    const pts = [fim(Math.min(...t) - 1), fim(Math.max(...t) + 1)], ids = pts.map(([x, y]) => op.ponto(e, { x, y }));
-    const g = op.linha(e, ids[0], ids[1], true);
-    ids.forEach((id, i) => op.restringir(e, { tipo: "fixo", a: id, x: pts[i][0], y: pts[i][1] } as never));
-    m.fixos.push(...pts.flat());
-    eixo = { tipo: "linhaEsboco", esboco: e.id, geo: g.id };
+    const geo = m.linhaDeCentro(e, [fim(Math.min(...t) - 1), fim(Math.max(...t) + 1)], emX);
+    eixo = { tipo: "linhaEsboco", esboco: e.id, geo };
   }
   m.recurso<FeatureRevolucao>("revolucao", nome, { esboco: e.id, plano: "XY", eixo, angulo: 360, operacao: "adicionar", mesclar: true });
 }

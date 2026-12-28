@@ -498,6 +498,13 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 - O Johann importa por **WJPDM › Importar arquivos…**. Para usar na Aeronave não precisa importar nada: a base já está no app.
 - **Não entra no repositório** nenhum `.wjcad` gerado; entram o gerador e o teste.
 
+### 6.1 Escolhas da B8a (ficha → documento, 28/12/2026; opção recomendada)
+
+- **Estado da ficha:** vai na propriedade `Estado` do documento, como está na ficha (`rascunho` ou `conferido`), junto de `Registro` e `Revisão`. O documento sai nos dois casos; escolher só os conferidos é do lote (B8b).
+- **Medidas sem variável:** a propriedade `Medidas sem variável` diz quais ficaram fora. Fica fora o que move um contorno curvo sem cota (pá da hélice, contorno do braço) ou não responde em linha reta: mudar deformaria a peça pela metade.
+- **Hélice:** a corda só é dada nas estações. A malha da tela liga as estações com retas e o loft passa numa curva: a pá do sólido tem 1,9 a 2,9 % mais volume que a da tela. O teste compara com a malha de estações finas.
+- **Recusa:** o que a malha da tela recusa, o documento também recusa, com o mesmo texto.
+
 ## 7. Fatias
 
 Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Teste novo entra no `pnpm teste` e no mapa.
