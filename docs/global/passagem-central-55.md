@@ -28,7 +28,7 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
 | CG1: `massas.ts` e `cg.ts` | terminada | claude/aeronave-cg-cp (12e685c) | pronta, por juntar |
 | CG2: `cp.ts` | terminada | claude/aeronave-cp (1f55400) | pronta, com um erro conhecido; por juntar |
 | B15a: conjunto do servo, motor | terminada (arquivar session_01MWdNygzMu58amtPpN2QWyF) | claude/comando-servo (7222b99) | pronta; por juntar |
-| Script de fichas | session_01MWdNyhfxt7XLawgK3sYhiR | claude/componentes-script-fichas | rodando |
+| Script de fichas | terminada (arquivar session_01MWdNyhfxt7XLawgK3sYhiR) | claude/componentes-script-fichas (0620d52) | rendeu quase nada; não repetir |
 | TP0: trem de pouso | terminada | claude/trem-tp0 (23d6e1f) | nenhum critério com fonte |
 
 - **claude/comando-b15 NÃO PODE SER MESCLADO:** o histórico tem medidas do projeto do Johann. Pedido a ele, sem resposta ainda: apagar o
@@ -37,6 +37,9 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
   só no STL de uma peça (b11b, até 0,03 mm), causa deduzida pelo código, não medida. Motor inclinado pode escapar da conferência.
 - **E5g tarefa 2, a abrir (Opus):** amparo e componente enxergam a junta. `pecasDoEncaixe` separa `cheios` e `fura`, mas não é exportada;
   `unirAmparos` une depois do furo e pode tapá-lo. Recusa em `planejarUm` e conferência na malha em `unirAmparos`, ao lado de `noCaminho`.
+- **Script de fichas (relato):** nenhum dado que faltava apareceu; os 13 da Emax não têm rótulo que o OCR ligue à cota. Conferir no documento:
+  Scorpion SII-3032-690KV (diâmetro 37,5 na página, 38 na ficha; carcaça 62,5 contra 61,85) e Multiplex MS-12022 (altura 27,3 contra 23,2,
+  talvez com o eixo). Os manuais dos Power 10 a 46 estão em assets.horizonhobby.com, que recusa leitura automática: o Johann baixa.
 - **B15a (relato):** teste-comando 131 ok, histórico limpo conferido pela central. O arraste só garante o horn: servo colado na dobradiça é
   recusado por `montarConjunto`, e a tela mantém a última posição boa. No kernel, só servo em pé e uma asa. Falta: tela, recurso no
   `model.ts`, fusão no `regenerar.ts` e berço (B13, campo `apoio`); contrato na §9 de `componentes-aeromodelo.md`.
