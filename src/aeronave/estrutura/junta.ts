@@ -19,6 +19,8 @@ import type { JuntaEstrutura } from "./tipos";
 export const REGRAS_JUNTA = {
   /** quanto o tubo entra em cada meia asa, no mínimo (diâmetros): proporção nossa, não é resistência */
   entrada: 6,
+  /** luva da fuselagem, de cada lado (diâmetros do tubo): a 1 MPa de contato, Ø8 leva 96 N por lado */
+  luva: 1.5,
   parafuso: {
     corda: 65,
     medidas: ["M3", "M2,5", "M2"],

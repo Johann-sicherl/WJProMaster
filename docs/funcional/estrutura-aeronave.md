@@ -560,6 +560,8 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **Faltam:** cortes que desviem da junta, volume por conta independente, trincas, mais casos, mutações e o resumo guardado das malhas sem junta.
 - **Em aberto:** a luva é horizontal na impressão e atravessa o vão da fuselagem sem apoio. O balanço vai de 297 para 1624 mm² no convencional.
 
+**E5d-3 (em andamento, teste ainda vermelho):** luva só junto de cada parede (1,5 × Ø do tubo, boca em funil, pé a 45° do lado da mesa) e cortes que desviam da junta (`planoDaFuselagemComJunta(g, linha, forma, j, pose)`). No convencional de 1000 o balanço cai de 1624 para 451 mm² (297 sem junta), com 2,69 cm³ a mais. **Falta:** fechar o volume (1,15 % de diferença, pedido 1 %), investigar triângulos acusados na conferência de trincas em partes cortadas, provar os casos restantes e as mutações.
+
 **Contrato para a E5d-2:**
 
 - `j.lado.em([x, y])` dá o Z da pele num ponto **local da asa**; `null` = fora da fuselagem. Na fuselagem, usar `aplicarPose` e `desfazerPose` como `junta.ts`.

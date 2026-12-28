@@ -7,10 +7,10 @@
 
 import type { P2 } from "../../aerofolios/curva";
 import type { Vec3 } from "../../model";
-import { desfazerPose } from "../fuselagem";
+import { desfazerPose, meiaLarguraEm } from "../fuselagem";
 import type { Pose } from "../tipos";
 import { cortar, type ParteImpressa } from "./cortes";
-import type { Forma } from "./forma";
+import type { Forma, FormaFuselagem } from "./forma";
 import { REGRAS_JUNTA, type Junta } from "./junta";
 import { itensDaParte, trelicaDaFuselagem, tubosDaAsa, type Item, type Medidas, type TuboPosicionado } from "./posicoes";
 import { ErroEstrutura, erroDaEstrutura, erroDaParte, espacoUtil, estruturaDaPartePadrao, impressora, mm, posicaoDaMarca, REGRAS } from "./regras";
@@ -43,7 +43,8 @@ export interface PlanoDaParte {
 
 /** A junta no sistema local da fuselagem: eixos paralelos a Z, dados por (x, y); os dois lados são espelhos em Z = 0. */
 export interface EncaixeDaJunta {
-  tubo: { eixo: P2; furo: number; luva: number };
+  /** `dentro`: |Z| da boca de cada luva (0 = uma luva só, de lado a lado); `boca`: quanto o funil abre no raio */
+  tubo: { eixo: P2; furo: number; luva: number; dentro: number; boca: number };
   /** `apoio`: |Z| do apoio da cabeça; `disco` e `passagem`: raios do reforço e do caminho da cabeça e da chave */
   parafuso: { eixo: P2; apoio: number; furo: number; disco: number; passagem: number };
 }
@@ -56,8 +57,8 @@ export function medidasDaParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma)
   return { tipo, parede: tipo === "trelica" && f.tipo === "fuselagem" ? T.parede : t, nervura: tipo === "trelica" ? T.nervura : t, passo: p.passo ?? REGRAS.passo, altura: p.altura ?? altura };
 }
 
-/** Plano de uma parte. Lança `ErroEstrutura` com o motivo quando não cabe. */
-export function planejarParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma): PlanoDaParte {
+/** Plano de uma parte; os cortes automáticos também fogem de `evitar`. Lança `ErroEstrutura` com o motivo quando não cabe. */
+export function planejarParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma, evitar: number[] = []): PlanoDaParte {
   const erro = erroDaEstrutura({ ...g, partes: [] }) ?? erroDaParte(p);
   if (erro) throw new ErroEstrutura(erro);
   const m = medidasDaParte(g, p, f), avisos: string[] = [], asa = f.tipo === "asa";
@@ -82,7 +83,7 @@ export function planejarParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma):
   const aMao = p.cortes.map((c) => posicaoDaMarca(c, f.de, f.ate));
   const r = itensDaParte(f, p, m, aMao), itens = r.itens;
   if (m.tipo === "semimonocoque" && !itens.some((i) => i.tipo === "caverna") && !p.itens.some((i) => i.suprimido)) throw new ErroEstrutura(`Semimonocoque não cabe: nenhuma caverna entra nesta parte, de ${mm(f.ate - f.de)}. Use a casca com reforço ou diminua o passo.`, true);
-  const longe = [...itens.flatMap((i) => (i.tipo === "caverna" ? [i.em] : [])), ...(asa ? f.z.slice(1, -1) : [])];
+  const longe = [...itens.flatMap((i) => (i.tipo === "caverna" ? [i.em] : [])), ...(asa ? f.z.slice(1, -1) : []), ...evitar];
   const c = cortar(f, espacoUtil(impressora(g.impressora)), longe, aMao);
   if (m.tipo === "trelica" && !asa) {
     itens.push(...trelicaDaFuselagem(f, c.partes, (id) => !!r.ajuste(id)?.suprimido));
@@ -113,14 +114,35 @@ export function planoComJunta(p: PlanoDaParte, j: Junta): PlanoDaParte {
   };
 }
 
-/** O plano da fuselagem central com a junta de `juntaDaAsa` (mesma forma, pose, folga e parede). Os cortes ainda não desviam dela. */
-export function planoDaFuselagemComJunta(p: PlanoDaParte, j: Junta, pose: Pose): PlanoDaParte {
-  if (p.forma.tipo !== "fuselagem" || p.tipo !== "casca") throw new ErroEstrutura("A junta desmontável ainda só vale para fuselagem em casca com reforço.");
-  const local = (v: Vec3): P2 => { const [x, y] = desfazerPose(pose, v); return [x, y]; }, b = j.parafuso;
-  return { ...p, recebe: {
-    tubo: { eixo: local(j.tubo.ponta), furo: j.tubo.furo, luva: j.tubo.luva },
-    parafuso: { eixo: local(b.cabeca), apoio: Math.abs(b.cabeca[2]), furo: b.furo, disco: b.diametroDaCabeca / 2 + p.parede, passagem: b.diametroDaCabeca / 2 + p.folga },
-  } };
+/** A junta no sistema da fuselagem, e o trecho de X que os cortes deixam livre. */
+function encaixeDaJunta(f: FormaFuselagem, p: PlanoDaParte, j: Junta, pose: Pose): { recebe: EncaixeDaJunta; livre: [number, number] } {
+  const local = (v: Vec3): P2 => { const [x, y] = desfazerPose(pose, v); return [x, y]; }, b = j.parafuso, t = j.tubo, L = REGRAS.luva;
+  const eixo = local(t.ponta), eixoB = local(b.cabeca), apoio = Math.abs(b.cabeca[2]), disco = b.diametroDaCabeca / 2 + p.parede;
+  /** |Z| da pele em volta de um eixo */
+  const volta = ([x, y]: P2, r: number) => Array.from({ length: 24 }, (_, i) => meiaLarguraEm(f.pele, x + r * Math.cos((i * Math.PI) / 12), y + r * Math.sin((i * Math.PI) / 12)) ?? 0);
+  const comprimento = REGRAS_JUNTA.luva * t.diametro, dentro = Math.min(...volta(eixo, t.luva / 2)) - comprimento;
+  // com a folga do furo, o tubo entra torto e chega ao outro lado fora do eixo: a boca pega esse desvio
+  const boca = Math.min(comprimento / 2, ((t.furo - t.diametro) * (2 * dentro + comprimento)) / comprimento), separada = dentro > Math.max(boca, 1);
+  const tubo = { eixo, furo: t.furo, luva: t.luva, dentro: separada ? dentro : 0, boca: separada ? Math.max(0, boca) : 0 }, rTubo = t.luva / 2 + tubo.boca;
+  const pes = [eixo[0] - rTubo - (Math.max(...volta(eixo, rTubo)) - tubo.dentro), eixoB[0] - disco - (Math.max(...volta(eixoB, disco)) - apoio)];
+  // a frente do corte raspa as nervuras além da luva: isso também fica antes da junta
+  const nervura = Math.max(0, ...p.itens.map((i) => (i.tipo === "nervura" ? i.altura ?? 0 : 0))), raspa = Math.max(0, p.folga + REGRAS.rampa * nervura + 1 - REGRAS.longeDoCorte);
+  return {
+    recebe: { tubo, parafuso: { eixo: eixoB, apoio, furo: b.furo, disco, passagem: b.diametroDaCabeca / 2 + p.folga } },
+    livre: [Math.max(f.de, Math.min(...pes) - raspa) - L.comprimento - REGRAS.longeDoCorte, Math.max(eixo[0] + rTubo, eixoB[0] + disco) + L.comprimento + REGRAS.longeDoCorte],
+  };
+}
+
+/** O plano da fuselagem central com a junta de `juntaDaAsa` (mesma forma, pose, folga e parede); os cortes desviam dela. */
+export function planoDaFuselagemComJunta(g: GeralEstrutura, linha: EstruturaDaParte, f: Forma, j: Junta, pose: Pose): PlanoDaParte {
+  const p = planejarParte(g, linha, f);
+  if (f.tipo !== "fuselagem" || p.tipo !== "casca") throw new ErroEstrutura("A junta desmontável ainda só vale para fuselagem em casca com reforço.");
+  const { recebe, livre: [a, b] } = encaixeDaJunta(f, p, j, pose), emCima = p.cortes.find((c) => c > a + 1e-9 && c < b - 1e-9);
+  if (emCima === undefined) return { ...p, recebe };
+  if (linha.cortes.length) throw new ErroEstrutura(`O corte a ${mm(emCima - f.de)} do nariz cai em cima da junta da asa. Ponha o corte até ${mm(a - f.de)} ou a partir de ${mm(b - f.de)}.`);
+  const d = REGRAS.luva.comprimento + REGRAS.longeDoCorte, n = Math.max(1, Math.ceil((b - a - 2 * d) / d));
+  try { return { ...planejarParte(g, linha, f, Array.from({ length: n + 1 }, (_, i) => a + d + ((b - a - 2 * d) * i) / n)), recebe }; }
+  catch (x) { throw x instanceof ErroEstrutura ? new ErroEstrutura(`Com a junta da asa, que ocupa de ${mm(a + d - f.de)} a ${mm(b - d - f.de)} do nariz: ${x.message}`) : x; }
 }
 
 export interface FalhaDaParte { parte: string; motivo: string; oferecerCasca: boolean }

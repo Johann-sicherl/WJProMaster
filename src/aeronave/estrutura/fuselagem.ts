@@ -54,13 +54,23 @@ export function ocoDaFuselagem(k: OficinaMalha, f: FormaFuselagem, trechos: [num
 export const tunelDaLuva = (k: OficinaMalha, f: FormaFuselagem, c: number, a: number, b: number, parede: number, mais: number): M =>
   k.deAneis(aneis((x) => contornoDoTunel(f, c, x, parede, mais).map(([z, y]): V3 => [x, y, z]), a, b, [c]));
 
-/** O que a junta da asa soma por dentro da parede (luva do tubo e reforços do parafuso) e o que tira do corpo. */
-function pecasDoEncaixe(k: OficinaMalha, e: EncaixeDaJunta, fora: number): { cheios: M[]; fura: M[] } {
-  const { tubo: t, parafuso: b } = e, cil = ([x, y]: readonly [number, number], de: number, ate: number, raio: number) => k.cilindro([x, y, de], [x, y, ate], raio);
+/**
+ * O que a junta da asa soma por dentro da parede (luvas do tubo e reforços do parafuso) e o que tira do corpo. A fuselagem
+ * imprime em pé, com X para cima: cada peça desce a 45° até a parede, para não pedir suporte.
+ */
+function pecasDoEncaixe(k: OficinaMalha, g: <T extends M>(m: T) => T, e: EncaixeDaJunta, fora: number): { cheios: M[]; fura: M[] } {
+  const { tubo: t, parafuso: b } = e, FINO = 0.01;
+  const cil = ([x, y]: readonly [number, number], de: number, ate: number, raio: number) => g(k.cilindro([x, y, de], [x, y, ate], raio));
+  const casco = (...ms: M[]) => g(k.wasm.Manifold.hull(ms));
+  /** De |Z| = `z` até fora da pele: raio `boca` por dentro, afinando até `raio`, com o apoio a 45° do lado da mesa. */
+  const apoiado = ([x, y]: readonly [number, number], z: number, boca: number, raio: number) =>
+    casco(cil([x, y], z - FINO, z, boca), cil([x, y], z + boca - raio, fora, raio), cil([x - (fora - z), y], fora - FINO, fora, boca));
+  const lados = (m: M) => [m, g(m.mirror([0, 0, 1]))], r = t.furo / 2;
   return {
-    cheios: [cil(t.eixo, -fora, fora, t.luva / 2), cil(b.eixo, b.apoio, fora, b.disco), cil(b.eixo, -fora, -b.apoio, b.disco)],
-    // a passagem tira as nervuras do caminho da cabeça e da chave
-    fura: [cil(t.eixo, -fora, fora, t.furo / 2), cil(b.eixo, -fora, fora, b.furo / 2), cil(b.eixo, -b.apoio, b.apoio, b.passagem)],
+    cheios: [...lados(apoiado(t.eixo, t.dentro, t.luva / 2 + t.boca, t.luva / 2)), ...lados(apoiado(b.eixo, b.apoio, b.disco, b.disco))],
+    // o funil guia o tubo que vem do outro lado; a passagem tira as nervuras do caminho da cabeça e da chave
+    fura: [cil(t.eixo, -fora, fora, r), cil(b.eixo, -fora, fora, b.furo / 2), cil(b.eixo, -b.apoio, b.apoio, b.passagem),
+      ...(t.boca ? lados(casco(cil(t.eixo, t.dentro - 2 * FINO, t.dentro, r + t.boca), cil(t.eixo, t.dentro + t.boca, t.dentro + t.boca + FINO, r))) : [])],
   };
 }
 
@@ -74,9 +84,7 @@ export function malhaDaFuselagem(k: OficinaMalha, p: PlanoDaParte): M {
     const pele = g(peleDaFuselagem(k, f)), parede = paredeAoLongo(p.parede, cavernas), oco = ocoDaFuselagem(k, f, p.ocos, parede.em, parede.quebras);
     if (!oco) return pele;
     g(oco);
-    const { min, max } = pele.boundingBox(), sobra = 5, encaixe = p.recebe && pecasDoEncaixe(k, p.recebe, max[2] + sobra);
-    encaixe?.cheios.forEach(g);
-    encaixe?.fura.forEach(g);
+    const { min, max } = pele.boundingBox(), sobra = 5, encaixe = p.recebe && pecasDoEncaixe(k, g, p.recebe, max[2] + sobra);
     const fechar = (vazio: M) => (encaixe ? g(pele.subtract(vazio)).subtract(g(k.unir(encaixe.fura))) : pele.subtract(vazio));
     if (!nervuras.length) return fechar(encaixe ? g(oco.subtract(g(k.unir(encaixe.cheios)))) : oco);
     // x = em + sentido·z, contendo Y; só do tamanho que cruza a parte, para as placas não se cortarem fora dela
