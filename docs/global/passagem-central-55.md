@@ -6,7 +6,7 @@
 ## Publicado
 
 - PR #241 (estrutura no app), #242 (STL por peça), #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
-- PR #244 (junta da asa, amparo, componentes na vista, 13 fichas Scorpion): aberto em f64c660 com os 121 testes e o build verdes.
+- PR #244 (junta da asa, amparo, componentes na vista, 13 fichas Scorpion): mesclado em 28/12 (cb44fdd); publicação 238, conferir se concluiu.
 
 ## Contexto (medido em 28/12)
 
@@ -16,8 +16,9 @@ só os trechos das regras que a tarefa pedir além do obrigatório, e troca a 17
 
 ## Segundo lote (a montar no ramo claude/central-45, depois do merge do primeiro)
 
-Juntar claude/aeronave-cg-cp (12e685c), claude/comando-servo (7222b99) e claude/aeronave-cp (a3b5f5c); depois E11a parte 2 e E5g
-tarefa 2, quando prontas. Suíte inteira, PR, "Verificar PR" verde, sha conferido, merge, deploy. Depois, as telas (CG3, servo).
+Juntar claude/estrutura-e5g (e725577), claude/aeronave-cg-cp (12e685c), claude/comando-servo (7222b99) e claude/aeronave-cp (a3b5f5c). A E11a
+fica para depois. Suíte inteira (rodar 3 em paralelo leva ~15 min), PR, "Verificar PR" verde (~45 min), sha conferido, merge, deploy. Não empurrar no
+ramo com o PR em verificação: ela recomeça. Depois, as telas (CG3, servo).
 
 ## Filhas
 
@@ -26,7 +27,7 @@ tarefa 2, quando prontas. Suíte inteira, PR, "Verificar PR" verde, sha conferid
 | Tarefa | Conversa | Ramo |
 |---|---|---|
 | E11a parte 5: **a abrir, só depois do % do Johann** (partes 2, 3 e 4 arquivadas, paradas por contexto) | nenhuma | claude/estrutura-e11 (52fda7e) |
-| E5g tarefa 2: amparo e componente respeitam a junta | session_01MWdNygsiYkhXg4Sn3GqNRa | claude/estrutura-e5g |
+| E5g tarefa 2: **pronta**, conversa arquivada | nenhuma | claude/estrutura-e5g (e725577) |
 
 Prontas, por juntar: CG2 em claude/aeronave-cp (a3b5f5c; relato: winglet em pé a 4° saiu de 1,71 % para 0 com tolerância de 1 %, teste-cp 72 ok;
 o commit a3b5f5c é um extra aceito pela central: a mesma causa com torção na ponta da asa; não testados penas e asa guiada com winglet), CG1 em claude/aeronave-cg-cp (12e685c) e B15a em claude/comando-servo (7222b99). Script de fichas em
@@ -36,8 +37,8 @@ claude/componentes-script-fichas (0620d52): não repetir. TP0 em claude/trem-tp0
   da sessão recusa apagar ramo (403); não contornar. Falta ele apagar na página de ramos do GitHub.
 - **E5g tarefa 1 (relato):** o 4035 cortava o nariz de lado a lado; agora `conferirInteira` recusa com a distância. A referência da junta mudou
   só no STL de uma peça (b11b, até 0,03 mm), causa deduzida pelo código, não medida. Motor inclinado pode escapar da conferência.
-- **E5g tarefa 2, aberta, em andamento:** amparo e componente enxergam a junta. `pecasDoEncaixe` separa `cheios` e `fura`, mas não é exportada;
-  `unirAmparos` une depois do furo e pode tapá-lo. Recusa em `planejarUm` e conferência na malha em `unirAmparos`, ao lado de `noCaminho`.
+- **E5g tarefa 2 (relato), pronta para o segundo lote:** recusa componente, base do amparo e placa do motor no caminho do tubo ou do parafuso, com
+  as menores distâncias, no plano e na malha (`amparo/junta.ts`); teste-amparo-junta novo, 8 mutações. Componente com amparo desligado não avisa.
 - **Script de fichas (relato):** nenhum dado que faltava apareceu; os 13 da Emax não têm rótulo que o OCR ligue à cota. Conferir no documento:
   Scorpion SII-3032-690KV (diâmetro 37,5 na página, 38 na ficha; carcaça 62,5 contra 61,85) e Multiplex MS-12022 (altura 27,3 contra 23,2,
   talvez com o eixo). Os manuais dos Power 10 a 46 estão em assets.horizonhobby.com, que recusa leitura automática: o Johann baixa.
