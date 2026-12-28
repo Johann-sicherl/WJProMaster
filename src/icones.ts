@@ -227,6 +227,7 @@ export const ICONES = {
   olho: svg(`<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`),
   olhoFechado: svg(`<path d="M2 12s4-6 10-6c2 0 3.8.6 5.2 1.5M22 12s-4 6-10 6c-2 0-3.8-.6-5.2-1.5"/><path d="M4 20 20 4"/>`),
   pasta: svg(`<path d="M3 6h6l2 2h10v11H3z"/>`),
+  lixeira: svg(`<path d="M6 8l1 12h10l1-12M10 11.5v5M14 11.5v5"/><path d="M4 7h16M9.5 7V4.5h5V7" stroke="${C}"/>`),
 
   // ---------- barra de vistas ----------
   face: svg(`<path d="M4 8l8-4 8 4-8 4z" fill="${C}" fill-opacity=".3" stroke="${C}"/><path d="M4 8v8l8 4 8-4V8M12 12v8"/>`),

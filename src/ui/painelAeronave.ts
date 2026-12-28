@@ -35,6 +35,12 @@ export interface OpcoesAeronave {
   abrirParte(id: string): void;
   /** o olho da lista */
   suprimir(id: string, suprimida: boolean): void;
+  /** tira a parte e o que depende dela; o app TEM de dizer o que sai junto e confirmar */
+  excluir(id: string): void;
+  /** menu do botão direito ou do toque longo na linha da parte */
+  menu?(linha: HTMLElement, itens: () => ItemDaParte[]): void;
+  /** a carenagem automática volta a criar as que foram excluídas */
+  recriarCarenagens?(): void;
   /** partes novas (sem `id` nem `aeronave`), acrescentadas ao grupo */
   criarPartes(partes: Parte[]): void;
   /** ponto de partida escolhido. Com o grupo já preenchido, o app TEM de confirmar antes de trocar o que existe. */
@@ -46,6 +52,12 @@ export interface OpcoesAeronave {
   /** massas pontuais do centro de massa, guardadas no grupo */
   gravarMassas?(massas: MassaPontual[]): void;
   massaDaPeca?(): Promise<MassaPontual | null>;
+}
+
+export interface ItemDaParte {
+  rotulo: string;
+  icone?: "moverCorpo" | "olho" | "olhoFechado" | "lixeira";
+  acao(): void;
 }
 
 interface Estado {
@@ -141,10 +153,11 @@ function lista(f: FormAeronave, o: OpcoesAeronave, ctx: ContextoFormulario): HTM
     const linha = document.createElement("div");
     linha.className = ["aer-parte", p.id === escolhida ? "escolhida" : "", oculta(f, p) ? "oculta" : ""].join(" ").trim();
     linha.dataset.parte = p.id;
-    const abrir = botao("", `Abrir o painel de ${p.nome}`, () => {
+    const abrirPainel = () => {
       estadoDe(f.grupo.id).escolhida = p.id;
       o.abrirParte(p.id);
-    });
+    };
+    const abrir = botao("", `Abrir o painel de ${p.nome}`, abrirPainel);
     abrir.className = "aer-nome";
     abrir.innerHTML = iconeDaParte(p);
     abrir.append(Object.assign(document.createElement("span"), { textContent: p.nome }));
@@ -153,7 +166,21 @@ function lista(f: FormAeronave, o: OpcoesAeronave, ctx: ContextoFormulario): HTM
       botaoIcone(ICONE_POSICAO, `Escolher ${p.nome} (posição)`, () => escolher(f, p.id, ctx)),
       botaoIcone(p.suprimida ? ICONES.olhoFechado : ICONES.olho, p.suprimida ? `Mostrar ${p.nome}` : `Ocultar (suprimir) ${p.nome}`,
         () => o.suprimir(p.id, !p.suprimida), f.grupo.suprimida),
+      botaoIcone(ICONES.lixeira, `Excluir ${p.nome}`, () => o.excluir(p.id)),
     );
+    // com o foco na linha, Delete vale para ela; sem foco, o app exclui a parte escolhida
+    linha.onkeydown = (e) => {
+      if (e.key !== "Delete") return;
+      e.preventDefault();
+      e.stopPropagation();
+      o.excluir(p.id);
+    };
+    o.menu?.(linha, () => [
+      { rotulo: "Abrir o painel", acao: abrirPainel },
+      { rotulo: "Posição", icone: "moverCorpo", acao: () => escolher(f, p.id, ctx) },
+      ...(f.grupo.suprimida ? [] : [{ rotulo: p.suprimida ? "Mostrar" : "Ocultar", icone: p.suprimida ? "olho" : "olhoFechado", acao: () => o.suprimir(p.id, !p.suprimida) } as ItemDaParte]),
+      { rotulo: "Excluir…", icone: "lixeira", acao: () => o.excluir(p.id) },
+    ]);
     box.append(linha);
     const motivo = o.aviso?.(p.id) ?? (falhas[p.id] && `Sem desenho: ${falhas[p.id]}`);
     if (motivo) box.append(paragrafo("aer-aviso", `⚠ ${p.nome}: ${semPrefixo(motivo)}`));
@@ -361,6 +388,8 @@ export function esquemaAeronave(f: FormAeronave, o: OpcoesAeronave): Esquema<For
     { titulo: "Carenagem", campos: [
       { t: "check", rot: "Carenagem automática", cam: "grupo.carenagemAutomatica" },
       { t: "info", texto: () => "Ligada: a junção da asa e da cauda com a fuselagem sai arredondada sozinha." },
+      ...(f.grupo.semCarenagem?.length && o.recriarCarenagens
+        ? [{ t: "botao", rot: `Recriar as excluídas (${f.grupo.semCarenagem.length})`, acao: () => o.recriarCarenagens!() } as C] : []),
     ] },
     { titulo: "União", campos: [
       { t: "sel", rot: "Unir as partes", cam: "grupo.unir", opcoes: [["aoExportar", "Ao exportar e medir"], ["sempre", "Sempre"]] },

@@ -3,9 +3,10 @@
 import { idEstacao, usarPerfil } from "../src/aerofolios/asa";
 import { perfilNaca } from "../src/aerofolios/perfil";
 import { calcularCarenagem, encosta, ForaDaFuselagem, leitorRegrado, poseDaAsa } from "../src/aeronave/carenagem";
-import { carenagensQueFaltam, inserirCarenagens, suprimirEmVezDeExcluir } from "../src/aeronave/juncoes";
+import { excluirDaAeronave } from "../src/aeronave/edicao";
+import { carenagensQueFaltam, inserirCarenagens } from "../src/aeronave/juncoes";
 import type { FeatureCarenagem, FeatureFuselagem } from "../src/aeronave/tipos";
-import { excluirRecursos } from "../src/dependencias";
+import { excluirRecursos, filhosDe } from "../src/dependencias";
 import { documentoVazio, novaFeature, validarDocumento, type Feature, type FeatureAsa } from "../src/model";
 
 let falhas = 0;
@@ -81,11 +82,17 @@ const pares = (fs: Feature[]) => carenagensQueFaltam(fs).map((c) => `${c.carenag
   // asa que se afasta
   const longe = com(doc.features, "asa1", { pose: pose(230, 300) });
   verdade("asa que se afasta: a carenagem fica, sem criar outra", pares(longe) === "" && longe.filter((f) => f.tipo === "carenagem").length === 2);
-  // excluir → suprimir
-  const c0 = novas[0].id, tudo = doc.features, sup = (fs: Feature[], ...ids: string[]) => [...suprimirEmVezDeExcluir(fs, new Set(ids))].join();
-  verdade("excluir com a automática ligada: suprime", sup(tudo, c0) === c0 && pares(com(tudo, c0, { suprimida: true })) === "");
-  verdade("junto com a asa, com o grupo desligado ou com outra do par: exclui", sup(tudo, c0, "asa1") === "" && sup(com(tudo, "aer1", { carenagemAutomatica: false }), c0) === "" && sup([...tudo, { ...novas[0], id: "x" }], c0) === "");
-  verdade("as duas do mesmo par excluídas: fica uma, suprimida", sup([...tudo, { ...novas[0], id: "x" }], c0, "x") === c0);
+  // excluir de verdade: o par fica anotado no grupo
+  const c0 = novas[0].id, tudo = doc.features;
+  const sem = (fs: Feature[], ...ids: string[]) => { const d = { ...documentoVazio(), features: copia(fs) }; excluirDaAeronave(d, new Set(ids)); return d; };
+  const anotado = (d: { features: Feature[] }) => (d.features[0] as { semCarenagem?: string[] }).semCarenagem?.join() ?? "";
+  const s1 = sem(tudo, c0);
+  verdade("excluir com a automática ligada: sai de verdade e não volta", s1.features.length === 5 && anotado(s1) === "asa1+fus1" && !inserirCarenagens(s1).length);
+  verdade("o grupo não vira dependente da asa", !filhosDe(s1.features, "asa1").some((f) => f.tipo === "aeronave"));
+  verdade("reabrir mantém a anotação", !inserirCarenagens(validarDocumento(copia(s1))).length);
+  verdade("esquecer a anotação: volta a criar", (() => { const d = copia(s1); delete (d.features[0] as { semCarenagem?: string[] }).semCarenagem; return inserirCarenagens(d).length === 1; })());
+  verdade("junto com a asa, com o grupo desligado ou com outra do par: nada a anotar", anotado(sem(tudo, c0, "asa1")) === "" && anotado(sem(com(tudo, "aer1", { carenagemAutomatica: false }), c0)) === "" && anotado(sem([...tudo, { ...novas[0], id: "x" }], c0)) === "");
+  verdade("a asa sai depois: a anotação dela some", anotado(sem(s1.features, "asa1")) === "");
   // grupo desligado
   const desl = { ...documentoVazio(), features: com(tudo, "aer1", { carenagemAutomatica: false }) };
   verdade("grupo desligado: não cria nem apaga", !inserirCarenagens(desl).length && desl.features.length === 6 && pares(com(aviao(), "aer1", { carenagemAutomatica: false })) === "");

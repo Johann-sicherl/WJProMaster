@@ -25,6 +25,8 @@ export interface FeatureAeronave extends FeatureBase {
   unir: "aoExportar" | "sempre";
   /** o que o Assistente de aeronave usou, para os números serem refeitos a cada edição (src/aeronave/dadosAssistente.ts) */
   assistente?: DadosAssistente;
+  /** junções cuja carenagem foi excluída (`parDaJuncao`): a automática não as cria de novo */
+  semCarenagem?: string[];
 }
 
 export type PapelAsa = "asa" | "estabilizador" | "deriva" | "v";
@@ -113,6 +115,8 @@ export interface FeatureFuselagem extends FeatureBase {
   perfil?: PerfilEsboco;
   comprimento?: number;
   diametro?: number;
+  /** revolução: true = comprimento e diâmetro independentes; ausente = um acompanha o outro pela proporção do perfil */
+  diametroLivre?: boolean;
   /** extrusão: `id` do esboço */
   esboco?: string;
 }

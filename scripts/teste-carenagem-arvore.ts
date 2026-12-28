@@ -8,6 +8,7 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { idEstacao, usarPerfil } from "../src/aerofolios/asa";
 import { perfilNaca } from "../src/aerofolios/perfil";
+import { excluirDaAeronave, saiComAParte } from "../src/aeronave/edicao";
 import { inserirCarenagens } from "../src/aeronave/juncoes";
 import type { FeatureCarenagem, FeatureFuselagem } from "../src/aeronave/tipos";
 import { excluirRecursos, filhosDe } from "../src/dependencias";
@@ -263,6 +264,14 @@ if (GRUPO === "4") {
   verdade("asa que se afasta: a carenagem fica na árvore, com aviso e sem corpo", criadas === 0 && dl.features.some((f) => f.id === doPar) && !erros(l) && l.avisos.length === 1 && l.avisos[0].id === doPar && /não encosta na fuselagem/.test(avisos(l)) && !l.carenagens?.[doPar] && !nomes(l, doPar).length && solidos().length === 4 && verificar(pecaAtual()!).valida, `${solidos().length} corpos; ${erros(l)}${avisos(l)}`);
   const volta = rodar(doc.features);
   verdade("a asa volta: a carenagem volta igual", limpo(volta) && volta.volume === r.volume && solidos().length === 6, avisos(volta));
+  // excluir cada parte, com o que sai junto: a reconstrução não reclama de nada
+  for (const id of ["fus1", "asa1", "der1", ...doc.features.filter((f) => f.tipo === "carenagem").map((f) => f.id)]) {
+    const d = { ...documentoVazio(), features: copia(doc.features) };
+    excluirDaAeronave(d, new Set([id, ...saiComAParte(d.features, id).map((f) => f.id)]));
+    const x = rodar(d.features);
+    verdade(`excluir ${id}: reconstrói sem erro nem aviso e nada volta sozinho`, limpo(x) && d.features.length < doc.features.length && !inserirCarenagens(d).length, `${erros(x)} ${avisos(x)}`);
+  }
+  verdade("Aeronave vazia: sem erro", limpo(rodar([grupo])));
 }
 
 if (falhas) console.error(`${falhas} falha(s) no grupo ${GRUPO}`);

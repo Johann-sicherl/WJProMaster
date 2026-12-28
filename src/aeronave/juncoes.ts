@@ -9,6 +9,9 @@ import type { FeatureCarenagem, FeatureFuselagem } from "./tipos";
 /** `depoisDe` = id da última parte do par na árvore. */
 export interface CarenagemQueFalta { depoisDe: string; carenagem: FeatureCarenagem }
 
+/** Uma junção em `semCarenagem`. Num texto só: guardar os ids soltos faria o grupo parecer dependente da asa. */
+export const parDaJuncao = (asa: string, fuselagem: string) => `${asa}+${fuselagem}`;
+
 const doPar = (c: Feature, asa: string, fuselagem: string): c is FeatureCarenagem => c.tipo === "carenagem" && c.asa === asa && c.fuselagem === fuselagem;
 /** A asa guiada por curvas só tem forma no kernel: a carenagem dela é criada à mão. */
 const porCurvas = (a: FeatureAsa) => a.guiada && !!(a.curvaAtaque || a.curvaFuga || a.curvaDiedro);
@@ -27,7 +30,7 @@ export function carenagensQueFaltam(features: Feature[]): CarenagemQueFalta[] {
     for (const par of features.slice(0, i)) {
       if (par.tipo !== (ultima.tipo === "asa" ? "fuselagem" : "asa") || par.suprimida || idDaAeronave(par) !== g.id) continue;
       const [asa, fus] = (ultima.tipo === "asa" ? [ultima, par] : [par, ultima]) as [FeatureAsa, FeatureFuselagem];
-      if (features.some((c) => doPar(c, asa.id, fus.id)) || porCurvas(asa) || !encosta(asa, fus)) continue;
+      if (g.semCarenagem?.includes(parDaJuncao(asa.id, fus.id)) || features.some((c) => doPar(c, asa.id, fus.id)) || porCurvas(asa) || !encosta(asa, fus)) continue;
       let id = `car_${asa.id}_${fus.id}`; // livre, a menos que uma carenagem tenha trocado de par
       while (ids.has(id)) id += "_";
       ids.add(id);
@@ -47,16 +50,22 @@ export function inserirCarenagens(doc: Pick<Documento, "features" | "retrocesso"
 }
 
 /**
- * Das que o usuário mandou excluir, as que devem ser suprimidas: com a automática do grupo ligada, a próxima edição
- * criaria de novo. Excluída junto com a asa, a fuselagem ou o grupo, ou havendo outra do mesmo par, sai de verdade.
+ * Chamar antes de excluir `ids`: carenagem que sai enquanto a asa e a fuselagem ficam é anotada no grupo, senão a próxima
+ * edição a criaria de novo. Com a automática desligada nada é anotado: ligá-la depois cria as que faltam.
  */
-export function suprimirEmVezDeExcluir(features: Feature[], excluir: Set<string>): Set<string> {
-  const ficam = features.filter((f) => !excluir.has(f.id)), out = new Set<string>();
-  for (const c of features) {
-    if (c.tipo !== "carenagem" || !excluir.has(c.id) || !aeronaveDe(c, ficam)?.carenagemAutomatica) continue;
-    const [asa, fus] = [c.asa, c.fuselagem].map((id) => ficam.find((f) => f.id === id && idDaAeronave(f) === c.aeronave));
-    if (asa?.tipo !== "asa" || fus?.tipo !== "fuselagem" || porCurvas(asa) || fus.modo === "extrusao") continue;
-    if (![...ficam, ...features.filter((f) => out.has(f.id))].some((x) => doPar(x, c.asa, c.fuselagem))) out.add(c.id);
+export function anotarSemCarenagem(features: Feature[], ids: Set<string>) {
+  const ficam = features.filter((f) => !ids.has(f.id));
+  for (const g of ficam) {
+    if (g.tipo !== "aeronave") continue;
+    const doGrupo = ficam.filter((f) => idDaAeronave(f) === g.id);
+    const vale = (asa: string, fus: string) => doGrupo.some((f) => f.id === asa && f.tipo === "asa") && doGrupo.some((f) => f.id === fus && f.tipo === "fuselagem");
+    const novas = features.filter((c): c is FeatureCarenagem => c.tipo === "carenagem" && ids.has(c.id) && c.aeronave === g.id && g.carenagemAutomatica
+      && vale(c.asa, c.fuselagem) && !doGrupo.some((x) => doPar(x, c.asa, c.fuselagem)));
+    const pares = [...new Set([...(g.semCarenagem ?? []), ...novas.map((c) => parDaJuncao(c.asa, c.fuselagem))])].filter((p) => {
+      const [asa, fus] = p.split("+");
+      return vale(asa, fus);
+    });
+    if (pares.length) g.semCarenagem = pares;
+    else delete g.semCarenagem;
   }
-  return out;
 }
