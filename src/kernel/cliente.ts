@@ -181,8 +181,9 @@ export class ClienteKernel {
       const { pedido, msg, chave, peca } = this.fila.shift()!;
       if (pedido.tipo === "regenerar") {
         const voo: EmVoo = (this.emVoo = { seq: pedido.seq, chave: chave!, peca: peca!, pedido });
-        if (!pedido.previa && !pedido.planificar && this.ultimoResultado?.peca === peca) {
-          voo.base = this.ultimoResultado.r;
+        const u = this.ultimoResultado;
+        if (!pedido.previa && !pedido.planificar && u && u.peca === peca) {
+          voo.base = u.r;
           this.contagem.reconferidas++;
           this.postar({ tipo: "reconferir", seq: pedido.seq, amparos: (msg as typeof pedido).amparos });
           continue;
