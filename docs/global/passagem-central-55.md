@@ -26,7 +26,7 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
 | E5g: os dois vermelhos; depois o amparo e o componente enxergam a junta | session_01MWdNygJmegxDv9aorLedJm | claude/estrutura-e5g | rodando |
 | E11a parte 1: `moveis.ts`, malha e teste | session_01MWdNyfpBwmfVnpPYBPhutb | claude/estrutura-e11 | rodando |
 | CG1: `massas.ts` e `cg.ts` | terminada | claude/aeronave-cg-cp (12e685c) | pronta, por juntar |
-| CG2: `cp.ts` | session_01MWdNyh87E3THAGPeDmhH2f | claude/aeronave-cp | rodando |
+| CG2: `cp.ts` | terminada | claude/aeronave-cp (1f55400) | pronta, com um erro conhecido; por juntar |
 | B15a: conjunto do servo, em ramo limpo | session_01MWdNygzMu58amtPpN2QWyF | claude/comando-servo | rodando |
 | Script de fichas | session_01MWdNyhfxt7XLawgK3sYhiR | claude/componentes-script-fichas | rodando |
 | TP0: trem de pouso | terminada | claude/trem-tp0 (23d6e1f) | nenhum critério com fonte |
@@ -36,6 +36,10 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
 - **CG1 (relato):** teste-cg 41 ok. Falta para a tela (CG3): volume, área e centro de cada casca; onde guardar material, enchimento, lastros
   e massas digitadas; diâmetro interno ou g/m em `TuboEstrutura`; ao mover a bateria, passar o que está montado nela. Não testada com
   estrutura vinda do kernel.
+- **CG2 (relato):** teste-cp 40 ok, teste-vortices 128 ok. Erro conhecido: winglet em pé com incidência 4° dá CL 1,7 % acima do equivalente
+  em ataque, e a filha **alargou a tolerância desse caso de 1 % para 2 %**. Corrigir antes de publicar o CP (montar a lâmina sem incidência e
+  girar a malha pronta) e voltar a 1 %. Fuselagem fora, com aviso: falta o PDF do NACA TM 1036 (Multhopp). Sem aferição: winglet duplo,
+  penas, winglet com torção. Para a tela: Worker, `temFuselagem`, CG no sistema da aeronave, asa principal primeiro, `semCp` e `avisos`.
 - **TP0:** a rede das sessões bloqueia faa.gov, fzt.haw-hamburg.de e library.modelaviation.com. Pedido para o ChatGPT entregue ao Johann
   (§3.5 do documento do trem); valor só entra depois de lido no PDF.
 - **E11a parte 2:** partes, dobradiça e kernel (difícil: a luva do corte que cruza o recorte). Winglet (E11b) depois.
