@@ -334,8 +334,8 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 // em Documento: fichas?: Ficha[];   documento antigo, sem o campo, abre igual
 ```
 
-- **Um recurso por componente**, sem limite. Dez servos iguais = dez recursos e uma ficha. Excluir o último que usa uma ficha remove a ficha ao salvar.
-- **Árvore:** dentro da Aeronave, pasta "Componentes", agrupada por categoria.
+- **Um recurso por componente**, sem limite. Dez servos iguais = dez recursos e uma ficha. Ao salvar, a ficha **da base** que ninguém usa sai do arquivo; a **própria** fica mesmo sem uso, porque foi digitada à mão e se perderia sem aviso [escolha, aceita pela central em 28/12/2026].
+- **Árvore:** dentro da Aeronave, depois das partes, pasta "Componentes", que nasce aberta. Os itens vêm na ordem das categorias da base, e a linha de baixo de cada um diz a categoria, sem um nível a mais de pasta [escolha].
 - **A base ganhou uma revisão:** a ficha do arquivo fica como está e a tela oferece "Atualizar ficha", mostrando o que muda.
 - **Suprimir, renomear, desfazer e barra de retrocesso** seguem os outros recursos.
 
@@ -407,14 +407,27 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 - **Reconstrução:** pode chamar `kernel.regenerar` a cada mudança. Se só componentes mudaram, `aoRegenerar` volta com o mesmo resultado, com `previaRemovido: null`, sem ir ao Worker.
 - **Desfazer:** a fotografia é o documento inteiro, `fichas` incluído. Nada a fazer para o ↶ da barra.
 
-**Falta, e é da B7a:**
-
-- Aviso **"sem aeronave"** (`aeronave` vazia ou que não existe) e os de `soltos`.
-- **Painel:** `src/ui/esquemas.ts` só tem o caso vazio. Para o ↶ dentro dele, `"componente"` entra na lista de tipos com `passos` em `abrirComando` (`src/main.ts`).
-- **Gravar só as fichas usadas:** `fichasUsadas(doc)` está pronta e testada, mas **ninguém a chama**. Ligar ao salvar; até lá a ficha sem uso fica no arquivo. O ✕ de um componente novo também deixa a ficha no documento, e o salvar a tira.
 - Montagem: a chave da peça (`chaveDe`) conta os componentes; mexer neles refaz a peça uma vez ao atualizar a montagem.
 
-**B7a-1 em andamento (28/12/2026), escrita e ainda sem conferência no navegador:** Componentes no menu ▾ do botão Aeronave, painel, avisos, desenho e fichas ao salvar. **[escolha]** Ao salvar, sai a ficha da base sem uso; a **própria** fica mesmo sem componente posto, porque foi digitada à mão.
+**B7a-1 entregue (28/12/2026)**, vista no navegador em tablet e celular (`scripts/roteiro-componentes-app.cjs`):
+
+- **Caminho:** Componentes no menu ▾ do botão Aeronave, ou toque na pasta da árvore → "Pôr componente". Pôr, editar, espelhar, excluir, ↶ e ↷ dentro e fora do painel, salvar no cofre e abrir de novo.
+- **Avisos ligados:** sem aeronave, solto (parte ou mãe que não existe) e sem desenho, com a medida que falta na ficha.
+- **Ao salvar:** `fichasParaGravar(doc)` (regra na §3.1). O ✕ de um componente novo deixa a ficha no documento, e o salvar a tira.
+- **Com o painel aberto, a peça fica translúcida** e volta ao fechar [escolha]: o componente nasce em (0, 0, 0), dentro da fuselagem, e não se via nada ao pôr.
+- **Vista de seção:** corta os componentes e tampa o corte de azul, por cima da tampa da peça [escolha]. **Armadilha:** sem a tampa própria, a tampa da peça cheia esconde o componente que está dentro dela.
+- **Arestas claras** nos componentes: quase todos são pretos e viravam uma mancha. Somem no estilo Sombreado. A geometria é guardada por ficha; mover troca só a matriz.
+- **Enquadrar** conta os componentes.
+- **Celular:** a barra de ações do item da árvore ficava atrás da gaveta, para qualquer recurso, e não dava para excluir por ali. Passou para a frente.
+
+**Falta:**
+
+- **Posição sugerida da §3.3:** não há função pronta em `src/`; o componente nasce em (0, 0, 0).
+- **B7a-2:** arrastar, copiar e repetir, separar o par, 60 componentes, atalhos.
+- **No painel:** "preso a", "montado em", amparo e "Atualizar ficha".
+- **Avisos de `src/componentes/avisos.ts`** (colisão, fora da casca): prontos e testados, sem ninguém que os chame.
+- **Tocar no componente na vista** não o seleciona: o toque pega a peça atrás dele. Pela árvore funciona.
+- **Fichas sem desenho:** os 8 horns (falta a espessura) e 6 dos 13 motores (falta o comprimento total). Entram na aeronave com aviso e com o peso, sem forma.
 
 ## 4. Tela
 
@@ -584,7 +597,7 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 | **B4** (entregue, §1.7) | Posição, espelho, massa, colisão, fora da casca: `src/componentes/{lugar,avisos}.ts` | Opus | B1 | espelho = matriz, sinal dos giros, caixas giradas contra casos à mão, massa ausente não soma; `teste-componentes-lugar.ts` |
 | **B5** (entregue, §3.7) | Recurso no documento: `src/model.ts`, `src/kernel/{regenerar,cliente}.ts`, `src/componentes/{recurso,edicao}.ts`, `src/aeronave/{grupo,edicao}.ts`, ícone e rótulo | Opus | B1, B4 e **E6b mesclada** | salvar e abrir, arquivo antigo igual, campo torto lido, kernel com a mesma malha com e sem componentes; `teste-componentes-recurso.ts` |
 | **B6** (entregue, §1.6) | Tela da base, módulo isolado: `src/ui/painelComponentes.ts` e `.css` | Sonnet | B1 | buscar, filtrar, comparar, ficha e editar próprio em 1280×800, celular e computador; `roteiro-componentes.cjs` |
-| **B7a** | Ligação: `src/main.ts`, `src/viewport.ts`, `src/ui/{arrasteAeronave,camadaComponentes}.ts` | Opus | B2b, B2c, B5, B6; **em fila com a E7** | pôr, mover, copiar, espelhar, excluir, desfazer; 60 componentes; tempo no tablet registrado |
+| **B7a** (B7a-1 entregue, §3.7) | Ligação: `src/main.ts`, `src/viewport.ts`, `src/ui/{arrasteAeronave,camadaComponentes}.ts` | Opus | B2b, B2c, B5, B6; **em fila com a E7** | pôr, mover, copiar, espelhar, excluir, desfazer; 60 componentes; tempo no tablet registrado |
 | **B7b** | Anel de giro, massa no painel, avisos na árvore, CSV e JSON, fichas no cofre | Sonnet | B7a | roteiro no tablet |
 | **B8** | `.wjcad` pela receita e índice: `src/componentes/documento.ts`, `scripts/gerar-componentes.ts` | Opus | B2b, B2c, B3 | sólido válido no kernel, volume = malha a 1 %, reabre; a central grava |
 | **B9** (entregue, §5.8) | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |

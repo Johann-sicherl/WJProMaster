@@ -82,6 +82,15 @@ async function rodar(b, disp, viewport) {
 
   // ---------- editar, espelhar, ↶ e ↷ no painel ----------
   const servo = c[0].id;
+  await digitar("X", 2500);
+  ok(t("enquadrar conta o componente longe da peça"), await p.evaluate(() => {
+    const v = window.__cad.viewport, dentro = () => { const q = v.mundoParaTela([2500, 0, 0]); return q.x > 0 && q.y > 0 && q.x < v.container.clientWidth && q.y < v.container.clientHeight; };
+    const antes = dentro();
+    v.enquadrar(false);
+    return !antes && dentro();
+  }));
+  await tocar(p.locator("#btn-desfazer"));
+  await p.evaluate(() => window.__cad.viewport.enquadrar(false));
   await digitar("X", 260);
   await digitar("Z", 120);
   ok(t("X e Z editados"), (await comps())[0].pose.x === 260 && JSON.stringify(await naVista()) === JSON.stringify([[servo, 260, 0, 120]]), JSON.stringify(await naVista()));
@@ -188,7 +197,11 @@ async function rodar(b, disp, viewport) {
   ok(t("↷ exclui de novo"), (await comps()).length === 1 && (await naVista()).length === 2);
 
   // ---------- ficha própria sem uso ----------
-  await toolbox("Componentes"); await escolher("Receptores");
+  await gaveta(true);
+  await tocar(item(/^Componentes$/).locator(".item-texto"));
+  await tocar(p.locator("#barra-contexto button", { hasText: "Pôr componente" }));
+  ok(t("a pasta da árvore também abre a base"), await base.isVisible());
+  await escolher("Receptores");
   await tocar(base.getByRole("button", { name: "Copiar e editar" }));
   await tocar(base.locator(".comp-salvar"));
   await tocar(base.locator(".comp-fechar"));
