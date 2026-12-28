@@ -194,7 +194,7 @@ Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; 
 - **Unidades na tela:** torque em kgf·cm e empuxo em gf, na lista, nos filtros, na ficha e na edição; a unidade da base aparece no detalhe do valor. As demais ficam na do campo.
 - **Filtros à vista:** servo com massa, torque (com a tensão), largura (a "espessura" do servo) e "Funciona em X V"; as outras categorias têm quatro próprios, na tabela `A_VISTA`.
 - **Ficha:** sem dado aparece no lugar só nas medidas exigidas para forma e apoio; as demais ficam recolhidas em "Sem dado (N)".
-- **Ficha própria:** edita só números (textos, sim/não e furos vêm da cópia); o digitado vira "medido" com uma fonte de medição ("como mediu"), o resto mantém a fonte. Ficha nova sai com `forma: "padrao"`: a B2 precisa aceitar isso ou a tela perguntar a variante. Braço sem furos não pode ser completado aqui.
+- **Ficha própria:** edita os números e, no braço e no horn, a lista de furos (§1.10; textos, sim/não e os furos das outras categorias vêm da cópia); o digitado vira "medido" com uma fonte de medição ("como mediu"), o resto mantém a fonte. Ficha nova sai com `forma: "padrao"`: a B2 precisa aceitar isso ou a tela perguntar a variante.
 - **Fora da B6:** CSV e JSON (B7b) e guardar no cofre (B7a/B7b).
 
 ### 1.7 Escolhas da B4 (posição, massa e avisos, 27/12/2026)
@@ -225,6 +225,22 @@ Alinhadas à B2b (§2.4) em 27/12/2026:
 - **Horn** (`"basePlana"`, `"baseT"`, `"embutido"`, `"duplo"`, `"hasteRoscada"`): `duplo` = duas aletas paralelas; na haste, `espessura` = diâmetro dela. `alturaUtil` = altura do furo mais alto; sem furos, a aleta vai até ela. Altura total menor que a útil, ou furo que passa do topo: recusa. Horn com furos abaixo da base (pull-pull numa peça só) ainda não é desenhado.
 - **Furos pequenos** têm 12, 8, 6 ou 4 lados, o maior que couber no teto; o centro e o diâmetro nos vértices são os da ficha. `Apoio.furos` é o que vale para furar.
 - **Folgas de projeto:** cabo do ESC 15 mm, ar 5 mm, cabo da bateria 20 mm, conector do receptor 20 mm; sem fonte, a conferir na peça.
+
+### 1.9 Lacunas da B3 (27/12/2026)
+
+- **Entraram:** `eixoBorda` nos 10 servos Hitec (calculado, medido no STEP anexo na loja Multiplex, até a parede do corpo, sem aba e sem ressalto de cabo); `polos` nos 6 motores E-flite e `eixoComprimento` no Power 52; `ladoConectores` no AR620.
+- **Seguem vazios:** `eixoBorda` dos 2 Multiplex (sem STEP e o desenho do PDF não cota) e `eixoComprimento` dos outros 5 E-flite (a página não dá). Os E-flite continuam sem comprimento total, e por isso o gerador não os desenha.
+- **Divergência:** Power 10, 25, 32 e 46 têm 14 polos na página e 12 no manual.
+
+### 1.10 Editor de furos (27/12/2026)
+
+`src/ui/furosComponentes.ts` (conta pura) e a ficha própria. Todas são **[escolha]**:
+
+- **Só se pede o que se mede:** braço, furo da haste = X, Z e Ø, com a altura da placa (o `y`) pedida uma vez; furo central = Ø. Horn, furo da haste = X, Y e Ø (Z só no de duas aletas); fixação = X, Z e Ø. Rosca é opcional.
+- **Furo incompleto, ilegível ou no mesmo lugar de outro** não deixa gravar, com o motivo ao lado; nada vira zero.
+- **A lista tem uma origem só:** sem mudança fica como veio; só com furos tirados mantém a origem; com furo digitado vira "medido" pela fonte do "como mediu", e a `nota` diz de qual fonte veio o que não mudou.
+- **Prévia:** vistas retas em SVG, pelo gerador e `malhaDaReceita`; a falta de medida e o `ErroReceita` aparecem no lugar. Contradição de medidas não impede gravar.
+- **Pendente:** a forma da ficha nova (`"padrao"`) e o "tipo" não são escolhidos na tela; horn de duas aletas só por cópia.
 
 ## 2. Geradores
 
