@@ -79,6 +79,9 @@ import { esquemaAeronave, formAeronave, preencherVistasAeronave, type OpcoesAero
 import { facesDaParte } from "./aeronave/arraste";
 import { ligarArrasteAeronave, type ArrasteAeronave, type ParteArrastavel } from "./ui/arrasteAeronave";
 import { esquemaCarenagem } from "./ui/painelCarenagem";
+import { abrirComponentes, type FichaPropria, type PainelComponentes } from "./ui/painelComponentes";
+import { componentesDaPeca, esquemaComponente } from "./ui/painelComponente";
+import { fichasUsadas, porComponente } from "./componentes/edicao";
 import { esquemaEstrutura, mostrarProgresso, RECOLHIDAS_ESTRUTURA } from "./ui/painelEstrutura";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -514,6 +517,9 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     const antes = avisosPorFeature.get(a.id);
     avisosPorFeature.set(a.id, antes ? `${antes}\n${a.mensagem}` : a.mensagem);
   }
+  const comps = componentesDaPeca(doc, ativas());
+  for (const [id, m] of comps.avisos) avisosPorFeature.set(id, m);
+  viewport.mostrarComponentes(comps.itens);
   tempos = r.tempos;
   referenciasKernel = r.referencias;
   planosResolvidos.clear();
@@ -829,6 +835,7 @@ function executarComando(c: Comando, aba: IdAba, botao: HTMLElement) {
   if (c.id === "perfis-aero") return void abrirPerfisAero();
   if (c.id === "corpo-aero") return void criarCorpoAero();
   if (c.id === "estrutura") return criarEstrutura();
+  if (c.id === "componentes-aero") return escolherComponente();
   if (c.id === "sustentacao") return void abrirSustentacao(selecao?.tipo === "feature" ? selecao.id : undefined);
   if (aba === "sketch") return void comandoEsboco(c, botao);
   if (aba === "avaliar") return comandoAvaliar(c.id);
@@ -1493,6 +1500,7 @@ function esquemaComando(c: { f: Feature; modo?: "chapa" | "corpo" }): Esquema<Fe
       usado: carenagensCalculadas[f.id],
     }) as unknown as Esquema<Feature>;
   }
+  if (c.f.tipo === "componente") return esquemaComponente(c.f, doc, avisosPorFeature.get(c.f.id)) as unknown as Esquema<Feature>;
   if (c.f.tipo === "estrutura") return esquemaEstrutura(c.f, opcoesEstrutura(c.f)) as unknown as Esquema<Feature>;
   if (c.modo === "corpo") {
     const corpo = (c as ComandoAtivo).corpo!;
@@ -1524,7 +1532,7 @@ function abrirComando(f: Feature, novo: boolean, modo?: "chapa" | "corpo", comPa
     f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? caixasRecolhidasDaAsa(f) : f.tipo === "estrutura" ? RECOLHIDAS_ESTRUTURA : []),
     aba: f.tipo === "furo" ? "Tipo" : undefined, modo,
     // Asa e Fuselagem: cada mudança do painel é um passo, para o ↶ (Ctrl+Z) desfazer só ela, sem fechar o painel
-    passos: f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
+    passos: f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || f.tipo === "componente" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
     corpo: corpo && { p: corpo.p, fotos: new Map([[fotografar(doc), JSON.stringify(corpo.p)]]) },
     ultima: f.tipo === "aeronave" ? fotografar(doc) : undefined,
   };
@@ -1666,7 +1674,7 @@ function renderizarComando() {
 let carenagensCalculadas: NonNullable<ResultadoRegeneracao["carenagens"]> = {};
 
 /** Painéis que mostram as próprias recusas e avisos: redesenham quando eles mudam. */
-const redesenhaPorMensagens = (f: Feature) => f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura";
+const redesenhaPorMensagens = (f: Feature) => f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || f.tipo === "componente";
 
 function mensagensDoComando(f: Feature): string {
   if (f.tipo === "aeronave") return partesDe(f.id, doc.features).map((p) => mensagensDe(p.id)).join() + mensagensDe(f.id);
@@ -1843,6 +1851,35 @@ let estruturasCalculadas: NonNullable<ResultadoRegeneracao["estruturas"]> = {};
 let geracao: { id: string; controle: AbortController; retrato: string; progresso: ProgressoEstrutura | null; mudou?: boolean; fim?: boolean } | null = null;
 /** Estruturas com a forma externa à vista, a pedido (só nesta janela): de fábrica a casca gerada fica no lugar dela. */
 const formasAVista = new Set<string>();
+
+let baseAberta: PainelComponentes | null = null;
+/** Toolbox → Componentes: escolher a ficha na base e pôr na aeronave selecionada (ou na última da árvore). */
+function escolherComponente() {
+  prepararComandoDeRecurso();
+  if (comando) return;
+  baseAberta?.fechar();
+  const grupos = ativas().filter((f): f is FeatureAeronave => f.tipo === "aeronave" && !f.suprimida);
+  if (!grupos.length) return avisar("O componente precisa de uma Aeronave ativa na peça: crie uma no botão Aeronave.", 6000);
+  const sel = featureSelecionada(), grupo = grupos.find((g) => g === sel || (!!sel && aeronaveDe(sel, doc.features) === g)) ?? grupos[grupos.length - 1];
+  baseAberta = abrirComponentes($("viewport").parentElement!, {
+    fichas: () => (doc.fichas ?? []).filter((x): x is FichaPropria => x.origem === "propria"),
+    gravarFichas: (l) => {
+      doc.fichas = [...(doc.fichas ?? []).filter((x) => x.origem !== "propria"), ...l];
+      registrarPasso();
+      salvarAutosave();
+      regenerar();
+    },
+    usados: () => doc.features.flatMap((f) => (f.tipo === "componente" ? [f.ficha] : [])),
+    aoPor: (r) => {
+      baseAberta?.fechar();
+      baseAberta = null;
+      if (!doc.features.some((f) => f.id === grupo.id)) return avisar("A Aeronave não existe mais.", 6000);
+      const origem = (r as Partial<FichaPropria>).origem === "propria" ? "propria" : "base";
+      abrirComando(porComponente(doc, grupo.id, { ...r, origem }), true);
+    },
+    aoFechar: () => { baseAberta = null; },
+  });
+}
 
 /** Toolbox → Estrutura para impressão: na aeronave selecionada (ou na última da árvore); cada uma tem só uma. */
 function criarEstrutura() {
@@ -3883,7 +3920,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       limparSelPeca();
       definirSel({ tipo: "feature", id: f.id });
       renderizarTudo();
-      if (f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
+      if (f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || f.tipo === "componente" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
     };
     li.oncontextmenu = (ev) => {
       ev.preventDefault();
@@ -5654,6 +5691,9 @@ function salvarPeca(): Promise<string> {
   }
   capturarAtiva(doc);
   limparConfiguracoes(doc);
+  // só as fichas em uso vão no arquivo; a digitada pelo usuário fica, mesmo sem componente posto
+  const usadas = new Set(fichasUsadas(doc)?.map((x) => x.id)), fichas = doc.fichas?.filter((x) => usadas.has(x.id) || x.origem === "propria");
+  if (fichas?.length) doc.fichas = fichas; else delete doc.fichas;
   const dados = new Blob([JSON.stringify(doc, null, 2)], { type: "application/octet-stream" });
   avisar("Salvando no cofre…");
   const p = salvarNoCofre("cad", `${doc.nome}.wjcad`, dados, (nome) => {

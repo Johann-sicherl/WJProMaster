@@ -414,6 +414,8 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 - **Gravar só as fichas usadas:** `fichasUsadas(doc)` está pronta e testada, mas **ninguém a chama**. Ligar ao salvar; até lá a ficha sem uso fica no arquivo. O ✕ de um componente novo também deixa a ficha no documento, e o salvar a tira.
 - Montagem: a chave da peça (`chaveDe`) conta os componentes; mexer neles refaz a peça uma vez ao atualizar a montagem.
 
+**B7a-1 em andamento (28/12/2026), escrita e ainda sem conferência no navegador:** Componentes no menu ▾ do botão Aeronave, painel, avisos, desenho e fichas ao salvar. **[escolha]** Ao salvar, sai a ficha da base sem uso; a **própria** fica mesmo sem componente posto, porque foi digitada à mão.
+
 ## 4. Tela
 
 **Entrada:** Toolbox → Aeronave → seção **Componentes** → **+ Componente**. Sem Aeronave no documento, oferece criar uma. Não é aba da Biblioteca da Montagem: lá o item vira arquivo e encaixa em furo; aqui vive na aeronave e pesa [escolha].

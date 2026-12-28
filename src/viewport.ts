@@ -4,6 +4,7 @@
 // Inclui planos de referência (Frontal, Superior, Lateral), origem, estilos de exibição
 // e a tríade de eixos no canto inferior esquerdo (toque num eixo = olhar ao longo dele).
 
+import type { NaVista } from "./ui/painelComponente";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
@@ -127,6 +128,7 @@ export class Viewport {
   topologia: Topologia | null = null;
   private grupoDestaque = new THREE.Group();
   private grupoPrevia = new THREE.Group();
+  private grupoComponentes = new THREE.Group();
   private grupoRegiao = new THREE.Group();
   private grupoRefsExtras = new THREE.Group();
   private grupoSecao = new THREE.Group();
@@ -243,7 +245,7 @@ export class Viewport {
     this.grupoAlcas.renderOrder = 30;
     this.ouvintesCamera.add(() => { if (this.alcas.length) this.desenharAlcas(); });
     this.grupoPrevia.renderOrder = 4;
-    this.cena.add(this.grupoPeca, this.grupoContexto, this.grupoRefs, this.grupoRefsExtras, this.grupoSecao, this.grupoDestaque, this.grupoPrevia, this.grupoRegiao, this.grupoEsboco, this.grupoAlcas);
+    this.cena.add(this.grupoPeca, this.grupoContexto, this.grupoRefs, this.grupoRefsExtras, this.grupoSecao, this.grupoDestaque, this.grupoPrevia, this.grupoComponentes, this.grupoRegiao, this.grupoEsboco, this.grupoAlcas);
     this.renderer.domElement.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       // toque longo nativo do Android: quem decide é o nosso temporizador (tempo configurável)
@@ -1409,6 +1411,30 @@ export class Viewport {
 
   /** Realça entidades selecionadas (azul forte) e a que está sob o cursor (azul claro). */
   /** Prévia do material que o recurso em edição tira (sólido translúcido vermelho). */
+  /** Componentes de aeromodelo: malha própria, fora da peça (não entra em seleção, massa nem exportação). */
+  mostrarComponentes(itens: readonly NaVista[]) {
+    this.limparGrupo(this.grupoComponentes);
+    for (const { id, malha, lugar: { r, t } } of itens) {
+      const base = new THREE.BufferGeometry();
+      base.setAttribute("position", new THREE.BufferAttribute(new Float32Array(malha.malha.pos), 3));
+      base.setIndex(Array.from(malha.malha.tri));
+      const geo = base.toNonIndexed(); // canto vivo: cada triângulo com a sua normal
+      base.dispose();
+      geo.computeVertexNormals();
+      for (const p of malha.pecas) {
+        const g = geo.clone();
+        g.setDrawRange(p.inicio, p.total);
+        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: p.cor }));
+        m.name = id;
+        m.matrixAutoUpdate = false;
+        m.matrix.set(...r[0], t[0], ...r[1], t[1], ...r[2], t[2], 0, 0, 0, 1);
+        this.grupoComponentes.add(m);
+      }
+      geo.dispose();
+    }
+    this.pedirRender();
+  }
+
   mostrarPrevia(m: MalhaSimples | null | undefined) {
     this.limparGrupo(this.grupoPrevia);
     if (m) {

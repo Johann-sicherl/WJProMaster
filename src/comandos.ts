@@ -316,6 +316,7 @@ export const ABAS: Aba[] = [
           { id: "asa", rotulo: "Asa", icone: "aerofolio", dica: "Asa, empenagem ou deriva: perfil da raiz à ponta por tabela de estações ou guiada por curvas do esboço", grupo: 1 },
           { id: "corpo-aero", rotulo: "Corpo aerodinâmico", icone: "corpoAero", dica: "Corpo de revolução com perfil simétrico: fuselagem, nacele, carenagem, bico ou lastro, com furo traseiro opcional", grupo: 1 },
           { id: "estrutura", rotulo: "Estrutura para impressão", icone: "estrutura", dica: "Casca com nervuras de uma Aeronave da peça, cortada em partes que cabem na impressora 3D", grupo: 1 },
+          { id: "componentes-aero", rotulo: "Componentes", icone: "componenteAeronave", dica: "Servo, motor, bateria, hélice e outros: escolhe a ficha e põe na Aeronave da peça", grupo: 1 },
         ],
       },
       { id: "sustentacao", rotulo: "Sustentação e arrasto…", icone: "sustentacao", dica: "Sustentação, arrasto induzido, momento e ponto neutro das asas da peça (pré-dimensionamento)", grupo: 1 },
