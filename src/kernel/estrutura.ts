@@ -10,7 +10,7 @@ import { asaPorCurvas } from "../aerofolios/asaCurvas";
 import { malhaDaAsa } from "../aeronave/estrutura/asa";
 import { formaDaAsa, formaDaFuselagem, type Forma } from "../aeronave/estrutura/forma";
 import { malhaDaFuselagem } from "../aeronave/estrutura/fuselagem";
-import { abrirMalha, conferir as medir, ErroMalha, paraMalha, type M, type Malha, type OficinaMalha } from "../aeronave/estrutura/malha";
+import { abrirMalha, conferir as medir, ErroMalha, paraMalha, paraStl, type M, type Malha, type OficinaMalha } from "../aeronave/estrutura/malha";
 import { massaDaParte, partesDaAsa, partesDaFuselagem } from "../aeronave/estrutura/partes";
 import { planejarParte, type PlanoDaParte } from "../aeronave/estrutura/plano";
 import { ErroEstrutura, estruturaDaPartePadrao, NOMES_TIPO } from "../aeronave/estrutura/regras";
@@ -181,6 +181,27 @@ const pausa = () => new Promise<void>((r) => setTimeout(r));
 
 class Cancelada extends Error {}
 
+/**
+ * A peça em pé para imprimir (Z para cima): o eixo da parte sobe, com o lado de trás do corte (liso) na mesa e a luva no
+ * topo; gira `giro`° para caber, e a cópia espelhada na peça sai espelhada, com as faces para fora. Base em Z = 0 e
+ * centro da caixa em X = Y = 0.
+ */
+export function emPe({ pos, tri }: Malha, eixo: 0 | 2, giro: number, espelha: boolean): Malha {
+  const c = Math.cos((giro * Math.PI) / 180), s = Math.sin((giro * Math.PI) / 180), novo = new Float32Array(pos.length);
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.length; i += 3) {
+    // fuselagem: X dela sobe; rotação própria (não espelha)
+    const [x, y, z] = eixo ? [pos[i], pos[i + 1], pos[i + 2]] : [-pos[i + 2], pos[i + 1], pos[i]];
+    const p = [(x * c - y * s) * (espelha ? -1 : 1), x * s + y * c, z];
+    for (let k = 0; k < 3; k++) { novo[i + k] = p[k]; min[k] = Math.min(min[k], p[k]); max[k] = Math.max(max[k], p[k]); }
+  }
+  const tira = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, min[2]];
+  for (let i = 0; i < novo.length; i++) novo[i] -= tira[i % 3];
+  const t = tri.slice();
+  if (espelha) for (let i = 0; i < t.length; i += 3) [t[i + 1], t[i + 2]] = [t[i + 2], t[i + 1]];
+  return { pos: novo, tri: t };
+}
+
 export class EstruturasGuardadas {
   /** por `estrutura#parte`, da mais antiga à mais nova */
   private guardadas = new Map<string, Guardada>();
@@ -188,6 +209,8 @@ export class EstruturasGuardadas {
   private pedido = 0;
   /** chaves de `guardadas` que a última `conferir` mostrou */
   private mostradas = new Set<string>();
+  /** peças da última `conferir` que podem virar STL, por `estrutura#copia` */
+  private paraExportar = new Map<string, { malha: Malha; eixo: 0 | 2; giro: number; espelha: boolean }>();
 
   /** `local` = URL do manifold.wasm (no navegador); `abrir` só muda nos testes. */
   constructor(private local?: string, private abrir: (local?: string) => Promise<OficinaMalha> = abrirMalha) {}
@@ -196,12 +219,20 @@ export class EstruturasGuardadas {
   conferir(features: Feature[], lidas: PartesLidas): { estruturas: Record<string, ResultadoEstrutura>; corpos: CorpoDaEstrutura[] } {
     this.ultima = { features, lidas: new Map(lidas) };
     this.mostradas.clear();
+    this.paraExportar.clear();
     const estruturas: Record<string, ResultadoEstrutura> = {}, corpos: CorpoDaEstrutura[] = [];
     for (const e of features) if (e.tipo === "estrutura" && !estaSuprimida(e, features)) estruturas[e.id] = this.resultado(e, corpos);
     // a malha da vista é a parte cara (84 bytes por triângulo e cópia) e sai da malha local: só a de quem aparece fica
     for (const [c, g] of this.guardadas) if (!this.mostradas.has(c)) delete g.vista;
     this.liberarFora();
     return { estruturas, corpos };
+  }
+
+  /** STL binário, em mm, da peça `copia` mostrada na última `conferir` (ver `emPe`). Desatualizada não sai. */
+  stl(id: string, copia: number): ArrayBuffer {
+    const p = this.paraExportar.get(`${id}#${copia}`);
+    if (!p) throw new ErroEstrutura("Esta peça mudou ou não existe mais: gere a estrutura de novo antes de exportar.");
+    return paraStl(emPe(p.malha, p.eixo, p.giro, p.espelha));
   }
 
   /**
@@ -243,7 +274,7 @@ export class EstruturasGuardadas {
   get comVista(): number { return [...this.guardadas.values()].filter((g) => g.vista).length; }
 
   /** Esquece tudo e cancela o cálculo em curso (troca de documento). */
-  esvaziar() { this.pedido++; this.guardadas.clear(); this.ultima = { features: [], lidas: new Map() }; }
+  esvaziar() { this.pedido++; this.guardadas.clear(); this.paraExportar.clear(); this.ultima = { features: [], lidas: new Map() }; }
 
   private async carregar(): Promise<OficinaMalha> {
     try { return await this.abrir(this.local); }
@@ -339,6 +370,7 @@ export class EstruturasGuardadas {
         massa += x.massa;
         for (let q = 0; q < 3; q++) soma[q] += x.massa * centro[q];
         corpos.push({ ...vista, idCorpo: e.id, copia });
+        this.paraExportar.set(`${e.id}#${copia}`, { malha: x.malha!, eixo: parte.tipo === "asa" ? 2 : 0, giro: impressao.giro, espelha: determinante(l) < 0 });
         return { ...comum, copia: copia++ };
       }));
       return { ...r, estado: "pronta", avisos: g.avisos, pecas };

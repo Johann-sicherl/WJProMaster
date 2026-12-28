@@ -4,7 +4,7 @@
 // `mostrarProgresso`.
 
 import { erroDaEstrutura, mm, NOMES_TIPO } from "../aeronave/estrutura/regras";
-import { acaoDeGerar, AVISO_ESTRUTURA, avisosJuntos, fracaoDoProgresso, nomeDaPeca, partesCobertas, textoDaParte, textoDaPeca, textoDoProgresso, textoDoTotal } from "../aeronave/estrutura/resumo";
+import { acaoDeGerar, AVISO_ESTRUTURA, avisosJuntos, fracaoDoProgresso, nomeDaPeca, partesCobertas, pecasProntas, textoDaParte, textoDaPeca, textoDoProgresso, textoDoTotal } from "../aeronave/estrutura/resumo";
 import type { FeatureEstrutura } from "../aeronave/estrutura/tipos";
 import type { ProgressoEstrutura, ResultadoEstrutura } from "../kernel/estrutura";
 import { MAQUINAS } from "../slicer/perfis";
@@ -24,6 +24,9 @@ export interface OpcoesEstrutura {
   gerar(): void;
   cancelar(): void;
   mostrarForma(v: boolean): void;
+  /** STL de uma peça (`copia`) ou de todas as prontas */
+  salvarStl(copia?: number): void;
+  abrirNoSlicer(copia: number): void;
 }
 
 type F = FeatureEstrutura;
@@ -76,8 +79,10 @@ function blocoGerar(f: F, o: OpcoesEstrutura): HTMLElement {
 /** Partes com a lista de peças aberta: redesenhar o painel não as fecha. */
 const abertas = new Set<string>();
 
-function blocoPartes(r: ResultadoEstrutura | undefined, avisos: string[]): HTMLElement {
-  const box = document.createElement("div");
+function blocoPartes(o: OpcoesEstrutura): HTMLElement {
+  const r = o.resultado, avisos = o.avisos ?? [], box = document.createElement("div");
+  const n = pecasProntas(r).length;
+  if (n) box.append(botao(n > 1 ? `Salvar as ${n} peças em STL` : "Salvar a peça em STL", "largo est-largo est-stl-todas", () => o.salvarStl(n > 1 ? undefined : pecasProntas(r)[0].x.copia)));
   for (const a of r?.avisos ?? avisos) box.append(texto("prop-aviso est-aviso", `⚠ ${a}`));
   if (!r?.partes.length && !box.childElementCount) box.append(texto("dica", "As partes aparecem aqui depois da reconstrução."));
   for (const p of r?.partes ?? []) {
@@ -96,6 +101,12 @@ function blocoPartes(r: ResultadoEstrutura | undefined, avisos: string[]): HTMLE
       const l = document.createElement("div");
       l.className = x.erro ? "est-peca com-erro" : "est-peca";
       l.append(Object.assign(document.createElement("span"), { textContent: nomeDaPeca(p, x) }), Object.assign(document.createElement("small"), { textContent: textoDaPeca(x) }));
+      const copia = x.copia;
+      if (copia !== undefined) {
+        const acoes = Object.assign(document.createElement("div"), { className: "est-acoes" });
+        acoes.append(botao("Salvar STL", "est-stl", () => o.salvarStl(copia)), botao("Abrir no WJSlicer3D", "est-slicer", () => o.abrirNoSlicer(copia)));
+        l.append(acoes);
+      }
       item.append(l);
     }
     box.append(item);
@@ -137,8 +148,8 @@ export function esquemaEstrutura(f: F, o: OpcoesEstrutura): Esquema<F> {
       info(AVISO_ESTRUTURA),
     ] },
     { titulo: "Partes", campos: [
-      { t: "elemento", criar: () => blocoPartes(o.resultado, o.avisos ?? []) },
-      info("Exportar, massa e WJSlicer3D ainda levam só a forma externa. A malha não vai no arquivo: ao reabrir, gere de novo."),
+      { t: "elemento", criar: () => blocoPartes(o) },
+      info("O STL sai em pé, com a base na mesa, como deve ser impresso. Exportar, massa e Estimar impressão 3D do menu levam só a forma externa. A malha não vai no arquivo: ao reabrir, gere de novo."),
     ] },
   ] };
 }
