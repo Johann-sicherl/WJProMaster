@@ -6,7 +6,7 @@ import { MODELOS_FUSELAGEM, pontoDaSecao, secoesDoModelo, superficieFuselagem, t
 import { partesDoModelo, type ParteAsa } from "../src/aeronave/modelos";
 import type { FeatureFuselagem, SecaoFuselagem } from "../src/aeronave/tipos";
 import { cortar, naMesa } from "../src/aeronave/estrutura/cortes";
-import { formaDaAsa, formaDaFuselagem, pegada, secaoDaAsa, type Forma } from "../src/aeronave/estrutura/forma";
+import { formaDaAsa, formaDaFuselagem, pegada, secaoDaAsa, type Forma, type FormaAsa } from "../src/aeronave/estrutura/forma";
 import { planejarEstrutura, planejarParte, type GeralEstrutura, type PlanoDaParte } from "../src/aeronave/estrutura/plano";
 import { afastar, paredeAoLongo, type Caverna, type Janela, type Nervura, type Quadro } from "../src/aeronave/estrutura/posicoes";
 import { espacoUtil, estruturaDaPartePadrao, impressora, posicaoDaMarca, tuboPadrao } from "../src/aeronave/estrutura/regras";
@@ -289,10 +289,13 @@ console.log("--- mudança à mão, órfãos e falha isolada (§6, 7 e 8)");
   verdade("trocar de tipo deixa as mudanças do outro como órfãs", plano(fASA, { itens }).avisos.filter((a) => /não existe/.test(a)).length === 3);
   recusa("cavernas encostadas", () => plano(fASA, { itens: [{ id: "caverna:2", em: { id: 1, modo: "mm", valor: 90 } }] }, semi), /rampas se encontram/);
   recusa("caverna fora da asa", () => plano(fASA, { itens: [{ id: "caverna:2", em: { id: 1, modo: "mm", valor: 900 } }] }, semi), /sai da parte/);
+  const comMovel = (tipo: string) => ({ ...ASA, superficies: [{ id: 1, tipo, de: 100, ate: 200, corda: 25, folga: 0.5, deflexao: 0, ladoOposto: "contrario" }] }) as unknown as ParamAsa;
   const r = planejarEstrutura({ ...G, partes: [ed({ parte: "asa" }), ed({ parte: "sumiu" }), ed({ parte: "cauda", passo: 3 })] }, [
     { id: "asa", forma: () => fASA }, { id: "quebrada", forma: () => { throw new Error("esboço perdido"); } }, { id: "fus", forma: () => FUS }, { id: "cauda", forma: () => formaDaAsa(parte("Deriva")) },
-    { id: "movel", forma: () => formaDaAsa({ ...ASA, superficies: [{}] } as unknown as ParamAsa) }]);
-  verdade("uma falha não derruba as outras", r.planos.map((p) => p.parte).join() === "asa,fus" && r.falhas.map((x) => x.parte).join() === "quebrada,cauda,movel,sumiu", r.falhas.map((x) => x.motivo).join(" | "));
+    { id: "fenda", forma: () => formaDaAsa(comMovel("flapFenda")) }, { id: "movel", forma: () => formaDaAsa(comMovel("aileron")) }]);
+  verdade("uma falha não derruba as outras", r.planos.map((p) => p.parte).join() === "asa,fus,movel" && r.falhas.map((x) => x.parte).join() === "quebrada,cauda,fenda,sumiu", r.falhas.map((x) => x.motivo).join(" | "));
+  const f2 = r.planos.find((p) => p.parte === "movel")?.forma as FormaAsa | undefined;
+  verdade("asa com aileron tem plano, com a móvel na forma; a fenda é recusada pelo motivo dela", f2?.moveis?.length === 1 && Math.abs(f2.moveis[0].vao[0] - 100) < 5 && Math.abs(f2.moveis[0].vao[1] - 200) < 5 && /só para superfície articulada/.test(r.falhas[2].motivo), `${f2?.moveis?.map((m) => m.vao.join(" a "))}; ${r.falhas[2].motivo}`);
 }
 
 console.log("--- o que a E1 recusa");

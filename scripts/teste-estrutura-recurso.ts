@@ -102,16 +102,22 @@ ver(trocar("e", { suprimida: true }));
 verdade("estrutura suprimida", (await mensagem(() => g.gerar("e"))) === "A estrutura está suprimida: ative-a para gerar.");
 const novo = () => new EstruturasGuardadas(undefined, abrir);
 const recusa = async (lista: Feature[]) => { const n = novo(); n.conferir(lista, lidasDe(lista)); await n.gerar("e"); return n.conferir(lista, lidasDe(lista)).estruturas.e; };
+const movel = (tipo: string) => ({ id: 1, tipo, de: 100, ate: 200, corda: 25, folga: 0.5, deflexao: 0, ladoOposto: "contrario" });
 for (const [nome, id, o, texto, casca] of [
   ["semimonocoque", "e", { tipoEstrutura: "semimonocoque" }, "Semimonocoque ainda não é gerada: use a casca com reforço.", true],
   ["treliça", "e", { tipoEstrutura: "trelica" }, "Treliça para filme ainda não é gerada: use a casca com reforço.", true],
-  ["asa com móveis", "asa", { superficies: [{}] }, "A estrutura ainda não vale para asa com superfícies móveis (aileron, flap, leme…).", false],
+  ["asa com flap bipartido", "asa", { superficies: [movel("flapBipartido")] }, "A estrutura ainda não vale para flap bipartido", false],
+  ["asa com flap com fenda", "asa", { superficies: [movel("flapFenda")] }, "A estrutura ainda não vale para flap", false],
   ["asa com winglet", "asa", { winglet: {} }, "A estrutura ainda não vale para asa com winglet.", false],
   ["impressora desconhecida", "e", { impressora: "outra" }, "Impressora \"outra\" desconhecida.", false],
   ["filete fora da faixa", "e", { filete: 5 }, "A largura do filete vai de 0,2 a 1,2 mm.", false],
 ] as [string, string, object, string, boolean][]) {
   const antes = aberturas, x = await recusa(trocar(id, o).filter((f) => f.id !== "fus")), p = x.partes[0];
   verdade(`${nome}: recusada com o motivo, sem abrir o motor de malhas`, p.estado === "falhou" && p.motivo!.startsWith(texto) && p.oferecerCasca === casca && aberturas === antes && avisosDaEstrutura(x)[0].startsWith("Asa: "), JSON.stringify(p));
+}
+{
+  const antes = aberturas, x = await recusa(trocar("asa", { superficies: [movel("aileron")] }).filter((f) => f.id !== "fus")), p = x.partes[0], m = p.pecas.filter((q) => q.movel);
+  verdade("asa com aileron: gera, com a móvel em peças próprias, e abre o motor de malhas uma vez", p.estado === "pronta" && !p.motivo && m.length > 0 && m.length < p.pecas.length && p.pecas.every((q) => q.copia !== undefined) && aberturas === antes + 1, `${p.motivo ?? ""} ${m.length} de ${p.pecas.length}, motor ${aberturas - antes}`);
 }
 {
   const x = ver([AERONAVE, estrutura({ partes: [estruturaDaPartePadrao("sumiu")] })]);

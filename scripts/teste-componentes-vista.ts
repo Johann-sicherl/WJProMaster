@@ -81,9 +81,12 @@ const corpo = (c: FeatureComponente, f: Ficha) => { const r = receitaDa(f); if (
   s.suprimida = false;
   const m = por(d, MOTOR, { x: -500 });
   ok("motor fora não avisa", !conferir(d).avisos.has(m.id));
-  asa(d).superficies = [{} as never];
+  const movel = (tipo: string) => [{ id: 1, tipo, de: 200, ate: 300, corda: 25, folga: 0.5, deflexao: 0, ladoOposto: "contrario" } as never];
+  asa(d).superficies = movel("aileron");
+  ok("asa com aileron é conferida como a sem móvel", !conferir(d).naoConferidos.size && /da casca/.test(conferir(d).avisos.get(s.id)?.[0] ?? ""), [...conferir(d).naoConferidos]);
+  asa(d).superficies = movel("flapFenda");
   const n = conferir(d);
-  ok("parte que não dá para conferir: diz que não conferiu, com o motivo, e não avisa", !n.avisos.has(s.id) && /não conferido.*superfícies móveis/.test(n.naoConferidos.get(s.id) ?? ""), [...n.naoConferidos]);
+  ok("parte que não dá para conferir: diz que não conferiu, com o motivo, e não avisa", !n.avisos.has(s.id) && /não conferido.*só para superfície articulada/.test(n.naoConferidos.get(s.id) ?? ""), [...n.naoConferidos]);
 }
 {
   const d = aviao(), m = por(d, MOTOR, { x: -300 }), l = compor(lugarDaPose(m.pose), encaixeDa(MOTOR)), h = por(d, HELICE, { x: l.t[0], y: l.t[1], z: l.t[2] });
