@@ -200,6 +200,18 @@ console.log("--- o corte automático procura lugar para a placa");
   // o tubo encolhe 1,1 em qualquer lugar: não há o que ganhar
   const tubo = planos(TUBO, [M(60)]);
   ok("tubo: nenhum corte melhora, ficam os de antes", tubo.r.amparos[0].recuo > 1 && tubo.r.cortes.join() === tubo.antes.cortes.join() && JSON.stringify(tubo.r.partes) === JSON.stringify(tubo.antes.partes), tubo.r.cortes);
+  // com a bateria os cortes do tubo saem desiguais; partes mais iguais encolheriam o mesmo 1,1, e isso não é motivo para mudar
+  const comBateria = planos(TUBO, [M(60), comp("bateria", BATERIA, pose({ x: 420, y: -20 }))]).r, deSempre = cortar(TUBO, { mesa: [246, 246], altura: 240 }, comBateria.amparos.flatMap((a) => pontosDaFaixa(a.faixa)));
+  ok("tubo com bateria: empate não muda os cortes", comBateria.amparos.length === 2 && perto(comBateria.amparos[0].recuo, 1.1, 0.01) && comBateria.cortes.join() === deSempre.cortes.join(), [comBateria.cortes, deSempre.cortes]);
+  // Ø100 a Ø30 em 300: cortando antes do motor ele ficaria na última parte, sem recuo e sem por onde a placa entrar
+  recusa("deixar o motor na última parte não é saída", planos(cilindro(300, 100, 30), [M(100, "motor", DENTRO)]).r, /já procurou/);
+
+  // fuselagem curva: Ø90, engorda até Ø120 em 250 e afina até Ø60 em 560. Contra todos os cortes à mão, de 2 em 2 mm
+  const q = (id: number, x: number, d: number): SecaoFuselagem => ({ id, x, altura: d, largura: d, centroY: 0, canto: 0 });
+  const curva = formaDaFuselagem({ ...(partesDoModelo("convencional").find((x) => x.tipo === "fuselagem") as FeatureFuselagem), secoes: [q(1, 0, 90), q(2, 250, 120), q(3, 560, 60)] });
+  const sozinho = planos(curva, [M(290)]).r, aMao = Array.from({ length: 70 }, (_, i) => 316 + 2 * i).flatMap((c) => { try { return planos(curva, [M(290)], "bbl-p1s", "casca", [c / 2, c]).r.amparos.map((a) => a.recuo); } catch { return []; } });
+  ok("fuselagem curva: nenhum corte à mão com as mesmas partes encolhe menos (até 0,1 mm)", sozinho.partes.length === 3 && aMao.length > 5 && sozinho.amparos[0].recuo > 0.5 && sozinho.amparos[0].recuo <= Math.min(...aMao) + 0.1, [sozinho.cortes, sozinho.amparos.map((a) => a.recuo), aMao.length, Math.min(...aMao)]);
+
   for (const [nome, f, l] of [["sem motor", CONE, [comp("servo", SERVO, pose({ x: 100 }))]], ["fuselagem que engorda", cilindro(600, 80, 160), [M(60), M(300, "b", DENTRO)]], ["motor na última parte", CONE, [M(560)]]] as [string, Forma, ComponenteAmparado[]][]) {
     // a regra de sempre, chamada direto: partes iguais, longe das faixas
     const x = planos(f, l).r, sempre = cortar(f, { mesa: [246, 246], altura: 240 }, x.amparos.flatMap((a) => pontosDaFaixa(a.faixa)));
@@ -235,11 +247,15 @@ console.log("--- o corte automático procura lugar para a placa");
   const [asa, fus] = ["asa", "fuselagem"].map((q) => partesDoModelo("convencional").find((x) => x.tipo === q)!) as [ParamAsa & { pose: FeatureFuselagem["pose"] }, FeatureFuselagem];
   const afina = { ...fus, secoes: [[-200, 130], [636, 60]].map(([x, d], k) => ({ ...fus.secoes[0], id: k + 1, x, altura: d, largura: d, canto: 0 })) } as FeatureFuselagem;
   const ff = formaDaFuselagem(afina) as FormaFuselagem, fa = formaDaAsa(asa) as FormaAsa, linha = estruturaDaPartePadrao("f");
-  const j = juntaDaAsa({ forma: fa, pose: asa.pose, inteira: true }, { forma: ff, pose: afina.pose }, { tubo: { ...tuboPadrao(1, 8), ate: 60 }, filete: G.filete, folga: G.folga, paredeAsa: 0.9, paredeFuselagem: 0.9 });
-  const comJ = planoDaFuselagemComJunta(G, linha, ff, j, afina.pose), motor = M(-160), rj = planejarAmparos(G, linha, comJ, [motor]), sem = planejarAmparos(G, linha, { ...comJ, evitar: undefined }, [motor]);
+  const junta = (x: number) => juntaDaAsa({ forma: fa, pose: { ...asa.pose, x }, inteira: true }, { forma: ff, pose: afina.pose }, { tubo: { ...tuboPadrao(1, 8), ate: 60 }, filete: G.filete, folga: G.folga, paredeAsa: 0.9, paredeFuselagem: 0.9 });
+  const comJ = planoDaFuselagemComJunta(G, linha, ff, junta(asa.pose.x), afina.pose), motor = M(-160), rj = planejarAmparos(G, linha, comJ, [motor]), sem = planejarAmparos(G, linha, { ...comJ, evitar: undefined }, [motor]);
   // o lugar proibido sai do tubo e do parafuso, sem a conta do plano: a luva da emenda tem de passar longe dos dois
   const eixos = [comJ.recebe!.tubo.eixo[0], comJ.recebe!.parafuso.eixo[0]], [ja, jb] = [Math.min(...eixos) - 4 - 17, Math.max(...eixos) + 4 + 17];
   ok("com a junta da asa: a placa passa e nenhum corte cai na junta", rj.amparos.length === 1 && rj.cortes.every((c) => c < ja || c > jb) && longeDosCortes(rj) && cabem(rj, 240), [rj.cortes, ja, jb, rj.falhas]);
+  // asa 90 mm adiante: o corte de sempre cairia na junta, e quem refaz os cortes por causa de um servo não pode levá-lo de volta
+  const adiante = planoDaFuselagemComJunta(G, linha, ff, junta(asa.pose.x - 90), afina.pose), rs = planejarAmparos(G, linha, adiante, [comp("servo", SERVO, pose({ x: 200 }))]), e2 = [adiante.recebe!.tubo.eixo[0], adiante.recebe!.parafuso.eixo[0]];
+  const naJunta = (l: number[]) => l.some((c) => c > Math.min(...e2) - 21 && c < Math.max(...e2) + 21);
+  ok("servo na fuselagem com a junta: os cortes refeitos continuam fora dela", rs.amparos.length === 1 && !naJunta(rs.cortes) && naJunta(planejarAmparos(G, linha, { ...adiante, evitar: undefined }, [comp("servo", SERVO, pose({ x: 200 }))]).cortes), [rs.cortes, e2]);
   ok("sem o aviso da junta, um corte cairia nela", sem.cortes.some((c) => c > ja && c < jb), sem.cortes);
 }
 
