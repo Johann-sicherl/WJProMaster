@@ -731,19 +731,26 @@ function entradaRuim(m: number, us: number, uk: number, g: number): string[] {
   if (!(m > 0)) e.push(SEM_MASSA);
   if (g < 0) e.push("A gravidade não pode ser negativa.");
   if (us < 0 || uk < 0) e.push("O coeficiente de atrito não pode ser negativo: confira μe e μc.");
-  else if (uk > us) e.push(`O atrito cinético não pode ser maior que o estático: confira μc = ${fmt(uk)} e μe = ${fmt(us)}. Se só um for conhecido, use o mesmo valor nos dois.`);
   return e;
 }
 
 /** Movimento de um bloco com atrito: força motriz líquida `motriz` (sinal = sentido), normal N. */
 function comAtrito(r: Resultado, motriz: number, N: number, us: number, uk: number, m: number) {
   const fmax = us * N;
+  // só o que depende de μc fica sem resposta: atrito máximo, ângulo crítico e "parado" saem de μe
+  if (uk > us) r.avisos.push(`O atrito cinético não pode ser maior que o estático: confira μc = ${fmt(uk)} e μe = ${fmt(us)}. Se só um for conhecido, use o mesmo valor nos dois.`);
   r.passos.push({ titulo: "Atrito estático máximo", linhas: [`Fat,máx = μe·N = ${fmt(us)}·${fmt(N)} = ${fmt(fmax)} N`] });
   r.numeros.fatMax = fmax;
   if (Math.abs(motriz) <= fmax + 1e-12) {
     r.passos.push({ titulo: "Compara com a força que tenta mover", linhas: [`|F motriz| = ${fmt(Math.abs(motriz))} N ≤ ${fmt(fmax)} N → o bloco fica parado.`, `O atrito estático equilibra: Fat = ${fmt(Math.abs(motriz))} N, a = 0.`] });
     r.destaques.push(["Situação", "parado (atrito estático)"], ["Atrito Fat", `${fmt(Math.abs(motriz))} N`], ["Aceleração a", "0 m/s²"]);
     Object.assign(r.numeros, { fat: Math.abs(motriz), a: 0, move: 0 });
+    return;
+  }
+  if (uk > us) {
+    r.passos.push({ titulo: "Compara com a força que tenta mover", linhas: [`|F motriz| = ${fmt(Math.abs(motriz))} N > ${fmt(fmax)} N → o bloco se move.`, "Com μc maior que μe não dá para calcular a aceleração: o atrito aumentaria quando o bloco começasse a andar."] });
+    r.destaques.push(["Situação", "vence o atrito estático"], ["Aceleração a", "não calculada (μc > μe)"]);
+    r.numeros.move = 1;
     return;
   }
   const fk = uk * N;

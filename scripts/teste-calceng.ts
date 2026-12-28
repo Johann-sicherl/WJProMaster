@@ -362,7 +362,10 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
   {
     const nada = (r: { avisos: string[]; destaques: unknown[]; svg?: string; numeros: Record<string, number> }, motivo: RegExp) => `${r.avisos.some((a) => motivo.test(a))} ${r.destaques.length} ${r.svg ?? "sem desenho"} ${Object.keys(r.numeros).length}`;
     for (const id of ["plano", "atrito"]) {
-      igual(`E7 ${id}: μc 0,9 > μe 0,5`, nada(R(id, { us: 0.5, uk: 0.9 }), /cinético não pode ser maior.*μc = 0,9 e μe = 0,5/), "true 0 sem desenho 0");
+      // 60 N (ou 10·9,81·sen 60° = 84,96 N) vencem o atrito máximo: 0,5·98,1 = 49,05 N (ou 0,5·49,05)
+      const anda = R(id, { us: 0.5, uk: 0.9, F: id === "plano" ? 0 : 60, th: id === "plano" ? 60 : 0 }), para = R(id, { us: 0.8, uk: 0.9 });
+      igual(`E7 ${id}: μc 0,9 > μe 0,5 avisa e não dá atrito nem aceleração`, `${/cinético não pode ser maior.*μc = 0,9 e μe = 0,5/.test(anda.avisos.join())} ${anda.numeros.move} ${anda.numeros.a} ${anda.numeros.fat}`, "true 1 undefined undefined");
+      igual(`E7 ${id}: μc > μe, mas parado: vale, com aviso`, `${para.avisos.length} ${para.numeros.move} ${para.numeros.a}`, "1 0 0");
       igual(`E7 ${id}: μe negativo`, nada(R(id, { us: -0.5, uk: -0.6 }), /negativo/), "true 0 sem desenho 0");
       igual(`E7 ${id}: só μc negativo`, nada(R(id, { us: 0.5, uk: -0.1 }), /negativo/), "true 0 sem desenho 0");
       igual(`E7 ${id}: g negativa`, nada(R(id, { g: -9.81 }), /gravidade/), "true 0 sem desenho 0");
