@@ -245,6 +245,40 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
   const ga = R("gauss");
   igual("Gauss: x, y, z = 2, 3, −1", [ga.numeros.x, ga.numeros.y, ga.numeros.z].map((x) => Math.round(x * 1e9) / 1e9).join(), "2,3,-1");
   igual("Gauss com pivô zero (troca de linha)", (() => { const x = R("gauss", { m: [[0, 1, 1, 5], [1, 0, 1, 4], [1, 1, 0, 3]] }).numeros; return [x.x, x.y, x.z].map((q) => Math.round(q * 1e9) / 1e9).join(); })(), "1,2,3");
+  // E3 da aferição: o que conta como zero não depende da unidade de cada linha ou coluna
+  {
+    const resp = (id: string, m: number[][]) => {
+      const r = R(id, { m }), n = m.length, nomes = n > 3 ? ["x₁", "x₂", "x₃", "x₄", "x₅", "x₆"] : ["x", "y", "z"];
+      return r.textos.tipo === "SPD" ? nomes.slice(0, n).map((v) => +r.numeros[v].toPrecision(9)).join() : r.textos.tipo;
+    };
+    const misto = [[1e4, 0, 0, 2e4], [0, 1, 0, 300], [0, 0, 1e-3, 4]];
+    const base = [[2, 1, -1, 8], [-3, -1, 2, -11], [-2, 1, 2, -3]];
+    const vezes = (m: number[][], l: number[], c: number[]) => m.map((q, i) => q.map((x, j) => +`${x}e${l[i] + c[j]}`));
+    for (const id of ["sistemas", "cramer", "gauss"]) {
+      igual(`E3 ${id}: 10⁴x = 2·10⁴; y = 300; 10⁻³z = 4`, resp(id, misto), "2,300,4000");
+      igual(`E3 ${id}: coeficientes na casa de 10⁻⁴`, resp(id, vezes(base, [-4, -4, -4], [0, 0, 0, 0])), "2,3,-1");
+      igual(`E3 ${id}: coeficientes na casa de 10⁻⁹`, resp(id, vezes(base, [-9, -9, -9], [0, 0, 0, 0])), "2,3,-1");
+      igual(`E3 ${id}: uma linha em Pa, outra em 10⁻⁶`, resp(id, vezes(base, [11, 0, -6], [0, 0, 0, 0])), "2,3,-1");
+      igual(`E3 ${id}: incógnitas em unidades diferentes`, resp(id, vezes(base, [0, 0, 0], [8, 0, -8, 0])), "2e-8,3,-100000000");
+      // o outro lado: sem solução única continua sem, em qualquer unidade e com decimais que não fecham em binário
+      const semUnica = id === "cramer" ? "SPI?" : "SPI";
+      for (const [nome, l] of [["unidade", [0, 0, 0]], ["décimos", [-1, -1, -1]], ["linhas misturadas", [11, -7, 0]]] as [string, number[]][]) {
+        igual(`E3 ${id}: indeterminado, ${nome}`, resp(id, vezes([[1, 2, 3, 6], [4, 5, 6, 15], [7, 8, 9, 24]], l, [0, 0, 0, 0])), semUnica);
+        igual(`E3 ${id}: impossível, ${nome}`, resp(id, vezes([[1, 2, 3, 1], [4, 5, 6, 1], [7, 8, 9, 2]], l, [0, 0, 0, 0])), "SI");
+      }
+      igual(`E3 ${id}: 1/3 digitado como conta continua indeterminado`, resp(id, [[1 / 3, 1, 2, 3], [1, 3, 6, 9], [1, 1, 1, 1]]), semUnica);
+    }
+    igual("E3 sistemas: 2,1·10¹¹x = 4,2·10⁸; y = 3", resp("sistemas", [[2.1e11, 0, 4.2e8], [0, 1, 3]]), "0.002,3");
+    const cm = R("cramer", { m: misto });
+    igual("E3 cramer: D na tela", cm.destaques.find((d) => d[0] === "D")?.[1], "10");
+    const pequeno = R("cramer", { m: vezes(base, [-5, -5, -5], [0, 0, 0, 0]) });
+    igual("E3 cramer: D = −10⁻¹⁵ não aparece como 0", pequeno.destaques.find((d) => d[0] === "D")?.[1], "-1 × 10⁻¹⁵");
+    igual("E3 cramer: nem na conta de x", pequeno.passos.find((q) => q.titulo === "Regra de Cramer")?.linhas?.[0], "x = Dx / D = -2 × 10⁻¹⁵ / (-1 × 10⁻¹⁵) = 2");
+    igual("E3 sistemas: coeficiente pequeno não some da solução geral", R("sistemas", { m: [[2e11, -1, 0], [4e11, -2, 0]] }).passos.at(-1)?.linhas?.[0], "x = 5 × 10⁻¹²·y");
+    igual("E3 gauss: pivô 10⁻¹⁴ troca de linha", resp("gauss", [[1e-14, 1, 1, 2], [1, 1, 1, 3], [1, 2, -1, 2]]), "1,1,1");
+    const hilbert = Array.from({ length: 6 }, (_, i) => [...Array.from({ length: 6 }, (_, j) => 1 / (i + j + 1)), 1]);
+    igual("E3 sistemas: Hilbert 6×6 é determinado", R("sistemas", { m: hilbert }).numeros["x₆"], 2772, 1e-4);
+  }
   const mu = R("mult").numeros;
   igual("multiplicação (2×3)·(3×2)", [mu.c11, mu.c12, mu.c21, mu.c22].join(), "58,64,139,154");
   igual("multiplicação com dimensões erradas", R("mult", { A: [[1, 2]], B: [[1, 2]] }).avisos.length, 1);

@@ -58,12 +58,15 @@ export function fmt(v: number, casas = 4): string {
   if (!Number.isFinite(v)) return v > 0 ? "+∞" : v < 0 ? "−∞" : "—";
   const a = Math.abs(v);
   if (a < 1e-12) return "0";
-  if (a < 1e-4 || a >= 1e12) {
-    const e = Math.floor(Math.log10(a));
-    return `${(v / 10 ** e).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} × 10${e < 0 ? "⁻" : ""}${String(Math.abs(e)).split("").map((d) => SOBRE[+d]).join("")}`;
-  }
+  if (a < 1e-4 || a >= 1e12) return cientifico(v);
   return v.toLocaleString("pt-BR", { maximumFractionDigits: casas }).replace(/^-/, "−");
 }
+function cientifico(v: number): string {
+  const e = Math.floor(Math.log10(Math.abs(v)));
+  return `${(v / 10 ** e).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} × 10${e < 0 ? "⁻" : ""}${String(Math.abs(e)).split("").map((d) => SOBRE[+d]).join("")}`;
+}
+/** Como `fmt`, mas "0" só para zero de verdade: nos sistemas a sobra de arredondamento já foi zerada. */
+const fmtS = (v: number) => (v !== 0 && Math.abs(v) < 1e-12 ? cientifico(v) : fmt(v));
 /** Fração exata p/q (q ≤ 1000) quando o número é uma, senão null. */
 export function fracao(v: number): string | null {
   if (!Number.isFinite(v) || Math.abs(v - Math.round(v)) < 1e-9) return null;
@@ -92,6 +95,14 @@ const RAD = Math.PI / 180;
 const quase0 = (v: number, escala = 1) => Math.abs(v) < 1e-10 * Math.max(1, escala);
 const novo = (): Resultado => ({ destaques: [], passos: [], avisos: [], numeros: {}, textos: {} });
 const matrizTexto = (m: Matriz) => m.map((l) => l.map((x) => fmt(x)));
+const matrizTextoS = (m: Matriz) => m.map((l) => l.map(fmtS));
+const pS = (v: number) => (v < 0 ? `(${fmtS(v)})` : fmtS(v));
+const nfS = (v: number) => (Math.abs(v) < 1e-12 ? fmtS(v) : nf(v));
+/** Soma das parcelas; vira 0 quando só sobra o arredondamento delas (a folga acompanha o tamanho das parcelas). */
+function somaLimpa(...parcelas: number[]): number {
+  const s = parcelas.reduce((a, b) => a + b, 0);
+  return Math.abs(s) <= 4e-15 * parcelas.reduce((a, b) => a + Math.abs(b), 0) ? 0 : s;
+}
 
 /** Matriz r×c a partir do valor guardado (completa com zeros). */
 export function matrizDe(v: Valor | undefined, r: number, c: number): Matriz {
@@ -99,14 +110,15 @@ export function matrizDe(v: Valor | undefined, r: number, c: number): Matriz {
   return Array.from({ length: r }, (_, i) => Array.from({ length: c }, (_, j) => num(m[i]?.[j], 0)));
 }
 
-/** Polinômio de 1º grau legível: "2·x + 3", "−x − 5". */
-function termos(pares: [number, string][]): string {
-  const t = pares.filter(([c]) => !quase0(c));
+/** Polinômio de 1º grau legível: "2·x + 3", "−x − 5". `sistema`: só some o coeficiente que é zero mesmo. */
+function termos(pares: [number, string][], sistema = false): string {
+  const t = pares.filter(([c]) => (sistema ? c !== 0 : !quase0(c)));
+  const fmt1 = sistema ? fmtS : fmt;
   if (!t.length) return "0";
   return t.map(([c, v], i) => {
     const s = c < 0 ? "−" : "+";
     const a = Math.abs(c);
-    const corpo = v ? `${a === 1 ? "" : `${fmt(a)}·`}${v}` : fmt(a);
+    const corpo = v ? `${a === 1 ? "" : `${fmt1(a)}·`}${v}` : fmt1(a);
     return i === 0 ? (c < 0 ? `−${corpo}` : corpo) : ` ${s} ${corpo}`;
   }).join("");
 }
@@ -289,55 +301,67 @@ interface Escalonado {
 
 /**
  * Escalona a matriz aumentada. `jordan`: forma escalonada reduzida (pivôs = 1, zeros acima e abaixo)
- * com pivoteamento parcial; senão eliminação de Gauss clássica (zeros abaixo; troca só com pivô zero).
+ * com pivoteamento parcial; senão eliminação de Gauss clássica (zeros abaixo; troca só com pivô zero ou
+ * desprezível na própria linha).
+ * O que é zero não depende da unidade de cada linha ou coluna: cada elemento leva o limite do erro de
+ * arredondamento das contas que o formaram (`erro`), e só vira 0 o que fica dentro dele.
  */
 function escalonar(entrada: Matriz, jordan: boolean): Escalonado {
+  const EPS = Number.EPSILON;
   const m = entrada.map((l) => [...l]);
+  const erro = m.map((l) => l.map((x) => EPS * Math.abs(x)));
   const nl = m.length, nc = m[0].length - 1;
-  const escala = Math.max(1, ...m.flat().map(Math.abs));
   const passos: Passo[] = [];
   const pivos: number[] = [];
   let linha = 0;
   for (let col = 0; col < nc && linha < nl; col++) {
-    let piv = linha;
-    if (jordan) {
-      for (let i = linha + 1; i < nl; i++) if (Math.abs(m[i][col]) > Math.abs(m[piv][col])) piv = i;
-    } else {
-      while (piv < nl && quase0(m[piv][col], escala)) piv++;
-      if (piv === nl) piv = linha;
-    }
-    if (quase0(m[piv][col], escala)) continue;
+    // tamanho do candidato a pivô dentro da própria linha
+    const peso = m.map((l, i) => (i < linha || l[col] === 0 ? 0 : Math.abs(l[col]) / Math.max(...l.slice(0, nc).map(Math.abs))));
+    const maior = Math.max(...peso);
+    if (maior === 0) continue;
+    const aptos = peso.flatMap((q, i) => (q > 0 && q >= 1e-6 * maior ? [i] : []));
+    const piv = jordan ? aptos.reduce((a, i) => (Math.abs(m[i][col]) > Math.abs(m[a][col]) ? i : a)) : aptos[0];
     const ops: string[] = [];
     if (piv !== linha) {
       [m[piv], m[linha]] = [m[linha], m[piv]];
+      [erro[piv], erro[linha]] = [erro[linha], erro[piv]];
       ops.push(`L${linha + 1} ↔ L${piv + 1}`);
     }
-    if (jordan && !quase0(m[linha][col] - 1)) {
-      const d = m[linha][col];
-      m[linha] = m[linha].map((x) => x / d);
-      ops.push(`L${linha + 1} ← L${linha + 1} ÷ ${p(d)}`);
+    if (jordan) {
+      const d = m[linha][col], ed = erro[linha][col] / Math.abs(d);
+      if (Math.abs(d - 1) > 4 * erro[linha][col]) {
+        m[linha] = m[linha].map((x) => x / d);
+        erro[linha] = erro[linha].map((e, j) => e / Math.abs(d) + (ed + EPS) * Math.abs(m[linha][j]));
+        ops.push(`L${linha + 1} ← L${linha + 1} ÷ ${pS(d)}`);
+      }
+      m[linha][col] = 1;
+      erro[linha][col] = 0;
     }
     for (let i = jordan ? 0 : linha + 1; i < nl; i++) {
-      if (i === linha || quase0(m[i][col], escala)) continue;
-      const f = m[i][col] / m[linha][col];
-      m[i] = m[i].map((x, j) => (j === col ? 0 : x - f * m[linha][j]));
-      for (let j = 0; j <= nc; j++) if (quase0(m[i][j], escala)) m[i][j] = 0;
+      if (i === linha || m[i][col] === 0) continue;
+      const d = m[linha][col], f = m[i][col] / d;
+      const ef = (erro[i][col] + Math.abs(f) * erro[linha][col]) / Math.abs(d) + EPS * Math.abs(f);
+      for (let j = 0; j <= nc; j++) {
+        const y = m[linha][j], novoX = m[i][j] - f * y;
+        erro[i][j] += Math.abs(f) * erro[linha][j] + ef * Math.abs(y) + EPS * (Math.abs(f * y) + Math.abs(novoX));
+        const zero = j === col || Math.abs(novoX) <= 4 * erro[i][j];
+        m[i][j] = zero ? 0 : novoX;
+      }
+      erro[i][col] = 0;
       const ff = fracao(f);
-      ops.push(`L${i + 1} ← L${i + 1} − ${ff ? (f < 0 ? `(${ff})` : ff) : p(f)}·L${linha + 1}`);
+      ops.push(`L${i + 1} ← L${i + 1} − ${ff ? (f < 0 ? `(${ff})` : ff) : pS(f)}·L${linha + 1}`);
     }
     pivos.push(col);
-    if (ops.length) passos.push({ titulo: `Coluna ${col + 1} (${nomeVar(col, nc)}): ${ops.join("; ")}`, matriz: { m: matrizTexto(m), barra: nc } });
+    if (ops.length) passos.push({ titulo: `Coluna ${col + 1} (${nomeVar(col, nc)}): ${ops.join("; ")}`, matriz: { m: matrizTextoS(m), barra: nc } });
     linha++;
   }
   return { m, pivos, passos };
 }
 
-/** Classificação e solução a partir da forma escalonada. */
+/** Classificação a partir da forma escalonada (nela, zero já é zero: ver `escalonar`). */
 function classificar(e: Escalonado, n: number) {
   const nc = e.m[0].length - 1;
-  const escala = Math.max(1, ...e.m.flat().map(Math.abs));
-  const incompativel = e.m.some((l) => l.slice(0, nc).every((x) => quase0(x, escala)) && !quase0(l[nc], escala));
-  if (incompativel) return { tipo: "SI" as const };
+  if (e.m.some((l) => l[nc] !== 0 && l.slice(0, nc).every((x) => x === 0))) return { tipo: "SI" as const };
   return { tipo: e.pivos.length === n ? ("SPD" as const) : ("SPI" as const) };
 }
 
@@ -356,8 +380,8 @@ const sistemas: DefCalculadora = {
     const bruto = Array.isArray(v.m) ? v.m : [];
     const n = Math.min(6, Math.max(2, bruto.length || 3));
     const M = matrizDe(v.m, n, n + 1);
-    r.passos.push({ titulo: "Sistema", linhas: M.map((l) => `${termos(l.slice(0, n).map((c, j) => [c, nomeVar(j, n)] as [number, string]))} = ${fmt(l[n])}`) });
-    r.passos.push({ titulo: "Matriz aumentada [A | b]", matriz: { m: matrizTexto(M), barra: n } });
+    r.passos.push({ titulo: "Sistema", linhas: M.map((l) => `${termos(l.slice(0, n).map((c, j) => [c, nomeVar(j, n)] as [number, string]), true)} = ${fmtS(l[n])}`) });
+    r.passos.push({ titulo: "Matriz aumentada [A | b]", matriz: { m: matrizTextoS(M), barra: n } });
     const e = escalonar(M, true);
     r.passos.push(...e.passos);
     const c = classificar(e, n);
@@ -370,9 +394,9 @@ const sistemas: DefCalculadora = {
     if (c.tipo === "SPD") {
       r.destaques.push(["Classificação", "Possível e determinado (SPD)"]);
       const sol = e.pivos.map((_, i) => e.m[i][n]);
-      r.passos.push({ titulo: "Forma escalonada reduzida: leitura direta", linhas: sol.map((x, j) => `${nomeVar(j, n)} = ${nf(x)}`) });
+      r.passos.push({ titulo: "Forma escalonada reduzida: leitura direta", linhas: sol.map((x, j) => `${nomeVar(j, n)} = ${nfS(x)}`) });
       sol.forEach((x, j) => {
-        r.destaques.push([nomeVar(j, n), nf(x)]);
+        r.destaques.push([nomeVar(j, n), nfS(x)]);
         r.numeros[nomeVar(j, n)] = x;
       });
       return r;
@@ -381,20 +405,28 @@ const sistemas: DefCalculadora = {
     r.destaques.push(["Classificação", `Possível e indeterminado (SPI): ${livres.length} variável(is) livre(s)`]);
     r.passos.push({
       titulo: "Solução geral (variáveis livres: " + livres.map((j) => nomeVar(j, n)).join(", ") + ")",
-      linhas: e.pivos.map((col, i) => `${nomeVar(col, n)} = ${termos([[e.m[i][n], ""], ...livres.map((j) => [-e.m[i][j], nomeVar(j, n)] as [number, string])])}`),
+      linhas: e.pivos.map((col, i) => `${nomeVar(col, n)} = ${termos([[e.m[i][n], ""], ...livres.map((j) => [-e.m[i][j], nomeVar(j, n)] as [number, string])], true)}`),
     });
     return r;
   },
 };
 
-const det3 = (m: Matriz) => m[0][0] * m[1][1] * m[2][2] + m[0][1] * m[1][2] * m[2][0] + m[0][2] * m[1][0] * m[2][1] - m[0][2] * m[1][1] * m[2][0] - m[0][0] * m[1][2] * m[2][1] - m[0][1] * m[1][0] * m[2][2];
+/** Parcelas do determinante 3×3 (Sarrus): as três somadas e as três subtraídas. */
+const parcelas3 = (m: Matriz): [number[], number[]] => [
+  [m[0][0] * m[1][1] * m[2][2], m[0][1] * m[1][2] * m[2][0], m[0][2] * m[1][0] * m[2][1]],
+  [m[0][2] * m[1][1] * m[2][0], m[0][0] * m[1][2] * m[2][1], m[0][1] * m[1][0] * m[2][2]],
+];
+/** Determinante 3×3: 0 quando só sobra o arredondamento das parcelas, seja qual for a unidade dos coeficientes. */
+function det3(m: Matriz): number {
+  const [pos, neg] = parcelas3(m);
+  return somaLimpa(...pos, ...neg.map((x) => -x));
+}
 function sarrus(m: Matriz): string[] {
-  const t = (i: number, j: number) => p(m[i][j]);
+  const t = (i: number, j: number) => pS(m[i][j]);
   const pos = [`${t(0, 0)}·${t(1, 1)}·${t(2, 2)}`, `${t(0, 1)}·${t(1, 2)}·${t(2, 0)}`, `${t(0, 2)}·${t(1, 0)}·${t(2, 1)}`];
   const neg = [`${t(0, 2)}·${t(1, 1)}·${t(2, 0)}`, `${t(0, 0)}·${t(1, 2)}·${t(2, 1)}`, `${t(0, 1)}·${t(1, 0)}·${t(2, 2)}`];
-  const vp = m[0][0] * m[1][1] * m[2][2] + m[0][1] * m[1][2] * m[2][0] + m[0][2] * m[1][0] * m[2][1];
-  const vn = m[0][2] * m[1][1] * m[2][0] + m[0][0] * m[1][2] * m[2][1] + m[0][1] * m[1][0] * m[2][2];
-  return [`(${pos.join(" + ")}) − (${neg.join(" + ")})`, `= ${fmt(vp)} − ${p(vn)} = ${fmt(vp - vn)}`];
+  const [vp, vn] = parcelas3(m).map((q) => somaLimpa(...q));
+  return [`(${pos.join(" + ")}) − (${neg.join(" + ")})`, `= ${fmtS(vp)} − ${pS(vn)} = ${fmtS(det3(m))}`];
 }
 
 const SISTEMA_3: Matriz = [[2, 1, -1, 8], [-3, -1, 2, -11], [-2, 1, 2, -3]];
@@ -408,29 +440,28 @@ const cramer: DefCalculadora = {
     const M = matrizDe(v.m, 3, 4);
     const A = M.map((l) => l.slice(0, 3)), b = M.map((l) => l[3]);
     const D = det3(A);
-    r.passos.push({ titulo: "Matriz dos coeficientes A", matriz: { m: matrizTexto(A) } });
+    r.passos.push({ titulo: "Matriz dos coeficientes A", matriz: { m: matrizTextoS(A) } });
     r.passos.push({ titulo: "D = det A (Sarrus)", linhas: sarrus(A) });
     r.numeros.D = D;
     const nomes = ["x", "y", "z"];
     const Ds = [0, 1, 2].map((k) => {
       const Ak = A.map((l, i) => l.map((x, j) => (j === k ? b[i] : x)));
       const d = det3(Ak);
-      r.passos.push({ titulo: `D${nomes[k]}: coluna de ${nomes[k]} trocada pelos termos independentes`, matriz: { m: matrizTexto(Ak) }, linhas: sarrus(Ak) });
+      r.passos.push({ titulo: `D${nomes[k]}: coluna de ${nomes[k]} trocada pelos termos independentes`, matriz: { m: matrizTextoS(Ak) }, linhas: sarrus(Ak) });
       r.numeros[`D${nomes[k]}`] = d;
       return d;
     });
-    const escala = Math.max(1, ...A.flat().map(Math.abs)) ** 3;
-    if (quase0(D, escala)) {
-      const todos0 = Ds.every((d) => quase0(d, escala));
+    if (D === 0) {
+      const todos0 = Ds.every((d) => d === 0);
       r.passos.push({ titulo: "D = 0: a regra de Cramer não decide", linhas: [todos0 ? "Dx = Dy = Dz = 0: o sistema pode ser indeterminado (SPI) ou impossível. Resolva por Gauss (calculadora Sistemas ou Gauss 3×3)." : "D = 0 e algum Dx, Dy ou Dz ≠ 0: sistema impossível (SI)."] });
       r.destaques.push(["D", "0"], ["Classificação", todos0 ? "SPI ou SI (use Gauss)" : "Sistema impossível (SI)"]);
       r.textos.tipo = todos0 ? "SPI?" : "SI";
       return r;
     }
-    r.passos.push({ titulo: "Regra de Cramer", linhas: Ds.map((d, k) => `${nomes[k]} = D${nomes[k]} / D = ${fmt(d)} / ${p(D)} = ${nf(d / D)}`) });
-    r.destaques.push(["D", fmt(D)]);
+    r.passos.push({ titulo: "Regra de Cramer", linhas: Ds.map((d, k) => `${nomes[k]} = D${nomes[k]} / D = ${fmtS(d)} / ${pS(D)} = ${nfS(d / D)}`) });
+    r.destaques.push(["D", fmtS(D)]);
     Ds.forEach((d, k) => {
-      r.destaques.push([nomes[k], nf(d / D)]);
+      r.destaques.push([nomes[k], nfS(d / D)]);
       r.numeros[nomes[k]] = d / D;
     });
     r.textos.tipo = "SPD";
@@ -445,7 +476,7 @@ const gauss: DefCalculadora = {
   resolver(v) {
     const r = novo();
     const M = matrizDe(v.m, 3, 4);
-    r.passos.push({ titulo: "Matriz aumentada [A | b]", matriz: { m: matrizTexto(M), barra: 3 } });
+    r.passos.push({ titulo: "Matriz aumentada [A | b]", matriz: { m: matrizTextoS(M), barra: 3 } });
     const e = escalonar(M, false);
     r.passos.push(...e.passos);
     const c = classificar(e, 3);
@@ -457,17 +488,17 @@ const gauss: DefCalculadora = {
     }
     const m = e.m;
     const z = m[2][3] / m[2][2];
-    const y = (m[1][3] - m[1][2] * z) / m[1][1];
-    const x = (m[0][3] - m[0][1] * y - m[0][2] * z) / m[0][0];
+    const y = somaLimpa(m[1][3], -m[1][2] * z) / m[1][1];
+    const x = somaLimpa(m[0][3], -m[0][1] * y, -m[0][2] * z) / m[0][0];
     r.passos.push({
       titulo: "Retrossubstituição (de baixo para cima)",
       linhas: [
-        `z = ${fmt(m[2][3])} / ${p(m[2][2])} = ${nf(z)}`,
-        `y = (${fmt(m[1][3])} − ${p(m[1][2])}·${p(z)}) / ${p(m[1][1])} = ${nf(y)}`,
-        `x = (${fmt(m[0][3])} − ${p(m[0][1])}·${p(y)} − ${p(m[0][2])}·${p(z)}) / ${p(m[0][0])} = ${nf(x)}`,
+        `z = ${fmtS(m[2][3])} / ${pS(m[2][2])} = ${nfS(z)}`,
+        `y = (${fmtS(m[1][3])} − ${pS(m[1][2])}·${pS(z)}) / ${pS(m[1][1])} = ${nfS(y)}`,
+        `x = (${fmtS(m[0][3])} − ${pS(m[0][1])}·${pS(y)} − ${pS(m[0][2])}·${pS(z)}) / ${pS(m[0][0])} = ${nfS(x)}`,
       ],
     });
-    r.destaques.push(["Classificação", "Possível e determinado (SPD)"], ["x", nf(x)], ["y", nf(y)], ["z", nf(z)]);
+    r.destaques.push(["Classificação", "Possível e determinado (SPD)"], ["x", nfS(x)], ["y", nfS(y)], ["z", nfS(z)]);
     Object.assign(r.numeros, { x, y, z });
     return r;
   },

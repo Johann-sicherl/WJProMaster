@@ -107,10 +107,10 @@ desfazer/refazer. Respostas exatas aparecem também em fração ("2,5 (= 5/2)").
 |---|---|
 | Equação do 1º grau | a·x + b = c·x + d: isolar x, verificação; casos ℝ e ∅ |
 | Equação do 2º grau | Δ, Bhaskara, raiz dupla, raízes complexas, soma e produto, forma fatorada, vértice e concavidade, gráfico |
-| Sistemas (2 a 6 variáveis) | matriz aumentada, Gauss-Jordan com pivoteamento parcial (operações Lᵢ ← …), SPD/SPI/SI, solução geral no SPI |
+| Sistemas (2 a 6 variáveis) | matriz aumentada, Gauss-Jordan com pivoteamento parcial (operações Lᵢ ← …), SPD/SPI/SI em qualquer unidade (o que é zero sai do erro de arredondamento da própria conta), solução geral no SPI |
 | Inequações | 1º grau (inverte o sinal ao dividir por negativo) e 2º grau (estudo do sinal), conjunto solução em intervalos e gráfico com a faixa da solução |
 | Matriz 3×3 — Cramer | D por Sarrus com os números, Dx, Dy, Dz, x = Dx/D…; D = 0 → SI ou "use Gauss" |
-| Matriz 3×3 — Gauss | escalonamento (troca de linha com pivô zero) e retrossubstituição |
+| Matriz 3×3 — Gauss | escalonamento (troca de linha com pivô zero ou desprezível na própria linha) e retrossubstituição |
 | Multiplicação de matrizes | até 6×6; confere dimensões; cada cᵢⱼ = Σ aᵢₖ·bₖⱼ escrito |
 | Leis de Newton | F = m·a (calcula F, m ou a) e peso; resultante de várias forças (componentes, módulo, direção, a = R/m) com diagrama |
 | Plano inclinado | P∥, P⊥, N, atrito estático máximo, parado ou em movimento (sentido), a, ângulo crítico; diagrama de forças |
@@ -145,9 +145,11 @@ traço) e **LaTeX**. Outras letras além da variável são **parâmetros** (∫a
   **Toda primitiva é conferida derivando** (em vários pontos): se não bater, não é mostrada.
   Sem primitiva elementar (e^(x²), sen(x)/x) ou fora das regras (denominador de grau ≥ 3): aviso claro.
 - **Integral definida**: Teorema Fundamental F(b) − F(a) com o valor **exato** (2, 8/3, π/4…) e o
-  decimal; limites aceitam `pi`, `e`, `ln(2)`; conferência pela integração numérica (Simpson
-  adaptativo); aviso de **integral imprópria** (descontinuidade no intervalo); sem primitiva → valor
-  numérico; "atenção ao sinal" com a área total quando a função troca de sinal; gráfico com a área.
+  decimal; limites aceitam `pi`, `e`, `ln(2)`; conferência pela integração numérica (Gauss-Kronrod, com
+  trechos que seguem a oscilação da função; se não bater com a primitiva, uma segunda conta decide);
+  **integral imprópria**: os pontos em que f não existe saem da expressão, e a tela diz se **converge**
+  (com o valor), se **diverge** ou se "não foi possível decidir"; sem primitiva → valor numérico;
+  "atenção ao sinal" com a área total quando a função troca de sinal; gráfico com a área.
 
 **Escrita de equações** (pedido do Johann):
 - Todo campo de expressão mostra a **fórmula formatada enquanto se digita** (ou o erro, em vermelho).
