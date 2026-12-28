@@ -677,6 +677,7 @@ const newton: DefCalculadora = {
       const lista = Array.isArray(v.forcas) && v.forcas.length ? v.forcas : [[0, 0]];
       const fs = matrizDe(lista, lista.length, 2);
       const m = num(v.m);
+      if (m < 0) r.avisos.push(`${SEM_MASSA} A resultante não depende dela; a aceleração e o peso, sim.`);
       const comps = fs.map(([F, ang]) => [F * Math.cos(ang * RAD), F * Math.sin(ang * RAD)]);
       r.passos.push({ titulo: "Componentes de cada força: Fx = F·cos θ, Fy = F·sen θ", linhas: fs.map(([F, ang], i) => `F${i + 1} = ${fmt(F)} N a ${fmt(ang)}°: Fx = ${fmt(comps[i][0])} N, Fy = ${fmt(comps[i][1])} N`) });
       const Rx = comps.reduce((s, c) => s + c[0], 0), Ry = comps.reduce((s, c) => s + c[1], 0);
@@ -702,24 +703,24 @@ const newton: DefCalculadora = {
     const calc = txt(v.calc, "a");
     let F = num(v.F), m = num(v.m), a = num(v.a);
     if (calc === "F") {
+      if (!(m > 0)) return { ...r, avisos: [SEM_MASSA] };
       F = m * a;
       r.passos.push({ titulo: "F = m·a", linhas: [`F = ${fmt(m)} kg · ${p(a)} m/s² = ${fmt(F)} N`] });
       r.destaques.push(["Força F", `${fmt(F)} N`]);
     } else if (calc === "m") {
       if (quase0(a)) return { ...r, avisos: ["Com a = 0 a massa não pode ser determinada."] };
       m = F / a;
+      if (!(m > 0)) return { ...r, avisos: [F === 0 ? "Com F = 0 e a ≠ 0 não há massa possível: sem força resultante não há aceleração." : "F e a têm sinais opostos: a massa sairia negativa. A aceleração tem sempre o sentido da força resultante; confira os sinais."] };
       r.passos.push({ titulo: "m = F / a", linhas: [`m = ${fmt(F)} N / ${p(a)} m/s² = ${fmt(m)} kg`] });
       r.destaques.push(["Massa m", `${fmt(m)} kg`]);
     } else {
-      if (!(m > 0)) return { ...r, avisos: ["A massa precisa ser maior que zero."] };
+      if (!(m > 0)) return { ...r, avisos: [SEM_MASSA] };
       a = F / m;
       r.passos.push({ titulo: "a = F / m", linhas: [`a = ${fmt(F)} N / ${fmt(m)} kg = ${fmt(a)} m/s²`] });
       r.destaques.push(["Aceleração a", `${fmt(a)} m/s²`]);
     }
-    if (m > 0) {
-      r.passos.push({ titulo: "Peso", linhas: [`P = m·g = ${fmt(m)}·${fmt(g)} = ${fmt(m * g)} N`] });
-      r.destaques.push(["Peso P", `${fmt(m * g)} N`]);
-    }
+    r.passos.push({ titulo: "Peso", linhas: [`P = m·g = ${fmt(m)}·${fmt(g)} = ${fmt(m * g)} N`] });
+    r.destaques.push(["Peso P", `${fmt(m * g)} N`]);
     Object.assign(r.numeros, { F, m, a, P: m * g });
     return r;
   },
@@ -872,6 +873,7 @@ const trabalho: DefCalculadora = {
   resolver(v) {
     const r = novo();
     const modo = txt(v.modo, "forca");
+    if (modo !== "forca" && !(num(v.m) > 0)) return { ...r, avisos: [SEM_MASSA] };
     if (modo === "cinetica") {
       const m = num(v.m), v0 = num(v.v0), v1 = num(v.v);
       const e0 = 0.5 * m * v0 * v0, e1 = 0.5 * m * v1 * v1, W = e1 - e0;

@@ -631,17 +631,41 @@ function comErro(n: No, amb: Record<string, number>): [number, number] {
         switch (n.n) {
           case "sen": return Math.abs(Math.cos(a)) + ea;
           case "cos": return Math.abs(Math.sin(a)) + ea;
-          case "tg": case "cotg": return 1 + val * val;
-          case "sec": case "cossec": return av * (1 + av);
+          // no próprio polo, dentro do arredondamento do ângulo: tg(π/2) não tem valor
+          case "tg": case "sec": if (Math.abs(Math.cos(a)) <= ea) return Infinity; break;
+          case "cotg": case "cossec": if (Math.abs(Math.sin(a)) <= ea) return Infinity; break;
           case "arcsen": case "arccos": return 1 / Math.sqrt(Math.max(1 - a * a, ea, EPS));
-          case "ln": case "log": return 1 / Math.abs(a);
+          case "ln": case "log": return ea >= Math.abs(a) ? Infinity : 1 / Math.abs(a);
           case "senh": case "cosh": return Math.cosh(a);
           default: return 1;
         }
+        return n.n === "tg" || n.n === "cotg" ? 1 + val * val : av * (1 + av);
       };
       return [val, (ea ? ea * inclinacao() : 0) + EPS * av];
     }
   }
+}
+
+/** Só os expoentes constantes simplificados (x^(1/3) precisa da fração 1/3 para valer com x negativo); o resto como foi escrito. */
+function comoEscrita(n: No): No {
+  if (n.t === "+" || n.t === "*") return { ...n, a: n.a.map(comoEscrita) };
+  if (n.t === "^") return { ...n, b: comoEscrita(n.b), e: variaveis(n.e).size ? comoEscrita(n.e) : simplificar(n.e) };
+  return n.t === "f" ? { ...n, a: comoEscrita(n.a) } : n;
+}
+/** Por que a expressão, como foi escrita, não tem valor: alguma parte não existe ("indefinida") ou passa do maior número ("estouro"). */
+function semValor(n: No, amb: Record<string, number>): "indefinida" | "estouro" | null {
+  const ver = (q: No): "indefinida" | "estouro" | null => {
+    for (const parte of q.t === "+" || q.t === "*" ? q.a : q.t === "^" ? [q.b, q.e] : q.t === "f" ? [q.a] : []) {
+      const falta = ver(parte);
+      if (falta) return falta;
+    }
+    const [val, e] = comErro(q, amb);
+    if (Number.isFinite(val)) return e === Infinity ? "indefinida" : null;
+    // infinito: divisão por zero ou polo exato (cossec 0), a não ser que seja só um número grande demais
+    const polo = q.t === "^" ? avaliar(q.b, amb) === 0 : q.t === "f" && q.n !== "senh" && q.n !== "cosh";
+    return Number.isNaN(val) || polo ? "indefinida" : "estouro";
+  };
+  return ver(comoEscrita(n));
 }
 
 /** Expressões cujos zeros são pontos delicados de f ("zero") ou cujos extremos marcam um pico ("extremo"). */
@@ -1067,12 +1091,29 @@ const derivada: DefCalculadora = {
     const fv = (n: No) => (t: number) => avaliar(n, { [x]: t });
     let centro = 0;
     let tangente: ((t: number) => number) | null = null;
+    const desenhar = () => {
+      const [g0, g1] = faixa(centro);
+      const curvas = [{ f: fv(atual), cor: "#e07a10", nome: `f${linha}` }];
+      if (tangente) curvas.push({ f: tangente, cor: "#2e8b57", nome: "tangente" });
+      r.svg = grafico(fv(f), g0, g1, x0t && Number.isFinite(r.numeros.valorNoPonto) ? [{ x: centro, y: fv(f)(centro), rotulo: "a" }] : [], [], { curvas, nome: "f" });
+      return r;
+    };
     if (x0t) {
       const p = lerCampo(r, x0t, "Ponto");
       if (p) {
-        const a = avaliar(simplificar(p), {});
-        const ya = fv(f)(a), da = fv(atual)(a);
+        const [a, ea] = comErro(simplificar(p), {});
+        if (!Number.isFinite(a) || semValor(p, {})) {
+          r.avisos.push(`Ponto: ${texto(p, true)} não é um número.`);
+          return desenhar();
+        }
         centro = a;
+        const falta = semValor(f0, { [x]: a, [`±${x}`]: ea });
+        if (falta) {
+          r.avisos.push(falta === "indefinida" ? `f(${x}) não existe em ${x} = ${fmt(a)} (divisão por zero, raiz ou ln fora do domínio, ou assíntota): ali não há derivada nem reta tangente.` : `f(${fmt(a)}) passa do maior número que a conta alcança: a derivada nesse ponto não pode ser calculada.`);
+          r.destaques.push([`f${linha}(${fmt(a)})`, falta === "indefinida" ? "não existe" : "não calculada"]);
+          return desenhar();
+        }
+        const ya = fv(f)(a), da = fv(atual)(a);
         r.numeros.valorNoPonto = da;
         r.passos.push({ titulo: `No ponto ${x} = ${fmt(a)}`, linhas: [`f(${fmt(a)}) = ${nf(ya)}`, `f${linha}(${fmt(a)}) = ${texto(simplificar(trocar(atual, x, p)))} = ${nf(da)}`] });
         r.destaques.push([`f${linha}(${fmt(a)})`, nf(da)]);
@@ -1084,11 +1125,7 @@ const derivada: DefCalculadora = {
         }
       }
     }
-    const [g0, g1] = faixa(centro);
-    const curvas = [{ f: fv(atual), cor: "#e07a10", nome: `f${linha}` }];
-    if (tangente) curvas.push({ f: tangente, cor: "#2e8b57", nome: "tangente" });
-    r.svg = grafico(fv(f), g0, g1, x0t && Number.isFinite(r.numeros.valorNoPonto) ? [{ x: centro, y: fv(f)(centro), rotulo: "a" }] : [], [], { curvas, nome: "f" });
-    return r;
+    return desenhar();
   },
 };
 
@@ -1257,6 +1294,12 @@ const editor: DefCalculadora = {
       const s = simplificar(lados[0]);
       if (!iguais(s, lados[0])) r.passos.push({ titulo: "Simplificada", linhas: [texto(s)], html: [html(s)] });
       if (!variaveis(s).size) {
+        const falta = semValor(lados[0], {});
+        if (falta) {
+          r.avisos.push(falta === "indefinida" ? "A expressão não tem valor real: há divisão por zero, raiz ou ln fora do domínio, ou tangente (ou secante) de 90°." : "O valor passa do maior número que a conta alcança.");
+          r.destaques.push(["Valor", falta === "indefinida" ? "não existe" : "grande demais"]);
+          return r;
+        }
         const val = avaliar(s, {});
         r.passos.push({ titulo: "Valor numérico", linhas: [`= ${nf(val)}`] });
         r.destaques.push(["Valor", nf(val)]);

@@ -390,6 +390,33 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
     igual("E9: θ = −180° continua resistente", /^-500 .*resistente/.test(tipo({ th: -180 })), true);
     igual("E9: θ = 89,99° é motor", /motor/.test(tipo({ th: 89.99 })), true);
   }
+  // E10 da aferição: massa que não existe, derivada onde f não existe e tg(π/2)
+  {
+    const recusa = (id: string, v: Valores, motivo: RegExp) => { const r = R(id, v); return `${r.avisos.some((a) => motivo.test(a))} ${r.destaques.length} ${Object.keys(r.numeros).length}`; };
+    igual("E10 Newton: m de −10 N e 2 m/s²", recusa("newton", { calc: "m", F: -10, a: 2 }, /sinais opostos/), "true 0 0");
+    igual("E10 Newton: m de 0 N e 2 m/s²", recusa("newton", { calc: "m", F: 0, a: 2 }, /F = 0/), "true 0 0");
+    igual("E10 Newton: m de −10 N e −2 m/s² vale 5 kg", R("newton", { calc: "m", F: -10, a: -2 }).numeros.m, 5);
+    igual("E10 Newton: F com massa negativa", recusa("newton", { calc: "F", m: -5, a: 2 }, /massa/), "true 0 0");
+    const forcas = R("newton", { modo: "forcas", m: -5 });
+    igual("E10 Newton: várias forças com massa negativa dá só a resultante", `${forcas.avisos.length} ${forcas.numeros.R} ${forcas.numeros.a}`, "1 50 undefined");
+    for (const modo of ["cinetica", "peso"]) igual(`E10 trabalho, ${modo}: massa negativa`, recusa("trabalho", { modo, m: -3 }, /massa/), "true 0 0");
+
+    const D = (f: string, x0: string, ordem = "1") => CALCULO.derivada.resolver({ f, x: "x", ordem, x0 });
+    const ponto = (f: string, x0: string, ordem = "1") => { const r = D(f, x0, ordem); return `${r.destaques[1]?.[1]} ${r.destaques.length} ${r.numeros.valorNoPonto} ${r.avisos.length} ${!!r.svg}`; };
+    for (const [f, a] of [["ln(x)", "-1"], ["ln(x)", "0"], ["√(x)·√(x)", "-2"], ["1/x", "0"], ["x²/x", "0"], ["tg(x)", "pi/2"], ["sec(x)", "3pi/2"], ["cotg(x)", "pi"], ["ln(sen(x))", "pi"], ["arctg(1/x)", "0"], ["1/(x - 0,1)", "0,1"], ["arcsen(x)", "2"]]) igual(`E10: ${f} não existe em ${a}`, ponto(f, a), "não existe 2 undefined 1 true");
+    igual("E10: também na 2ª derivada", ponto("ln(x)", "-1", "2"), "não existe 2 undefined 1 true");
+    igual("E10: e^x em 1000 estoura, mas existe", ponto("e^x", "1000"), "não calculada 2 undefined 1 true");
+    igual("E10: ponto que não é número", `${D("x^2", "1/0").avisos.join()} ${D("x^2", "1/0").destaques.length}`, "Ponto: 1/0 não é um número. 1");
+    // o outro lado: f existe e a derivada sai (∛x em −8: 1/(3·4); tg em 1,5: 1/cos²1,5; e^x/x em 1: 0)
+    for (const [f, a, d] of [["x^(1/3)", "-8", 1 / 12], ["x^(2/3)", "-8", -1 / 3], ["tg(x)", "pi/4", 2], ["tg(x)", "1,5", 199.8500445264925], ["ln(x)", "0,1", 10], ["e^x/x", "1", 0], ["x·ln(x)", "1", 1], ["√x", "4", 0.25], ["1/x", "0,001", -1e6]] as [string, string, number][]) {
+      igual(`E10: derivada de ${f} em ${a}`, D(f, a).numeros.valorNoPonto, d, 1e-10);
+      igual(`E10: sem aviso para ${f} em ${a}`, D(f, a).avisos.length, 0);
+    }
+    const E = (eq: string) => { const r = CALCULO.editor.resolver({ eq }); return `${r.destaques.find((q) => q[0] === "Valor")?.[1]} ${r.numeros.valor} ${r.avisos.length}`; };
+    for (const eq of ["tg(pi/2)", "tg(-pi/2)", "tg(5pi/2)", "sec(pi/2)", "cotg(pi)", "cossec(0)", "cotg(0)", "1/cos(pi/2)", "ln(sen(pi))", "1/0", "√(-4)", "√(-2)·√(-2)", "0·ln(0)"]) igual(`E10: ${eq} não existe`, E(eq), "não existe undefined 1");
+    igual("E10: e^1000 é grande demais, não inexistente", E("e^1000"), "grande demais undefined 1");
+    for (const [eq, val] of [["tg(pi/4)", 1], ["tg(pi)", 0], ["cotg(pi/2)", 0], ["(-8)^(1/3)", -2], ["ln(1)", 0], ["tg(1,57)", 1255.7655915007897], ["sec(pi)", -1]] as [string, number][]) igual(`E10: ${eq}`, CALCULO.editor.resolver({ eq }).numeros.valor, val, 1e-9);
+  }
   igual("todas as calculadoras do catálogo existem", MATERIAS.flatMap((m) => m.calculadoras).every((c) => c.id === "cg2d" || CALCULADORAS[c.id] || CALCULO[c.id]), true);
 }
 
