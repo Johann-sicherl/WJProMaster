@@ -214,8 +214,8 @@ export function ligarArrasteAeronave(viewport: Viewport, o: OpcoesArraste): Arra
     // o dedo é contado pela navegação antes de ela travar: se vier o segundo, a pinça tem os dois
     if (dedo(e) && e.target === canvas) window.addEventListener("pointerdown", () => { if (gesto?.ponteiro === e.pointerId) viewport.travarNavegacao(true); }, { once: true });
     else viewport.travarNavegacao(true);
-    // caneta ou dedo parado: o toque longo abre o menu e o arraste desiste (a navegação segue travada até soltar)
-    if (e.pointerType !== "mouse" && viewport.tempoToqueLongo > 0)
+    // caneta ou dedo parado no modelo: o toque longo abre o menu e o arraste desiste (a navegação segue travada até soltar); a seta não tem menu
+    if (e.target === canvas && e.pointerType !== "mouse" && viewport.tempoToqueLongo > 0)
       gesto.temporizador = window.setTimeout(() => { if (gesto && !gesto.arrastando) gesto.eixos = []; }, viewport.tempoToqueLongo);
   }
 
