@@ -514,11 +514,28 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 3. **O parafuso corre em Z, perto de 65 % da corda:** cabeça por dentro da fuselagem, porca presa na raiz da asa. Um tubo redondo sozinho deixa a asa girar; o parafuso fora do eixo dele prende e trava o giro, sem furar o carbono. Pede uma abertura para a chave (campo da E9).
 4. **Asa voadora e modelo de 250 mm ficam de fora.** Na primeira não há fuselagem e os tubos fariam um V de 49°; no segundo não há lugar para a chave, e a aeronave já é pequena para transportar inteira.
 
-**Ainda não medido:** o alcance do tubo reto (a tabela é do inclinado) e a falta de lugar para a chave no de 250 mm, que é estimativa (vão de ~20 mm entre as cabeças contra ~24 pedidos por M2 × 8).
+**Tubo reto, medido em `junta.ts`** (parede 0,45; folga 0,2; 30 % da corda): no convencional de 1000, Ø12 cabe até 100 % da meia asa, com o furo a 0,537 mm da pele; o eixo sai da fuselagem em Z = 49,371, com M3 × 10 e 90,300 mm de vão contra 29,7 pedidos.
 
-**Desenho de `junta.ts` (nada escrito):** entram a forma e a pose da asa e da fuselagem, `inteira`, tubo, parafuso, parede, filete e folga; saem tubo, lado, parafuso e avisos, em coordenadas da peça.
+**No de 250 mm quem barra primeiro é a porca, não a chave:** a 65 % da corda a cavidade da M2 fura a pele da asa; a 50 % sobra 0,12 mm e o pedido é 0,45. A falta de lugar para a chave segue sem medida. O M2 × 8 pede 23 mm (8 + 2 + 14 − 1 do encaixe), e não 24.
+
+**Desenho de `junta.ts` (escrito em 28/12/2026; malha, recurso e painel ainda não):** entram a forma e a pose da asa e da fuselagem, `inteira`, tubo, parafuso, parede, filete e folga; saem tubo, lado, parafuso e avisos, em coordenadas da peça.
 
 - **Lado:** para cada ponto da seção da asa, Z em que ela cruza a pele (`meiaLarguraEm`, repetindo com a seção daquele Z). Ponto sem cruzamento = asa por cima, por baixo ou além da fuselagem: recusar.
 - **Tubo:** `x, y` = média da meia espessura no lado e no fim. Conferir a distância à pele da asa em todo o trecho (exportar `aPele`, `dentroDaSecao` e `meioDaCorda` de `posicoes.ts`) e a luva dentro da fuselagem. Não coube: dizer até onde cabe; menos de 6 diâmetros dentro da asa é recusa (proporção nossa, não resistência).
 - **Parafuso:** M3, M2,5 ou M2, o maior que couber. Reforço de 2 mm por dentro da fuselagem e 2 mm na raiz da asa; comprimento comercial que cubra reforços, folga, porca e 1 mm. Conferir a porca longe da pele da asa, a distância à luva do tubo e o vão para parafuso, cabeça e braço curto da chave.
 - **Recusar também:** sem fuselagem, meia asa só, asa ou fuselagem girada ou fora do meio.
+
+**Como ficou a conta** (`juntaDaAsa`, `REGRAS_JUNTA`; `scripts/teste-estrutura-junta.ts`): 13 casos refeitos por outra conta, mais as recusas. Nenhum defeito achado.
+
+- **Escolhas da sessão:** a raiz fica `folga` além da pele da fuselagem; paredes da asa e da fuselagem são campos separados; `cordaDoParafuso` opcional, 65 de fábrica.
+- **A conferir:** braço curto da chave, 14/16/18 mm (ISO 2936), escrito de memória. Não foi achado em fonte aberta em 28/12/2026; o teste repete os mesmos valores.
+- **Sem prova:** a recusa por falta de vão para a chave e as de comprimento e ponta do parafuso não disparam em nenhum caso; braço longo da chave; resistência. O teste não passou por mutações.
+
+**Falta (malha, só em `src/aeronave/estrutura/`):** campos da junta em `tipos.ts`, com leitura e conferência em `regras.ts`; raiz da meia asa seguindo `lado` + folga, fechada com 2 mm, com furo do tubo e cavidade da porca; na fuselagem, furo do tubo, luva e reforço de 2 mm. Aceite: cada parte com 1 pedaço, nenhuma aresta aberta, interferência zero na posição montada; sem junta, malhas idênticas às de hoje.
+
+**Contrato para o kernel e o painel:**
+
+- **Kernel:** chamar `juntaDaAsa({ forma, pose, inteira }, { forma, pose } | null, medidas)` com a asa principal e a fuselagem central, antes das malhas; `ErroEstrutura` vira o motivo na parte. A malha de cada uma passa a depender das duas: a chave guarda também forma e pose da outra, e mover a asa refaz ambas.
+- **Coordenadas:** `eixo` e `lado` no sistema local da asa; `ponta`, `cabeca` e `porca` na aeronave, lado +Z. O outro lado é o espelho em Z = 0.
+- **Painel:** ligar a junta, tubo (diâmetro, folga, corda, alcance), posição do parafuso, medida escolhida, motivo da recusa e avisos.
+- **E9:** abertura na fuselagem para alcançar os parafusos com a chave.
