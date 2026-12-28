@@ -51,7 +51,9 @@ import type { FeatureAsa } from "../model";
 import type { FeatureCarenagem, FeatureFuselagem } from "../aeronave/tipos";
 import { aeronaveDe, avisoSemAeronave, estaSuprimida, idDaAeronave } from "../aeronave/grupo";
 import { chaveDaParte, dadosDoRecurso, juntar as juntarCorpos, malhaDe, PartesDaReconstrucao, type ContagemPartes, type ParteCalculada } from "./partes";
+import type { AmparosPedidos } from "../aeronave/estrutura/amparo/doDocumento";
 import { avisosDaEstrutura, type CorpoDaEstrutura, type EstruturasGuardadas, type ResultadoEstrutura } from "./estrutura";
+import { corposDaMalha, juntarMalhas, type MalhaCorpo, type TrocaDeEstruturas } from "./juncao";
 import { solidoFuselagem } from "./fuselagem";
 import { arquivoDaAeronave, corposParaSair, juntarCorpos as juntarSaida, toleranciaDosOutros, unirNaPeca, type AeronavesDaPeca, type CorposDaPeca, type GrupoDaUniao, type PecaDaUniao } from "./ligacao-uniao";
 import { comumSolidos, cortarSolido, simplificar, soltar, unirSolidos } from "./booleanas";
@@ -216,7 +218,6 @@ interface Ferramenta {
 }
 
 /** Corpo de malha com a origem (recurso importado e nº da cópia de Mover/Copiar). */
-type MalhaCorpo = MalhaStl & { idCorpo?: string; copia?: number };
 
 interface Ctx {
   peca: Shape3D | null;
@@ -2347,6 +2348,8 @@ type OpcoesRegenerar = {
   planificar?: boolean; previa?: string; previaDepois?: boolean;
   /** guarda das estruturas geradas; só a peça aberta a passa (numa peça inserida ou componente, a lista dela trocaria a do `gerar`) */
   estruturas?: EstruturasGuardadas;
+  /** componentes da Aeronave com amparo na estrutura; os outros nem chegam ao kernel */
+  amparos?: AmparosPedidos;
 };
 
 /** Peça antes e depois do recurso em edição, para o material removido calculado depois da peça. */
@@ -2416,30 +2419,6 @@ export async function regenerarComRecuperacao(
   throw new Error("O kernel falhou várias vezes seguidas: recarregue a página.");
 }
 
-/**
- * Malha do sólido + corpos de malha. Os triângulos dos corpos de malha ficam depois dos grupos de
- * faces: são desenhados, mas não são faces selecionáveis.
- */
-function juntarMalhas(solido: MalhaPeca | null, malhas: MalhaStl[]): MalhaPeca {
-  const partes = [...(solido ? [solido] : []), ...malhas];
-  const nV = partes.reduce((s, x) => s + x.vertices.length, 0), nT = partes.reduce((s, x) => s + x.triangulos.length, 0);
-  const vertices = new Float32Array(nV), normais = new Float32Array(nV), triangulos = new Uint32Array(nT);
-  let ov = 0, ot = 0;
-  for (const x of partes) {
-    vertices.set(x.vertices, ov);
-    normais.set(x.normais, ov);
-    for (let i = 0; i < x.triangulos.length; i++) triangulos[ot + i] = x.triangulos[i] + ov / 3;
-    ov += x.vertices.length;
-    ot += x.triangulos.length;
-  }
-  return {
-    vertices, normais, triangulos,
-    arestas: solido?.arestas ?? new Float32Array(),
-    faces: solido?.faces ?? new Uint32Array(),
-    gruposArestas: solido?.gruposArestas ?? new Uint32Array(),
-  };
-}
-
 function unirSempre(id: string, ctx: Ctx, tempos: { id: string; ms: number }[]) {
   const g = ctx.aeronaves.get(id), t0 = performance.now();
   if (!g?.partes.length || !ctx.peca) return;
@@ -2457,17 +2436,26 @@ function unirSempre(id: string, ctx: Ctx, tempos: { id: string; ms: number }[]) 
  * Estruturas geradas, no fim da reconstrução. Não usa o OpenCascade: falha aqui vira aviso no recurso Estrutura, e a peça
  * sai como se ele não existisse (nunca `KernelQuebrado`, que reiniciaria o kernel e culparia um recurso).
  */
-function conferirEstruturas(guardadas: EstruturasGuardadas | undefined, ctx: Ctx, avisos: ErroFeature[]): { estruturas?: Record<string, ResultadoEstrutura>; corpos: CorpoDaEstrutura[] } {
+function conferirEstruturas(guardadas: EstruturasGuardadas | undefined, features: Feature[], conferir: (g: EstruturasGuardadas) => ReturnType<EstruturasGuardadas["conferir"]>, avisos: ErroFeature[]): { estruturas?: Record<string, ResultadoEstrutura>; corpos: CorpoDaEstrutura[] } {
   if (!guardadas) return { corpos: [] };
   try {
-    const { estruturas, corpos } = guardadas.conferir(ctx.features, ctx.prontas);
+    const { estruturas, corpos } = conferir(guardadas);
     for (const [id, r] of Object.entries(estruturas)) for (const mensagem of avisosDaEstrutura(r)) avisos.push({ id, mensagem });
     return { estruturas: Object.keys(estruturas).length ? estruturas : undefined, corpos };
   } catch (e) {
     console.error("Estrutura da Aeronave:", e);
-    for (const f of ctx.features) if (f.tipo === "estrutura" && !estaSuprimida(f, ctx.features)) avisos.push({ id: f.id, mensagem: "Não foi possível mostrar a estrutura nesta reconstrução. O resto da peça não mudou; gere a estrutura de novo." });
+    for (const f of features) if (f.tipo === "estrutura" && !estaSuprimida(f, features)) avisos.push({ id: f.id, mensagem: "Não foi possível mostrar a estrutura nesta reconstrução. O resto da peça não mudou; gere a estrutura de novo." });
     return { corpos: [] };
   }
+}
+
+/** Avisos da última reconstrução da peça aberta, sem os da estrutura. */
+let avisosDaPeca: ErroFeature[] = [];
+
+/** Só os componentes com amparo mudaram: confere as estruturas de novo sobre a última reconstrução, sem tocar no sólido. */
+export function reconferirEstruturas(guardadas: EstruturasGuardadas, amparos: AmparosPedidos | undefined): TrocaDeEstruturas {
+  const avisos = [...avisosDaPeca];
+  return { ...conferirEstruturas(guardadas, guardadas.features, (g) => g.reconferir(amparos), avisos), avisos };
 }
 
 function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesRegenerar): ResultadoRegeneracao {
@@ -2538,7 +2526,8 @@ function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesR
   partes.terminar(new Set(features.map((f) => f.id)), ativos, new Set(ctx.aeronaves.keys()));
   etapas.recursos = performance.now() - tIni - etapas.previa;
   if (ctx.avisos) avisos.push(...ctx.avisos);
-  const { estruturas, corpos: daEstrutura } = conferirEstruturas(opcoes.estruturas, ctx, avisos);
+  if (opcoes.estruturas) avisosDaPeca = [...avisos];
+  const { estruturas, corpos: daEstrutura } = conferirEstruturas(opcoes.estruturas, ctx.features, (g) => g.conferir(ctx.features, ctx.prontas, opcoes.amparos), avisos);
   reg.marcar(ctx.peca);
   const atualizacoes = atualizacoesDoDocumento(features, reg);
   const externasNoKernel = !!solverKernel;
@@ -2664,18 +2653,6 @@ function corposSolidos(peca: Shape3D, facesPorRecurso: Record<string, number[]>,
     }
     // um corpo só = a peça: não mede de novo
     return { recurso, faces, ...(medidas?.[i] ?? (solidos.length === 1 && medida ? medida : volumeCentro(s))) };
-  });
-}
-
-/** Corpos de malha (STL), com o trecho de triângulos de cada um na malha exibida. */
-function corposDaMalha(malhas: MalhaCorpo[], inicio: number): InfoCorpo[] {
-  let ini = inicio;
-  return malhas.map((m) => {
-    const qtd = m.triangulos.length;
-    const c: Vec3 = [(m.min[0] + m.max[0]) / 2, (m.min[1] + m.max[1]) / 2, (m.min[2] + m.max[2]) / 2];
-    const info: InfoCorpo = { recurso: m.idCorpo, faces: [], volume: m.volume ?? 0, centro: c, malha: { id: m.idCorpo ?? "", copia: m.copia ?? 0, ini, qtd } };
-    ini += qtd;
-    return info;
   });
 }
 

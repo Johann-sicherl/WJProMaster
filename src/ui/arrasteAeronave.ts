@@ -1,9 +1,10 @@
-// Arraste de uma parte da Aeronave na vista 3D (docs/funcional/aeronave.md §4.4 e "Como ficou a A8c"). O módulo não
+// Arraste de uma parte ou de um componente da Aeronave na vista 3D (docs/funcional/aeronave.md §4.4 e "Como ficou a A8c"). O módulo não
 // conhece o documento, o painel nem o kernel: tudo vem e vai por callbacks. As contas estão em src/aeronave/arraste.ts.
 //
 // Caneta e mouse (botão esquerdo) arrastam a parte escolhida; o dedo só navega. De frente, de lado e de cima o arraste
 // pega na própria parte e anda nos dois eixos da tela; na vista inclinada há uma seta por eixo. Durante o arraste só a
-// malha muda; ao soltar sai UM `aoSoltar`. Esc ou um segundo toque cancela.
+// malha muda; ao soltar sai UM `aoSoltar`. Esc ou um segundo toque cancela. Com `dedo`, o dedo também arrasta quando pega
+// no que se move ou numa seta (componentes); fora dali ele navega, e o segundo dedo antes do arraste vira pinça.
 //
 // Ligação (no app, `atualizarArraste` em src/main.ts):
 //
@@ -31,10 +32,24 @@ import type { Vec3 } from "../model";
 import type { Viewport } from "../viewport";
 import "./arrasteAeronave.css";
 
+/** O que o arraste pega e move na tela. */
+export interface AlvoDoArraste {
+  sob(clientX: number, clientY: number): "parte" | "copia" | null;
+  centro(): Vec3 | null;
+  /** `mover` recebe o deslocamento na aeronave; a cópia anda com o Z ao contrário */
+  deslocar(): { mover(d: Vec3): void; fim(manter: boolean): void } | null;
+}
+
 export interface ParteArrastavel {
   id: string;
   pose: Posicao;
-  faces: FacesDoArraste;
+  /** o que se move: faces da peça ou, sem elas, `alvo` */
+  faces?: FacesDoArraste;
+  alvo?: AlvoDoArraste;
+  /** para onde vai cada eixo da pose, na aeronave; ausente = X, Y e Z dela */
+  eixos?: Record<Eixo, Vec3>;
+  /** o dedo também arrasta */
+  dedo?: boolean;
   /** eixos que não se arrastam (expressão ou variável no campo) e o motivo mostrado */
   presos?: Partial<Record<Eixo, string>>;
 }
@@ -62,19 +77,19 @@ const COMPR_SETA = 74;
 /** eixo com menos que isto do tamanho cheio na tela aponta para quem olha: sem seta */
 const EIXO_DE_TOPO = 0.35;
 /** folga para pegar partes finas (asa vista de frente) */
-const FOLGA_PX: Record<string, number> = { pen: 14, mouse: 6 };
+const FOLGA_PX: Record<string, number> = { pen: 14, touch: 14, mouse: 6 };
+const NA_AERONAVE: Record<Eixo, Vec3> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 
 interface Gesto {
   ponteiro: number;
   parte: ParteArrastavel;
+  alvo: AlvoDoArraste;
   inicio: Px;
   /** eixos deste arraste */
   eixos: Eixo[];
   telas: Px[];
   pxPorMm: number;
-  /** pegou na cópia espelhada: o Z anda ao contrário do ponteiro */
-  naCopia: boolean;
-  malha: ReturnType<Viewport["deslocarFaces"]>;
+  malha: ReturnType<AlvoDoArraste["deslocar"]>;
   arrastando: boolean;
   pos: Posicao;
   temporizador?: number;
@@ -107,11 +122,27 @@ export function ligarArrasteAeronave(viewport: Viewport, o: OpcoesArraste): Arra
 
   let gesto: Gesto | null = null;
   const dedos = new Set<number>();
+  /** arraste de dedo interrompido por outro dedo: a vista só volta a andar quando todos saírem */
+  let esperarSoltar = false;
 
-  const somar = (p: Vec3, e: Eixo, k: number): Vec3 => p.map((c, i) => (i === EIXOS.indexOf(e) ? c + k : c)) as Vec3;
-  /** px na tela por mm do eixo, em volta de `p` */
-  const naTela = (p: Vec3, e: Eixo): Px => {
-    const a = viewport.mundoParaTela(p), b = viewport.mundoParaTela(somar(p, e, 100));
+  const alvoDe = (p: ParteArrastavel): AlvoDoArraste => p.alvo ?? {
+    sob: (x, y) => {
+      const face = viewport.faceSob(x, y);
+      return face === null ? null : p.faces?.mover.includes(face) ? "parte" : p.faces?.espelho.includes(face) ? "copia" : null;
+    },
+    centro: () => (p.faces ? viewport.centroFaces(p.faces.mover) : null),
+    deslocar: () => (p.faces ? viewport.deslocarFaces(p.faces.mover, p.faces.espelho, p.faces.ocultar) : null),
+  };
+  const eixoDe = (p: ParteArrastavel, e: Eixo): Vec3 => (p.eixos ?? NA_AERONAVE)[e];
+  /** Os dois eixos da pose que estão no plano da tela; `null` = vista inclinada em relação a eles. */
+  const eixosNaVista = (p: ParteArrastavel) => {
+    const { dir } = viewport.eixosCamera();
+    return eixosDaVista(EIXOS.map((e) => eixoDe(p, e).reduce((s, c, i) => s + c * dir[i], 0)) as Vec3);
+  };
+
+  /** px na tela por mm do eixo `u`, em volta de `p` */
+  const naTela = (p: Vec3, u: Vec3): Px => {
+    const a = viewport.mundoParaTela(p), b = viewport.mundoParaTela(p.map((c, i) => c + 100 * u[i]) as Vec3);
     return { x: (b.x - a.x) / 100, y: (b.y - a.y) / 100 };
   };
   const zoom = () => {
@@ -125,13 +156,13 @@ export function ligarArrasteAeronave(viewport: Viewport, o: OpcoesArraste): Arra
     // no meio de um arraste por seta, as setas ficam onde começaram: o botão segura o ponteiro
     if (gesto?.arrastando) return;
     viewport.atualizarCamera();
-    const centro = parte && !eixosDaVista(viewport.eixosCamera().dir) ? viewport.centroFaces(parte.faces.mover) : null;
+    const centro = parte && !eixosNaVista(parte) ? alvoDe(parte).centro() : null;
     tracos.replaceChildren();
     const postas: Px[] = [];
     const cheio = centro ? zoom() : 0;
     botoes.forEach((b, i) => {
       const e = EIXOS[i];
-      const s = centro && naTela(centro, e);
+      const s = centro && naTela(centro, eixoDe(parte!, e));
       const n = s ? Math.hypot(s.x, s.y) : 0;
       b.hidden = !s || n < cheio * EIXO_DE_TOPO;
       if (b.hidden || !centro || !s) return;
@@ -154,62 +185,68 @@ export function ligarArrasteAeronave(viewport: Viewport, o: OpcoesArraste): Arra
     });
   }
 
-  /** Face da parte sob o ponteiro ou a poucos px dele. */
-  function pegouNaParte(e: PointerEvent, f: FacesDoArraste): "parte" | "copia" | null {
+  /** A parte sob o ponteiro ou a poucos px dele. */
+  function pegouNaParte(e: PointerEvent, alvo: AlvoDoArraste): "parte" | "copia" | null {
     const r = FOLGA_PX[e.pointerType] ?? 6;
     const anel = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
     for (const k of [0, 0.5, 1]) {
       for (const [dx, dy] of k ? anel.slice(1) : anel.slice(0, 1)) {
-        const face = viewport.faceSob(e.clientX + dx * r * k, e.clientY + dy * r * k);
-        if (face === null) continue;
-        if (f.mover.includes(face)) return "parte";
-        if (f.espelho.includes(face)) return "copia";
+        const onde = alvo.sob(e.clientX + dx * r * k, e.clientY + dy * r * k);
+        if (onde) return onde;
       }
     }
     return null;
   }
 
-  const serve = (e: PointerEvent) => (e.pointerType === "pen" || e.pointerType === "mouse") && e.button === 0 && !e.ctrlKey;
+  const dedo = (e: PointerEvent) => e.pointerType === "touch";
+  /** o ponteiro arrasta esta parte, e não há outro dedo na tela (o dela já está em `dedos`) */
+  const serve = (e: PointerEvent, p: ParteArrastavel) =>
+    (e.pointerType === "pen" || e.pointerType === "mouse" || (dedo(e) && !!p.dedo)) && e.button === 0 && !e.ctrlKey && dedos.size === (dedo(e) ? 1 : 0);
 
   function comecar(e: PointerEvent, parte: ParteArrastavel, eixos: Eixo[], naCopia: boolean) {
-    const centro = viewport.centroFaces(parte.faces.mover) ?? [0, 0, 0];
+    const alvo = alvoDe(parte), centro = alvo.centro() ?? [0, 0, 0];
     gesto = {
-      ponteiro: e.pointerId, parte, naCopia, eixos, inicio: { x: e.clientX, y: e.clientY },
-      telas: eixos.map((x) => naTela(centro, x)), pxPorMm: zoom(), malha: null, arrastando: false,
+      ponteiro: e.pointerId, parte, alvo, eixos, inicio: { x: e.clientX, y: e.clientY },
+      // pegou na cópia espelhada: o Z anda ao contrário do ponteiro
+      telas: eixos.map((x) => { const u = eixoDe(parte, x); return naTela(centro, naCopia ? [u[0], u[1], -u[2]] : u); }), pxPorMm: zoom(), malha: null, arrastando: false,
       pos: { ...parte.pose },
     };
-    viewport.travarNavegacao(true);
-    // caneta parada: o toque longo abre o menu e o arraste desiste (a navegação segue travada até soltar)
-    if (e.pointerType === "pen" && viewport.tempoToqueLongo > 0)
+    // o dedo é contado pela navegação antes de ela travar: se vier o segundo, a pinça tem os dois
+    if (dedo(e) && e.target === canvas) window.addEventListener("pointerdown", () => { if (gesto?.ponteiro === e.pointerId) viewport.travarNavegacao(true); }, { once: true });
+    else viewport.travarNavegacao(true);
+    // caneta ou dedo parado no modelo: o toque longo abre o menu e o arraste desiste (a navegação segue travada até soltar); a seta não tem menu
+    if (e.target === canvas && e.pointerType !== "mouse" && viewport.tempoToqueLongo > 0)
       gesto.temporizador = window.setTimeout(() => { if (gesto && !gesto.arrastando) gesto.eixos = []; }, viewport.tempoToqueLongo);
   }
 
   function pegarSeta(e: PointerEvent, eixo: Eixo) {
-    if (!serve(e) || gesto || dedos.size) return;
-    e.preventDefault();
     const parte = o.parte();
-    if (!parte) return;
+    if (gesto || !parte || !serve(e, parte)) return;
+    e.preventDefault();
     const motivo = parte.presos?.[eixo];
     if (motivo) return o.avisar(motivo);
     comecar(e, parte, [eixo], false);
   }
 
   function baixar(e: PointerEvent) {
+    if (dedo(e)) dedos.add(e.pointerId);
     if (gesto) {
       if (e.pointerId === gesto.ponteiro) return;
       // segundo dedo (ou outro ponteiro): cancela; este toque não seleciona nada
-      if (gesto.arrastando) viewport.consumirToque(e.pointerId);
+      const arrastava = gesto.arrastando;
+      if (arrastava) viewport.consumirToque(e.pointerId);
       cancelar();
+      if (arrastava && dedos.size > 1) {
+        esperarSoltar = true;
+        viewport.travarNavegacao(true);
+      }
+      if (dedo(e)) return;
     }
-    if (e.pointerType === "touch") {
-      dedos.add(e.pointerId);
-      return;
-    }
-    if (e.target !== canvas || !serve(e) || dedos.size) return;
-    const eixos = eixosDaVista(viewport.eixosCamera().dir);
-    const parte = eixos && o.parte();
-    if (!eixos || !parte) return;
-    const onde = pegouNaParte(e, parte.faces);
+    if (e.target !== canvas || esperarSoltar) return;
+    const parte = o.parte();
+    if (!parte || !serve(e, parte)) return;
+    const eixos = eixosNaVista(parte);
+    const onde = eixos && pegouNaParte(e, alvoDe(parte));
     if (onde) comecar(e, parte, eixos, onde === "copia");
   }
 
@@ -227,25 +264,22 @@ export function ligarArrasteAeronave(viewport: Viewport, o: OpcoesArraste): Arra
         return;
       }
       g.arrastando = true;
-      g.malha = viewport.deslocarFaces(g.parte.faces.mover, g.parte.faces.espelho, g.parte.faces.ocultar);
+      g.malha = g.alvo.deslocar();
       viewport.consumirToque(g.ponteiro);
       canvas.setPointerCapture?.(g.ponteiro);
       camada.classList.add("arrastando");
     }
-    const z = g.naCopia ? -1 : 1;
-    const telas = g.telas.map((t, i) => (g.eixos[i] === "z" ? { x: t.x * z, y: t.y * z } : t));
     let passos: number[] | null;
-    if (g.eixos.length === 2) passos = deltaNoPlano(d, telas[0], telas[1]);
+    if (g.eixos.length === 2) passos = deltaNoPlano(d, g.telas[0], g.telas[1]);
     else {
-      const k = deltaNoEixo(d, telas[0]);
+      const k = deltaNoEixo(d, g.telas[0]);
       passos = k === null ? null : [k];
     }
     if (!passos) return;
     const deltas: Partial<Posicao> = {};
     g.eixos.forEach((x, i) => (deltas[x] = passos![i]));
     g.pos = posicaoArrastada(g.parte.pose, deltas, g.pxPorMm, g.parte.presos, e.shiftKey);
-    const desl: Vec3 = [g.pos.x - g.parte.pose.x, g.pos.y - g.parte.pose.y, g.pos.z - g.parte.pose.z];
-    g.malha?.mover(desl);
+    g.malha?.mover([0, 1, 2].map((i) => EIXOS.reduce((s, x) => s + (g.pos[x] - g.parte.pose[x]) * eixoDe(g.parte, x)[i], 0)) as Vec3);
     leitura.hidden = false;
     leitura.textContent = textoPosicao(g.pos);
     const r = canvas.getBoundingClientRect();
@@ -278,6 +312,10 @@ export function ligarArrasteAeronave(viewport: Viewport, o: OpcoesArraste): Arra
 
   function soltar(e: PointerEvent) {
     dedos.delete(e.pointerId);
+    if (esperarSoltar && !dedos.size) {
+      esperarSoltar = false;
+      viewport.travarNavegacao(false);
+    }
     if (gesto && e.pointerId === gesto.ponteiro) encerrar(e.type === "pointerup");
   }
 
@@ -304,6 +342,7 @@ export function ligarArrasteAeronave(viewport: Viewport, o: OpcoesArraste): Arra
     cancelar,
     desligar() {
       cancelar();
+      if (esperarSoltar) viewport.travarNavegacao(false);
       window.removeEventListener("pointerdown", baixar, true);
       window.removeEventListener("pointermove", mover, true);
       window.removeEventListener("pointerup", soltar, true);

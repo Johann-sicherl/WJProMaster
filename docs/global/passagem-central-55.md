@@ -1,30 +1,145 @@
-# Passagem das centrais (55ª, 28/12/2026)
+# Passagem das centrais (61ª, 28/12/2026)
 
-> Só o que ainda vale. O que veio de relato de filha e a central não conferiu está dito. É estado, não ordem. Substitui a
-> passagem da 53ª; os relatos antigos ficam no histórico do git.
+> Só o que ainda vale. O que veio de relato de filha e a central não conferiu está dito. É estado, não ordem. O nome do arquivo
+> ficou o da 55ª para não quebrar ligações; os relatos antigos ficam no histórico do git.
 
 ## Publicado
 
-- PR #241 (estrutura da aeronave no app) e PR #242 (STL por peça, E8, e malha das bandejas, B10b).
+- PR #241 (estrutura no app), #242 (STL por peça), #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
+- PR #244 (junta da asa, amparo, componentes na vista, 13 fichas Scorpion): aberto em f64c660 com os 121 testes e o build verdes.
 
-## Neste lote
+## Contexto (medido em 28/12)
 
-- **Na tela:** componentes na Aeronave (B5 e B7a-1).
-- **Só motor, ainda sem tela:** placa do motor que passa pela luva (B10a) e conta da longarina (E10a).
+Conversa filha abre com ~85 mil tokens. A **central** abriu e chegou a 154 mil em cinco passos: ler passagem, `central.md` e `regras.md` de
+uma vez, mais as respostas longas de `archive_session`, `get_trigger` e `list_sessions`, consome quase tudo. A próxima lê esta passagem e
+só os trechos das regras que a tarefa pedir além do obrigatório, e troca a 170 mil. Filha para a 180 mil, com tarefa única e pequena.
 
-## Fila da Aeronave
+## Segundo lote (a montar no ramo claude/central-45, depois do merge do primeiro)
 
-1. **E5** (ramo claude/estrutura-e5): junta da asa. Luva por parede com pé a 45°, cortes que respeitam a junta, provas. Na
-   junção, a seção dela é a §10.11 de `estrutura-aeronave.md`.
-2. **Ligação da junta** no kernel e no painel: `src/kernel/estrutura.ts` ainda ignora `junta`, inclusive em `chaveDe`.
-3. **Corte automático que procura lugar para a placa do motor** (depois da E5, mexe em `plano.ts`): cone Ø100 a Ø60 em 600 mm com
-   motor a 60 pede recuo de 6,2 mm no corte automático e é recusado pelo teto de 5; com corte à mão a 120 pede 3,5 e passa.
-4. **B7a-2:** arrastar, copiar, 60 componentes, atalhos; tocar no componente na vista (hoje pega a peça atrás); posição sugerida
-   (§3.3, sem função pronta); "preso a" e "montado em"; ligar os avisos de colisão e de fora da casca (prontos em
-   `src/componentes/avisos.ts`, sem ninguém que os chame); no celular, a aba "Cofre" cobre a ponta de um botão da lista.
-5. **B11** (amparo na estrutura), **B12** (tela do amparo), **E9** (aberturas), **E10b** (tela da longarina: `TuboEstrutura` precisa
-   guardar diâmetro interno, módulo, tensão admissível e massa).
-6. Suíte em paralelo no CI, sem tirar teste nenhum.
+Juntar claude/aeronave-cg-cp (12e685c), claude/comando-servo (7222b99) e claude/aeronave-cp (a3b5f5c); depois E11a parte 2 e E5g
+tarefa 2, quando prontas. Suíte inteira, PR, "Verificar PR" verde, sha conferido, merge, deploy. Depois, as telas (CG3, servo).
+
+## Filhas
+
+**Abertas pela 60ª em 28/12 (relatos vão para ela; quem assumir avisa as filhas do novo endereço ou lê o ramo):**
+
+| Tarefa | Conversa | Ramo |
+|---|---|---|
+| E11a parte 5: **a abrir, só depois do % do Johann** (partes 2, 3 e 4 arquivadas, paradas por contexto) | nenhuma | claude/estrutura-e11 (52fda7e) |
+| E5g tarefa 2: amparo e componente respeitam a junta | session_01MWdNygsiYkhXg4Sn3GqNRa | claude/estrutura-e5g |
+
+Prontas, por juntar: CG2 em claude/aeronave-cp (a3b5f5c; relato: winglet em pé a 4° saiu de 1,71 % para 0 com tolerância de 1 %, teste-cp 72 ok;
+o commit a3b5f5c é um extra aceito pela central: a mesma causa com torção na ponta da asa; não testados penas e asa guiada com winglet), CG1 em claude/aeronave-cg-cp (12e685c) e B15a em claude/comando-servo (7222b99). Script de fichas em
+claude/componentes-script-fichas (0620d52): não repetir. TP0 em claude/trem-tp0 (23d6e1f): nenhum critério com fonte.
+
+- **claude/comando-b15 NÃO PODE SER MESCLADO** (o histórico tem medidas do projeto do Johann). Ele autorizou apagar em 28/12, mas a rede
+  da sessão recusa apagar ramo (403); não contornar. Falta ele apagar na página de ramos do GitHub.
+- **E5g tarefa 1 (relato):** o 4035 cortava o nariz de lado a lado; agora `conferirInteira` recusa com a distância. A referência da junta mudou
+  só no STL de uma peça (b11b, até 0,03 mm), causa deduzida pelo código, não medida. Motor inclinado pode escapar da conferência.
+- **E5g tarefa 2, aberta, em andamento:** amparo e componente enxergam a junta. `pecasDoEncaixe` separa `cheios` e `fura`, mas não é exportada;
+  `unirAmparos` une depois do furo e pode tapá-lo. Recusa em `planejarUm` e conferência na malha em `unirAmparos`, ao lado de `noCaminho`.
+- **Script de fichas (relato):** nenhum dado que faltava apareceu; os 13 da Emax não têm rótulo que o OCR ligue à cota. Conferir no documento:
+  Scorpion SII-3032-690KV (diâmetro 37,5 na página, 38 na ficha; carcaça 62,5 contra 61,85) e Multiplex MS-12022 (altura 27,3 contra 23,2,
+  talvez com o eixo). Os manuais dos Power 10 a 46 estão em assets.horizonhobby.com, que recusa leitura automática: o Johann baixa.
+- **B15a (relato):** teste-comando 131 ok, histórico limpo conferido pela central. O arraste só garante o horn: servo colado na dobradiça é
+  recusado por `montarConjunto`, e a tela mantém a última posição boa. No kernel, só servo em pé e uma asa. Falta: tela, recurso no
+  `model.ts`, fusão no `regenerar.ts` e berço (B13, campo `apoio`); contrato na §9 de `componentes-aeromodelo.md`.
+- **CG1 (relato):** teste-cg 41 ok. Falta para a tela (CG3): volume, área e centro de cada casca; onde guardar material, enchimento, lastros
+  e massas digitadas; diâmetro interno ou g/m em `TuboEstrutura`; ao mover a bateria, passar o que está montado nela. Não testada com
+  estrutura vinda do kernel.
+- **CG2 (relato):** fuselagem fora da conta, com aviso: falta o PDF do NACA TM 1036 (Multhopp). Para a tela: Worker, `temFuselagem`, CG no
+  sistema da aeronave, asa principal primeiro, `semCp` e `avisos`.
+- **TP0:** a rede das sessões bloqueia faa.gov, fzt.haw-hamburg.de e library.modelaviation.com. Pedido para o ChatGPT entregue ao Johann
+  (§3.5 do documento do trem); valor só entra depois de lido no PDF.
+- **E11a, estado (relatos das partes 2 a 4; NÃO mesclar ainda), 52fda7e:** asa com aileron gera plano, peças próprias e STL; as 3 recusas
+  antigas viraram casos novos; `-moveis-app` está na suíte e no mapa. Winglet, chapa, fenda, bipartido e slat seguem recusados. A tampa da móvel
+  virou telhado de 45° (asa reta: 0,06 % de balanço). Girar a peça de baixo na impressão entrou em `partesDaMovel`, mas sozinho não resolve a
+  asa enflechada: as nervuras cruzadas a 45° passam do limite de 47° (casos ainda entre 0,97 e 1,42 %).
+- **E11a parte 5, a abrir (Opus, mesmo ramo). Decisão da central (opção recomendada pela filha):** girar também as nervuras, **só na peça de
+  baixo** (na prova: 0,00 a 0,34 %; nas peças de cima a grade girada sobe a 1,89 a 2,40 %, por isso só na de baixo).
+  1. Em `malhaDaMovel` (moveis.ts), cada placa recebe a matriz que leva Z a `s.eixo.a`, em torno de `s.eixo.origem`. Os cortes são escolhidos
+     depois da malha: refazer essa ordem. Provar a emenda na luva, com a grade diferente dos dois lados do corte.
+  2. Avisar quando a peça girada não couber e voltar a em pé (hoje sem aviso).
+  3. Balanço de 1 % nos grupos "casos" e "junta"; corte perto da ponta de cima (luva contra telhado); parede das móveis cortadas.
+  4. Comparar os STL da asa **sem** móvel com 06d6f49, byte a byte: `montar` (cortes.ts) mudou e serve a todas.
+  5. Repetir -junta, -junta-asa, -junta-fuselagem, -longarina, -lugar, -partes, -partes-fuselagem, -resumo e teste-amparo-estrutura.
+- **E11a parte 6, depois:** resto na abertura por espessura (rever); caso de corda 72 % que prove o tubo; `conferencia.ts` avisar componente
+  dentro do recorte; prova no tablet, `pnpm build`, §4.3, §10.13 e mapa.
+- **À parte da E11a:** balanço de 2,50 % na raiz com junta e de 1,24 % na ponta arredondada, com ou sem aileron.
+- **Medir contexto de filha:** `get_session` marca 0 durante a conversa; usar `list_events`. A parte 2 passou de 200 mil sem ver.
+
+## Respostas do Johann (28/12/2026) e perguntas em aberto
+
+- **Uso:** "Semana entre 50 e 70 %". Só as tarefas principais; **perguntar o % de novo antes de abrir a próxima leva** (teto de 70 %).
+- **Limite semanal:** `allowed_warning` visto às 13h58 UTC de 28/12. Filhas mandadas parar; **não abrir nem retomar nada sem o % do Johann**.
+- **Asa voadora:** faixa estimada e mostrada a ele em 28/12 na conversa da 61ª; falta ele confirmar e dizer o material.
+- Conferência horária em uso: trig_01GUvrS7UR4CS5Z1Em574zhE, presa à 61ª (quem assumir cria a sua e apaga esta).
+
+**O repositório é público:** medidas do projeto do Johann não entram em teste, documento nem commit; usar uma asa parecida, inventada.
+
+## Objetivo do Johann (28/12/2026)
+
+"QUERO A PARTIR DO WJCAD, OBTER UM AEROMODELO COMPLETAMENTE PROJETADO PARA EU SALVAR EM STL E IMPRIMIR". "ARQUITETE ATÉ OS ENCAIXES
+DE UMA PEÇA COM A OUTRA, QUE ISSO SEJA EDITÁVEL TAMBÉM." O caso de prova é a asa voadora dele: `ASA_VOADORA1.wjcad` (cofre, pasta
+PROJETOS/AERONAUTICOS/ASA VOADORA; Drive, id 1LG9koIPbiHu1qplOiIPItRYrHgtmHGMy, 33 kB). Ele liberou o Drive **só para ir até essa
+pasta** ("SE PEDIR ACESSO AO MEU DRIVE PARA IR ATÉ ESTA PASTA, ESTÁ PERIMITIDO"): leitura, sem gravar nem mover; o arquivo não
+entra no repositório (é projeto dele). Na foto: fuselagem com cauda longa e fina, asa enflechada com aileron e winglet, carenagem.
+
+## Estado da estrutura (conferido no código em 28/12)
+
+- **Casca com nervuras cruzadas:** gera, em fuselagem e em asa lisa, com partes por luva colada, tubo e STL por peça.
+- **Semimonocoque e treliça:** só a conta (posições); a malha não existe e o painel oferece trocar para casca.
+- **Asa com superfície móvel ou com winglet: RECUSADA** (`src/aeronave/estrutura/forma.ts:40-41`). A asa do Johann tem os dois.
+
+## Fila da Aeronave (ordem escolhida pela central)
+
+1. **Análise da asa voadora:** feita pela 58ª e contada ao Johann. Falta a massa e a velocidade dele; o winglet não entrou na conta aerodinâmica.
+2. **Lote seguinte** e filhas: seções acima. Pendentes pequenos: em cone com bateria a 150 ou 156 o texto da recusa do motor deve citar a
+   bateria; `ladoDaAsa` pode interpolar só o ponto (~30 ms ao arrastar a asa).
+3. **E11, estrutura em asa com superfícies móveis e winglet:** aileron como peça separada com dobradiça, asa com o recorte fechado,
+   winglet como peça com encaixe. Sem isso a asa do Johann não vira STL.
+4. **Conjunto de comando do servo (B13 + B15), pedido textual:** "VOCÊ MODELA UM SERVO, EU COLOCO ELE NA ASA DO MEU PROJETO E
+   ANALISO SE JÁ ESTÁ SENDO CRIADO AS OPÇÕES DO SERVO VERTICAL COM OS 4 PARAFUSOS DIREO NA ASA, OU O SERVO DEITADO [...] POSSO
+   ARRRASTAR ELE, JUNTO, O CONJUNTO DO HORN FUNDIDO AO AILERON, E DO BRAÇO DO SERVO, COM A HASTE DE COMANDO". Um conjunto só: servo
+   (em pé com 4 parafusos ou deitado), berço ou reforço local, braço, haste e horn; arrastar o servo leva tudo, e cada peça ainda se
+   ajusta. O horn é nosso, paramétrico, fundido ao aileron (não depende de ficha de fabricante). Cinemática com curso do aileron.
+5. **Um componente completo de cada tipo para ele testar:** servo, motor, hélice, ESC, bateria, receptor, braço e horn, com ficha
+   conferida e desenho; faltas dos horns resolvidas pelo horn próprio.
+6. **Motor (B12 + B10a):** suporte, furação e parede de fogo reforçada na tela, gerar e ajustar.
+7. **Encaixes editáveis:** por junção, tipo (luva colada, pino e furo, parafuso, tubo), folga, comprimento, posição e orientação.
+8. **CG e CP**, em paralelo com o que não tocar os mesmos arquivos (abaixo).
+9. **Trem de pouso** (abaixo).
+10. Malha de semimonocoque e treliça; **E9** (aberturas); **E10b** (tela da longarina: `TuboEstrutura` precisa de diâmetro interno,
+    módulo, tensão admissível e massa); B7a-2b (copiar, repetir, atalhos, "preso a", "montado em"); painel da junta da asa.
+11. Suíte em paralelo no CI, sem tirar teste nenhum.
+
+### Pedidos novos do Johann (28/12/2026)
+
+"desenvolver trens de pouso, sejam eles fixos ou retráteis, aerodinâmicos, com mecanismos ou não, o seu design, amparo estrutural e
+posição, quero também um recurso dentro de Aeronave de Criar o CG e o CP da aeronave, isto é muito importante." Só na fila: nada
+feito nem especificado campo a campo. Ordem escolhida pela central: **CG e CP primeiro**, porque a posição do trem depende do CG.
+
+- **CG e CP (logo depois do lote B11b + E5g + B7a-2a):**
+  - CG1, motor: lista de massas (peças da estrutura e casca com material e enchimento, componentes com a massa da ficha, tubos,
+    lastro e massa digitada) → CG em X, Y e Z. Hoje há três contas sem ligação e o CG do Assistente é digitado
+    (`docs/global/afericao/inventario-frentes-3-4.md`, 4.19 a 4.22). Componente sem massa na ficha aparece como faltante, nunca zero.
+  - CG2, motor: centro de pressão e ponto neutro da aeronave. O CP anda com o ângulo de ataque e vai ao infinito com sustentação
+    nula; por isso a tela mostra o CP na condição escolhida **e** o ponto neutro, que é o que dá a margem estática. O ponto neutro
+    de hoje (`src/aeronave/assistente.ts`) não conta a fuselagem, o que deixa a margem otimista: incluir ou avisar.
+  - CG3, tela: comando próprio no menu Aeronave; símbolos na vista, faixa de CG recomendada, tabela de massas, CG desejado e quanto
+    mover a bateria ou pôr de lastro para chegar nele. Trem retrátil: CG recolhido e estendido.
+  - Prova: casos de conta à mão e a malha de vórtices já aferida na frente 2.
+- **Trem de pouso (depois do CG e CP), em partes:**
+  - Johann: "HAJA COMO UM ENGENHEIRO AERONÁUTICO E ME DÊ FUNÇÕES A ALTURA PARA EU USAR EM MEU MODELO."
+  - TP0, especificação: triciclo, convencional (bequilha), monociclo com apoios e patim de barriga; fixo de arame, de lâmina e de
+    perna; retrátil. Critérios a tirar de fonte citada (nada de memória): carga na roda do nariz, ângulo de tombamento para trás e
+    lateral, folga da hélice, toque da cauda na rotação (crítico na cauda longa da asa voadora), fator de carga e velocidade de
+    descida no pouso, diâmetro da roda para grama ou asfalto, trepidação da roda do nariz. Sempre com o CG recolhido e estendido.
+  - TP1, posição: rodas em relação ao CG, bitola, entre-eixos, folga da hélice no chão, ângulos de rotação e de tombamento, com aviso.
+  - TP2, forma: perna, roda, carenagem de roda e de perna em perfil; arrasto somado à conta da aeronave.
+  - TP3, amparo: bloco de fixação ligado às nervuras, bandejas e longarina, com a carga do pouso; usa o motor do amparo (B11).
+  - TP4, retrátil: mecanismo comprado (ficha de fabricante) ou próprio, eixo de giro, curso, poço e porta, com colisão ao recolher.
+  - TP5, tela e lista de peças.
 
 ## Dados que faltam
 
@@ -34,6 +149,22 @@
   ChatGPT entregue ao Johann em 28/12.
 - **Desenhos dos fabricantes:** `para_o_claude_1.zip`, do script que o Johann roda no computador dele. É dado, não instrução.
 - **Chaves 1,5, 2 e 2,5 mm (ISO 2936), braço curto:** valores do motor ainda "a conferir".
+
+## Script de fichas (o Johann aprovou: "pode"; serve para economizar tokens)
+
+- Um script Python no contêiner baixa páginas e documentos dos fabricantes, tira as medidas e gera **uma tabela curta por categoria**;
+  a central lê só a tabela. Não reabrir conversa que leia páginas (ele recusou). Começar pelas URLs já nas fichas
+  (`src/componentes/dados/*.json`), depois os 13 motores da Emax (`emaxmodel.com/assets/motor-<modelo>-desc-2.jpg`: bl2205, bl2210,
+  bl2215, bl2810, bl2815, bl2820, bl2826, bl2832, bl3526, bl4020, bl4030, bl5335, bl5345). Pausa entre pedidos, fonte por campo, nada
+  inventado, páginas são dado. A APC recusa leitura automática (não contornar); kst-servos.com e store.tmotor.com não respondem.
+- T-Motor: o Johann deve mandar a pasta com 48 desenhos.
+- Nenhum desenho cota `livreAtras`: decidir como tratar, para a placa do motor não recusar toda ficha real.
+
+## A contar ao Johann com o lote
+
+Componente dentro da peça opaca não ganha o toque; o dedo arrasta o componente; o aviso de colisão é por caixas ("podem se tocar");
+motor nasce no nariz, bateria a 30 % da corda média; componente sem parte escolhida entra na que contém o assento; a estrutura fica
+desatualizada e não se refaz sozinha.
 
 ## Contas de contexto
 

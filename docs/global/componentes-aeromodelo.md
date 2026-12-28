@@ -1,6 +1,6 @@
 # Componentes de aeromodelo: base, geradores, posição e amparo
 
-> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7), B6 (§1.6), B9 (§5.8) e B10b (§5.10), ainda sem ligação ao app; nada foi medido no tablet nem impresso.**
+> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7), B6 (§1.6), B9 (§5.8), B10a (§5.9), B10b (§5.10) e B11a (§5.11, amparo ligado à estrutura no kernel; falta a tela); nada foi medido no tablet nem impresso.**
 > Ligada a [aeronave.md](../funcional/aeronave.md) e [estrutura-aeronave.md](../funcional/estrutura-aeronave.md) (E5, E6 e §4.3).
 > **[escolha]** = proposta desta especificação, não frase do Johann; muda se ele pedir. "≈" = medida aproximada.
 
@@ -358,7 +358,7 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 - **X, Y, Z em mm e giros em X, Y, Z em graus**, aplicados nessa ordem sobre eixos fixos (R = Rz · Ry · Rx), a ordem de `k.placa` da malha da estrutura.
 - **Armadilha de sinal:** o `giro` das partes (`src/kernel/pose.ts`) leva +Z para +Y, o contrário da regra da mão direita em X. O componente usa a mão direita nos três [escolha]. O painel desenha a seta do sentido, e um teste fixa os dois.
 - **Preso a uma parte (`em`):** ao soltar numa asa ou fuselagem, o componente fica preso a ela e a acompanha; "Soltar da parte" converte a posição sem mover [escolha]. Excluir a parte também converte, com aviso.
-- **Arrastar:** `ligarArrasteAeronave` já move partes por vista alinhada, passo e encaixe no zero; ganha o componente como mais uma parte arrastável. Só caneta e mouse; o dedo gira a vista. Giro por número, botões de ±90° e anel de giro na vista (o anel na B7b).
+- **Arrastar:** `ligarArrasteAeronave` já move partes por vista alinhada, passo e encaixe no zero; ganha o componente como mais uma parte arrastável. Caneta, mouse e dedo (o dedo só quando pega no componente, §3.7). Giro por número, botões de ±90° e anel de giro na vista (o anel na B7b).
 - **Posição sugerida** é só partida: motor no nariz, bateria perto do centro de massa, servos a 25–40 % da corda, receptor atrás da bateria [escolha].
 
 ### 3.4 Copiar, espelhar, excluir
@@ -420,14 +420,25 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 - **Enquadrar** conta os componentes.
 - **Celular:** a barra de ações do item da árvore ficava atrás da gaveta, para qualquer recurso, e não dava para excluir por ali. Passou para a frente.
 
+**B7a-2 entregue (28/12/2026)**, vista no navegador em tablet, celular e computador (`scripts/roteiro-componentes-app.cjs`; contas em `scripts/teste-componentes-vista.ts`):
+
+- **Tocar na vista [escolha]:** o toque é do componente quando é ele que se vê ali: fora da peça, no corte da seção, ou com a peça translúcida, oculta ou só em arestas. Dentro da peça opaca, o toque continua sendo da peça. Aresta ou vértice da peça na frente dele e bem embaixo do ponteiro (um terço da tolerância) ganham. Com o filtro de seleção ligado, ou com outro comando aberto, o componente não entra.
+- **Toque duplo** abre o painel; botão direito e toque longo abrem as ações dele. Com o painel aberto, tocar noutro pede para concluir. O escolhido tem contorno azul, visto também através da peça.
+- **Arrastar** com o painel aberto, pelo mesmo módulo das partes: de frente, de lado e de cima, no plano da tela; na vista inclinada, uma seta por eixo. Mouse, caneta **e dedo** [escolha]: o dedo arrasta só quando pega no componente ou na seta; fora dali navega, e a pinça que começa em cima dele continua pinça. Isto muda a §3.3, que dizia só caneta e mouse; as partes da aeronave seguem sem o dedo.
+- **Puxar a cópia espelhada** move o par. O que está montado nele anda junto. Preso a uma parte girada, os eixos são os dela.
+- **Avisos** (`src/componentes/conferencia.ts`): refeitos depois de cada reconstrução, em pedaços de até ≈ 8 ms, nunca durante o arraste. Saem no painel, na árvore e no contorno âmbar; tocar no componente diz o motivo. Três por componente e "E mais N". O texto é o de `avisos.ts` ("A e B podem se tocar: 3,0 mm de invasão."), porque a conta é por caixas.
+- **Fora da casca sem parte escolhida [escolha]:** vale a união das partes: cada ponto precisa estar dentro de alguma. Sem Estrutura na aeronave, a parede é zero (só a forma externa). Se alguma parte não dá para conferir (asa com móveis, winglet ou curvas; fuselagem por extrusão), quem passaria recebe "não conferido" com o motivo, e não um aviso.
+- **Hélice no eixo do motor e braço na estria do servo** (até 1 mm) contam como montados na conferência, enquanto o painel não tem "montado em" [escolha].
+- **Posição sugerida** (`src/componentes/sugestao.ts`) [escolha]: motor no nariz com o eixo para a frente; hélice e braço no encaixe do primeiro motor ou servo que não tem; bateria a 30 % da corda média; servo a 32,5 % da corda, no meio da semienvergadura; horn a 75 %; receptor atrás da bateria; ESC entre o nariz e o centro. O próximo da fila vai para o lugar vago. O servo nasce em pé, e na asa fina costuma avisar que passa da casca.
+- **60 componentes** (14 mil triângulos, 270 trechos), no navegador do teste, sem placa de vídeo: orbitar custa o mesmo que sem nenhum (≈ 20 a 28 ms por quadro), arrastar 17 a 40 ms, pôr sem travar mais que 69 ms. A conferência leva ≈ 0,4 s na primeira vez, em pedaços, e ≈ 20 ms depois de mover um. A geometria por ficha e os materiais já eram divididos; mover passou a não refazer nada. **Não medido no tablet real.**
+- **Celular:** a aba "Cofre" some enquanto a base de componentes ou um diálogo está aberto.
+
 **Falta:**
 
-- **Posição sugerida da §3.3:** não há função pronta em `src/`; o componente nasce em (0, 0, 0).
-- **B7a-2:** arrastar, copiar e repetir, separar o par, 60 componentes, atalhos.
+- Copiar e repetir, separar o par, atalhos, anel de giro.
 - **No painel:** "preso a", "montado em", amparo e "Atualizar ficha".
-- **Avisos de `src/componentes/avisos.ts`** (colisão, fora da casca): prontos e testados, sem ninguém que os chame.
-- **Tocar no componente na vista** não o seleciona: o toque pega a peça atrás dele. Pela árvore funciona.
-- **Fichas sem desenho:** os 8 horns (falta a espessura) e 6 dos 13 motores (falta o comprimento total). Entram na aeronave com aviso e com o peso, sem forma.
+- **Contorno âmbar dentro da peça opaca** não se vê; a árvore mostra.
+- **Fichas sem desenho:** os 8 horns (falta a espessura) e 6 dos 13 motores (falta o comprimento total). Entram na aeronave com aviso e com o peso, sem forma: não se tocam, não se arrastam e não são conferidas.
 
 ## 4. Tela
 
@@ -542,9 +553,11 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 
 - **Normal do assento:** aponta do amparo para o componente e manda em tudo. No inrunner o corpo fica atrás da placa.
 - **Batente da parede de fogo:** sempre do lado do **nariz**. O avião anda para lá, puxando ou empurrando, e a `carga` de empuxo do gerador só diz o eixo, não o sentido.
+- **Motor mais largo que a fuselagem** [escolha]: se o lugar dele corta o corpo de lado a lado e sobra ponta à frente, o plano recusa e diz a que distância do começo. Se ele vai até sair pelo nariz, fica o nariz aberto e o plano aceita.
 - **Motor:** até 15° do eixo da fuselagem; precisa deixar 2 mm para o batente em toda a volta.
 - **Placa menor para passar pela luva (`recuo`, B10a-4, 28/12/2026):** calculado depois dos cortes, em `amparo/placa.ts`. Se a placa não passa por trás, encolhe por lado o que falta + a folga, e o batente sobe o mesmo tanto (tubo de Ø100: 0,8 + 0,3 = 1,1 mm; batente de 3,1), com aviso para centrar ao colar. Passando com menos que a folga, fica como está, com aviso. Sem corte atrás, não encolhe. Depois do corte a luva é medida reta (`contornoDoTunel`).
-- **Teto do recuo: 5 mm por lado** (escolha da central, B10a-5; `REGRAS_PLACA.recuoMaximo`). Acima, recusa, diz a causa e manda mudar o corte de trás para mais perto da placa (§5.9).
+- **Teto do recuo: 5 mm por lado** (escolha da central, B10a-5; `REGRAS_PLACA.recuoMaximo`). Acima, com corte automático ele procura outro lugar (item seguinte); com corte à mão recusa, diz a causa e de onde a onde o corte de trás serve (§5.9).
+- **O corte automático procura lugar para a placa (B10a-6, 28/12/2026):** só na fuselagem com motor, sem corte à mão, e só quando alguma placa seria recusada ou encolheria; a regra está na §5.9. Os cortes refeitos por qualquer amparo também fogem da junta da asa (`PlanoDaParte.evitar`, que `planoDaFuselagemComJunta` preenche): antes disso eles podiam voltar para cima dela.
 - **Conferido de novo com o recuo:** motor na frente e furos contra o batente mais alto; motor atrás contra a saia (folga + recuo + 1,8 mm; vale também sem recuo); rampa do batente a 12 mm + folga do corte da frente, que muda de lugar ou, feito à mão, recusa o amparo.
 - **Ligação automática na fuselagem:** o mais perto entre duas cavernas (uma de cada lado, a até meio passo) e a pele. **Na asa:** duas nervuras paralelas vizinhas ou o tubo, a até meio passo; só então a pele, com aviso. A nervura da fuselagem não conta: é uma faixa junto da pele.
 - **Caverna é só o anel:** a distância vai até o material dela, e não até o plano.
@@ -575,12 +588,29 @@ corpo = comBatente(oficina, corpo, paredes[0]);   // (corpo − abrir) ∪ baten
 - **Placa que não entra por trás encolhe (B10a-4 e B10a-5, 28/12/2026):** a luva da emenda, colada nesta parte, é mais estreita que a placa. Ela encolhe por lado o que falta + a folga e o batente sobe o mesmo tanto.
   - **Conta do tubo de Ø100** (parede 0,9, folga 0,3): a luva deixa 50 − 0,9 − 0,2 − 0,9 = 48,0 de raio e a placa teria 48,8; recuo 0,8 + 0,3 = **1,1 mm**, placa de Ø95,4, batente de **3,1 mm** com rampa de 4,34. Entre a placa e a pele ficam 1,4 mm (folga + recuo): ela não se centra sozinha e cola na face do batente, em que pega 1,7 mm.
   - **Fuselagem que afina:** soma-se o que ela perde de raio da placa ao fim da luva. Cone que perde 1/30 mm por mm: (corte + 12 − começo da placa) ÷ 30 + 1,1.
-  - **Teto de 5 mm por lado** [escolha da central]: batente mais alto que 7 mm come o espaço do motor. Acima disso recusa, diz a causa e sugere trazer o corte de trás para perto da placa ou levar o motor. O corte automático não procura esse lugar sozinho: num cone de Ø100 a Ø60 em 600 mm, motor a 60 e corte automático a 200, daria 6,2 e recusa; com o corte à mão em 120, dá 3,5.
+  - **Teto de 5 mm por lado** [escolha da central]: batente mais alto que 7 mm come o espaço do motor. Acima disso recusa, diz a causa e sugere trazer o corte de trás para perto da placa ou levar o motor.
+  - **Busca do corte (B10a-6, `procurarCortes` em `plano.ts` e `cortarPeloCusto` em `cortes.ts`):** com o mesmo número de partes, escolhe os cortes com menos placas recusadas; depois, com o menor encolhimento somado (em passos de 0,1 mm); no empate, as partes mais iguais. Todos respeitam a impressora, as cavernas, a faixa dos amparos, a rampa do batente e a junta da asa. Se não há ganho, os cortes ficam como estavam.
+    - **Mais partes** só quando sem isso alguma placa, ou um amparo no caminho dela (§5.11), seria recusada: uma por motor, no máximo, com aviso.
+    - **Parte mais curta:** vale a regra que já existia, 17 mm entre cortes e das pontas (luva + 5).
+    - **Sem lugar:** a recusa diz o melhor lugar achado e quanto a placa encolheria ali. **Corte à mão** nunca muda; a recusa diz de onde a onde ele serve, ou que falta mais um corte.
+    - **Motor na última parte** continua como era: sem corte atrás, a placa não tem por onde entrar, e só a malha avisa. A busca nunca leva um motor para lá.
+    - **Tempo no computador:** 0,2 a 0,4 s por motor, só quando a busca roda. O recuo é medido por amostra e o corte escolhido é conferido pela conta exata.
+
+    | Motor a 60 mm, menos onde diz outro (P1S) | Antes: cortes; recuo | Depois: cortes; recuo; partes |
+    |---|---|---|
+    | Cone de Ø100 a Ø60 em 600 mm | 200 e 400; recusado (6,2) | 134 e 362; 3,97; 3 |
+    | O mesmo na Kobra 3 | 200 e 400; recusado (6,2) | 113 e 351; 3,27; 3 |
+    | O mesmo, corpo atrás, motor a 300 | 200 e 400; 4,95 | 181 e 362; 3,69; 3 |
+    | O mesmo, dois motores (60 e 280) | 200 e 400; os dois recusados | 134 e 360; 3,97 e 4,29; 3 |
+    | Ø100 a Ø30 | 200 e 400; recusado | 89, 259 e 429; 3,49; 4, com aviso |
+    | Ø100 a Ø30, corpo atrás, motor a 300 | recusado | recusado: o melhor, a 353, daria 5,1 |
+    | Tubo de Ø100 | 200 e 400; 1,10 | igual |
+  - **Película no plano do corte (B10a-6 e B11b):** `abrir` acabava no plano do corte e, em cerca de metade dos lugares, deixava ali nervura de espessura zero, fechando a passagem da placa. Agora passa 1 mm dele, que a luva já limpa na parte seguinte, sempre que há corte atrás. Na B10a-6 valia só quando a placa encolhia; a B11b estendeu à que passa inteira, medido na malha (caixote que engorda, corte a 144: a película fechava o caminho; agora sai livre).
   - **Passa com menos que a folga:** não encolhe, só avisa que talvez precise lixar.
   - **O aviso diz a causa:** a luva da emenda ou a fuselagem que afina.
   - **Motor atrás da placa que come a saia é recusado, mesmo sem recuo:** a saia pede folga + recuo + 1,8 mm entre o corpo e a pele. Ø95 em tubo de Ø100 antes era aceito; com emenda atrás, Ø92 já não cabe e Ø90 cabe.
   - **Sem corte atrás:** não encolhe; a malha avisa que a placa não tem por onde entrar.
-  - **Conferido na malha:** em tubo, tubo a 15°, folga de 0,6, caixote e cone logo abaixo do teto, o volume varrido pela placa até sair da parte cortada não toca em nada, e o menor vão é a folga pedida (±0,02 mm). Sem recuo, placa, batente, abertura e corpo saem iguais, byte a byte, aos de antes dele.
+  - **Conferido na malha:** em tubo, tubo a 15°, folga de 0,6, caixote e cone logo abaixo do teto, e nos cortes que a busca achou (P1S, Kobra 3, uma parte a mais, dois motores, com a junta da asa), o volume varrido pela placa até sair da parte cortada não toca em nada, e o menor vão é a folga pedida (±0,02 mm). Sem recuo, placa e batente saem iguais aos de antes dele; a abertura passa 1 mm do corte (item da película).
 - **Recusa:** folga acima de 1 mm (a placa pegaria menos de 1 mm do batente), recuo acima de 5 mm, seção pequena para a saia, placa maior que a mesa, malha aberta ou em pedaços.
 - **Fichas reais:** nenhuma passa no plano hoje. As 6 da Scorpion geram placa e batente com o diâmetro livre atrás inventado só no teste.
 
@@ -601,6 +631,39 @@ Todas são **[escolha]**, a ensaiar:
 - **Suporte:** o que fica em ponte ou em balanço na impressão em pé é medido e, acima de 60 mm², avisado. Bandeja com o componente do lado do nariz é o pior caso.
 - **Recusas:** perna que não chega à pele (quase sempre porque o componente a atravessa) e amparo em pedaços soltos. Uma rampa no lugar de outro componente **com amparo** é recortada, com aviso.
 - **Fora da B10b:** tampa na pele (só o aviso do plano), furo em gota, trilho para ajustar o centro de massa, coluna de parafuso mais larga que a base e a asa (B13).
+
+### 5.11 Como ficou a B11a (28/12/2026)
+
+O amparo ligado à estrutura, no kernel e **sem tela**: a parte da fuselagem sai do `gerar` com batente, bandejas e berços já unidos, vãos abertos e cortes longe deles. `src/aeronave/estrutura/amparo/doDocumento.ts` (quais componentes, em que parte, o que entra na chave), `amparo/unir.ts` (a ordem na malha) e `src/kernel/estrutura.ts`. Nada foi impresso nem medido no tablet.
+
+**Contrato para a B12:**
+
+- **Ligar:** passar `doc.fichas` no 4º campo: `kernel.regenerar(ativas(), planificado, previa, doc.fichas)`. Sem ele, nenhum componente conta e tudo sai como antes. É o que a tela de hoje faz.
+- **Resultado, por parte:** `ParteDaEstrutura.amparos` = `{ componente, lado, nome, estado: "pronto" | "recusado", motivo?, tipo?, numero?, avisos }`; `numero` é a peça impressa em que ele está. O componente que não está em parte nenhuma vem em `ResultadoEstrutura.amparosSemParte`. Os motivos também chegam aos avisos do recurso Estrutura.
+- **Placa da parede de fogo:** peça a mais em `pecas`, com `placa: { componente, lado, nome }`, STL já deitado, e conta na massa. `nomeDaPeca` já dá o nome dela.
+- **Ajustes à mão:** `EstruturaDaParte.amparos` (§5.1), lidos do arquivo com o que veio torto fora.
+- **Durante a geração:** `retratoDaGeracao` não olha os componentes. Mover um deles nessa hora não cancela: a parte termina e aparece desatualizada.
+
+**Escolhas [escolha]:**
+
+- **Só fuselagem em casca.** Na asa o componente é recusado com o motivo (B13) e não entra na chave dela. **Treliça:** a fuselagem em treliça ainda não é gerada (E3b), e a recusa dela vale antes. Quem fizer a E3b encontra em `unir.ts` uma segunda recusa, a trocar por quadros e janelas refeitos com os cortes novos (§5.8).
+- **Em que parte entra:** a parte a que o componente está preso. Sem ela, ou para o espelho, a que contém o assento, com a fuselagem antes da asa. Parte com cópia do outro lado: o amparo é feito uma vez e a cópia já o leva.
+- **Ordem na malha:** inteira → abre o lugar do motor e o caminho da placa → une batentes, bandejas e berços → subtrai os componentes → corta. Apara solta de até 50 mm³ sai. Subtrair depois de unir é garantia: hoje a B10b já recorta cada amparo no lugar dos outros, e a ordem contrária daria a mesma peça.
+- **Nada no caminho da placa:** ela entra por trás, reta. Bandeja, berço ou outra parede de fogo atrás dela **na mesma peça impressa** é recusado na malha.
+- **O corte automático procura lugar entre os dois (B11b, `noCaminho` em `plano.ts`):** cada amparo que fecharia o caminho pesa na busca da §5.9 como uma placa recusada. Uma parte a mais por motor, no máximo, com aviso, e só se houver menos recusas. Vale também para dois motores que se fecham.
+  - **Precisa de 34 mm livres** entre a faixa do motor (com o corpo dele, se fica atrás da placa) e a do amparo: 17 de cada lado do corte. Com menos, os cortes ficam como estavam e a recusa diz quanto afastar.
+  - **Sem lugar** (impressora, cavernas, junta da asa, placa): recusa, dizendo entre que medidas procurou. **Corte à mão** nunca muda; a recusa diz entre que medidas cortar.
+  - **Em cone, com o amparo perto demais,** quem é recusado pode ser o motor, e não a bateria: o corte de trás fica longe e a placa teria de encolher acima do teto.
+- **Quem é recusado na malha deixa de empurrar os cortes:** a parte é refeita como se ele não estivesse lá.
+- **Amparo que estraga a peça** (malha aberta, pedaço solto, pane): refaz sem os suspeitos, depois sem cada um, e recusa só o culpado. Se a peça continua ruim sem eles, o defeito é dela, e eles ficam.
+- **Desatualiza (§5.4):** posição na parte, forma do apoio, medida que falta, ajuste, ligar ou desligar. **Não desatualiza:** peso, nome, fontes, ordem na árvore, mover a parte com o componente preso a ela, componente sem amparo.
+- **Aviso com o nome de outro componente** (choque entre dois) guarda o nome de quando a parte foi gerada.
+
+**Desempenho:** a última fuselagem inteira, antes do amparo, fica guardada. Mexer no componente não refaz oco nem nervuras, perto de metade do tempo (1,3 de 2,8 s na fuselagem do convencional de 1,2 m, em Node). Mexer só em componentes vai ao Worker como `reconferir`, que compara chaves e devolve as estruturas; a peça não é reconstruída.
+
+**Conferido** em `scripts/teste-amparo-estrutura.ts`, no STL relido, com fichas fictícias num tubo de Ø100: motor, bateria, ESC, receptor e servo dos dois lados na mesma fuselagem.
+
+**Falta:** a tela (B12); a junta da asa, que é etapa própria (o lugar dela está marcado em `calcular`); medir no tablet; imprimir.
 
 ## 6. Entrega em WJPDM_ENTRADA
 
@@ -633,7 +696,7 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 | **B9** (entregue, §5.8) | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |
 | **B10a** | Malha da parede de fogo: `amparo/motor.ts` | Opus | B9 | 1 pedaço, fechada, furos, balanço ≤ 1 %, cabe na mesa |
 | **B10b** (entregue, §5.10) | Malha das bandejas, do receptor e do berço na fuselagem: `amparo/{pernas,bandejas,servo}.ts` | Opus | B9 | o mesmo, com retirada livre |
-| **B11** | Amparo na estrutura: `src/kernel/estrutura.ts`, `estrutura/{tipos,partes,cortes}.ts`, `src/model.ts` | Opus | E6b, B5, B10a, B10b | mover o servo refaz só aquela parte; falha isolada; STL relido fechado |
+| **B11** (B11a entregue, §5.11) | Amparo na estrutura: `src/kernel/estrutura.ts`, `estrutura/{tipos,partes,cortes}.ts`, `src/model.ts` | Opus | E6b, B5, B10a, B10b | mover o servo refaz só aquela parte; falha isolada; STL relido fechado |
 | **B12** | Tela do amparo: `src/ui/painelAmparo.ts`, `src/main.ts` | Sonnet | B11, B7a, E7 | gerar, ajustar e atualizar no tablet |
 | **B13** | Berço e nacele na asa: `amparo/{servoAsa,nacele}.ts` | Opus | **E5**, B11 | asa com aileron, servo e haste sem tocar a móvel |
 | **B14** | Combustão e turbinas: 2 geradores e dados | Opus, Sonnet | B8 | como B2 e B3; consumo sempre com condição |

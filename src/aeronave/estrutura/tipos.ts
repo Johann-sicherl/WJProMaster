@@ -2,6 +2,7 @@
 // mudou um campo, mudar o §4.3 junto. O recurso só entra em `Feature` (src/model.ts) na E6.
 
 import type { FeatureBase } from "../../model";
+import type { AjusteAmparo } from "./amparo/tipos";
 
 export type TipoEstrutura = "casca" | "semimonocoque" | "trelica";
 
@@ -22,6 +23,8 @@ export interface FeatureEstrutura extends FeatureBase {
   massaTotal?: number;
   /** só para a longarina */
   fatorCarga?: number;
+  /** junta desmontável da asa principal com a fuselagem; ausente = sem junta */
+  junta?: JuntaEstrutura;
   partes: EstruturaDaParte[];
 }
 
@@ -40,6 +43,8 @@ export interface EstruturaDaParte {
   cortes: Marca[];
   tubos: TuboEstrutura[];
   aberturas: AberturaEstrutura[];
+  /** amparos mexidos à mão; ausente = tudo automático */
+  amparos?: AjusteAmparo[];
 }
 
 export interface TuboEstrutura {
@@ -51,6 +56,14 @@ export interface TuboEstrutura {
   corda: number;
   /** alcance, % da meia envergadura */
   ate: number;
+}
+
+/** Tubo reto que atravessa a fuselagem e um parafuso por lado (§10.11). */
+export interface JuntaEstrutura {
+  /** `ate` = alcance em cada meia asa, % da meia envergadura */
+  tubo: TuboEstrutura;
+  /** % da corda; ausente = pela regra */
+  cordaDoParafuso?: number;
 }
 
 export interface AberturaEstrutura {

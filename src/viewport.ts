@@ -4,6 +4,7 @@
 // Inclui planos de referência (Frontal, Superior, Lateral), origem, estilos de exibição
 // e a tríade de eixos no canto inferior esquerdo (toque num eixo = olhar ao longo dele).
 
+import type { Lado } from "./componentes/lugar";
 import type { MalhaDoComponente } from "./componentes/malha";
 import type { NaVista } from "./ui/painelComponente";
 import * as THREE from "three";
@@ -884,7 +885,7 @@ export class Viewport {
     const arestas = this.grupoPeca.getObjectByName("arestas");
     if (solido) solido.visible = this.estilo !== "arestas";
     if (arestas) arestas.visible = this.estilo !== "sombreado";
-    for (const o of this.grupoComponentes.children) if (o instanceof THREE.LineSegments) o.visible = this.estilo !== "sombreado";
+    this.pintarArestasDosComponentes();
     this.precisaRender = true;
   }
 
@@ -1412,23 +1413,107 @@ export class Viewport {
     return true;
   }
 
-  /** Componentes de aeromodelo: malha própria, fora da peça (não entra em seleção, massa nem exportação). */
+  /**
+   * Componentes de aeromodelo: malha própria, fora da peça (não entra em massa nem exportação). Os mesmos de antes, só
+   * noutro lugar, trocam a matriz; nada é refeito nem reenviado à GPU.
+   */
   mostrarComponentes(itens: readonly NaVista[]) {
-    this.limparGrupo(this.grupoComponentes);
-    for (const { id, malha, lugar: { r, t } } of itens) {
-      const { geo, arestas } = this.geometriaDoComponente(malha);
-      const corpo = new THREE.Mesh(geo, malha.pecas.map((p) => this.matComponente(p.cor))), linhas = new THREE.LineSegments(arestas, this.matArestaComponente());
-      linhas.visible = this.estilo !== "sombreado";
-      for (const m of [corpo, linhas]) {
-        m.userData.componente = id;
-        m.matrixAutoUpdate = false;
-        m.matrix.set(...r[0], t[0], ...r[1], t[1], ...r[2], t[2], 0, 0, 0, 1);
-        this.grupoComponentes.add(m);
+    const antes = this.corposDosComponentes();
+    if (antes.length !== itens.length || itens.some((x, i) => { const u = antes[i].userData; return u.componente !== x.id || u.lado !== x.lado || u.malha !== x.malha; })) {
+      this.limparGrupo(this.grupoComponentes);
+      for (const { id, lado, malha } of itens) {
+        const { geo, arestas } = this.geometriaDoComponente(malha);
+        for (const m of [new THREE.Mesh(geo, malha.pecas.map((p) => this.matComponente(p.cor))), new THREE.LineSegments(arestas, this.matArestaComponente())]) {
+          Object.assign(m.userData, { componente: id, lado, malha });
+          m.matrixAutoUpdate = false;
+          this.grupoComponentes.add(m);
+        }
       }
     }
+    // corpo e arestas de cada um, nesta ordem
+    this.grupoComponentes.children.forEach((m, i) => {
+      const { r, t } = itens[i >> 1].lugar;
+      m.matrix.set(...r[0], t[0], ...r[1], t[1], ...r[2], t[2], 0, 0, 0, 1);
+      m.updateMatrixWorld(true);
+    });
+    this.pintarArestasDosComponentes();
     this.cortarComponentes();
     this.precisaRender = true;
   }
+  private corposDosComponentes = () => this.grupoComponentes.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
+
+  private compEscolhidos: ReadonlySet<string> = new Set();
+  private compComAviso: ReadonlySet<string> = new Set();
+  /** Contorno do escolhido (azul, visto também através da peça) e dos que têm aviso (âmbar). */
+  destacarComponentes(escolhidos: ReadonlySet<string>, comAviso: ReadonlySet<string>) {
+    this.compEscolhidos = escolhidos;
+    this.compComAviso = comAviso;
+    this.pintarArestasDosComponentes();
+    this.precisaRender = true;
+  }
+  private pintarArestasDosComponentes() {
+    for (const o of this.grupoComponentes.children) {
+      if (!(o instanceof THREE.LineSegments)) continue;
+      const id = o.userData.componente as string, escolhido = this.compEscolhidos.has(id), aviso = this.compComAviso.has(id);
+      o.material = escolhido ? this.matArestaEscolhida() : aviso ? this.matArestaAviso() : this.matArestaComponente();
+      o.renderOrder = escolhido ? 3 : 0;
+      o.visible = escolhido || aviso || this.estilo !== "sombreado";
+    }
+  }
+
+  /**
+   * Componente sob o ponteiro, se é ele que se vê ali. A peça opaca na frente o esconde; a translúcida, a oculta, a
+   * cortada pela seção e a do estilo só arestas, não. Aresta ou vértice da peça bem embaixo do ponteiro (um terço da
+   * tolerância) e na frente dele continuam ganhando: `null`. Com `so`, os outros componentes não contam.
+   */
+  picarComponente(clientX: number, clientY: number, tolPx = 0, so?: string): { id: string; lado: Lado } | null {
+    const corpos = this.corposDosComponentes().filter((c) => so === undefined || c.userData.componente === so);
+    if (!corpos.length) return null;
+    const ray = this.raio(clientX, clientY), corte = this.secao, solido = this.solido();
+    // onde o raio entra no lado que ficou à vista: dali para trás, a tampa do corte mostra quem está sendo atravessado
+    const doCorte = corte && corte.distanceToPoint(ray.ray.origin) < 0 ? ray.ray.distanceToPlane(corte) : null;
+    const cortado = (q: THREE.Vector3) => !!corte && corte.distanceToPoint(q) < 0;
+    if (doCorte === null && cortado(ray.ray.origin)) return null;
+    /** distância do que se vê do objeto, ou infinito; os dois lados contam, para saber se o raio começa dentro dele */
+    const ver = (o: THREE.Mesh, conta: (h: THREE.Intersection) => boolean): number => {
+      const mats = [o.material].flat() as THREE.Material[], lados = mats.map((m) => m.side);
+      mats.forEach((m) => (m.side = THREE.DoubleSide));
+      const h = ray.intersectObject(o, false).find((x) => conta(x) && !cortado(x.point));
+      mats.forEach((m, i) => (m.side = lados[i]));
+      if (!h) return Infinity;
+      return doCorte !== null && h.face!.normal.clone().transformDirection(o.matrixWorld).dot(ray.ray.direction) > 0 ? doCorte : h.distance;
+    };
+    let melhor: THREE.Mesh | null = null, prof = Infinity;
+    for (const c of corpos) {
+      const d = ver(c, () => true);
+      if (d < prof) { prof = d; melhor = c; }
+    }
+    if (!melhor) return null;
+    // no corte, a tampa do componente vai por cima da tampa da peça: empate é dele
+    if (solido && ver(solido, (h) => h.faceIndex == null || !this.modoTri?.[h.faceIndex]) < prof - 1e-6) return null;
+    if (tolPx && this.entidadesSobCursor(clientX, clientY, tolPx / 3).some((e) => e.tipo !== "face" && e.prof < prof && !cortado(ray.ray.at(e.prof, new THREE.Vector3())) && !(e.tipo === "aresta" && this.arestaOculta?.[e.indice]))) return null;
+    return { id: melhor.userData.componente as string, lado: melhor.userData.lado as Lado };
+  }
+
+  /** Centro da caixa do componente (o original, não o espelho); `null` = sem desenho. */
+  centroDoComponente(id: string): Vec3 | null {
+    const c = this.corposDosComponentes().find((m) => m.userData.componente === id && m.userData.lado === "original");
+    return c ? (new THREE.Box3().setFromObject(c).getCenter(new THREE.Vector3()).toArray() as Vec3) : null;
+  }
+
+  /** Arraste: move os desenhos de `ids` (o espelho, com o Z ao contrário) sem refazer nada; `fim(false)` devolve ao lugar. */
+  deslocarComponentes(ids: ReadonlySet<string>) {
+    const itens = this.grupoComponentes.children.filter((m) => ids.has(m.userData.componente)).map((m) => ({ m, z: m.userData.lado === "espelho" ? -1 : 1, t: m.matrix.elements.slice(12, 15) }));
+    const mover = (d: Vec3) => {
+      for (const { m, z, t } of itens) {
+        m.matrix.setPosition(t[0] + d[0], t[1] + d[1], t[2] + z * d[2]);
+        m.updateMatrixWorld(true);
+      }
+      this.precisaRender = true;
+    };
+    return { mover, fim: (manter: boolean) => { if (!manter) mover([0, 0, 0]); } };
+  }
+
   /** Montada uma vez por ficha: mover troca só a matriz. `limparGrupo` libera a GPU; a volta à cena reenvia. */
   private geometrias = new WeakMap<MalhaDoComponente, { geo: THREE.BufferGeometry; arestas: THREE.BufferGeometry }>();
   private geometriaDoComponente(malha: MalhaDoComponente) {
@@ -1446,13 +1531,15 @@ export class Viewport {
     return g;
   }
   private matArestaComponente = () => this.materialFixo("compAresta", () => new THREE.LineBasicMaterial({ color: 0x8b97a5 }));
+  private matArestaAviso = () => this.materialFixo("compAviso", () => new THREE.LineBasicMaterial({ color: COR_PREVIA }));
+  private matArestaEscolhida = () => this.materialFixo("compEscolhido", () => new THREE.LineBasicMaterial({ color: COR_SELECAO, depthTest: false, transparent: true }));
   private matComponente = (cor: number) => this.materialFixo(`comp${cor}`, () => new THREE.MeshLambertMaterial({ color: cor }));
 
   /** Vista de seção: corta os componentes e tampa o corte deles, de uma cor só, por cima da tampa da peça. */
   private cortarComponentes() {
-    const planos = this.secao ? [this.secao] : [], corpos = this.grupoComponentes.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
+    const planos = this.secao ? [this.secao] : [], corpos = this.corposDosComponentes();
     for (const m of corpos) for (const mat of m.material as THREE.Material[]) mat.clippingPlanes = planos;
-    this.matArestaComponente().clippingPlanes = planos;
+    for (const mat of [this.matArestaComponente(), this.matArestaAviso(), this.matArestaEscolhida()]) mat.clippingPlanes = planos;
     for (const o of [...this.grupoSecaoComponentes.children]) this.grupoSecaoComponentes.remove(o); // a geometria é do componente
     this.tampaComponentes?.geometry.dispose();
     this.tampaComponentes = null;
@@ -1464,7 +1551,7 @@ export class Viewport {
     for (const c of corpos) for (const mat of lados) {
       const m = new THREE.Mesh(c.geometry, mat);
       m.matrixAutoUpdate = false;
-      m.matrix.copy(c.matrix);
+      m.matrix = c.matrix; // a mesma: o corte acompanha o arraste
       m.renderOrder = 1.2;
       this.grupoSecaoComponentes.add(m);
     }
