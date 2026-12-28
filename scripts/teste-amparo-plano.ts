@@ -122,11 +122,44 @@ console.log("--- a normal manda, não o eixo");
   const largo = com(MOTOR, { diametro: 95 });
   ok("motor de Ø90 deixa lugar para o batente", planejar(TUBO, [comp("motor", com(MOTOR, { diametro: 90 }), pose({ x: 60, ry: 180 }))]).amparos.length === 1);
   recusa("outrunner de Ø95: 1,3 mm para o batente", planejar(TUBO, [comp("motor", largo, pose({ x: 60, ry: 180 }))]), /sobram 1,3 mm.*pede 2 mm/);
-  ok("inrunner de Ø95: o corpo não encontra o batente", planejar(TUBO, [comp("motor", com(largo, {}, "inrunner"), pose({ x: 60, ry: 180 }))]).amparos.length === 1);
+  // corpo atrás da placa, dentro da saia: 49,1 − raio − 0,3 ≥ 0,3 + 1,1 + 1,8 = 3,2. Ø90 sobra 3,8; Ø92, 2,8; Ø95, 1,3
+  const dentro = (diametro: number) => planejar(TUBO, [comp("motor", com(MOTOR, { diametro }, "inrunner"), pose({ x: 60, ry: 180 }))]);
+  ok("inrunner de Ø90: o corpo cabe dentro da saia", dentro(90).amparos.length === 1);
+  recusa("inrunner de Ø92: a placa menor não deixa a saia", dentro(92), /sobram 2,8 mm.*saia.*pede 3,2 mm.*luva/);
+  recusa("inrunner de Ø95: o corpo come a saia", dentro(95), /sobram 1,3 mm.*saia/);
+
+  // luva por fora: 50 − 0,9 − 0,2 − 0,9 = 48; placa: 50 − 0,9 − 0,3 = 48,8. Faltam 0,8; com 0,3 de folga, 1,1 e batente de 3,1
+  ok("tubo com emenda atrás: placa 1,1 menor e batente de 3,1", perto(o.recuo, 1.1, 0.01) && perto(o.batente!.altura, 3.1, 0.01) && o.avisos.some((x) => /1,1 mm menor.*luva.*3,1 mm.*Centre/.test(x)), [o.recuo, o.batente, o.avisos]);
+  const u = um("última parte", planejar(TUBO, [comp("motor", MOTOR, pose({ x: 560 }))]));
+  ok("última parte, sem corte atrás: placa e batente de sempre", u.recuo === 0 && u.batente!.altura === 2, [u.recuo, u.batente]);
+  recusa("motor de Ø93: cabe no batente de 2, não no de 3,1", planejar(TUBO, [comp("motor", com(MOTOR, { diametro: 93 }), pose({ x: 60, ry: 180 }))]), /sobram 2,3 mm.*pede 3,1 mm.*luva/);
+  // cone que engorda 1 mm de raio a cada 10: no corte a luva já é mais larga que a placa
+  const g = um("engorda", planejar(cilindro(400, 80, 160), [comp("motor", MOTOR, pose({ x: 60, ry: 180 }))]));
+  ok("fuselagem que engorda atrás: sem recuo", g.recuo === 0 && g.batente!.altura === 2, g.avisos);
+
+  // cone de Ø100 a Ø60 em 600: o raio perde 1/30 de mm por mm. A placa começa em 296,4 e a luva acaba 12 mm depois do
+  // corte: recuo = (corte + 12 − 296,4) ÷ 30 + 0,8 + 0,3
+  const BICO = cilindro(600, 100, 60), noBico = (cortes: number[], rz = 0, f = BICO) => planejar(f, [comp("motor", com(MOTOR, {}, "inrunner"), pose({ x: 300, ry: 180, rz }))], { parte: { cortes: cortes.map((v, k) => ({ ...marca(v), id: k + 1 })) } });
+  const rb = noBico([]), b = { ...um("bico", rb), cortes: rb.cortes }, ponta = 300 - 3.6 - 2 - 1.4 * b.batente!.altura, antes = Math.max(0, ...b.cortes.filter((c) => c < 300)), depois = Math.min(...b.cortes.filter((c) => c > 300)), raioEm = (x: number) => 50 - x / 30;
+  ok("bico: a placa passa no fim da luva com 0,3 de folga", raioEm(296.4) - 0.9 - 0.3 - b.recuo <= raioEm(depois + 12) - 0.9 - 0.2 - 0.9 - 0.3 + 0.05 && perto(b.recuo, (depois + 12 - 296.4) / 30 + 1.1, 0.01), [b.recuo, b.cortes]);
+  ok("bico: a rampa fica a 12,2 mm ou mais do corte da frente", ponta - antes >= 12.2 - 1e-6 && longeDosCortes(rb), [ponta, antes, b.faixa]);
+  // teto de 5 mm: a conta dá 4,987 com o corte em 401 e 5,02 em 402
+  const quase = um("logo abaixo do teto", noBico([200, 401]));
+  ok("logo abaixo do teto de 5 mm: recuo de 4,99 e batente de 6,99", perto(quase.recuo, 4.987, 0.005) && perto(quase.batente!.altura, 6.987, 0.005), [quase.recuo, quase.batente]);
+  recusa("logo acima do teto de 5 mm: diz o motivo e o que mudar", noBico([200, 402]), /mais de 5 mm de cada lado.*fuselagem afina.*espaço do motor.*Mude o corte de trás de lugar/);
+  // a 15° a rampa do batente é mais comprida e passa do que a faixa já guardava. Sem corte atrás não há recuo: é a referência
+  const semRecuo = um("bico a 15°, sem recuo", noBico([200], 15, cilindro(360, 100, 76))), torto = um("bico a 15°", noBico([130, 250, 385], 15));
+  ok("bico a 15°: a faixa cresce para o nariz com a rampa", semRecuo.recuo === 0 && torto.recuo > 4 && torto.faixa[0] < semRecuo.faixa[0] - 5, [semRecuo.faixa, torto.faixa]);
+  ok("bico a 15°: sem o recuo, o corte a 262 passaria", 262 <= semRecuo.faixa[0] - LONGE_DO_AMPARO && 262 > torto.faixa[0] - LONGE_DO_AMPARO);
+  recusa("bico a 15°: corte à mão onde a rampa chega", noBico([130, 262, 385], 15), /corte feito à mão a 262/);
   ok("motor inclinado 3° passa", planejar(TUBO, [comp("motor", MOTOR, pose({ x: 60, ry: 180, rz: 3 }))]).amparos.length === 1);
   recusa("motor a 20° do eixo", planejar(TUBO, [comp("motor", MOTOR, pose({ x: 60, ry: 180, rz: 20 }))]), /20°.*até 15°/);
   recusa("motor de lado", planejar(TUBO, [comp("motor", MOTOR, pose({ x: 60, ry: 90 }))]), /90°/);
-  ok("cone que afina atrás da placa avisa", um("cone", planejar(cilindro(600, 100, 60), [comp("motor", MOTOR, pose({ x: 60, ry: 180 }))])).avisos.some((x) => /afina/.test(x)) && !o.avisos.some((x) => /afina/.test(x)));
+// corte automático a 200: (212 − 60) ÷ 30 + 1,1 = 6,2, acima do teto; o que a recusa sugere resolve: a 120, 72 ÷ 30 + 1,1 = 3,5
+  const cone = (cortes: number[]) => planejar(BICO, [comp("motor", MOTOR, pose({ x: 60, ry: 180 }))], { parte: { cortes: cortes.map((v, k) => ({ ...marca(v), id: k + 1 })) } });
+  recusa("cone com o corte automático longe da placa", cone([]), /mais de 5 mm.*Mude o corte de trás de lugar, para mais perto da placa/);
+  const perto120 = um("cone com o corte mais perto", cone([120, 300, 450]));
+  ok("cone com o corte mais perto: 3,5 mm menor, e avisa que a fuselagem afina", perto(perto120.recuo, 3.5, 0.01) && perto120.avisos.some((x) => /afina/.test(x)) && !o.avisos.some((x) => /afina/.test(x)), [perto120.recuo, perto120.avisos]);
 }
 
 console.log("--- bandejas");

@@ -206,7 +206,7 @@ Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; 
 - **Colisão:** um aviso por par, o pior (corpo, varredura, folga); folga com folga não conta; tolerância de 0,05 mm.
 - **Fora da casca:** mede cantos e arestas a cada 4 mm e não confere o lado espelhado. A asa é aberta na raiz e na ponta; a fuselagem, tampada.
 - **`giro` do `Bloco`**: graus, X→Y→Z sobre eixos fixos, em torno do centro do bloco. Os geradores (B2b, B2c) seguem isto.
-- **`encaixe`:** o gerador devolve o `Lugar` onde o que é montado nele se apoia (eixo do motor, estria do servo). Sem ele vale a origem da mãe.
+- **`encaixe`:** o gerador devolve o `Lugar` onde o que é montado nele se apoia, no sistema dele e sem giro. **Motor:** a face de onde o eixo sai, `[x0, 0, 0]`. **Servo:** a base do eixo estriado, `[x, yt, 0]`. Sem ele vale a origem da mãe.
 - **Para a B5:** `formaDaAsa` recusa asa com móveis, winglet ou transição suave de três ou mais estações; ali a tela diz "não conferido", nunca "sem aviso". `unidades` devolve `soltos` (parte ou mãe que não existe, ou círculo), a mostrar como aviso.
 
 ### 1.8 Escolhas da B2c (ESC, bateria, receptor, braço e horn, 27/12/2026)
@@ -334,8 +334,8 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 // em Documento: fichas?: Ficha[];   documento antigo, sem o campo, abre igual
 ```
 
-- **Um recurso por componente**, sem limite. Dez servos iguais = dez recursos e uma ficha. Excluir o último que usa uma ficha remove a ficha ao salvar.
-- **Árvore:** dentro da Aeronave, pasta "Componentes", agrupada por categoria.
+- **Um recurso por componente**, sem limite. Dez servos iguais = dez recursos e uma ficha. Ao salvar, a ficha **da base** que ninguém usa sai do arquivo; a **própria** fica mesmo sem uso, porque foi digitada à mão e se perderia sem aviso [escolha, aceita pela central em 28/12/2026].
+- **Árvore:** dentro da Aeronave, depois das partes, pasta "Componentes", que nasce aberta. Os itens vêm na ordem das categorias da base, e a linha de baixo de cada um diz a categoria, sem um nível a mais de pasta [escolha].
 - **A base ganhou uma revisão:** a ficha do arquivo fica como está e a tela oferece "Atualizar ficha", mostrando o que muda.
 - **Suprimir, renomear, desfazer e barra de retrocesso** seguem os outros recursos.
 
@@ -351,7 +351,7 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 
 - **Também não entra em `ctx.malhas`** (os corpos de STL): com um deles na peça, Dividir e Combinar recusam, como a §10.9 da estrutura já registrou.
 - **O que se perde:** o componente não sai no STEP nem no STL da aeronave e, na primeira versão, **não aparece quando a peça é inserida numa Montagem**. O sólido exato existe no `.wjcad` do cofre (§6), e serve à Montagem.
-- **No kernel:** `regenerar.ts` só ignora o tipo `componente`. A conferir na B5: se mudar só componentes ainda dispara reconstrução; se sim, evitar em `main.ts`.
+- **No kernel:** `regenerar.ts` só ignora o tipo `componente`. Mudar só componentes não reconstrói: `cliente.ts` tira os componentes antes de montar a chave de estado, e o pedido é atendido com o último resultado, sem ir ao Worker (conferido em `teste-componentes-recurso.ts`).
 
 ### 3.3 Posição livre
 
@@ -381,6 +381,53 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 - **Varredura:** disco da hélice e giro do braço contam como bloco à parte.
 - **Fora da casca:** cantos e arestas do corpo contra a seção da parte, usando `secaoDaAsa` e as seções da fuselagem, já descontada a parede. Motor, hélice, braço e horn podem ficar fora sem aviso.
 - **Nunca bloqueia.** Ícone na árvore e contorno âmbar na vista, com o motivo ao tocar.
+
+### 3.7 Escolhas da B5 e contrato para a B7a (28/12/2026)
+
+**Escolhas [escolha]:**
+
+- **Componente só é filho da aeronave**, nunca da parte (`em`) nem da mãe (`montadoEm`). Excluir uma delas não o leva junto: ele fica no mesmo lugar, e o filho herda a parte e a mãe de quem o carregava. Fórmula ligada à pose sai quando a pose é refeita assim.
+- **Copiar** vai para longe do plano de simetria (largura + 5 mm no Z do componente) e **não leva o que está montado nele**.
+- **Separar o espelho** separa também os filhos espelhados. O novo só continua preso à parte se ela está em Z = 0 e sem giro; **o de um montado fica solto na aeronave**. Ninguém se move.
+- **Ficha sem `origem` válida vira `"propria"`**: a tela não oferece trocá-la pela da base.
+- **`id` de ficha repetido no arquivo: fica a primeira.** Pôr um componente cuja ficha já está no arquivo também não a troca.
+- **Categoria desconhecida** (arquivo de versão mais nova) fica guardada, só sem desenho.
+
+**O que a B7a usa:**
+
+| Para | Função |
+|---|---|
+| Pôr, copiar, repetir, separar o par | `porComponente`, `copiarComponente`, `repetirComponente`, `separarEspelho` (`src/componentes/edicao.ts`); mudam o documento, e quem chama registra o passo |
+| Excluir | `excluirDaAeronave` ou `excluirRecursos`: os dois soltam quem fica |
+| Lugar de cada um na aeronave | `colocadosDe(doc, grupo)` → `unidades(componentes, partes)`; devolve `unidades` e `soltos`. **Os suprimidos vêm junto: a tela filtra** |
+| Desenho | `receitaDa(ficha)`: a receita, ou `{ falta }` com o texto do motivo; nunca lança por causa da ficha |
+| Ficha e encaixe | `fichaDe(doc, c)`, `encaixeDa(ficha)` |
+| Listar | `componentesDe(id, features)`; `partesDe` não os traz |
+
+- **Reconstrução:** pode chamar `kernel.regenerar` a cada mudança. Se só componentes mudaram, `aoRegenerar` volta com o mesmo resultado, com `previaRemovido: null`, sem ir ao Worker.
+- **Desfazer:** a fotografia é o documento inteiro, `fichas` incluído. Nada a fazer para o ↶ da barra.
+
+- Montagem: a chave da peça (`chaveDe`) conta os componentes; mexer neles refaz a peça uma vez ao atualizar a montagem.
+
+**B7a-1 entregue (28/12/2026)**, vista no navegador em tablet e celular (`scripts/roteiro-componentes-app.cjs`):
+
+- **Caminho:** Componentes no menu ▾ do botão Aeronave, ou toque na pasta da árvore → "Pôr componente". Pôr, editar, espelhar, excluir, ↶ e ↷ dentro e fora do painel, salvar no cofre e abrir de novo.
+- **Avisos ligados:** sem aeronave, solto (parte ou mãe que não existe) e sem desenho, com a medida que falta na ficha.
+- **Ao salvar:** `fichasParaGravar(doc)` (regra na §3.1). O ✕ de um componente novo deixa a ficha no documento, e o salvar a tira.
+- **Com o painel aberto, a peça fica translúcida** e volta ao fechar [escolha]: o componente nasce em (0, 0, 0), dentro da fuselagem, e não se via nada ao pôr.
+- **Vista de seção:** corta os componentes e tampa o corte de azul, por cima da tampa da peça [escolha]. **Armadilha:** sem a tampa própria, a tampa da peça cheia esconde o componente que está dentro dela.
+- **Arestas claras** nos componentes: quase todos são pretos e viravam uma mancha. Somem no estilo Sombreado. A geometria é guardada por ficha; mover troca só a matriz.
+- **Enquadrar** conta os componentes.
+- **Celular:** a barra de ações do item da árvore ficava atrás da gaveta, para qualquer recurso, e não dava para excluir por ali. Passou para a frente.
+
+**Falta:**
+
+- **Posição sugerida da §3.3:** não há função pronta em `src/`; o componente nasce em (0, 0, 0).
+- **B7a-2:** arrastar, copiar e repetir, separar o par, 60 componentes, atalhos.
+- **No painel:** "preso a", "montado em", amparo e "Atualizar ficha".
+- **Avisos de `src/componentes/avisos.ts`** (colisão, fora da casca): prontos e testados, sem ninguém que os chame.
+- **Tocar no componente na vista** não o seleciona: o toque pega a peça atrás dele. Pela árvore funciona.
+- **Fichas sem desenho:** os 8 horns (falta a espessura) e 6 dos 13 motores (falta o comprimento total). Entram na aeronave com aviso e com o peso, sem forma.
 
 ## 4. Tela
 
@@ -495,7 +542,10 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 
 - **Normal do assento:** aponta do amparo para o componente e manda em tudo. No inrunner o corpo fica atrás da placa.
 - **Batente da parede de fogo:** sempre do lado do **nariz**. O avião anda para lá, puxando ou empurrando, e a `carga` de empuxo do gerador só diz o eixo, não o sentido.
-- **Motor:** até 15° do eixo da fuselagem; precisa deixar 2 mm para o batente em toda a volta. Se a fuselagem afina atrás da placa, avisa que ela pode não entrar.
+- **Motor:** até 15° do eixo da fuselagem; precisa deixar 2 mm para o batente em toda a volta.
+- **Placa menor para passar pela luva (`recuo`, B10a-4, 28/12/2026):** calculado depois dos cortes, em `amparo/placa.ts`. Se a placa não passa por trás, encolhe por lado o que falta + a folga, e o batente sobe o mesmo tanto (tubo de Ø100: 0,8 + 0,3 = 1,1 mm; batente de 3,1), com aviso para centrar ao colar. Passando com menos que a folga, fica como está, com aviso. Sem corte atrás, não encolhe. Depois do corte a luva é medida reta (`contornoDoTunel`).
+- **Teto do recuo: 5 mm por lado** (escolha da central, B10a-5; `REGRAS_PLACA.recuoMaximo`). Acima, recusa, diz a causa e manda mudar o corte de trás para mais perto da placa (§5.9).
+- **Conferido de novo com o recuo:** motor na frente e furos contra o batente mais alto; motor atrás contra a saia (folga + recuo + 1,8 mm; vale também sem recuo); rampa do batente a 12 mm + folga do corte da frente, que muda de lugar ou, feito à mão, recusa o amparo.
 - **Ligação automática na fuselagem:** o mais perto entre duas cavernas (uma de cada lado, a até meio passo) e a pele. **Na asa:** duas nervuras paralelas vizinhas ou o tubo, a até meio passo; só então a pele, com aviso. A nervura da fuselagem não conta: é uma faixa junto da pele.
 - **Caverna é só o anel:** a distância vai até o material dela, e não até o plano.
 - **Treliça:** a pele só vale dentro de um quadro; fora dele, recusa.
@@ -506,6 +556,33 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 - **Outros valores:** berço de 6 mm sob a aba, fundo de 4 filetes, vão de 3 mm sob o ESC, saia de 8 mm, folga do receptor de 1 mm.
 - **Fichas reais (28/12/2026), num só lugar da fuselagem do convencional:** 7 ESCs e 7 baterias passam; dos 12 servos, 5 são recusados por parede fina com o furo da aba e 3 por falta de medida; 6 motores param na falta do diâmetro livre atrás e 6 não têm forma; 6 dos 7 receptores, na falta do lado dos conectores.
 - **Fora da B9:** nacele (recusada, B13) e a asa além do plano do servo e das bandejas.
+
+### 5.9 Como ficou a B10a (parede de fogo, 28/12/2026)
+
+`src/aeronave/estrutura/amparo/motor.ts`, sobre `malha.ts` e `fuselagem.ts`; as medidas vêm do plano. Todas são **[escolha]**. O que a B11 chama:
+
+```ts
+const { paredes, falhas } = malhasDosMotores(oficina, geral, { ...plano, cortes, partes }, amparos); // cortes, partes e amparos: de planejarAmparos
+corpo = comBatente(oficina, corpo, paredes[0]);   // (corpo − abrir) ∪ batente; depois, cortar em partes
+// parede: { placa, batente, abrir, deitar, mesa, avisos }; quem chama libera placa, batente e abrir
+```
+
+- **Placa:** peça à parte, no lugar dela; `deitar` a leva para a mesa, com a face do nariz em Z = 0 e a saia e as nervuras para cima, sempre do lado da cauda. Saia e nervuras de 4 filetes, com raio de 2 mm na raiz; 4, 8 ou 12 nervuras, com ponta em rampa.
+- **Furos:** redondos, porque ficam em pé na impressão: nenhum pede a gota. Atrás de cada um, lugar para porca e arruela (2 × Ø + 1,5). O fundo do furo do inserto sai em ponte.
+- **Passagens de fio e ar:** a ficha não traz medida; até quatro furos de 4 a 12 mm, o maior que couber entre as nervuras. Sem lugar, avisa.
+- **Batente:** encosto de 2 mm de comprimento por 2 de altura (mais o recuo) e rampa de 1,4 × altura para o lado do nariz, mais comprida com o motor inclinado, para não passar de 45°.
+- **`abrir`:** lugar do motor e caminho da placa até o fim da parte impressa. As nervuras da fuselagem têm 5 mm de altura e fechariam a passagem: saem dali, com aviso. Isto tira reforço atrás da placa.
+- **Placa que não entra por trás encolhe (B10a-4 e B10a-5, 28/12/2026):** a luva da emenda, colada nesta parte, é mais estreita que a placa. Ela encolhe por lado o que falta + a folga e o batente sobe o mesmo tanto.
+  - **Conta do tubo de Ø100** (parede 0,9, folga 0,3): a luva deixa 50 − 0,9 − 0,2 − 0,9 = 48,0 de raio e a placa teria 48,8; recuo 0,8 + 0,3 = **1,1 mm**, placa de Ø95,4, batente de **3,1 mm** com rampa de 4,34. Entre a placa e a pele ficam 1,4 mm (folga + recuo): ela não se centra sozinha e cola na face do batente, em que pega 1,7 mm.
+  - **Fuselagem que afina:** soma-se o que ela perde de raio da placa ao fim da luva. Cone que perde 1/30 mm por mm: (corte + 12 − começo da placa) ÷ 30 + 1,1.
+  - **Teto de 5 mm por lado** [escolha da central]: batente mais alto que 7 mm come o espaço do motor. Acima disso recusa, diz a causa e sugere trazer o corte de trás para perto da placa ou levar o motor. O corte automático não procura esse lugar sozinho: num cone de Ø100 a Ø60 em 600 mm, motor a 60 e corte automático a 200, daria 6,2 e recusa; com o corte à mão em 120, dá 3,5.
+  - **Passa com menos que a folga:** não encolhe, só avisa que talvez precise lixar.
+  - **O aviso diz a causa:** a luva da emenda ou a fuselagem que afina.
+  - **Motor atrás da placa que come a saia é recusado, mesmo sem recuo:** a saia pede folga + recuo + 1,8 mm entre o corpo e a pele. Ø95 em tubo de Ø100 antes era aceito; com emenda atrás, Ø92 já não cabe e Ø90 cabe.
+  - **Sem corte atrás:** não encolhe; a malha avisa que a placa não tem por onde entrar.
+  - **Conferido na malha:** em tubo, tubo a 15°, folga de 0,6, caixote e cone logo abaixo do teto, o volume varrido pela placa até sair da parte cortada não toca em nada, e o menor vão é a folga pedida (±0,02 mm). Sem recuo, placa, batente, abertura e corpo saem iguais, byte a byte, aos de antes dele.
+- **Recusa:** folga acima de 1 mm (a placa pegaria menos de 1 mm do batente), recuo acima de 5 mm, seção pequena para a saia, placa maior que a mesa, malha aberta ou em pedaços.
+- **Fichas reais:** nenhuma passa no plano hoje. As 6 da Scorpion geram placa e batente com o diâmetro livre atrás inventado só no teste.
 
 ### 5.10 Como ficou a B10b (28/12/2026)
 
@@ -548,9 +625,9 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 | **B2c** (entregue) | ESC, bateria, receptor, braço, horn: arquivos próprios em `geradores/` | Opus | B2a | o mesmo; `teste-geradores-2.ts` |
 | **B3a–h** | Dados, um arquivo por categoria: `src/componentes/dados/<categoria>.json` | Sonnet | B1 e a conferência de fontes e licenças | cada valor com fonte, data e tipo; amostra de 10 % relida por outra conversa; teste da B1 verde |
 | **B4** (entregue, §1.7) | Posição, espelho, massa, colisão, fora da casca: `src/componentes/{lugar,avisos}.ts` | Opus | B1 | espelho = matriz, sinal dos giros, caixas giradas contra casos à mão, massa ausente não soma; `teste-componentes-lugar.ts` |
-| **B5** | Recurso no documento: `src/model.ts`, `src/kernel/regenerar.ts`, `src/aeronave/{grupo,edicao,painel}.ts`, ícone e rótulo | Opus | B1, B4 e **E6b mesclada** | salvar e abrir, arquivo antigo igual, campo torto lido, kernel com a mesma malha com e sem componentes; `teste-componentes-documento.ts` |
+| **B5** (entregue, §3.7) | Recurso no documento: `src/model.ts`, `src/kernel/{regenerar,cliente}.ts`, `src/componentes/{recurso,edicao}.ts`, `src/aeronave/{grupo,edicao}.ts`, ícone e rótulo | Opus | B1, B4 e **E6b mesclada** | salvar e abrir, arquivo antigo igual, campo torto lido, kernel com a mesma malha com e sem componentes; `teste-componentes-recurso.ts` |
 | **B6** (entregue, §1.6) | Tela da base, módulo isolado: `src/ui/painelComponentes.ts` e `.css` | Sonnet | B1 | buscar, filtrar, comparar, ficha e editar próprio em 1280×800, celular e computador; `roteiro-componentes.cjs` |
-| **B7a** | Ligação: `src/main.ts`, `src/viewport.ts`, `src/ui/{arrasteAeronave,camadaComponentes}.ts` | Opus | B2b, B2c, B5, B6; **em fila com a E7** | pôr, mover, copiar, espelhar, excluir, desfazer; 60 componentes; tempo no tablet registrado |
+| **B7a** (B7a-1 entregue, §3.7) | Ligação: `src/main.ts`, `src/viewport.ts`, `src/ui/{arrasteAeronave,camadaComponentes}.ts` | Opus | B2b, B2c, B5, B6; **em fila com a E7** | pôr, mover, copiar, espelhar, excluir, desfazer; 60 componentes; tempo no tablet registrado |
 | **B7b** | Anel de giro, massa no painel, avisos na árvore, CSV e JSON, fichas no cofre | Sonnet | B7a | roteiro no tablet |
 | **B8** | `.wjcad` pela receita e índice: `src/componentes/documento.ts`, `scripts/gerar-componentes.ts` | Opus | B2b, B2c, B3 | sólido válido no kernel, volume = malha a 1 %, reabre; a central grava |
 | **B9** (entregue, §5.8) | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |

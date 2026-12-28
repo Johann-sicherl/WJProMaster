@@ -2,11 +2,14 @@
 // dele em algum campo (esboço usado, recursos de um padrão, plano/eixo de referência, plano do
 // esboço…). Referências a faces/arestas são por geometria e não criam dependência aqui.
 
+import { soltarDosExcluidos } from "./componentes/edicao";
 import type { Documento, Feature, FeatureEsboco } from "./model";
 import { esbocosAbsorvidos } from "./model";
 
 /** O recurso cita o id em algum campo (busca em profundidade, exceto o próprio id). */
 export function citaId(f: Feature, id: string): boolean {
+  // a parte e o componente que o carregam não são pais: sem eles, ele fica solto no lugar (`soltarDosExcluidos`)
+  if (f.tipo === "componente") return f.aeronave === id;
   const busca = (v: unknown, raiz: boolean): boolean => {
     if (typeof v === "string") return v === id;
     if (Array.isArray(v)) return v.some((x) => busca(x, false));
@@ -55,6 +58,7 @@ export function absorvidosDe(features: Feature[], excluidos: Set<string>): Featu
 
 /** Remove os recursos do documento, ajustando retrocesso e equações. */
 export function excluirRecursos(doc: Documento, ids: Set<string>) {
+  soltarDosExcluidos(doc, ids);
   if (doc.retrocesso !== undefined) {
     const antes = doc.features.slice(0, doc.retrocesso).filter((f) => ids.has(f.id)).length;
     doc.retrocesso -= antes;

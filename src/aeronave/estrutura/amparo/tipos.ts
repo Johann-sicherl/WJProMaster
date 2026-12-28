@@ -96,6 +96,8 @@ export interface PlanoDoAmparo {
   retirada: Caixa[];
   /** o caminho de saída atravessa a pele: falta uma tampa */
   tampa: boolean;
+  /** parede de fogo: mm por lado que a placa encolhe, além da folga, para entrar pela luva da emenda; o batente cresce igual. Nos outros, 0 */
+  recuo: number;
   /** batente na frente (bateria) ou onde a placa encosta (parede de fogo). `direcao`: do amparo para ele */
   batente: { direcao: V3; comprimento: number; altura: number } | null;
   /** todos os achados, do mais perto ao mais longe */
