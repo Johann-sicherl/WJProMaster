@@ -13,6 +13,9 @@ import { secoesDoModelo } from "./aeronave/fuselagem";
 import type { AsaNaAeronave, FeatureAeronave, FeatureCarenagem, FeatureFuselagem } from "./aeronave/tipos";
 import type { FeatureEstrutura } from "./aeronave/estrutura/tipos";
 import { estruturaNeutra, lerEstrutura } from "./aeronave/estrutura/regras";
+import type { PoseLivre } from "./componentes/lugar";
+import { componenteNeutro, lerComponente, lerFichas } from "./componentes/recurso";
+import type { Registro } from "./componentes/tipos";
 import { contarTriangulosStl, LIMITE_TRIANGULOS_SOLIDO } from "./kernel/stl";
 import type { Configuracao } from "./configuracoes";
 import { EIXO_TORCAO, paramAsaPadrao } from "./aerofolios/asa";
@@ -1040,6 +1043,31 @@ export interface FeatureConverterChapa extends FeatureBase {
   folga: number;
 }
 
+/**
+ * Componente comprado dentro da Aeronave (docs/global/componentes-aeromodelo.md §3): servo, motor, bateria… Malha leve
+ * fora do kernel: não entra no sólido, na união nem no STEP. Um recurso por componente.
+ */
+export interface FeatureComponente extends FeatureBase {
+  tipo: "componente";
+  aeronave: string;
+  /** `id` em `Documento.fichas` */
+  ficha: string;
+  /** asa ou fuselagem: `pose` vale no sistema dela e o componente a acompanha; ausente = sistema da aeronave */
+  em?: string;
+  /** mm e graus, mão direita (`src/componentes/lugar.ts`) */
+  pose: PoseLivre;
+  /** outro igual do outro lado de Z = 0 */
+  espelhar: boolean;
+  /** hélice no motor, braço no servo: não conta como colisão e a pose vale no encaixe dele */
+  montadoEm?: string;
+  /** g; peso na balança, vence o da ficha */
+  massa?: number;
+  amparo: "automatico" | "nenhum";
+}
+
+/** Cópia do que foi usado, dentro do arquivo: abre igual offline e quando a base mudar. */
+export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?: string }
+
 export type Feature =
   | FeatureEsboco | FeatureExtrusao | FeatureRevolucao | FeatureFilete | FeatureChanfro
   | FeatureCasca | FeatureInclinacao | FeatureNervura | FeatureFuro | FeatureVarredura | FeatureLoft
@@ -1048,7 +1076,7 @@ export type Feature =
   | FeatureFecharCanto | FeatureAlivioCanto | FeatureQuebrarCanto | FeatureDesdobrar | FeatureDobrar | FeatureConverterChapa
   | FeatureImportado | FeatureMoverFace | FeatureExcluirFace | FeatureSubstituirFace
   | FeaturePontoRef | FeatureSistemaCoord | FeatureEscala | FeatureDomo | FeatureMoverCorpo
-  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa | FeatureAeronave | FeatureFuselagem | FeatureCarenagem | FeatureEstrutura;
+  | FeatureExcluirCorpo | FeatureCombinar | FeatureDividir | FeatureRosca | FeatureLinhaParticao | FeatureInserirPeca | FeatureEngrenagem | FeatureAsa | FeatureAeronave | FeatureFuselagem | FeatureCarenagem | FeatureEstrutura | FeatureComponente;
 
 /**
  * Corpo importado de um arquivo neutro (STEP ou STL, de qualquer CAD): o sólido entra na árvore
@@ -1099,6 +1127,8 @@ export interface Documento {
   variaveis?: Variavel[];
   /** Expressões dos campos numéricos: `idFeature.caminho` → expressão. */
   equacoes?: Record<string, string>;
+  /** Fichas dos componentes da Aeronave (`FeatureComponente.ficha`); ausente = nenhum. */
+  fichas?: Ficha[];
   /** Barra de retrocesso: só as primeiras N features regeneram (ausente = todas). */
   retrocesso?: number;
   /** Configurações da peça (variações no mesmo arquivo); ausente = só a "Padrão". */
@@ -1259,6 +1289,8 @@ export function novaFeature(tipo: Exclude<Feature["tipo"], "esboco" | "importado
       return { ...base, tipo, nome: `Carenagem${indice}`, aeronave: "", asa: "", fuselagem: "", ...CARENAGEM_NEUTRA };
     case "estrutura": // quem cria põe o grupo
       return { ...base, tipo, nome: `Estrutura${indice}`, aeronave: "", ...estruturaNeutra() };
+    case "componente": // quem cria põe o grupo e a ficha
+      return { ...base, tipo, nome: `Componente${indice}`, ...componenteNeutro() };
     case "inserirPeca":
       return { ...base, tipo, nome: `Peça${indice}`, arquivo: "", nomeArquivo: "", features: [], espelhar: false, planoEspelho: "YZ", dx: 0, dy: 0, dz: 0, mesclar: false };
     case "moverCorpo":
@@ -1413,6 +1445,7 @@ export const ROTULO_TIPO: Record<Feature["tipo"], string> = {
   fuselagem: "Fuselagem",
   carenagem: "Carenagem",
   estrutura: "Estrutura",
+  componente: "Componente",
   linhaParticao: "Linha de partição",
   inserirPeca: "Peça inserida",
 };
@@ -1454,6 +1487,10 @@ export function validarDocumento(dados: unknown): Documento {
   }
   d.formato = "wjcad";
   if ((d.versao ?? 1) < 3) migrarParaYParaCima(d);
+  if ("fichas" in d) {
+    d.fichas = lerFichas(d.fichas);
+    if (!d.fichas) delete d.fichas;
+  }
   for (const f of d.features) {
     if (f.tipo === "flangeAresta") f.folga ??= 0.25;
     if (f.tipo === "asa") {
@@ -1491,6 +1528,7 @@ export function validarDocumento(dados: unknown): Documento {
       }
     }
     if (f.tipo === "estrutura") lerEstrutura(f);
+    if (f.tipo === "componente") lerComponente(f);
     if (f.tipo === "carenagem") {
       for (const k of ["aeronave", "asa", "fuselagem"] as const) if (typeof f[k] !== "string") f[k] = "";
       for (const k of ["raio", "cauda"] as const) if (typeof f[k] !== "number") f[k] = CARENAGEM_NEUTRA[k];

@@ -1,6 +1,7 @@
 // Servo (docs/global/componentes-aeromodelo.md §2.2). Origem no centro do fundo do corpo, eixo de saída para +Y, do lado +X.
 // Formas: "semAbas"; "asa" (deitado: a mesma peça, apoiada na lateral); qualquer outra é a padrão, apoiada nas abas.
 
+import { PARADO } from "../lugar";
 import { circulo, cosSen, lados, retangulo, type Gerador, type P2, type PecaDaReceita } from "../receita";
 import type { Apoio, Furo, V3 } from "../tipos";
 import { exigir, medidasDe } from "./medidas";
@@ -65,6 +66,8 @@ export const gerarServo: Gerador = (r) => {
 
   const ponta: V3 = [x, topo, 0];
   return {
+    // o cubo do braço encosta na base do eixo estriado, e não na ponta dele
+    encaixe: { r: PARADO.r, t: [x, yt, 0] },
     pecas, centroDeMassa: [0, a / 2, 0],
     apoio: {
       blocos, furos,

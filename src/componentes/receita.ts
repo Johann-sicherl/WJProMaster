@@ -4,6 +4,7 @@
 // Sistema local: origem no centro da face de assento; X no comprimento, Y saindo do apoio, Z na largura.
 // Motor e hélice: X no eixo, apontando para longe do apoio, com o assento em X = 0.
 
+import type { Lugar } from "./lugar";
 import type { Apoio, Registro, V3 } from "./tipos";
 
 export type P2 = [number, number];
@@ -44,6 +45,8 @@ export interface Receita {
   pecas: PecaDaReceita[];
   apoio: Apoio;
   centroDeMassa: V3;
+  /** onde se apoia o que é montado nele (hélice no motor, braço no servo), no sistema dele; ausente = origem */
+  encaixe?: Lugar;
   /** só no que não é simétrico em Z = 0 (hélice): "direita" = passo positivo */
   mao?: "direita" | "esquerda";
 }

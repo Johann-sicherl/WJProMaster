@@ -117,6 +117,8 @@ export class ClienteKernel {
    * se ele ainda está no worker, a volta dele já vale como final.
    */
   regenerar(features: Feature[], planificar = false, previa?: string) {
+    if (previa && features.some((f) => f.id === previa && f.tipo === "componente")) previa = undefined;
+    features = semComponentes(features);
     const seq = ++this.seq;
     const chave = `${this.geracao}|${chaveDoEstado(features, planificar)}`;
     this.ultimaRegeneracao = seq;
@@ -215,6 +217,7 @@ export class ClienteKernel {
   }
   /** Regenera a peça de um componente (montagem/desenho); o sólido fica guardado no kernel pela chave. */
   componente(chave: string, features: Feature[], planificar = false) {
+    features = semComponentes(features);
     return this.pedir<ResultadoComponente>({ tipo: "componente", chave, features, ...(planificar ? { planificar } : {}) });
   }
 
@@ -281,6 +284,9 @@ export class ClienteKernel {
     }));
   }
 }
+
+/** Componente comprado não entra no sólido: mexer só nele não pode mudar a chave nem reconstruir a peça. */
+const semComponentes = (l: Feature[]) => (l.some((f) => f.tipo === "componente") ? l.filter((f) => f.tipo !== "componente") : l);
 
 /** Estado que a reconstrução depende: a árvore (conteúdo importado grande pela assinatura) e o planificado. */
 function chaveDoEstado(features: Feature[], planificar: boolean): string {

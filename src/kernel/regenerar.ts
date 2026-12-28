@@ -2389,7 +2389,7 @@ export async function regenerarComRecuperacao(
   let feats = features;
   const extras: ErroFeature[] = [];
   const msg = "O kernel não aguentou este recurso (geometria degenerada) e foi reiniciado. Mude os valores ou exclua o recurso.";
-  const candidatos = [opcoes.previa, ...features.filter((f) => !f.suprimida && f.tipo !== "esboco").map((f) => f.id).reverse()].filter((x): x is string => !!x);
+  const candidatos = [opcoes.previa, ...features.filter((f) => !f.suprimida && f.tipo !== "esboco" && f.tipo !== "componente").map((f) => f.id).reverse()].filter((x): x is string => !!x);
   for (let tentativa = 0; tentativa < 6; tentativa++) {
     try {
       const r = regenerar(feats, tolerancia, opcoes);
@@ -2472,6 +2472,8 @@ function conferirEstruturas(guardadas: EstruturasGuardadas | undefined, ctx: Ctx
 
 function regenerarBruto(features: Feature[], tolerancia: number, opcoes: OpcoesRegenerar): ResultadoRegeneracao {
   previaAdiada = null;
+  // componente comprado é malha à parte, fora do kernel
+  features = features.filter((f) => f.tipo !== "componente");
   const erros: ErroFeature[] = [];
   const avisos: ErroFeature[] = [];
   const tempos: { id: string; ms: number }[] = [];
@@ -3745,6 +3747,7 @@ function regenerarFeature(f: Feature, ctx: Ctx) {
     case "engrenagem":
       return aplicar(ctx, f.id, [{ tool: solidoEngrenagem(f), op: "adicionar" }]);
     case "aeronave": // só agrupa: a geometria é das partes
+    case "componente": // fora do kernel; já filtrado
     case "estrutura": // malha à parte, conferida no fim da reconstrução
       return;
     case "asa": {
