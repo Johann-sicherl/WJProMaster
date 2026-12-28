@@ -165,6 +165,7 @@ interface FeatureEstrutura extends FeatureBase {
   folga: number;                 // encaixe, mm por lado
   massaTotal?: number;           // g; só para o aviso e a longarina
   fatorCarga?: number;           // só para a longarina
+  junta?: JuntaEstrutura;        // asa principal com a fuselagem (§10.11); ausente = sem junta
   partes: EstruturaDaParte[];
 }
 
@@ -504,6 +505,109 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **Visto na tela (28/12/2026, `scripts/roteiro-estrutura-stl.cjs`):** tablet 18/18, celular 18/18, computador 15/15 (sem a conferência de 44 px); com `FATIAR=1` no tablet, 19/19 (fatiou no navegador em 28 s): salvar uma peça e as 13 no cofre (o mesmo nome vira versão 2), STL relido do cofre fechado e com o volume da peça, "No dispositivo", WJSlicer3D com 2 filetes de 0,45, Largura variável e sem suporte, aviso de estrutura fora de dia. Corrigido: trilha e "Salvar como tipo" da janela do cofre tinham menos de 44 px.
 - **Tempo de fatiar em Node** (Largura variável, filete 0,45, impressora de fábrica da estrutura): Fuselagem 1 de 4 (221 mm, 28 mil triângulos) 29 s com parede de 0,45 e 35 s com 0,9; Asa direita 1 de 3 (179 mm, 19 mil) 41 s e 52 s. A parede de 2 filetes **termina** (a nota antiga da §3.6 não se repetiu).
 - **Não testado:** aparelho real, Google Drive e pendrive (o cofre foi só o do navegador), impressão da peça.
+
+### 10.11 E5: encontro da asa com a fuselagem (28/12/2026)
+
+**Medido antes, nos modelos prontos** (mm; parede de 0,45; tubo a 30 % da corda, medido no eixo inclinado que a E2 usa):
+
+| | Convencional 1000 | Convencional 250 | Cauda em T 1000 | Asa voadora 1000 |
+|---|---|---|---|---|
+| Fuselagem na altura da asa: altura × largura | 107 a 119 × 89 a 99 | 27 a 30 × 22 a 25 | 105 a 119 × 88 a 99 | não há fuselagem |
+| Raiz da meia asa: corda × espessura | 200 × 24,1 | 50 × 6,2 | 200 × 24,1 | 200 × 24,2 |
+| Maior tubo testado (1 a 12) que cabe até 60 % / 100 % da meia asa | 12 / 12 | 3 / 2 | 12 / 12 | 12 / 10 |
+| Pele da asa ao furo do maior tubo (até 60 %), menor distância | 3,1 | 0,8 | 3,1 | 1,8 |
+| Do eixo do tubo à pele da fuselagem, em cima / embaixo | 55,6 / 63,1 | 13,9 / 15,8 | 55,9 / 63,4 | – |
+| Onde o tubo sai pelo lado da fuselagem (Z) | 49,4 | 12,4 | 49,6 | – |
+| Inclinação do eixo do tubo em cada meia asa: flecha / diedro | −0,46° / −0,17° | −0,46° / −0,17° | −0,46° / −0,17° | 24,5° / −0,15° |
+
+**O plano da E5 continua valendo, com quatro mudanças** (escolha da sessão, pela recomendada):
+
+1. **A meia asa começa no lado da fuselagem, não no plano do meio.** Hoje a raiz fica em Z = 0, dentro da fuselagem.
+2. **O tubo da junta é reto e paralelo a Z.** O da E2 segue a meia espessura e faria um V no meio. O reto cabe enquanto a asa o contém; flecha e diedro encurtam o alcance.
+3. **O parafuso corre em Z, perto de 65 % da corda:** cabeça por dentro da fuselagem, porca presa na raiz da asa. Um tubo redondo sozinho deixa a asa girar; o parafuso fora do eixo dele prende e trava o giro, sem furar o carbono. Pede uma abertura para a chave (campo da E9).
+4. **Asa voadora e modelo de 250 mm ficam de fora.** Na primeira não há fuselagem e os tubos fariam um V de 49°; no segundo não há lugar para a chave, e a aeronave já é pequena para transportar inteira.
+
+**Tubo reto, medido em `junta.ts`** (parede 0,45; folga 0,2; 30 % da corda): no convencional de 1000, Ø12 cabe até 100 % da meia asa, com o furo a 0,537 mm da pele; o eixo sai da fuselagem em Z = 49,371, com M3 × 10 e 90,300 mm de vão contra 29,7 pedidos.
+
+**No de 250 mm quem barra primeiro é a porca, não a chave:** a 65 % da corda a cavidade da M2 fura a pele da asa; a 50 % sobra 0,12 mm e o pedido é 0,45. A falta de lugar para a chave segue sem medida. O M2 × 8 pede 23 mm (8 + 2 + 14 − 1 do encaixe), e não 24.
+
+**Desenho de `junta.ts` (escrito em 28/12/2026; malhas da asa e da fuselagem prontas; kernel e painel ainda não):** entram a forma e a pose da asa e da fuselagem, `inteira`, tubo, parafuso, parede, filete e folga; saem tubo, lado, parafuso e avisos, em coordenadas da peça.
+
+- **Lado:** para cada ponto da seção da asa, Z em que ela cruza a pele (`meiaLarguraEm`, repetindo com a seção daquele Z). Ponto sem cruzamento = asa por cima, por baixo ou além da fuselagem: recusar.
+- **Tubo:** `x, y` = média da meia espessura no lado e no fim. Conferir a distância à pele da asa em todo o trecho (exportar `aPele`, `dentroDaSecao` e `meioDaCorda` de `posicoes.ts`) e a luva dentro da fuselagem. Não coube: dizer até onde cabe; menos de 6 diâmetros dentro da asa é recusa (proporção nossa, não resistência).
+- **Parafuso:** M3, M2,5 ou M2, o maior que couber. Reforço de 2 mm por dentro da fuselagem e 2 mm na raiz da asa; comprimento comercial que cubra reforços, folga, porca e 1 mm. Conferir a porca longe da pele da asa, a distância à luva do tubo e o vão para parafuso, cabeça e braço curto da chave.
+- **Recusar também:** sem fuselagem, meia asa só, asa ou fuselagem girada ou fora do meio.
+
+**Como ficou a conta** (`juntaDaAsa`, `REGRAS_JUNTA`; `scripts/teste-estrutura-junta.ts`): 13 casos refeitos por outra conta, mais as recusas. Nenhum defeito achado.
+
+- **Escolhas da sessão:** a raiz fica `folga` além da pele da fuselagem; paredes da asa e da fuselagem são campos separados; `cordaDoParafuso` opcional, 65 de fábrica.
+- **A conferir:** braço curto da chave, 14/16/18 mm (ISO 2936), escrito de memória. Não foi achado em fonte aberta em 28/12/2026; o teste repete os mesmos valores.
+- **Sem prova:** a recusa por falta de vão para a chave e as de comprimento e ponta do parafuso não disparam em nenhum caso; braço longo da chave; resistência. O teste não passou por mutações.
+
+**Malha da meia asa (E5d-1, 28/12/2026; `asa.ts`, `planoComJunta` em `plano.ts`; `scripts/teste-estrutura-junta-asa.ts`):**
+
+- **Campos:** `FeatureEstrutura.junta?: { tubo, cordaDoParafuso? }`; ausente = sem junta. `lerEstrutura` põe a de fábrica (Ø8 a 30 % da corda, até 60 %) no que vier torto; `erroDaJunta` confere.
+- **Raiz:** segue a pele da fuselagem mais a folga, medida em Z, por uma grade de 2,5 × 1 mm; tampa de 2 mm, também em Z.
+- **Porca:** cavidade sextavada fechada, com castelo em volta da espessura da parede. **A porca entra numa pausa da impressão**, na altura que o aviso diz. As nervuras fecham o caminho por dentro da asa.
+- **Tubo:** passa a ser o tubo do plano; as luvas dos cortes o respeitam sem mexer em `partes.ts`. Fora da fuselagem não há tubo da E2: asa com tubo próprio é recusada.
+- **Corte:** o primeiro fica depois do castelo mais 17 mm (base da luva e distância do corte); antes disso, recusa com a medida que serve.
+
+| Medida no STL relido (9 casos: convencional com Ø8 e Ø12, cauda em T, asa alta, rente ao alto e baixa, diedro, incidência, flecha com torção) | Resultado |
+|---|---|
+| Arestas abertas, pedaços e trincas (inteira) | 0, 1 e 0 em todos |
+| Arestas abertas e pedaços (cada parte cortada) | 0 e 1 em todas |
+| Volume da região da junta, contra contagem de pontos | até 0,05 %; 0,29 % com a asa rente ao alto, onde a tabela da conferência é grossa |
+| Interferência com a fuselagem cheia, na posição montada | 0; também com folga 0 e com a asa rente à borda |
+| Tempo no computador (gerar, exportar, reler e conferir) | 1,1 a 1,5 s |
+
+- **Sem junta:** triângulos, volume, área e caixa iguais aos de antes em 7 asas, inteiras e cortadas.
+- **Mutações que derrubam o teste:** tampa de 1,8 mm, cavidade redonda, meia folga, castelo menor que a cavidade e filme de ar de 0,004 mm.
+- **A decidir (impressão):** a raiz curva não assenta na mesa. Ela encosta só no ponto mais baixo, e o resto fica até 4,7 mm acima no convencional de 1000; com a asa mais alta ou mais baixa, mais (32,7 com ela rente ao alto): a face inteira pede suporte, e a primeira parte precisa de borda de aderência. As outras partes não mudam.
+- **Sem prova:** impressão real, a pausa com a porca e a resistência.
+
+**Malha da fuselagem (E5d-2 a E5d-4, 28/12/2026; `pecasDoEncaixe` em `fuselagem.ts`, `planoDaFuselagemComJunta` em `plano.ts`; `scripts/teste-estrutura-junta-fuselagem.ts`):**
+
+- **Luva do tubo:** uma em cada parede, de 1,5 × Ø, medida no eixo (`REGRAS_JUNTA.luva`). Na fuselagem estreita encurta: no máximo metade da meia largura (`luvaNaLargura`), e por isso as duas nunca se encontram. A boca abre em funil para o tubo que vem torto do outro lado.
+- **Pé:** a fuselagem imprime em pé, com X para cima; a luva desce a 45° até a parede. O pé é oco, com a parede da casca; o teto do vão é uma quina a 45° e uma nervura no meio a sustenta. Sem a nervura a quina começaria no ar: a conta de balanço não vê isso, a de camadas vê.
+- **Parafuso:** reforço de 2 mm por dentro da parede com o mesmo apoio a 45°, maciço; a cabeça e a chave têm o caminho livre de nervuras.
+- **Cortes:** os automáticos desviam da junta; o corte à mão em cima dela é recusado, com as duas medidas que servem.
+- **Sem junta:** as 13 malhas (3 fuselagens) saem iguais às de 048584f.
+
+Luva antiga (tubo atravessado de lado a lado, c7f61d9) × nova, só o que a junta soma. Balanço: área que pede suporte; sem junta são 297 mm² (272 com dois filetes, 115 na estreita).
+
+| Caso | Volume (cm³) | Vezes | Balanço (mm²) |
+|---|---|---|---|
+| Convencional, Ø8 | 1,24 → 0,80 | 0,64 | 1625 → 448 |
+| Cauda em T, Ø8 | 1,24 → 0,80 | 0,65 | 1631 → 447 |
+| Ø12, asa alta | 1,49 → 1,74 | 1,17 | 1941 → 652 |
+| Asa rente ao alto, Ø8 | 1,00 → 1,02 | 1,01 | 1304 → 469 |
+| Diedro de 3°, Ø6, dois filetes | 0,98 → 0,66 | 0,67 | 1292 → 357 |
+| Flecha de 15° e torção, Ø6 | 0,99 → 0,53 | 0,54 | 1332 → 379 |
+| Folga 0, Ø8 | 1,25 → 0,81 | 0,65 | 1623 → 446 |
+| Asa e fuselagem deslocadas, Ø8 | 1,24 → 0,81 | 0,65 | 1628 → 448 |
+| Asa 120 mm adiante, Ø8 | 1,11 → 0,76 | 0,69 | 1480 → 453 |
+| Fuselagem estreita (42 % da largura), Ø12 | 0,62 → 0,75 | 1,20 | 942 → 316 |
+
+- **Provado nos 10 casos, no STL relido:** 0 aresta aberta, 1 pedaço e 0 trinca, inteira e em cada parte; volume da região da junta contra conta independente por colunas, até 0,04 % (limite 0,15 %); interferência 0 com as duas meias asas; tubo e parafuso passam e assentam nos dois lados; a junta inteira numa parte só; camadas de 0,1 mm: a junta não põe nada a mais de 1,5 mm do material de baixo.
+- **Mutações:** 16 defeitos postos de propósito, todos derrubam o teste.
+- **Conta, não ensaio:** 1,5 × Ø a 1 MPa de contato daria 96 N por lado em Ø8. A pressão é suposição; na estreita a luva é menor. **Resistência não medida.**
+- **Já era assim, sem junta:** o cruzamento das nervuras começa no ar em pontos de até 0,74 mm² por camada. Não foi mexido.
+- **Sem prova:** impressão real e a colagem das camadas no pé.
+
+**Contrato da malha da fuselagem** (o que `planoDaFuselagemComJunta` lê de `juntaDaAsa`):
+
+- `j.lado.em([x, y])` dá o Z da pele num ponto **local da asa**; `null` = fora da fuselagem. Na fuselagem, usar `aplicarPose` e `desfazerPose` como `junta.ts`.
+- `j.tubo`: `furo` e `luva` são diâmetros; o eixo na aeronave é (`ponta[0]`, `ponta[1]`), de −`ponta[2]` a +`ponta[2]`. `j.parafuso`: `cabeca` é o apoio da cabeça na aeronave, `furo` e `diametroDaCabeca` são diâmetros. O outro lado é o espelho em Z = 0.
+- O reforço de dentro vai da parede até `cabeca[2]`; o disco que a conta reservou tem raio `diametroDaCabeca / 2 + paredeFuselagem`.
+- Asa: `malhaDaAsa(k, planoComJunta(planejarParte(…), j))`, com `paredeAsa` = `plano.parede` e `folga` = a do recurso.
+
+**Contrato para o kernel e o painel:**
+
+- **Fuselagem:** `planoDaFuselagemComJunta(g, linha, forma, j, pose)` no lugar de `planejarParte(g, linha, forma)`; o plano segue igual para `malhaDaFuselagem` e `partesDaFuselagem`. A junta entra com a parede da linha da fuselagem (`paredeFuselagem`). Só vale para casca: outro tipo é recusado.
+- **Kernel:** hoje `src/kernel/estrutura.ts` ainda ignora `junta`, inclusive em `chaveDe`. Com `junta` presente, chamar `juntaDaAsa({ forma, pose, inteira }, { forma, pose } | null, medidas)` com a asa principal e a fuselagem central, antes das malhas; `ErroEstrutura` vira o motivo na parte. A malha de cada uma passa a depender das duas: a chave guarda também forma e pose da outra, e mover a asa refaz ambas.
+- **Coordenadas:** `eixo` e `lado` no sistema local da asa; `ponta`, `cabeca` e `porca` na aeronave, lado +Z. O outro lado é o espelho em Z = 0.
+- **Painel:** ligar a junta, tubo (diâmetro, folga, corda, alcance), posição do parafuso, medida escolhida, motivo da recusa e avisos.
+- **E9:** abertura na fuselagem para alcançar os parafusos com a chave.
 
 ### 10.12 E10a: conta da longarina (28/12/2026)
 
