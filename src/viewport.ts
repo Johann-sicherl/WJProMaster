@@ -4,6 +4,7 @@
 // Inclui planos de referência (Frontal, Superior, Lateral), origem, estilos de exibição
 // e a tríade de eixos no canto inferior esquerdo (toque num eixo = olhar ao longo dele).
 
+import type { MalhaDoComponente } from "./componentes/malha";
 import type { NaVista } from "./ui/painelComponente";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -129,6 +130,7 @@ export class Viewport {
   private grupoDestaque = new THREE.Group();
   private grupoPrevia = new THREE.Group();
   private grupoComponentes = new THREE.Group();
+  private grupoSecaoComponentes = new THREE.Group();
   private grupoRegiao = new THREE.Group();
   private grupoRefsExtras = new THREE.Group();
   private grupoSecao = new THREE.Group();
@@ -245,7 +247,7 @@ export class Viewport {
     this.grupoAlcas.renderOrder = 30;
     this.ouvintesCamera.add(() => { if (this.alcas.length) this.desenharAlcas(); });
     this.grupoPrevia.renderOrder = 4;
-    this.cena.add(this.grupoPeca, this.grupoContexto, this.grupoRefs, this.grupoRefsExtras, this.grupoSecao, this.grupoDestaque, this.grupoPrevia, this.grupoComponentes, this.grupoRegiao, this.grupoEsboco, this.grupoAlcas);
+    this.cena.add(this.grupoPeca, this.grupoContexto, this.grupoRefs, this.grupoRefsExtras, this.grupoSecao, this.grupoDestaque, this.grupoPrevia, this.grupoComponentes, this.grupoSecaoComponentes, this.grupoRegiao, this.grupoEsboco, this.grupoAlcas);
     this.renderer.domElement.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       // toque longo nativo do Android: quem decide é o nosso temporizador (tempo configurável)
@@ -634,7 +636,7 @@ export class Viewport {
 
   /** Retângulo da peça na tela (pixels relativos ao viewport); null sem peça. */
   retanguloDaPeca(): { x0: number; y0: number; x1: number; y1: number } | null {
-    const caixa = new THREE.Box3().setFromObject(this.grupoPeca);
+    const caixa = this.caixaDaPeca();
     if (caixa.isEmpty()) return null;
     const r = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     for (let i = 0; i < 8; i++) {
@@ -882,6 +884,7 @@ export class Viewport {
     const arestas = this.grupoPeca.getObjectByName("arestas");
     if (solido) solido.visible = this.estilo !== "arestas";
     if (arestas) arestas.visible = this.estilo !== "sombreado";
+    for (const o of this.grupoComponentes.children) if (o instanceof THREE.LineSegments) o.visible = this.estilo !== "sombreado";
     this.precisaRender = true;
   }
 
@@ -1409,32 +1412,84 @@ export class Viewport {
     return true;
   }
 
-  /** Realça entidades selecionadas (azul forte) e a que está sob o cursor (azul claro). */
-  /** Prévia do material que o recurso em edição tira (sólido translúcido vermelho). */
   /** Componentes de aeromodelo: malha própria, fora da peça (não entra em seleção, massa nem exportação). */
   mostrarComponentes(itens: readonly NaVista[]) {
     this.limparGrupo(this.grupoComponentes);
     for (const { id, malha, lugar: { r, t } } of itens) {
-      const base = new THREE.BufferGeometry();
-      base.setAttribute("position", new THREE.BufferAttribute(new Float32Array(malha.malha.pos), 3));
-      base.setIndex(Array.from(malha.malha.tri));
-      const geo = base.toNonIndexed(); // canto vivo: cada triângulo com a sua normal
-      base.dispose();
-      geo.computeVertexNormals();
-      for (const p of malha.pecas) {
-        const g = geo.clone();
-        g.setDrawRange(p.inicio, p.total);
-        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: p.cor }));
-        m.name = id;
+      const { geo, arestas } = this.geometriaDoComponente(malha);
+      const corpo = new THREE.Mesh(geo, malha.pecas.map((p) => this.matComponente(p.cor))), linhas = new THREE.LineSegments(arestas, this.matArestaComponente());
+      linhas.visible = this.estilo !== "sombreado";
+      for (const m of [corpo, linhas]) {
+        m.userData.componente = id;
         m.matrixAutoUpdate = false;
         m.matrix.set(...r[0], t[0], ...r[1], t[1], ...r[2], t[2], 0, 0, 0, 1);
         this.grupoComponentes.add(m);
       }
-      geo.dispose();
     }
-    this.pedirRender();
+    this.cortarComponentes();
+    this.precisaRender = true;
+  }
+  /** Montada uma vez por ficha: mover troca só a matriz. `limparGrupo` libera a GPU; a volta à cena reenvia. */
+  private geometrias = new WeakMap<MalhaDoComponente, { geo: THREE.BufferGeometry; arestas: THREE.BufferGeometry }>();
+  private geometriaDoComponente(malha: MalhaDoComponente) {
+    let g = this.geometrias.get(malha);
+    if (!g) {
+      const base = new THREE.BufferGeometry();
+      base.setAttribute("position", new THREE.BufferAttribute(malha.malha.pos, 3));
+      base.setIndex(new THREE.BufferAttribute(malha.malha.tri, 1));
+      const geo = base.toNonIndexed(); // canto vivo: cada triângulo com a sua normal
+      geo.computeVertexNormals();
+      malha.pecas.forEach((p, i) => geo.addGroup(p.inicio, p.total, i));
+      // as peças são quase todas pretas: sem as arestas viram uma mancha
+      this.geometrias.set(malha, (g = { geo, arestas: new THREE.EdgesGeometry(base, 45) }));
+    }
+    return g;
+  }
+  private matArestaComponente = () => this.materialFixo("compAresta", () => new THREE.LineBasicMaterial({ color: 0x8b97a5 }));
+  private matComponente = (cor: number) => this.materialFixo(`comp${cor}`, () => new THREE.MeshLambertMaterial({ color: cor }));
+
+  /** Vista de seção: corta os componentes e tampa o corte deles, de uma cor só, por cima da tampa da peça. */
+  private cortarComponentes() {
+    const planos = this.secao ? [this.secao] : [], corpos = this.grupoComponentes.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
+    for (const m of corpos) for (const mat of m.material as THREE.Material[]) mat.clippingPlanes = planos;
+    this.matArestaComponente().clippingPlanes = planos;
+    for (const o of [...this.grupoSecaoComponentes.children]) this.grupoSecaoComponentes.remove(o); // a geometria é do componente
+    this.tampaComponentes?.geometry.dispose();
+    this.tampaComponentes = null;
+    if (!this.secao || !corpos.length) return;
+    const contar = (chave: string, side: THREE.Side, op: THREE.StencilOp) => this.materialFixo(chave, () => new THREE.MeshBasicMaterial({
+      depthWrite: false, depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, side, stencilFail: op, stencilZFail: op, stencilZPass: op,
+    }));
+    const lados = [contar("compTras", THREE.BackSide, THREE.IncrementWrapStencilOp), contar("compFrente", THREE.FrontSide, THREE.DecrementWrapStencilOp)];
+    for (const c of corpos) for (const mat of lados) {
+      const m = new THREE.Mesh(c.geometry, mat);
+      m.matrixAutoUpdate = false;
+      m.matrix.copy(c.matrix);
+      m.renderOrder = 1.2;
+      this.grupoSecaoComponentes.add(m);
+    }
+    const tam = this.raioCena * 8, tampa = new THREE.Mesh(new THREE.PlaneGeometry(tam, tam), this.matTampaComponentes);
+    tampa.renderOrder = 1.3;
+    this.secao.coplanarPoint(tampa.position);
+    tampa.lookAt(tampa.position.clone().sub(this.secao.normal));
+    tampa.onAfterRender = (r) => r.clearStencil();
+    this.grupoSecaoComponentes.add((this.tampaComponentes = tampa));
+  }
+  private tampaComponentes: THREE.Mesh | null = null;
+  private matTampaComponentes = new THREE.MeshBasicMaterial({
+    color: 0x3f7fb5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, stencilWrite: true, stencilRef: 0,
+    stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
+  });
+
+  /** Caixa do que se enquadra: a peça e os componentes. */
+  private caixaDaPeca() {
+    const caixa = new THREE.Box3().setFromObject(this.grupoPeca);
+    if (this.grupoComponentes.children.length) caixa.union(new THREE.Box3().setFromObject(this.grupoComponentes));
+    return caixa;
   }
 
+  /** Realça entidades selecionadas (azul forte) e a que está sob o cursor (azul claro). */
+  /** Prévia do material que o recurso em edição tira (sólido translúcido vermelho). */
   mostrarPrevia(m: MalhaSimples | null | undefined) {
     this.limparGrupo(this.grupoPrevia);
     if (m) {
@@ -1525,8 +1580,7 @@ export class Viewport {
     for (const o of [...g.children]) {
       g.remove(o);
       (o as THREE.Mesh).geometry?.dispose();
-      const mat = (o as THREE.Mesh).material as THREE.Material | undefined;
-      if (mat && !mat.userData.fixo) mat.dispose();
+      for (const mat of [(o as THREE.Mesh).material].flat() as (THREE.Material | undefined)[]) if (mat && !mat.userData.fixo) mat.dispose();
     }
   }
 
@@ -1711,6 +1765,7 @@ export class Viewport {
     this.materialArestas.clippingPlanes = planos;
     const solido = this.grupoPeca.getObjectByName("solido") as THREE.Mesh | undefined;
     if (solido && solido.material !== this.materialSolido) (solido.material as THREE.Material).clippingPlanes = planos;
+    this.cortarComponentes();
     for (const o of [...this.grupoSecao.children]) {
       this.grupoSecao.remove(o);
       (o as THREE.Mesh).geometry?.dispose();
@@ -1791,7 +1846,7 @@ export class Viewport {
 
   /** Ajusta a câmera para a peça caber na tela. */
   enquadrar(animado = true) {
-    const caixa = new THREE.Box3().setFromObject(this.grupoPeca);
+    const caixa = this.caixaDaPeca();
     if (this.grupoContexto.children.length) caixa.union(new THREE.Box3().setFromObject(this.grupoContexto));
     const centro = new THREE.Vector3();
     if (caixa.isEmpty()) {

@@ -1,6 +1,8 @@
 // Componente de aeromodelo posto na Aeronave (docs/global/componentes-aeromodelo.md §4, item 6): campos do painel, avisos do
 // recurso e o que vai para a vista. Não conhece o app nem o kernel; quem liga é `src/main.ts`.
 
+import { componentesDe } from "../aeronave/grupo";
+import { CATEGORIAS, faltaPara } from "../componentes/campos";
 import { colocadosDe, fichaDe } from "../componentes/edicao";
 import { receitaDa } from "../componentes/geradores/registro";
 import { unidades, type Lugar } from "../componentes/lugar";
@@ -27,6 +29,15 @@ export function esquemaComponente(f: FeatureComponente, doc: Documento, avisos: 
   ] };
 }
 
+const daCategoria = (doc: Documento, f: FeatureComponente) => CATEGORIAS.findIndex((c) => c.id === fichaDe(doc, f)?.categoria);
+/** "Servo", "Motor elétrico"…; sem ficha ou categoria de versão mais nova, "Componente". */
+export const rotuloDaCategoria = (doc: Documento, f: FeatureComponente) => CATEGORIAS[daCategoria(doc, f)]?.rotulo ?? "Componente";
+/** Os componentes da aeronave na ordem das categorias da base (sem categoria, no fim); dentro dela, na ordem em que foram postos. */
+export function componentesPorCategoria(doc: Documento, aeronave: string): FeatureComponente[] {
+  const ordem = (f: FeatureComponente) => { const i = daCategoria(doc, f); return i < 0 ? CATEGORIAS.length : i; };
+  return componentesDe(aeronave, doc.features).sort((a, b) => ordem(a) - ordem(b));
+}
+
 export interface NaVista { id: string; malha: MalhaDoComponente; lugar: Lugar }
 
 /** A malha depende só da ficha: mover um componente troca a matriz, sem refazer triângulo. */
@@ -36,7 +47,8 @@ function malhaDe(ficha: ReturnType<typeof fichaDe>): MalhaDoComponente | string 
   let m = malhas.get(chave);
   if (m === undefined) {
     const r = receitaDa(ficha);
-    try { m = ehReceita(r) ? malhaDaReceita(r) : `Sem desenho: ${r.falta.join("; ")}.`; }
+    const falta = ficha ? faltaPara(ficha, "forma") : [];
+    try { m = ehReceita(r) ? malhaDaReceita(r) : `Sem desenho: ${falta.length ? `falta na ficha ${falta.join(", ")}` : r.falta.join("; ")}.`; }
     catch (e) { m = `Sem desenho: ${(e as Error).message}`; }
     if (malhas.size > 200) malhas.clear();
     malhas.set(chave, m);

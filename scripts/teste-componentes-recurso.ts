@@ -6,7 +6,8 @@ import * as modulo from "node:module";
 import { join } from "node:path";
 import { componenteNeutro } from "../src/componentes/recurso";
 import { excluirDaAeronave, saiComAParte, textoDaExclusao } from "../src/aeronave/edicao";
-import { colocadosDe, copiarComponente, fichasUsadas, porComponente, repetirComponente, separarEspelho } from "../src/componentes/edicao";
+import { colocadosDe, copiarComponente, fichasParaGravar, porComponente, repetirComponente, separarEspelho } from "../src/componentes/edicao";
+import { componentesPorCategoria, rotuloDaCategoria } from "../src/ui/painelComponente";
 import { encaixeDa, receitaDa } from "../src/componentes/geradores/registro";
 import { unidades } from "../src/componentes/lugar";
 import { excluirRecursos } from "../src/dependencias";
@@ -88,7 +89,18 @@ for (const [nome, o] of [["asa girada", {}], ["asa no plano de simetria", { pose
   const c = copiarComponente(d, a.id)!, r = repetirComponente(d, a.id, 3, [10, 0, 0]);
   verdade("copiar afasta mais de 5 mm; repetir 3 dá 2 novos", c.pose.z > 5 && c.id !== a.id && igual(r.map((x) => x.pose.x), [10, 20]));
   d.fichas!.push({ ...copiar(fichaServo), id: "sobra" });
-  verdade("grava só as fichas usadas", fichasUsadas(d)!.length === 1 && fichasUsadas(documento([], { fichas: [fichaServo] })) === undefined);
+  verdade("grava só as fichas usadas", fichasParaGravar(d)!.length === 1 && fichasParaGravar(documento([], { fichas: [fichaServo] })) === undefined);
+  // a digitada à mão não se perde sem aviso; depois de aberto o arquivo, continua lá
+  const minha = { ...copiar(fichaServo), id: "minha", origem: "propria" } as Ficha, so = documento([], { fichas: [fichaServo, minha] });
+  so.fichas = fichasParaGravar(so);
+  verdade("a ficha própria sem uso fica no arquivo e volta ao abrir", igual(so.fichas!.map((x) => x.id), ["minha"]) && igual(validarDocumento(JSON.parse(JSON.stringify(so))).fichas, [minha]));
+}
+{
+  // pasta "Componentes" da árvore
+  const f = (id: string, categoria: string) => ({ ...copiar(fichaServo), id, categoria }) as Ficha;
+  const d = documento([AERONAVE, comp("h", { ficha: "fh" }), comp("x", { ficha: "nenhuma" }), comp("s1", { ficha: "fs" }), comp("m", { ficha: "fm" }), comp("s2", { ficha: "fs" }), comp("outra", { ficha: "fs", aeronave: "g2" })], { fichas: [f("fh", "helice"), f("fs", "servo"), f("fm", "motorEletrico")] });
+  const l = componentesPorCategoria(d, "g");
+  verdade("pasta: na ordem das categorias, sem ficha no fim, só os da aeronave", igual(l.map((c) => c.id), ["s1", "s2", "m", "h", "x"]) && igual(l.map((c) => rotuloDaCategoria(d, c)), ["Servo", "Servo", "Motor elétrico", "Hélice", "Componente"]));
 }
 
 // ---------- desfazer e refazer: a mesma fotografia do `registrarPasso` e do `restaurar` de src/main.ts ----------

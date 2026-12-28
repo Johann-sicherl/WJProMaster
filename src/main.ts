@@ -80,8 +80,8 @@ import { facesDaParte } from "./aeronave/arraste";
 import { ligarArrasteAeronave, type ArrasteAeronave, type ParteArrastavel } from "./ui/arrasteAeronave";
 import { esquemaCarenagem } from "./ui/painelCarenagem";
 import { abrirComponentes, type FichaPropria, type PainelComponentes } from "./ui/painelComponentes";
-import { componentesDaPeca, esquemaComponente } from "./ui/painelComponente";
-import { fichasUsadas, porComponente } from "./componentes/edicao";
+import { componentesDaPeca, componentesPorCategoria, esquemaComponente, rotuloDaCategoria } from "./ui/painelComponente";
+import { fichasParaGravar, porComponente } from "./componentes/edicao";
 import { esquemaEstrutura, mostrarProgresso, RECOLHIDAS_ESTRUTURA } from "./ui/painelEstrutura";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -503,6 +503,8 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     atualizarRefsPendente = false;
     void atualizarReferenciasDoContexto();
   }
+  const comps = componentesDaPeca(doc, ativas());
+  viewport.mostrarComponentes(comps.itens); // antes de enquadrar: contam na caixa
   viewport.mostrarPrevia(previaAtiva() ? r.previaRemovido : null);
   const regioesMudaram = atualizarRegioesDividir(comando?.f.tipo === "dividir" ? r.regioes ?? null : null);
   if (primeiraRegeneracao && r.malha) {
@@ -517,9 +519,7 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     const antes = avisosPorFeature.get(a.id);
     avisosPorFeature.set(a.id, antes ? `${antes}\n${a.mensagem}` : a.mensagem);
   }
-  const comps = componentesDaPeca(doc, ativas());
   for (const [id, m] of comps.avisos) avisosPorFeature.set(id, m);
-  viewport.mostrarComponentes(comps.itens);
   tempos = r.tempos;
   referenciasKernel = r.referencias;
   planosResolvidos.clear();
@@ -1853,14 +1853,14 @@ let geracao: { id: string; controle: AbortController; retrato: string; progresso
 const formasAVista = new Set<string>();
 
 let baseAberta: PainelComponentes | null = null;
-/** Toolbox → Componentes: escolher a ficha na base e pôr na aeronave selecionada (ou na última da árvore). */
-function escolherComponente() {
+/** Toolbox → Componentes: escolher a ficha na base e pôr em `dona`, ou na aeronave selecionada (ou na última da árvore). */
+function escolherComponente(dona?: string) {
   prepararComandoDeRecurso();
   if (comando) return;
   baseAberta?.fechar();
   const grupos = ativas().filter((f): f is FeatureAeronave => f.tipo === "aeronave" && !f.suprimida);
   if (!grupos.length) return avisar("O componente precisa de uma Aeronave ativa na peça: crie uma no botão Aeronave.", 6000);
-  const sel = featureSelecionada(), grupo = grupos.find((g) => g === sel || (!!sel && aeronaveDe(sel, doc.features) === g)) ?? grupos[grupos.length - 1];
+  const sel = dona ? grupos.find((g) => g.id === dona) : featureSelecionada(), grupo = grupos.find((g) => g === sel || (!!sel && aeronaveDe(sel, doc.features) === g)) ?? grupos[grupos.length - 1];
   baseAberta = abrirComponentes($("viewport").parentElement!, {
     fichas: () => (doc.fichas ?? []).filter((x): x is FichaPropria => x.origem === "propria"),
     gravarFichas: (l) => {
@@ -2491,9 +2491,11 @@ function aplicarExibicaoCorpos() {
   const faces = ultimaMalha?.faces;
   const trechos: { ini: number; qtd: number; modo: 1 | 2 }[] = [];
   const facesOcultas = new Set<number>(), cobertos = corposCobertos();
+  // com o painel de um componente aberto a peça fica translúcida: quase todos vão por dentro dela
+  const verDentro = comando?.f.tipo === "componente";
   corpos.forEach((c, i) => {
     const k = chaveCorpo(i), por = cobertos.get(i);
-    const modo = corposOcultos.has(k) || (por && !formasAVista.has(por)) ? 1 : corposTransparentes.has(k) ? 2 : 0;
+    const modo = corposOcultos.has(k) || (por && !formasAVista.has(por)) ? 1 : verDentro || corposTransparentes.has(k) ? 2 : 0;
     if (!modo) return;
     if (c.malha) trechos.push({ ini: c.malha.ini, qtd: c.malha.qtd, modo });
     else if (faces) for (const fi of c.faces) {
@@ -3880,6 +3882,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
     li.classList.toggle("com-erro", errosPorFeature.has(f.id));
     li.classList.toggle("com-aviso", !errosPorFeature.has(f.id) && avisosPorFeature.has(f.id));
     li.classList.toggle("editando", f.id === editor?.esb.id);
+    li.classList.toggle("componente", f.tipo === "componente");
     li.innerHTML = `
       ${seta === null ? `<span class="item-seta vazia"></span>` : `<button class="item-seta" aria-expanded="${seta}" aria-label="${seta ? "Recolher" : "Mostrar elementos usados"}">${seta ? "▾" : "▸"}</button>`}
       <span class="item-ic">${ICONES[iconeFeature(f)]}</span>
@@ -3889,7 +3892,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
     li.querySelector("strong")!.textContent = temReferenciaDeContexto(f) ? `${f.nome} ${contexto ? "->" : "->?"}` : f.nome;
     const opr = "operacao" in f && f.operacao === "cortar" ? " · corte" : "";
     const ms = tempos.find((t) => t.id === f.id)?.ms;
-    li.querySelector("small")!.textContent = `${ROTULO_TIPO[f.tipo]}${opr}${f.id === editor?.esb.id ? " · editando" : ""}${ms && ms > 300 ? ` · ${(ms / 1000).toFixed(1)} s` : ""}`;
+    li.querySelector("small")!.textContent = `${f.tipo === "componente" ? rotuloDaCategoria(doc, f) : ROTULO_TIPO[f.tipo]}${opr}${f.id === editor?.esb.id ? " · editando" : ""}${ms && ms > 300 ? ` · ${(ms / 1000).toFixed(1)} s` : ""}`;
     li.title = errosPorFeature.get(f.id) ?? avisosPorFeature.get(f.id) ?? "";
     li.onclick = (ev) => {
       if ((ev.target as HTMLElement).closest(".item-seta")) {
@@ -3934,9 +3937,15 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
     if (f.tipo === "aeronave") {
       const partes = partesDe(f.id, doc.features);
       // o grupo nasce aberto: aqui `expandidos` guarda o que foi recolhido
-      const aberto = !expandidos.has(f.id) || partes.some((p) => p.id === idSelecionado());
-      lista.appendChild(itemFeature(f, i, nivel, partes.length ? aberto : null));
-      if (aberto) for (const p of partes) adicionar(p, doc.features.indexOf(p), nivel + 1);
+      const comps = componentesPorCategoria(doc, f.id), compAVista = comps.some((c) => c.id === idSelecionado() || c.id === comando?.f.id);
+      const aberto = !expandidos.has(f.id) || compAVista || partes.some((p) => p.id === idSelecionado());
+      lista.appendChild(itemFeature(f, i, nivel, partes.length || comps.length ? aberto : null));
+      if (!aberto) return;
+      for (const p of partes) adicionar(p, doc.features.indexOf(p), nivel + 1);
+      if (!comps.length) return;
+      const pastaAberta = !expandidos.has(`${f.id}:componentes`) || compAVista;
+      lista.appendChild(pastaDeComponentes(f, comps.length, pastaAberta, nivel + 1));
+      if (pastaAberta) for (const c of comps) adicionar(c, doc.features.indexOf(c), nivel + 2);
       return;
     }
     const u = elementosUsados(f);
@@ -3953,6 +3962,39 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       contagem.set(ref.tipo, k + 1);
       lista.appendChild(itemUsado(ref, k, nivel + 1));
     }
+  };
+
+  /** Pasta "Componentes" da aeronave: nasce aberta, como o grupo. */
+  const pastaDeComponentes = (grupo: Feature, quantos: number, aberta: boolean, nivel: number) => {
+    const li = document.createElement("li");
+    li.className = "item filho pasta-componentes";
+    li.style.setProperty("--nivel", String(nivel));
+    li.classList.toggle("suprimida", estaSuprimida(grupo, doc.features));
+    li.innerHTML = `<button class="item-seta" aria-expanded="${aberta}" aria-label="${aberta ? "Recolher" : "Mostrar"} componentes">${aberta ? "▾" : "▸"}</button>
+      <span class="item-ic">${ICONES.pasta}</span><span class="item-texto"><strong>Componentes</strong><small>${quantos === 1 ? "1 item" : `${quantos} itens`}</small></span>`;
+    const chave = `${grupo.id}:componentes`, por = () => mostrarBarraNoItem(li, [{ rotulo: "Pôr componente", icone: "componenteAeronave", acao: () => escolherComponente(grupo.id) }]);
+    li.onclick = (ev) => {
+      if ((ev.target as HTMLElement).closest(".item-seta")) {
+        if (aberta) {
+          expandidos.add(chave);
+          // o item selecionado segura a pasta aberta: recolher tira a seleção dele
+          const sel = featureSelecionada();
+          if (!comando && sel?.tipo === "componente" && sel.aeronave === grupo.id) {
+            definirSel(null);
+            esconderBarraContexto();
+            atualizarStatus();
+          }
+        } else expandidos.delete(chave);
+        return renderizarArvore();
+      }
+      if (editor || comando) return avisar("Conclua o comando atual (✓) antes de selecionar outro item.");
+      por();
+    };
+    li.oncontextmenu = (ev) => {
+      ev.preventDefault();
+      if (!editor && !comando) por();
+    };
+    return li;
   };
 
   /** Elemento usado (face, aresta, plano, recurso…): toque destaca/seleciona. */
@@ -5691,9 +5733,8 @@ function salvarPeca(): Promise<string> {
   }
   capturarAtiva(doc);
   limparConfiguracoes(doc);
-  // só as fichas em uso vão no arquivo; a digitada pelo usuário fica, mesmo sem componente posto
-  const usadas = new Set(fichasUsadas(doc)?.map((x) => x.id)), fichas = doc.fichas?.filter((x) => usadas.has(x.id) || x.origem === "propria");
-  if (fichas?.length) doc.fichas = fichas; else delete doc.fichas;
+  const fichas = fichasParaGravar(doc);
+  if (fichas) doc.fichas = fichas; else delete doc.fichas;
   const dados = new Blob([JSON.stringify(doc, null, 2)], { type: "application/octet-stream" });
   avisar("Salvando no cofre…");
   const p = salvarNoCofre("cad", `${doc.nome}.wjcad`, dados, (nome) => {

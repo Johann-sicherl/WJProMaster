@@ -129,8 +129,11 @@ export function separarEspelho(doc: Documento, id: string): FeatureComponente[] 
   return novos;
 }
 
-/** Só as fichas que algum componente usa, para gravar; `undefined` = nenhuma (o campo sai do arquivo). */
-export function fichasUsadas(doc: Documento): Ficha[] | undefined {
-  const usadas = new Set(doc.features.flatMap((f) => (eComponente(f) ? [f.ficha] : []))), l = (doc.fichas ?? []).filter((x) => usadas.has(x.id));
+/**
+ * O que vai no arquivo: as fichas em uso e as próprias, mesmo sem uso (digitadas à mão, não se perdem sem aviso). A da
+ * base sem uso sai: está na base. `undefined` = nenhuma (o campo sai do arquivo).
+ */
+export function fichasParaGravar(doc: Documento): Ficha[] | undefined {
+  const usadas = new Set(doc.features.flatMap((f) => (eComponente(f) ? [f.ficha] : []))), l = (doc.fichas ?? []).filter((x) => x.origem === "propria" || usadas.has(x.id));
   return l.length ? l : undefined;
 }
