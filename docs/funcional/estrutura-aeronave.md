@@ -532,7 +532,7 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 
 **No de 250 mm quem barra primeiro é a porca, não a chave:** a 65 % da corda a cavidade da M2 fura a pele da asa; a 50 % sobra 0,12 mm e o pedido é 0,45. A falta de lugar para a chave segue sem medida. O M2 × 8 pede 23 mm (8 + 2 + 14 − 1 do encaixe), e não 24.
 
-**Desenho de `junta.ts` (escrito em 28/12/2026; malhas da asa e da fuselagem prontas; kernel e painel ainda não):** entram a forma e a pose da asa e da fuselagem, `inteira`, tubo, parafuso, parede, filete e folga; saem tubo, lado, parafuso e avisos, em coordenadas da peça.
+**Desenho de `junta.ts` (escrito em 28/12/2026; malhas e kernel prontos; painel ainda não):** entram a forma e a pose da asa e da fuselagem, `inteira`, tubo, parafuso, parede, filete e folga; saem tubo, lado, parafuso e avisos, em coordenadas da peça.
 
 - **Lado:** para cada ponto da seção da asa, Z em que ela cruza a pele (`meiaLarguraEm`, repetindo com a seção daquele Z). Ponto sem cruzamento = asa por cima, por baixo ou além da fuselagem: recusar.
 - **Tubo:** `x, y` = média da meia espessura no lado e no fim. Conferir a distância à pele da asa em todo o trecho (exportar `aPele`, `dentroDaSecao` e `meioDaCorda` de `posicoes.ts`) e a luva dentro da fuselagem. Não coube: dizer até onde cabe; menos de 6 diâmetros dentro da asa é recusa (proporção nossa, não resistência).
@@ -605,10 +605,43 @@ Luva antiga (tubo atravessado de lado a lado, c7f61d9) × nova, só o que a junt
 **Contrato para o kernel e o painel:**
 
 - **Fuselagem:** `planoDaFuselagemComJunta(g, linha, forma, j, pose)` no lugar de `planejarParte(g, linha, forma)`; o plano segue igual para `malhaDaFuselagem` e `partesDaFuselagem`. A junta entra com a parede da linha da fuselagem (`paredeFuselagem`). Só vale para casca: outro tipo é recusado.
-- **Kernel:** hoje `src/kernel/estrutura.ts` ainda ignora `junta`, inclusive em `chaveDe`. Com `junta` presente, chamar `juntaDaAsa({ forma, pose, inteira }, { forma, pose } | null, medidas)` com a asa principal e a fuselagem central, antes das malhas; `ErroEstrutura` vira o motivo na parte. A malha de cada uma passa a depender das duas: a chave guarda também forma e pose da outra, e mover a asa refaz ambas.
+- **Kernel:** ligado; ver "Junta no kernel", abaixo.
 - **Coordenadas:** `eixo` e `lado` no sistema local da asa; `ponta`, `cabeca` e `porca` na aeronave, lado +Z. O outro lado é o espelho em Z = 0.
 - **Painel:** ligar a junta, tubo (diâmetro, folga, corda, alcance), posição do parafuso, medida escolhida, motivo da recusa e avisos.
 - **E9:** abertura na fuselagem para alcançar os parafusos com a chave.
+
+**Junta no kernel (E5f, 28/12/2026; `juntaDe` e `calcular` em `src/kernel/estrutura.ts`; `scripts/teste-estrutura-junta-kernel.ts`):**
+
+- **Quais partes:** a asa principal e a fuselagem central ativas. A conta usa a posição da asa em relação à fuselagem e entra na chave das duas.
+- **Resultado:** `ResultadoEstrutura.junta` traz tubo (diâmetro e comprimento, numa peça só), parafuso e porca com quantidade, e avisos; ou o `motivo`. Vale o documento de agora, mesmo antes de gerar.
+
+| Situação | O que acontece |
+|---|---|
+| Mudar uma medida da junta, ou mover a asa em relação à fuselagem | Desatualiza as duas, e só elas |
+| Mover a aeronave inteira ou a cauda | Nada desatualiza |
+| A junta não cabe | O mesmo motivo nas duas; as outras partes saem |
+| Asa com tubo próprio | Só a asa falha |
+| Asa com erro | A fuselagem espera, com motivo |
+| Sem asa principal ativa | Fuselagem igual à de sem junta, com aviso |
+| Sem fuselagem | Motivo na asa |
+| Sem junta | STL e chave idênticos aos de d40b723 (SHA-256; 13, 13 e 15 peças) |
+
+- **Provado no convencional de 1000 com a junta de fábrica:** 10 STL fechados, um pedaço cada; tubo Ø8 × 600 e dois M3 × 10 passam na asa e na fuselagem montadas; interferência zero entre elas.
+- **Com amparo:** os cortes fogem da junta (X de 54 a 130). Com a bateria em X = 170, o corte cairia em 113; com a junta, os vizinhos ficam em 33 e 251.
+- **Mutações no kernel que derrubam o teste:** chave sem a posição da asa, posição absoluta no lugar da relativa, motivo ignorado e fuselagem 8 mm fora do lugar.
+- **Tempo da conferência** (computador): parada, soma 0,1 ms. Com a asa arrastada, soma cerca de 30 ms por conferência, quase tudo em `ladoDaAsa` (`junta.ts`): são 5 124 seções inteiras montadas para ler um ponto de cada. Interpolar só esse ponto resolve; não foi feito.
+
+**Defeito aberto: o amparo não enxerga a junta** (fica em `amparo/`). A parte sai "pronta" e nenhum aviso fala da junta. Medido com 2 filetes; X e Y do componente na peça. Inteiros, a luva tem 230,8 mm³ e o reforço 90,1.
+
+| Componente | O que acontece |
+|---|---|
+| Bateria em X 92, Y 0 / Y 5 | Bandeja no caminho do tubo: 238 / 1310 mm³; em Y 5, também 708 mm³ no do parafuso |
+| ESC em X 92, Y 5 | 1041 mm³ da bandeja no caminho do tubo |
+| Servo em X 45 a 75, Y 0, Z 30 | Berço no caminho do tubo: 295 a 301 mm³ |
+| Servo em X 130, Y 0, Z 30 | Berço no caminho do parafuso: 129 mm³ |
+| Motor em X −40 / 0 / 30 | O caminho da placa corta a luva, que fica com 139 / 75 / 38 mm³; em X 30, o reforço cai a 49 |
+
+Sem esse problema: bateria em X 40, 92 e 150 com Y −30, −15 ou 20, e motor até X −60.
 
 ### 10.12 E10a: conta da longarina (28/12/2026)
 
