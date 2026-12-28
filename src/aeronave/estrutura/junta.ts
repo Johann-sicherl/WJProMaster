@@ -70,6 +70,9 @@ export interface ParafusoDaJunta {
   diametroDaCabeca: number;
   /** entre faces da porca */
   chaveDaPorca: number;
+  alturaDaPorca: number;
+  /** da cavidade da porca, do meio ao canto, já com a folga */
+  raioDaCavidade: number;
   /** da cavidade da porca à pele da asa (mm) */
   pele: number;
   /** do apoio da cabeça até a cabeça do outro lado, e quanto pedem parafuso, cabeça e chave (mm) */
@@ -78,7 +81,7 @@ export interface ParafusoDaJunta {
 }
 export interface Junta {
   /** Z em que cada ponto da seção (os de `secaoDaAsa`) cruza a pele da fuselagem; a raiz da asa fica `folga` além */
-  lado: { ext: number[]; int: number[]; min: number; max: number };
+  lado: { ext: number[]; int: number[]; min: number; max: number; /** o mesmo Z num ponto (x, y) da asa, no sistema local dela; null = a reta não encontra a fuselagem */ em(p: P2): number | null };
   tubo: TuboDaJunta;
   parafuso: ParafusoDaJunta;
   avisos: string[];
@@ -125,7 +128,7 @@ function ladoDaAsa(f: FormaAsa, e: Encontro): Junta["lado"] {
   const ext = linha("ext"), int = linha("int");
   if (fora.has("não sai")) throw new ErroEstrutura("A asa não sai da fuselagem: a meia envergadura acaba dentro dela.");
   if (fora.size) throw new ErroEstrutura(`A asa passa ${[...fora].join(" e ")}. A junta com tubo e parafuso só vale para a raiz inteira dentro da fuselagem: mude a posição da asa ou as seções da fuselagem.`);
-  return { ext, int, min: Math.min(...ext, ...int), max: Math.max(...ext, ...int) };
+  return { ext, int, min: Math.min(...ext, ...int), max: Math.max(...ext, ...int), em: e.largura };
 }
 
 function tuboDaJunta(f: FormaAsa, e: Encontro, m: MedidasDaJunta): TuboDaJunta {
@@ -180,7 +183,7 @@ function parafusoDaJunta(f: FormaAsa, e: Encontro, m: MedidasDaJunta, tubo: Tubo
     if (vao < vaoPedido) { nao(`há ${mm(Math.max(0, vao))} dentro da fuselagem e o parafuso com a chave pede ${mm(vaoPedido)}`); continue; }
     return {
       medida, comprimento, eixo, cabeca: e.naAeronave(eixo, cabeca), porca: e.naAeronave(eixo, apoio), ponta: e.naAeronave(eixo, ponta),
-      furo: diametroNominal(medida) + 2 * m.folga, diametroDaCabeca: dk, chaveDaPorca: porca.s, pele, vao, vaoPedido,
+      furo: diametroNominal(medida) + 2 * m.folga, diametroDaCabeca: dk, chaveDaPorca: porca.s, alturaDaPorca: porca.m, raioDaCavidade: rPorca, pele, vao, vaoPedido,
     };
   }
   throw new ErroEstrutura(`O parafuso da junta não cabe a ${corda} % da corda (${motivos.join("; ")}). Mude a posição dele na corda. Uma aeronave pequena pode ir inteira no transporte.`);

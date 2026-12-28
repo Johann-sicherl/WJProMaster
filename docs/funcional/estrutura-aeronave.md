@@ -165,6 +165,7 @@ interface FeatureEstrutura extends FeatureBase {
   folga: number;                 // encaixe, mm por lado
   massaTotal?: number;           // g; só para o aviso e a longarina
   fatorCarga?: number;           // só para a longarina
+  junta?: JuntaEstrutura;        // asa principal com a fuselagem (§10.10); ausente = sem junta
   partes: EstruturaDaParte[];
 }
 
@@ -518,7 +519,7 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 
 **No de 250 mm quem barra primeiro é a porca, não a chave:** a 65 % da corda a cavidade da M2 fura a pele da asa; a 50 % sobra 0,12 mm e o pedido é 0,45. A falta de lugar para a chave segue sem medida. O M2 × 8 pede 23 mm (8 + 2 + 14 − 1 do encaixe), e não 24.
 
-**Desenho de `junta.ts` (escrito em 28/12/2026; malha, recurso e painel ainda não):** entram a forma e a pose da asa e da fuselagem, `inteira`, tubo, parafuso, parede, filete e folga; saem tubo, lado, parafuso e avisos, em coordenadas da peça.
+**Desenho de `junta.ts` (escrito em 28/12/2026; malha da asa pronta; fuselagem, kernel e painel ainda não):** entram a forma e a pose da asa e da fuselagem, `inteira`, tubo, parafuso, parede, filete e folga; saem tubo, lado, parafuso e avisos, em coordenadas da peça.
 
 - **Lado:** para cada ponto da seção da asa, Z em que ela cruza a pele (`meiaLarguraEm`, repetindo com a seção daquele Z). Ponto sem cruzamento = asa por cima, por baixo ou além da fuselagem: recusar.
 - **Tubo:** `x, y` = média da meia espessura no lado e no fim. Conferir a distância à pele da asa em todo o trecho (exportar `aPele`, `dentroDaSecao` e `meioDaCorda` de `posicoes.ts`) e a luva dentro da fuselagem. Não coube: dizer até onde cabe; menos de 6 diâmetros dentro da asa é recusa (proporção nossa, não resistência).
@@ -531,11 +532,39 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **A conferir:** braço curto da chave, 14/16/18 mm (ISO 2936), escrito de memória. Não foi achado em fonte aberta em 28/12/2026; o teste repete os mesmos valores.
 - **Sem prova:** a recusa por falta de vão para a chave e as de comprimento e ponta do parafuso não disparam em nenhum caso; braço longo da chave; resistência. O teste não passou por mutações.
 
-**Falta (malha, só em `src/aeronave/estrutura/`):** campos da junta em `tipos.ts`, com leitura e conferência em `regras.ts`; raiz da meia asa seguindo `lado` + folga, fechada com 2 mm, com furo do tubo e cavidade da porca; na fuselagem, furo do tubo, luva e reforço de 2 mm. Aceite: cada parte com 1 pedaço, nenhuma aresta aberta, interferência zero na posição montada; sem junta, malhas idênticas às de hoje.
+**Malha da meia asa (E5d-1, 28/12/2026; `asa.ts`, `planoComJunta` em `plano.ts`; `scripts/teste-estrutura-junta-asa.ts`):**
+
+- **Campos:** `FeatureEstrutura.junta?: { tubo, cordaDoParafuso? }`; ausente = sem junta. `lerEstrutura` põe a de fábrica (Ø8 a 30 % da corda, até 60 %) no que vier torto; `erroDaJunta` confere.
+- **Raiz:** segue a pele da fuselagem mais a folga, medida em Z, por uma grade de 2,5 × 1 mm; tampa de 2 mm, também em Z.
+- **Porca:** cavidade sextavada fechada, com castelo em volta da espessura da parede. **A porca entra numa pausa da impressão**, na altura que o aviso diz. As nervuras fecham o caminho por dentro da asa.
+- **Tubo:** passa a ser o tubo do plano; as luvas dos cortes o respeitam sem mexer em `partes.ts`. Fora da fuselagem não há tubo da E2: asa com tubo próprio é recusada.
+- **Corte:** o primeiro fica depois do castelo mais 17 mm (base da luva e distância do corte); antes disso, recusa com a medida que serve.
+
+| Medida no STL relido (9 casos: convencional com Ø8 e Ø12, cauda em T, asa alta, rente ao alto e baixa, diedro, incidência, flecha com torção) | Resultado |
+|---|---|
+| Arestas abertas, pedaços e trincas (inteira) | 0, 1 e 0 em todos |
+| Arestas abertas e pedaços (cada parte cortada) | 0 e 1 em todas |
+| Volume da região da junta, contra contagem de pontos | até 0,05 %; 0,29 % com a asa rente ao alto, onde a tabela da conferência é grossa |
+| Interferência com a fuselagem cheia, na posição montada | 0; também com folga 0 e com a asa rente à borda |
+| Tempo no computador (gerar, exportar, reler e conferir) | 1,1 a 1,5 s |
+
+- **Sem junta:** triângulos, volume, área e caixa iguais aos de antes em 7 asas, inteiras e cortadas.
+- **Mutações que derrubam o teste:** tampa de 1,8 mm, cavidade redonda, meia folga, castelo menor que a cavidade e filme de ar de 0,004 mm.
+- **A decidir (impressão):** a raiz curva não assenta na mesa. Ela encosta só no ponto mais baixo, e o resto fica até 4,7 mm acima no convencional de 1000; com a asa mais alta ou mais baixa, mais (32,7 com ela rente ao alto): a face inteira pede suporte, e a primeira parte precisa de borda de aderência. As outras partes não mudam.
+- **Sem prova:** impressão real, a pausa com a porca e a resistência.
+
+**Falta (E5d-2, fuselagem):** furo do tubo, luva e reforço de 2 mm por dentro da parede, com o furo do parafuso. Aceite: 1 pedaço por parte, nenhuma aresta aberta, interferência zero com a meia asa na posição montada.
+
+**Contrato para a E5d-2:**
+
+- `j.lado.em([x, y])` dá o Z da pele num ponto **local da asa**; `null` = fora da fuselagem. Na fuselagem, usar `aplicarPose` e `desfazerPose` como `junta.ts`.
+- `j.tubo`: `furo` e `luva` são diâmetros; o eixo na aeronave é (`ponta[0]`, `ponta[1]`), de −`ponta[2]` a +`ponta[2]`. `j.parafuso`: `cabeca` é o apoio da cabeça na aeronave, `furo` e `diametroDaCabeca` são diâmetros. O outro lado é o espelho em Z = 0.
+- O reforço de dentro vai da parede até `cabeca[2]`; o disco que a conta reservou tem raio `diametroDaCabeca / 2 + paredeFuselagem`.
+- Asa: `malhaDaAsa(k, planoComJunta(planejarParte(…), j))`, com `paredeAsa` = `plano.parede` e `folga` = a do recurso.
 
 **Contrato para o kernel e o painel:**
 
-- **Kernel:** chamar `juntaDaAsa({ forma, pose, inteira }, { forma, pose } | null, medidas)` com a asa principal e a fuselagem central, antes das malhas; `ErroEstrutura` vira o motivo na parte. A malha de cada uma passa a depender das duas: a chave guarda também forma e pose da outra, e mover a asa refaz ambas.
+- **Kernel:** hoje `src/kernel/estrutura.ts` ainda ignora `junta`, inclusive em `chaveDe`. Com `junta` presente, chamar `juntaDaAsa({ forma, pose, inteira }, { forma, pose } | null, medidas)` com a asa principal e a fuselagem central, antes das malhas; `ErroEstrutura` vira o motivo na parte. A malha de cada uma passa a depender das duas: a chave guarda também forma e pose da outra, e mover a asa refaz ambas.
 - **Coordenadas:** `eixo` e `lado` no sistema local da asa; `ponta`, `cabeca` e `porca` na aeronave, lado +Z. O outro lado é o espelho em Z = 0.
 - **Painel:** ligar a junta, tubo (diâmetro, folga, corda, alcance), posição do parafuso, medida escolhida, motivo da recusa e avisos.
 - **E9:** abertura na fuselagem para alcançar os parafusos com a chave.

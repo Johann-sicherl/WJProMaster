@@ -7,6 +7,7 @@
 
 import { cortar, type ParteImpressa } from "./cortes";
 import type { Forma } from "./forma";
+import { REGRAS_JUNTA, type Junta } from "./junta";
 import { itensDaParte, trelicaDaFuselagem, tubosDaAsa, type Item, type Medidas, type TuboPosicionado } from "./posicoes";
 import { ErroEstrutura, erroDaEstrutura, erroDaParte, espacoUtil, estruturaDaPartePadrao, impressora, mm, posicaoDaMarca, REGRAS } from "./regras";
 import { medidaDaSecao, trechosOcos } from "./secao";
@@ -30,6 +31,8 @@ export interface PlanoDaParte {
   cortes: number[];
   partes: ParteImpressa[];
   avisos: string[];
+  /** a raiz segue a fuselagem (`planoComJunta`); ausente = raiz reta em `de` */
+  junta?: Junta;
 }
 
 /** Medidas de uma parte: as da mão ou, sem elas, as da regra. */
@@ -73,6 +76,28 @@ export function planejarParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma):
     avisos.push("Treliça na fuselagem: confira se não sobram barras soltas onde a seção é pequena.");
   }
   return { parte: p.parte, tipo: m.tipo, forma: f, parede: m.parede, folga: g.folga, itens, tubos: asa ? tubosDaAsa(f, p.tubos, m.parede, g.filete) : [], ocos, cortes: c.cortes, partes: c.partes, avisos: [...avisos, ...r.avisos, ...c.avisos, ...r.orfaos()] };
+}
+
+/** Até onde a junta mexe na meia asa: fim do castelo da porca (Z local, mm), com a folga da ponta do parafuso e o fundo. */
+export const fimDoCastelo = (p: PlanoDaParte, j: Junta) => j.parafuso.ponta[2] + p.folga + p.parede;
+
+/**
+ * O plano da asa principal com a junta de `juntaDaAsa` (mesma forma, folga e parede): o tubo dela passa a ser o da asa.
+ * Lança `ErroEstrutura` quando a asa já tem tubo próprio ou há corte em cima da junta.
+ */
+export function planoComJunta(p: PlanoDaParte, j: Junta): PlanoDaParte {
+  if (p.forma.tipo !== "asa" || p.tipo !== "casca") throw new ErroEstrutura("A junta desmontável ainda só vale para asa em casca com reforço.");
+  if (p.tubos.length) throw new ErroEstrutura("Com a junta desmontável, o tubo da asa é o da junta. Tire os tubos da asa.");
+  const t = j.tubo, { de, ate } = p.forma, fim = Math.max(fimDoCastelo(p, j), j.lado.max + p.folga + REGRAS_JUNTA.parafuso.reforco), livre = fim + REGRAS.luva.base + REGRAS.longeDoCorte;
+  if (fim >= ate) throw new ErroEstrutura(`A junta ocupa a asa até ${mm(fim - de)} da raiz, e ela tem ${mm(ate - de)}.`);
+  const corte = p.cortes.find((c) => c < livre);
+  if (corte !== undefined) throw new ErroEstrutura(`O corte a ${mm(corte - de)} da raiz cai em cima da junta. Ponha o primeiro corte a ${mm(livre - de)} ou mais.`);
+  // a cavidade fecha `folga` acima da porca, e a parte começa `folga` além da fuselagem
+  const pausa = j.parafuso.porca[2] + j.parafuso.alturaDaPorca - j.lado.min;
+  return {
+    ...p, junta: j, tubos: [{ id: 1, diametro: t.diametro, furo: t.furo, luva: t.luva, de: [...t.eixo, de], ate: [...t.eixo, t.ponta[2]], pele: t.pele }],
+    avisos: [...p.avisos, `Pause a impressão da raiz da asa a ${mm(pausa)} da mesa e ponha a porca ${j.parafuso.medida} na cavidade: depois ela fica presa.`, ...j.avisos],
+  };
 }
 
 export interface FalhaDaParte { parte: string; motivo: string; oferecerCasca: boolean }

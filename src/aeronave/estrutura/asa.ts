@@ -1,10 +1,13 @@
 // Malha da meia asa em casca com nervuras cruzadas, tubo e luva do tubo (docs/funcional/estrutura-aeronave.md §4.2, E2a).
 // No sistema local da forma: em pé, raiz em Z = 0. Corpo = pele − vazio − furo, com vazio = oco − (nervuras ∪ luva).
+// Com a junta (E5, §10.10), a raiz segue a pele da fuselagem: tampa e castelo da porca saem do vazio; o que fica dentro da
+// fuselagem, o furo do parafuso e a cavidade da porca saem do corpo.
 
 import type { P2 } from "../../aerofolios/curva";
 import { secaoDaAsa, type FormaAsa } from "./forma";
 import type { M, OficinaMalha, V3 } from "./malha";
-import type { PlanoDaParte } from "./plano";
+import { REGRAS_JUNTA, type Junta } from "./junta";
+import { fimDoCastelo, type PlanoDaParte } from "./plano";
 import type { Nervura } from "./posicoes";
 import { ErroEstrutura } from "./regras";
 import { secaoInterna } from "./secao";
@@ -89,6 +92,55 @@ export function cilindrosDosTubos(k: OficinaMalha, p: PlanoDaParte, mais = 0): {
   return { furos, luvas };
 }
 
+/** Lado das células da superfície da raiz, em X e em Y (mm): de 45 mm de raio, a corda entre nós fica a 0,003 mm da pele. */
+const CELULA = [2.5, 1] as const;
+
+/** Tudo o que fica dentro da fuselagem mais a folga, na região da raiz da asa: em cima, a pele dela; o resto é reto. */
+function foraDaRaiz(k: OficinaMalha, f: FormaAsa, j: Junta, folga: number, z0: number): M {
+  const alto = Math.min(f.ate, j.lado.max + folga + REGRAS_JUNTA.parafuso.reforco), zs = [z0, ...f.z.filter((z) => z > z0 && z < alto), alto];
+  // entre estações a seção anda em linha reta: as das pontas de cada trecho cercam as do meio
+  const pts = zs.flatMap((z) => { const s = secaoDaAsa(f, z); return [...s.ext, ...s.int]; });
+  const eixos = CELULA.map((passo, c) => { const v = pts.map((p) => p[c]), a = Math.min(...v) - SOBRA, b = Math.max(...v) + SOBRA, n = Math.ceil((b - a) / passo); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); });
+  const [xs, ys] = eixos, o = j.tubo.eixo;
+  const altura = (p: P2): number => {
+    const w = j.lado.em(p);
+    if (w !== null) return w;
+    // fora da fuselagem não há asa: vale a borda dela, na direção do tubo
+    let [a, b] = [0, 1];
+    for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (j.lado.em([o[0] + (p[0] - o[0]) * m, o[1] + (p[1] - o[1]) * m]) === null) b = m; else a = m; }
+    return j.lado.em([o[0] + (p[0] - o[0]) * a, o[1] + (p[1] - o[1]) * a])!;
+  };
+  const nx = xs.length, ny = ys.length, n = nx * ny, cima: number[] = [], baixo: number[] = [], tri: number[] = [], id = (i: number, l: number) => i * ny + l;
+  const w = xs.map((x) => ys.map((y) => altura([x, y])));
+  /** quanto o nó sobe para a corda entre ele e os vizinhos não passar por dentro da fuselagem, que é curva para fora */
+  const flecha = (a: number | undefined, m: number, b: number | undefined) => (a === undefined || b === undefined ? 0 : Math.max(0, m - (a + b) / 2) / 3);
+  xs.forEach((x, i) => ys.forEach((y, l) => {
+    const m = w[i][l], sobe = flecha(w[i - 1]?.[l], m, w[i + 1]?.[l]) + flecha(w[i][l - 1], m, w[i][l + 1]);
+    cima.push(x, y, Math.max(z0 - SOBRA / 2, m + sobe + folga));
+    baixo.push(x, y, z0 - SOBRA);
+  }));
+  const quadro = (a: number, b: number, c: number, d: number) => tri.push(a, b, c, a, c, d);
+  for (let i = 1; i < nx; i++) for (let l = 1; l < ny; l++) {
+    const [a, b, c, d] = [id(i - 1, l - 1), id(i, l - 1), id(i, l), id(i - 1, l)];
+    quadro(a, b, c, d);
+    quadro(n + a, n + d, n + c, n + b);
+  }
+  for (let i = 1; i < nx; i++) { const [a, b, c, d] = [id(i - 1, 0), id(i, 0), id(i - 1, ny - 1), id(i, ny - 1)]; quadro(n + a, n + b, b, a); quadro(n + d, n + c, c, d); }
+  for (let l = 1; l < ny; l++) { const [a, b, c, d] = [id(0, l - 1), id(0, l), id(nx - 1, l - 1), id(nx - 1, l)]; quadro(n + b, n + a, a, b); quadro(n + c, n + d, d, c); }
+  return k.deMalha({ pos: new Float32Array([...cima, ...baixo]), tri: new Uint32Array(tri) });
+}
+
+/** O que a junta soma ao cheio (tampa da raiz e castelo da porca) e o que tira do corpo. `z0`: abaixo dele não sobra nada. */
+function pecasDaJunta(k: OficinaMalha, p: PlanoDaParte, j: Junta): { z0: number; cheios: M[]; fora: M[] } {
+  const f = p.forma as FormaAsa, b = j.parafuso, [x, y] = b.eixo, z0 = Math.max(f.de, j.lado.min - SOBRA), em = (z: number): V3 => [x, y, z];
+  const raiz = foraDaRaiz(k, f, j, p.folga, z0);
+  return {
+    z0,
+    cheios: [raiz.translate([0, 0, REGRAS_JUNTA.parafuso.reforco]), k.cilindro(em(z0 - SOBRA), em(fimDoCastelo(p, j)), b.raioDaCavidade + p.parede)],
+    fora: [raiz, k.cilindro(em(z0 - SOBRA), em(b.ponta[2] + p.folga), b.furo / 2), k.escopo((g) => g(k.wasm.Manifold.cylinder(b.alturaDaPorca + p.folga, b.raioDaCavidade, b.raioDaCavidade, 6)).translate(em(b.porca[2])))],
+  };
+}
+
 /** Meia asa pronta, num sólido só. O devolvido é de quem chamou. Só o tipo casca; os outros são da E2b. */
 export function malhaDaAsa(k: OficinaMalha, p: PlanoDaParte): M {
   const f = p.forma;
@@ -101,9 +153,12 @@ export function malhaDaAsa(k: OficinaMalha, p: PlanoDaParte): M {
     const { furos, luvas } = cilindrosDosTubos(k, p);
     furos.forEach(g);
     cheios.push(...luvas.map(g));
+    const junta = p.junta && pecasDaJunta(k, p, p.junta);
+    if (junta) { junta.fora.forEach(g); cheios.push(...junta.cheios.map(g)); }
     let corpo = g(peleDaAsa(k, f)), vazio = g(ocoDaAsa(k, f, p.ocos, { em: () => p.parede, quebras: [] }));
     if (cheios.length) vazio = g(k.semRestos(g(vazio.subtract(g(k.unir(cheios)))), CELULA_MINIMA));
     corpo = corpo.subtract(vazio);
-    return furos.length ? g(corpo).subtract(g(k.unir(furos))) : corpo;
+    if (furos.length || junta) corpo = g(corpo).subtract(g(k.unir([...furos, ...(junta?.fora ?? [])])));
+    return junta && junta.z0 > f.de ? g(corpo).trimByPlane([0, 0, 1], junta.z0) : corpo;
   });
 }
