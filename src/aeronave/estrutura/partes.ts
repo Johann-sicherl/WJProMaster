@@ -6,12 +6,13 @@
 //                                                              depois: 12 mm livres, com as nervuras recortadas em volta
 
 import type { P2 } from "../../aerofolios/curva";
+import { aplicar, type Lugar } from "../../componentes/lugar";
 import type { SuperficiePronta } from "../superficies";
 import { cilindrosDosTubos, malhaDaAsa, ocoDaAsa } from "./asa";
-import { cortar, type Espaco, type ParteImpressa } from "./cortes";
+import { cortar, naMesa, type Contorno, type Espaco, type ParteImpressa } from "./cortes";
 import { malhaDaFuselagem, ocoDaFuselagem, tunelDaLuva } from "./fuselagem";
 import { pontasDaFerramenta, secaoDaAsa, type FormaAsa } from "./forma";
-import { ErroMalha, paraMalha, type M, type Malha, type OficinaMalha, type V3 } from "./malha";
+import { conferir, ErroMalha, paraMalha, type M, type Malha, type OficinaMalha, type V3 } from "./malha";
 import { asaComRecortes, cabeNaFrente, cabeNaMovel, maiuscula, malhaDaMovel, ocoDaMovel, ocoForaDosRecortes, type ParedePedida } from "./moveis";
 import { lugaresDoTrecho, type PlanoDaParte } from "./plano";
 import { ErroEstrutura, mm, REGRAS } from "./regras";
@@ -164,11 +165,42 @@ export function partesDaAsa(k: OficinaMalha, p: PlanoDaParte, corpo?: M): ParteC
   });
 }
 
-export interface MovelCortada { partes: ParteCortada[]; impressao: Pick<ParteImpressa, "altura" | "mesa" | "giro">[]; avisos: string[] }
+/** `deitar`: leva a peça à posição de impressão, antes de `giro`; ausente = já está em pé. Só para imprimir. */
+export interface ImpressaoDaMovel extends Pick<ParteImpressa, "altura" | "mesa" | "giro"> { deitar?: Lugar }
+export interface MovelCortada { partes: ParteCortada[]; impressao: ImpressaoDaMovel[]; avisos: string[] }
+
+/** A malha levada pelo giro e pela mudança de lugar. */
+export const deitada = ({ pos, tri }: Malha, l: Lugar): Malha => {
+  const novo = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 3) novo.set(aplicar(l, [pos[i], pos[i + 1], pos[i + 2]]), i);
+  return { pos: novo, tri };
+};
+
+/**
+ * Giros que assentam a ponta de baixo da móvel na mesa: ela é perpendicular à articulação ou, encostada noutra móvel ou
+ * na raiz, o plano que a apara. A peça só com a ponta reta em Z não ganha nenhum.
+ */
+function girosDaPonta(s: SuperficiePronta): Lugar[] {
+  const esc = (p: V3, q: V3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], a = s.eixo.a as V3;
+  return [a, ...s.movel.planos.map((p) => p.n as V3).filter((n) => esc(n, a) > 0)].filter((n) => n[2] > 0.5 && n[2] < 1 - 1e-9).map((n) => {
+    const x: V3 = [1 - n[0] * n[0], -n[0] * n[1], -n[0] * n[2]], c = Math.hypot(...x), u = x.map((v) => v / c) as V3;
+    return { r: [u, [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], n], t: [0, 0, 0] };
+  });
+}
+
+/** O que a malha pede da impressora na posição `l`, e quanto dela fica em balanço (fração da área). */
+function naPosicao(m: Malha, l: Lugar | undefined): { pontos: P2[]; altura: number; balanco: number } {
+  const d = l ? deitada(m, l) : m, c = conferir(d, { eixo: 2 });
+  return { pontos: Array.from({ length: d.pos.length / 3 }, (_, i) => [d.pos[3 * i], d.pos[3 * i + 1]]), altura: c.max[2] - c.min[2], balanco: c.balanco / c.area };
+}
+
+/** O de menor balanço; no empate, o primeiro. */
+const menorBalanco = (m: Malha, l: (Lugar | undefined)[]) => l.map((deitar) => ({ deitar, ...naPosicao(m, deitar) })).reduce((a, b) => (b.balanco < a.balanco - 1e-5 ? b : a));
 
 /**
  * A móvel nas partes que cabem na impressora, com cortes próprios e a mesma luva da asa. Os cortes fogem das pontas dela,
- * das quebras de painel e de onde a luva não cabe. Cada `corpo` é de quem chamou.
+ * das quebras de painel e de onde a luva não cabe. A primeira parte é impressa girada, com a ponta de baixo na mesa, e os
+ * cortes já contam com isso; as outras nascem retas do corte. Cada `corpo` é de quem chamou, sem o giro.
  */
 export function partesDaMovel(k: OficinaMalha, p: PlanoDaParte, s: SuperficiePronta, espaco: Espaco): MovelCortada {
   const f = p.forma as FormaAsa, conselho = "Divida a superfície em duas, uma encostada na outra.", { comprimento, espessura } = REGRAS.luva;
@@ -176,17 +208,33 @@ export function partesDaMovel(k: OficinaMalha, p: PlanoDaParte, s: SuperficiePro
   let entregue = false;
   try {
     return k.escopo((g) => {
-      const contorno = (a: number, b: number): P2[] => { const { pos } = paraMalha(g(g(corpo.trimByPlane([0, 0, 1], a)).trimByPlane([0, 0, -1], -b))); return Array.from({ length: pos.length / 3 }, (_, i) => [pos[3 * i], pos[3 * i + 1]]); };
-      let r = cortar(trecho, espaco, [], [], contorno);
-      if (!r.cortes.length) { entregue = true; return { partes: [{ numero: 1, corpo }], impressao: r.partes, avisos }; }
+      const giros: (Lugar | undefined)[] = [undefined, ...girosDaPonta(s)], melhor = giros.length > 1 ? menorBalanco(paraMalha(corpo), giros).deitar : undefined;
+      const contorno = (deitar: Lugar | undefined): Contorno => (a, b, primeira) => {
+        const m = paraMalha(g(g(corpo.trimByPlane([0, 0, 1], a)).trimByPlane([0, 0, -1], -b)));
+        const { pontos, altura } = naPosicao(m, primeira ? deitar : undefined);
+        return primeira && deitar ? { pontos, altura } : { pontos };
+      };
+      /** Girada, se couber; senão em pé, que é melhor do que ficar sem a móvel. */
+      const dividir = (longe: number[]) => { if (melhor) try { return cortar(trecho, espaco, longe, [], contorno(melhor)); } catch { /* tenta em pé */ } return cortar(trecho, espaco, longe, [], contorno(undefined)); };
+      /** A altura e a mesa de verdade da primeira parte, na posição de menor balanço entre as que cabem. */
+      const imprimir = (partes: ParteCortada[], l: ParteImpressa[]): ImpressaoDaMovel[] => l.map(({ altura, mesa, giro }, i) => {
+        const m = !i && giros.length > 1 && partes[0].corpo && paraMalha(partes[0].corpo);
+        if (!m) return { altura, mesa, giro };
+        const cabem = giros.flatMap((deitar) => { const q = naPosicao(m, deitar), na = q.altura <= espaco.altura + 1e-3 && naMesa(q.pontos, espaco.mesa); return na ? [{ deitar, na, ...q }] : []; });
+        if (!cabem.length) return { altura, mesa, giro };
+        const q = cabem.reduce((a, b) => (b.balanco < a.balanco - 1e-5 ? b : a));
+        return { altura: q.altura, ...q.na, ...(q.deitar && { deitar: q.deitar }) };
+      });
+      let r = dividir([]);
+      if (!r.cortes.length) { entregue = true; const partes = [{ numero: 1, corpo }]; return { partes, impressao: imprimir(partes, r.partes), avisos }; }
       if (macica) throw new ErroEstrutura(`${maiuscula(s.nome)}: tem ${mm(trecho.ate - trecho.de)}, não cabe inteira na impressora e é fina demais para a luva. ${conselho}`);
       const minima = p.parede + 2 * p.folga + espessura, longe = [...f.z.slice(1, -1), ...pontasDaFerramenta(s, s.movel).flatMap(([a, b]) => lugaresDoTrecho(a, b))];
       for (let z = trecho.de + comprimento; z < trecho.ate - comprimento; z += 2) if (!cabeNaMovel(f, s, z, minima)) longe.push(z);
-      try { r = cortar(trecho, espaco, longe, [], contorno); }
+      try { r = dividir(longe); }
       catch { throw new ErroEstrutura(`${maiuscula(s.nome)}: tem ${mm(trecho.ate - trecho.de)}, não cabe inteira na impressora e não há lugar para a luva do corte. ${conselho}`); }
       const oco = (ocos: [number, number][], parede: ParedePedida) => ocoDaMovel(k, s, ocoDaAsa(k, f, ocos, parede), parede), vao = g(oco(p.ocos, { em: () => p.parede, quebras: [] }));
       const partes = cortarEmPartes(k, { corpo, eixo: 2, partes: r.partes, parede: p.parede, folga: p.folga, vao, oco: (a, b, parede) => oco([[a, b]], parede), cabe: (z, t) => cabeNaMovel(f, s, z, t), conselho });
-      return { partes, impressao: r.partes, avisos };
+      return { partes, impressao: imprimir(partes, r.partes), avisos };
     });
   } finally { if (!entregue) corpo.delete(); }
 }

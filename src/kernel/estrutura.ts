@@ -15,14 +15,14 @@ import { malhaDaFuselagem } from "../aeronave/estrutura/fuselagem";
 import { juntaDaAsa, type Junta } from "../aeronave/estrutura/junta";
 import { abrirMalha, conferir as medir, ErroMalha, paraMalha, paraStl, type M, type Malha, type OficinaMalha } from "../aeronave/estrutura/malha";
 import { asaComRecortes, encostadas, maiuscula } from "../aeronave/estrutura/moveis";
-import { massaDaParte, partesDaAsa, partesDaFuselagem, partesDaMovel, type ParteCortada } from "../aeronave/estrutura/partes";
+import { deitada, massaDaParte, partesDaAsa, partesDaFuselagem, partesDaMovel, type ParteCortada } from "../aeronave/estrutura/partes";
 import { medidasDaParte, planejarParte, planoComJunta, planoDaFuselagemComJunta, type PlanoDaParte } from "../aeronave/estrutura/plano";
 import { ErroEstrutura, espacoUtil, estruturaDaPartePadrao, impressora, NOMES_TIPO } from "../aeronave/estrutura/regras";
 import type { EstruturaDaParte, FeatureEstrutura } from "../aeronave/estrutura/tipos";
 import { estaSuprimida, partesDe } from "../aeronave/grupo";
 import { paraCorte } from "../aeronave/superficies";
 import type { FeatureFuselagem, Pose } from "../aeronave/tipos";
-import { aplicar, type Lado, type Lugar as LugarRigido } from "../componentes/lugar";
+import { type Lado, type Lugar as LugarRigido } from "../componentes/lugar";
 import { descarregarManifold } from "../joia/uniao";
 import type { Feature, FeatureAsa, Vec3 } from "../model";
 import { dadosDoRecurso } from "./partes";
@@ -286,8 +286,8 @@ function pecasDasMoveis(k: OficinaMalha, e: FeatureEstrutura, plano: PlanoDaPart
       for (const c of r.partes) if (c.corpo) soltos.push(c.corpo);
       avisos.push(...r.avisos);
       r.partes.forEach((c, i) => {
-        const { altura, mesa, giro } = r.impressao[i];
-        pecas.push({ ...medirPeca(c.corpo, primeiro + pecas.length, r.partes.length > 1 ? `${nome}, parte ${c.numero},` : nome, 2, { altura, mesa, giro }, c.erro && `${nome}: ${c.erro}`, "Mude o trecho ou a corda da superfície."), movel });
+        const { deitar, ...impressao } = r.impressao[i];
+        pecas.push({ ...medirPeca(c.corpo, primeiro + pecas.length, r.partes.length > 1 ? `${nome}, parte ${c.numero},` : nome, 2, impressao, c.erro && `${nome}: ${c.erro}`, "Mude o trecho ou a corda da superfície."), movel, ...(deitar && { deitar }) });
       });
     } catch (x) {
       if (ehPane(x)) throw x;
@@ -318,13 +318,6 @@ export function emPe({ pos, tri }: Malha, eixo: 0 | 2, giro: number, espelha: bo
   if (espelha) for (let i = 0; i < t.length; i += 3) [t[i + 1], t[i + 2]] = [t[i + 2], t[i + 1]];
   return { pos: novo, tri: t };
 }
-
-/** A malha levada pelo giro e pela mudança de lugar. */
-const deitada = ({ pos, tri }: Malha, l: LugarRigido): Malha => {
-  const novo = new Float32Array(pos.length);
-  for (let i = 0; i < pos.length; i += 3) novo.set(aplicar(l, [pos[i], pos[i + 1], pos[i + 2]]), i);
-  return { pos: novo, tri };
-};
 
 export class EstruturasGuardadas {
   /** por `estrutura#parte`, da mais antiga à mais nova */
