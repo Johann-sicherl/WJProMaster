@@ -61,6 +61,9 @@ function fazer(f: Forma, c: ComponenteAmparado, ajustes?: AjusteAmparo[], g = G,
   if (r.amparos.length !== 1) throw new Error(`o plano recusou: ${r.falhas.map((x) => x.motivo).join()}`);
   return { plano, amparo: r.amparos[0], w: malhaDaParedeDeFogo(k, g, plano, r.amparos[0]) };
 }
+// a fuselagem de cada forma é feita uma vez só: aqui nenhum caso muda os itens nem a parede dela
+const corpos = new Map<Forma, M>();
+const corpo = (p: PlanoDaParte): M => { let m = corpos.get(p.forma); if (!m) corpos.set(p.forma, (m = malhaDaFuselagem(k, p))); return m; };
 const soltar = ({ w }: Caso) => { w.placa.delete(); w.batente.delete(); w.abrir.delete(); };
 
 // ---------- medida independente
@@ -131,12 +134,12 @@ function conferirTudo(nome: string, { plano, amparo, w }: Caso, c: ComponenteAmp
     ok(`${nome}: ${q} com 1 pedaço, fechado${inverter ? ", nenhum triângulo invertido" : ""}`, r.pedacos === 1 && r.abertas === 0 && r.volume > 0 && i === 0, `${n2(r.volume / 1000)} cm³, ${r.triangulos} triângulos${r.abertas ? `, ${r.abertas} abertas` : ""}${i ? `, ${i} invertidos` : ""}`);
   }
   k.escopo((g) => {
-    const motor = g(corpoDoMotor(c)), inteira = g(malhaDaFuselagem(k, plano)), pronta = g(comBatente(k, inteira, w)), v = (a: M, b: M) => k.interferencia(a, b);
+    const motor = g(corpoDoMotor(c)), inteira = corpo(plano), pronta = g(comBatente(k, inteira, w)), v = (a: M, b: M) => k.interferencia(a, b);
     const zero = { placaMotor: v(w.placa, motor), batenteMotor: v(w.batente, motor), placaPele: v(w.placa, pronta), motorPele: v(motor, pronta) };
     ok(`${nome}: interferência zero da placa e do motor com o corpo já com o batente`, Object.values(zero).every((x) => x < 0.02), Object.values(zero).map(n2).join(" "));
     const r = conferir(pronta, { eixo: 0 });
     ok(`${nome}: o batente se une à fuselagem: 1 pedaço, fechado`, r.pedacos === 1 && r.abertas === 0, `${r.pedacos} pedaço(s)`);
-    ok(`${nome}: o batente não passa da pele de fora`, v(w.batente, inteira) >= 0 && g(w.batente.subtract(g(cheia(plano)))).volume() < 0.02);
+    ok(`${nome}: o batente não passa da pele de fora`, v(w.batente, inteira) >= 0 && g(w.batente.subtract(g(k.wasm.Manifold.hull([inteira])))).volume() < 0.02);
     // a placa recuada 0,01 mm para o nariz bate no batente em toda a volta
     const N = amparo.assento.normal.map((x) => x * Math.sign(amparo.assento.normal[0])) as V3, empurrada = g(w.placa.translate(N.map((x) => -0.1 * x) as V3));
     ok(`${nome}: 0,1 mm para o nariz e a placa já aperta o batente`, v(empurrada, w.batente) > 1, n2(v(empurrada, w.batente)));
@@ -144,7 +147,6 @@ function conferirTudo(nome: string, { plano, amparo, w }: Caso, c: ComponenteAmp
   const m = naMesaDela(w), b = conferir(m, { eixo: 2 });
   ok(`${nome}: deitada na mesa em Z = 0, com ${n2(w.mesa.altura)} mm de altura e sem balanço${ponte ? ", fora o fundo dos furos cegos" : ""}`, perto(b.min[2], 0, 1e-3) && perto(b.max[2], w.mesa.altura, 1e-3) && perto(b.balanco, ponte, 0.05 + 0.01 * ponte), `balanço ${n2(b.balanco)} mm²`);
 }
-const cheia = (p: PlanoDaParte): M => { if (p.forma.tipo !== "fuselagem") throw new Error(); return k.escopo((g) => { const a = g(malhaDaFuselagem(k, p)); return k.wasm.Manifold.hull([a]); }); };
 
 console.log("--- puxando, reto, no cilindro de Ø100");
 const erros: Record<string, number> = {};
@@ -177,7 +179,7 @@ function furosDoFicticio(naFrente: boolean): { furos: Furo[]; miolo: number } {
   const b = conferir(w.batente, { eixo: 0 });
   ok("batente de x = 55,2 a 60: 2 mm de encosto e 2,8 de rampa", perto(b.min[0], 55.2, 1e-3) && perto(b.max[0], 60, 1e-3), [b.min[0], b.max[0]]);
   k.escopo((g) => {
-    const antes = g(malhaDaFuselagem(k, r.plano)), depois = g(comBatente(k, antes, w)), faixa = (q: M) => conferir(g(g(q.trimByPlane([1, 0, 0], 50)).trimByPlane([-1, 0, 0], -59.99)), { eixo: 0 }).balanco;
+    const antes = corpo(r.plano), depois = g(comBatente(k, antes, w)), faixa = (q: M) => conferir(g(g(q.trimByPlane([1, 0, 0], 50)).trimByPlane([-1, 0, 0], -59.99)), { eixo: 0 }).balanco;
     ok("o batente imprime sem suporte: não põe balanço no corpo", faixa(depois) - faixa(antes) < 1, n2(faixa(depois) - faixa(antes)));
   });
   ok("o caminho avisa das nervuras que saem", w.avisos.some((x) => /as nervuras da fuselagem saem do caminho/.test(x)), w.avisos);
@@ -186,10 +188,10 @@ function furosDoFicticio(naFrente: boolean): { furos: Furo[]; miolo: number } {
   ok("e diz quanto: 0,8 mm de um lado", w.avisos.some((x) => /0,8 mm mais estreita/.test(x)));
   // andando para trás até antes da luva, a placa não toca em nada
   k.escopo((g) => {
-    const corpo = g(comBatente(k, g(malhaDaFuselagem(k, r.plano)), w)), ate = r.plano.cortes[0] - 14;
-    const pior = [5, 20, 50, ate - 60 - TOPO].map((d) => k.interferencia(g(w.placa.translate([d, 0, 0])), corpo));
+    const unido = g(comBatente(k, corpo(r.plano), w)), ate = r.plano.cortes[0] - 14;
+    const pior = [5, 20, 50, ate - 60 - TOPO].map((d) => k.interferencia(g(w.placa.translate([d, 0, 0])), unido));
     ok("caminho livre atrás da placa até a emenda", Math.max(...pior) < 0.02, pior.map(n2).join(" "));
-    const partes = partesDaFuselagem(k, r.plano, corpo);
+    const partes = partesDaFuselagem(k, r.plano, unido);
     partes.forEach((p) => p.corpo && g(p.corpo));
     ok("o corpo com o batente ainda é cortado em partes", partes.every((p) => !p.erro), partes.map((p) => p.erro ?? "ok").join());
   });
@@ -226,7 +228,7 @@ for (const graus of [3, 10, 15]) {
   const m = naMesaDela(r.w);
   ok(`${graus}°: furos no lugar, perpendiculares à placa`, furos.filter((f) => f.d === 3.3).every((f) => [0, E].every((s) => ((x) => x.quantos >= 48 && perto(x.menor, 1.65, 0.01))(medirFuro(m, f.u, f.v, s, 3)))));
   k.escopo((g) => {
-    const antes = g(malhaDaFuselagem(k, r.plano)), depois = g(comBatente(k, antes, r.w)), faixa = (x: M) => conferir(g(x.trimByPlane([-1, 0, 0], -(80 - 60 * Math.sin(q)))), { eixo: 0 }).balanco;
+    const antes = corpo(r.plano), depois = g(comBatente(k, antes, r.w)), faixa = (x: M) => conferir(g(x.trimByPlane([-1, 0, 0], -(80 - 60 * Math.sin(q)))), { eixo: 0 }).balanco;
     ok(`${graus}°: a rampa do batente continua sem balanço`, faixa(depois) - faixa(antes) < 1, n2(faixa(depois) - faixa(antes)));
   });
   soltar(r);

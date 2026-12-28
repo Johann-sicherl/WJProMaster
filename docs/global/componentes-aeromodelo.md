@@ -506,6 +506,25 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 - **Fichas reais (28/12/2026), num só lugar da fuselagem do convencional:** 7 ESCs e 7 baterias passam; dos 12 servos, 5 são recusados por parede fina com o furo da aba e 3 por falta de medida; 6 motores param na falta do diâmetro livre atrás e 6 não têm forma; 6 dos 7 receptores, na falta do lado dos conectores.
 - **Fora da B9:** nacele (recusada, B13) e a asa além do plano do servo e das bandejas.
 
+### 5.9 Como ficou a B10a (parede de fogo, 28/12/2026)
+
+`src/aeronave/estrutura/amparo/motor.ts`, sobre `malha.ts` e `fuselagem.ts`; as medidas vêm do plano. Todas são **[escolha]**. O que a B11 chama:
+
+```ts
+const { paredes, falhas } = malhasDosMotores(oficina, geral, { ...plano, cortes, partes }, amparos); // cortes, partes e amparos: de planejarAmparos
+corpo = comBatente(oficina, corpo, paredes[0]);   // (corpo − abrir) ∪ batente; depois, cortar em partes
+// parede: { placa, batente, abrir, deitar, mesa, avisos }; quem chama libera placa, batente e abrir
+```
+
+- **Placa:** peça à parte, no lugar dela; `deitar` a leva para a mesa, com a face do nariz em Z = 0 e a saia e as nervuras para cima, sempre do lado da cauda. Saia e nervuras de 4 filetes, com raio de 2 mm na raiz; 4, 8 ou 12 nervuras, com ponta em rampa.
+- **Furos:** redondos, porque ficam em pé na impressão: nenhum pede a gota. Atrás de cada um, lugar para porca e arruela (2 × Ø + 1,5). O fundo do furo do inserto sai em ponte.
+- **Passagens de fio e ar:** a ficha não traz medida; até quatro furos de 4 a 12 mm, o maior que couber entre as nervuras. Sem lugar, avisa.
+- **Batente:** encosto de 2 × 2 mm e rampa de 1,4 × altura para o lado do nariz, mais comprida com o motor inclinado, para não passar de 45°.
+- **`abrir`:** lugar do motor e caminho da placa até o fim da parte impressa. As nervuras da fuselagem têm 5 mm de altura e fechariam a passagem: saem dali, com aviso. Isto tira reforço atrás da placa.
+- **Avisa quando a placa não entra por trás:** a luva da emenda é cerca de 0,8 mm mais estreita que ela por lado; só passa onde a fuselagem engorda para trás, como no nariz do convencional. Parte fechada atrás também avisa. **Falta decidir** o que fazer nesses casos.
+- **Recusa:** folga acima de 1 mm (a placa pegaria menos de 1 mm do batente), seção pequena para a saia, placa maior que a mesa, malha aberta ou em pedaços.
+- **Fichas reais:** nenhuma passa no plano hoje. As 6 da Scorpion geram placa e batente com o diâmetro livre atrás inventado só no teste.
+
 ## 6. Entrega em WJPDM_ENTRADA
 
 - **O que vai:** um `.wjcad` por registro **conferido** da 1ª leva, sólido e editável, com variáveis nomeadas (`Comprimento`, `EntreFuros`…), feito pela saída 2 da receita e seguindo [modelagem-wjcad.md](modelagem-wjcad.md).
