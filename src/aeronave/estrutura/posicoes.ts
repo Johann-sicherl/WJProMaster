@@ -188,16 +188,18 @@ export interface TuboPosicionado {
   pele: number;
 }
 
-const meioDaCorda = (s: SecaoAberta, corda: number): P2 => {
+/** Ponto a meia espessura, na % da corda da seção. */
+export const meioDaCorda = (s: SecaoAberta, corda: number): P2 => {
   const u = s.ext.length - 1, fuga = (s.ext[u][0] + s.int[u][0]) / 2, x = s.ext[0][0] + ((fuga - s.ext[0][0]) * corda) / 100;
   const y = (l: P2[]) => { let i = l.length - 1; while (i > 1 && l[i - 1][0] > x) i--; const [a, b] = [l[i - 1], l[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0] || 1); };
   return [x, (y(s.ext) + y(s.int)) / 2];
 };
-const aPele = (p: P2, s: SecaoAberta) => Math.min(...[s.ext, s.int].flatMap((l) => l.slice(1).map((b, i) => {
+/** Distância de um ponto à pele, no plano da seção (mm). */
+export const aPele = (p: P2, s: SecaoAberta) => Math.min(...[s.ext, s.int].flatMap((l) => l.slice(1).map((b, i) => {
   const a = l[i], u: P2 = [b[0] - a[0], b[1] - a[1]], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]) / (u[0] ** 2 + u[1] ** 2 || 1)));
   return Math.hypot(a[0] + k * u[0] - p[0], a[1] + k * u[1] - p[1]);
 })));
-const dentroDaSecao = ([x, y]: P2, s: SecaoAberta) => {
+export const dentroDaSecao = ([x, y]: P2, s: SecaoAberta) => {
   let d = false;
   const l = [...s.ext, ...[...s.int].reverse()];
   l.forEach((a, i) => { const b = l[(i + 1) % l.length]; if (a[1] > y !== b[1] > y && x < a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])) d = !d; });
