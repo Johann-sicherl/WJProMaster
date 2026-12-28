@@ -7,6 +7,7 @@
 
 import { documentoVazio, novaFeature, novoEsboco, type Documento, type Feature, type FeatureEsboco, type FeatureExtrusao, type FeatureLoft, type FeaturePadraoCircular, type FeatureRevolucao, type Referencia } from "../model";
 import * as op from "../esboco/operacoes";
+import { EIXO_H, EIXO_V, ORIGEM } from "../esboco/geometria";
 import { aplicarEquacoes } from "../equacoes";
 import { numero } from "./base";
 import { CAMPOS } from "./campos";
@@ -84,8 +85,8 @@ class Montador {
   /** Prende uma coordenada: no eixo, pelo simétrico já preso (cota inteira) ou pela origem. */
   private prender(e: FeatureEsboco, id: string, h: boolean, v: number, presos: { id: string; v: number }[]) {
     const oposto = presos.find((p) => Math.abs(p.v + v) < IGUAL);
-    if (Math.abs(v) < IGUAL) { op.restringir(e, { tipo: "coincidente", a: id, b: h ? "EIXO_V" : "EIXO_H" } as never); this.forma += "0"; }
-    else this.cota(e, h ? "distanciaH" : "distanciaV", oposto?.id ?? "ORIGEM", id, oposto ? 2 * v : v);
+    if (Math.abs(v) < IGUAL) { op.restringir(e, { tipo: "coincidente", a: id, b: h ? EIXO_V : EIXO_H } as never); this.forma += "0"; }
+    else this.cota(e, h ? "distanciaH" : "distanciaV", oposto?.id ?? ORIGEM, id, oposto ? 2 * v : v);
     presos.push({ id, v });
   }
   circulo(e: FeatureEsboco, u: number, v: number, r: number) {
@@ -128,7 +129,9 @@ class Montador {
   extrusao(nome: string, eixo: "x" | "y" | "z", de: number, ate: number, contornos: P2[][]) {
     const [a, b] = de < ate ? [de, ate] : [ate, de];
     const e = this.esboco(({ x: "YZ", y: "XZ", z: "XY" } as const)[eixo], 0, nome);
-    for (const c of contornos) this.contorno(e, c);
+    // medido no kernel: no plano YZ, u = −Z e v = Y; no XZ, u = X e v = −Z; os dois extrudam para o lado positivo do eixo
+    const noPlano = ([a, b]: P2): P2 => (eixo === "x" ? [-b, a] : eixo === "y" ? [a, -b] : [a, b]);
+    for (const c of contornos) this.contorno(e, c.map(noPlano));
     const f = this.recurso<FeatureExtrusao>("extrusao", nome, { esboco: e.id, plano: (e.suporte as { plano: "XY" }).plano, profundidade: b - a, operacao: "adicionar", mesclar: true });
     this.campo(f, "profundidade", b - a);
     if (Math.abs(a) < IGUAL) { this.forma += "0"; return; }
@@ -151,10 +154,10 @@ function arredondadoDe(p: P2[]): { pontos: P2[]; raio: number } | null {
   if (p.length < 12) return null;
   const us = p.map((q) => q[0]), vs = p.map((q) => q[1]);
   const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
-  const c = [(u0 + u1) / 2, (v0 + v1) / 2, (u1 - u0) / 2, (v1 - v0) / 2] as const, raio = v1 - p[0][1];
+  const c = [(u0 + u1) / 2, (v0 + v1) / 2, (u1 - u0) / 2, (v1 - v0) / 2] as const, raio = v1 - Math.max(...p.filter((q) => u1 - q[0] < IGUAL).map((q) => q[1]));
   if (!(raio > IGUAL && raio < Math.min(c[2], c[3]) - 1e-6)) return null;
   const q = retangulo(...c, raio);
-  return q.length === p.length && q.every((x, i) => Math.hypot(x[0] - p[i][0], x[1] - p[i][1]) < 1e-6) ? { pontos: retangulo(...c), raio } : null;
+  return q.length === p.length && q.every((x) => p.some((y) => Math.hypot(x[0] - y[0], x[1] - y[1]) < 1e-6)) ? { pontos: retangulo(...c), raio } : null;
 }
 
 const EIXOS = ["x", "y", "z"] as const;
@@ -208,7 +211,7 @@ function helice(m: Montador, pas: Extract<Primitiva, { tipo: "pa" }>[]) {
   if (!iguais) throw new ErroReceita("as pás precisam ser iguais, igualmente espaçadas e com a primeira em +Y.");
   const perfis = p.cordas.map(([f], i): Referencia => {
     const e = m.esboco("XZ", f * p.raio, `Pá, seção ${i + 1}`);
-    m.preso(e, secaoDaPa(p, i));
+    m.preso(e, secaoDaPa(p, i).map(([x, z]): P2 => [x, -z]));
     return { tipo: "esboco", id: e.id };
   });
   const pa = m.recurso<FeatureLoft>("loft", "Pá", { perfis, operacao: "adicionar", mesclar: true });

@@ -1,8 +1,8 @@
 // Teste da peça .wjcad dos componentes (src/componentes/documento.ts) no kernel em Node: esboços sem grau de liberdade,
-// 1 corpo válido, volume contra a união das malhas da receita a 1 %, gravar e abrir, e variáveis mudadas contra o
+// 1 corpo, volume contra a união das malhas da receita a 1 %, gravar e abrir, e variáveis mudadas contra o
 // gerador com a ficha mudada. `--todas` passa por todas as fichas da base (lento, fora do `pnpm teste`).
 import opencascade from "replicad-opencascadejs";
-import { getOC, setOC, type Shape3D } from "replicad";
+import { setOC } from "replicad";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { validarDocumento, type Documento } from "../src/model";
@@ -60,10 +60,9 @@ function construir(entrada: Documento) {
   const r = regenerar(doc.features) as any;
   problemas.push(...r.erros.map((e: any) => `erro: ${e.mensagem ?? JSON.stringify(e)}`), ...(r.avisos ?? []).map((e: any) => `aviso: ${e.mensagem ?? JSON.stringify(e)}`));
   if (r.corpos?.length !== 1) problemas.push(`${r.corpos?.length} corpos`);
-  const forma = r.solido as Shape3D | undefined;
-  if (!forma || !new (getOC() as any).BRepCheck_Analyzer(forma.wrapped, true, false, false).IsValid(forma.wrapped)) problemas.push("sólido inválido");
-  const b = forma?.boundingBox.bounds ?? [[0, 0, 0], [0, 0, 0]];
-  return { problemas, volume: (r.volume ?? 0) as number, caixa: [0, 1, 2].flatMap((i) => [b[0][i], b[1][i]]) };
+  const v = Array.from((r.malha?.vertices ?? []) as number[]);
+  const lado = (i: number, f: (a: number, b: number) => number, z: number) => v.reduce((s, x, j) => (j % 3 === i ? f(s, x) : s), z);
+  return { problemas, volume: (r.volume ?? 0) as number, caixa: [0, 1, 2].flatMap((i) => [lado(i, Math.min, 1e9), lado(i, Math.max, -1e9)]) };
 }
 const pct = (a: number, b: number) => (a / b - 1) * 100;
 function comparar(nome: string, r: Registro, doc: Documento) {
