@@ -121,6 +121,10 @@ Faltam 4S 4000 e 6S 5000 (aviões perto de 2 m): a busca não achou ficha. Medid
 | Du-Bro horn .40–.91 (#867) | [loja](https://www.motionrc.com/collections/control-horns/products/du-bro-heavy-duty-control-horn-for-40-91-dub867) | loja |
 | Du-Bro horn grande escala (#366) | [página](https://horizonhobby.com/product/control-horns-t-style-large/DUB366.html) | dist. |
 
+**Leitura de motores elétricos (27/12/2026, B3):** store.tmotor.com recusou a leitura (403 do site); hacker-motor.com só traz a página da empresa, sem fichas (a loja é outro host, não liberado); em emaxmodel.com não achei motor de avião. Entraram E-flite e Scorpion.
+
+**Recusas na leitura dos servos (B3, 27/12/2026):** fora da rede liberada (403 do proxy): hiteccs.com, cdn11.bigcommerce.com (desenhos da Hitec EUA), savoxusa.com, mks-servo.com.tw e spektrumrc.com; kst-servos.com falhou no TLS. As folhas com desenho vieram dos anexos da loja Multiplex.
+
 ## 3. Medidas que costumam faltar (prever campo vazio)
 
 Visto nas buscas (ausente no resumo, pode existir na ficha completa; conferir): furação de motor não apareceu para
@@ -140,3 +144,9 @@ E-flite, SunnySky, Scorpion nem Hacker A20/A30; diâmetro do eixo faltou em vár
 
 Cada campo guarda unidade original, fonte, data e tipo (fabricante, ensaio, simulação, medido por nós). Torque e
 velocidade sempre com a tensão. "Medido por nós" [O] é o que vai preencher a maior parte das furações.
+
+**Recusas na B3 de ESC, bateria e receptor (27/12/2026):** o proxy recusou `www.spektrumrc.com`, `spektrumrc.com`, `www.radiomasterrc.com` (sem `www` abre), `genstattu.com` e `rc.futaba.co.jp`; Spektrum lido em `horizonhobby.com`, Futaba em `futabausa.com`, Gens Ace em `gensace.de`; da FrSky só se testou a página inicial.
+
+**Recusas na fatia B3 (hélices, braços e horns, 27/12/2026):** a rede não libera graupner.de, xoarintl.com, sullivanproducts.com nem gemfanhobby.com (403 do proxy, não contornado); a APC não foi usada (403 a leitura automática). Horn: nenhuma ficha lida traz a espessura (a da Du-Bro dá altura e, em dois modelos, a base).
+
+**Lacunas da B3 (27/12/2026):** posição do eixo dos 10 servos Hitec medida no `3D-CAD-Modell (STEP)` anexo a cada página de produto em `shop.multiplex-rc.de` (lido e não versionado; o endereço de cada um está na ficha). Polos e comprimento do eixo dos motores E-flite nas páginas do `horizonhobby.com`. Lado dos conectores do AR620 na página (`end-pin design`); o manual veio de `assets.horizonhobby.com` e não fala disso (`production-na01-horizonhobby.demandware.net` é recusado pela rede).

@@ -74,7 +74,9 @@
     face**, não com a normal dela (paralela 0°, perpendicular 90°, rampa de 30° mostra 30°).
   - **Centro a centro** de dois cilindros de eixos paralelos = distância **perpendicular** entre os eixos (coaxiais = 0);
     eixos não paralelos mostram **"Menor distância entre eixos"** (retas sem fim). Bordas circulares: distância no espaço
-    entre os centros. Esfera, inteira ou em parte: centro da superfície.
+    entre os centros. Esfera, inteira ou em parte: centro da superfície. **Cilindro com ponto, borda circular, esfera ou
+    outro centro = distância ao eixo**; cilindro × cone = eixo com eixo, como cilindro × cilindro.
+  - **Propriedades da seção com I1 = I2** (até 1e−6; círculo, tubo, quadrado): ângulo 0, qualquer eixo é principal.
   - **Paralelo** = até **0,01°**, para faces e eixos, o mesmo limite da barra de status.
 - **Esboço sobre a peça** (10/11/2026): **cota até aresta/vértice da peça não cria linha no esboço** (referência
   oculta, nunca entra no perfil; esboços antigos ocultam sozinhos a linha usada só por cota); **relação com a peça

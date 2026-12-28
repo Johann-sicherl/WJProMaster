@@ -1,0 +1,470 @@
+{
+ "formato": "wjcomponentes",
+ "versao": 1,
+ "categoria": "horn",
+ "data": "2026-12-27",
+ "registros": [
+  {
+   "id": "horn:du-bro:3352:1",
+   "categoria": "horn",
+   "forma": "duplo",
+   "fabricante": "Du-Bro",
+   "modelo": "Heavy Duty Dual Control Horn",
+   "codigo": "3352",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "DU-BRO Heavy Duty Dual Control Horn – Large Aircraft Nylon Horns (2-Pack)",
+     "url": "https://dubro.com/products/heavy-duty-dual-control-horn",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "duplo",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "dual-arm horn"
+    },
+    "material": {
+     "v": "nylon",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "high-strength nylon"
+    },
+    "baseComprimento": {
+     "v": 25.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1\" (25.4 mm)"
+    },
+    "baseLargura": {
+     "v": 25.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1\" (25.4 mm)"
+    },
+    "alturaUtil": {
+     "v": 25.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1\" (25.4 mm)",
+     "nota": "Height from base to pivot center"
+    },
+    "massaComFixacao": {
+     "v": 13,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "13 grams",
+     "nota": "por conjunto (assembly)"
+    },
+    "observacoes": {
+     "v": "Centro do pivô a 12,7 mm para fora, medido da base (Distance from base to pivot center, outward)",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "fixacao": {
+     "v": "parafusos",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "screws"
+    }
+   }
+  },
+  {
+   "id": "horn:du-bro:3353:1",
+   "categoria": "horn",
+   "forma": "duplo",
+   "fabricante": "Du-Bro",
+   "modelo": "Heavy Duty XL Dual Control Horn",
+   "codigo": "3353",
+   "estado": "conferido",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "DU-BRO Heavy Duty XL Dual Control Horn – Giant Scale Nylon Horns (2-Pack)",
+     "url": "https://dubro.com/products/heavy-duty-xl-dual-control-horn",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "duplo",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "XL Dual Control Horn"
+    },
+    "material": {
+     "v": "nylon",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "high-strength nylon"
+    },
+    "baseComprimento": {
+     "v": 25.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1\" (25.4 mm)"
+    },
+    "baseLargura": {
+     "v": 25.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1\" (25.4 mm)"
+    },
+    "massaComFixacao": {
+     "v": 14.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "14.5 grams",
+     "nota": "por conjunto (assembly)"
+    },
+    "furosQuantidade": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "two adjustment positions"
+    },
+    "observacoes": {
+     "v": "Centro do pivô a 15,875 mm para fora, medido da base (outward)",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "fixacao": {
+     "v": "parafusos",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "screws"
+    }
+   }
+  },
+  {
+   "id": "horn:du-bro:366:1",
+   "categoria": "horn",
+   "forma": "baseT",
+   "fabricante": "Du-Bro",
+   "modelo": "Large Scale T-Style Control Horns",
+   "codigo": "366",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "DU-BRO Large Scale T-Style Control Horns – Strong Adjustable Horns (2 Sets)",
+     "url": "https://dubro.com/products/large-scale-t-style-control-horns",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "base em T",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "T-style"
+    },
+    "altura": {
+     "v": 35,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "35 mm",
+     "nota": "ficha: 1 3/8\" (35 mm) tall"
+    },
+    "furosQuantidade": {
+     "v": 4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4 adjustment positions"
+    },
+    "furosFixacaoQuantidade": {
+     "v": 4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4 mounting holes"
+    },
+    "massaComFixacao": {
+     "v": 9.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "9.5 grams",
+     "nota": "por jogo: horn, contraplaca e parafusos"
+    },
+    "fixacao": {
+     "v": "parafusos",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "screws"
+    }
+   }
+  },
+  {
+   "id": "horn:du-bro:716:1",
+   "categoria": "horn",
+   "forma": "baseT",
+   "fabricante": "Du-Bro",
+   "modelo": "Super Strength T-Style Control Horn",
+   "codigo": "716",
+   "estado": "divergente",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "DU-BRO Super Strength T-Style Control Horn – Heavy-Duty Adjustable Horns (2-Pack)",
+     "url": "https://dubro.com/products/super-strength-t-style-control-horn",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "base em T",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "T-style"
+    },
+    "comprimento": {
+     "v": 30,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "30 mm",
+     "nota": "ficha: 1 1/8\" (30 mm) long; 1 1/8\" dá 28,575 mm",
+     "diverge": [
+      {
+       "v": 28.575,
+       "f": 1
+      }
+     ]
+    },
+    "furosQuantidade": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 adjustment positions"
+    },
+    "fixacao": {
+     "v": "parafusos",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "screws"
+    }
+   }
+  },
+  {
+   "id": "horn:du-bro:237:1",
+   "categoria": "horn",
+   "forma": "baseT",
+   "fabricante": "Du-Bro",
+   "modelo": "T-Style Nylon Control Horns",
+   "codigo": "237",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "DU-BRO T-Style Nylon Control Horns – Adjustable 5-Position Horn Set",
+     "url": "https://dubro.com/products/t-style-nylon-control-horns",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "base em T",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "T-style"
+    },
+    "material": {
+     "v": "nylon",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "nylon"
+    },
+    "comprimento": {
+     "v": 28.575,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1 1/8\"",
+     "nota": "ficha: Each horn measures 1 1/8\" long"
+    },
+    "furosQuantidade": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 different adjustment positions"
+    },
+    "massaComFixacao": {
+     "v": 2.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.5 grams",
+     "nota": "por jogo (per set)"
+    },
+    "fixacao": {
+     "v": "parafusos",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "screws"
+    }
+   }
+  },
+  {
+   "id": "horn:du-bro:105:1",
+   "categoria": "horn",
+   "forma": "basePlana",
+   "fabricante": "Du-Bro",
+   "modelo": "Nylon Control Horns (L e R)",
+   "codigo": "105",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "DU-BRO Nylon Control Horns – Left/Right Adjustable Horn Set (2-Pack)",
+     "url": "https://dubro.com/products/nylon-control-horns-1-left-1-right",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "simples",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1 left, 1 right"
+    },
+    "material": {
+     "v": "nylon",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "nylon"
+    },
+    "comprimento": {
+     "v": 28.575,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1 1/8\"",
+     "nota": "ficha: Each horn measures 1 1/8\" long"
+    },
+    "furosQuantidade": {
+     "v": 4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "four adjustment positions"
+    },
+    "massa": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2 grams",
+     "nota": "ficha: each side weighs only 2 grams"
+    },
+    "fixacao": {
+     "v": "parafusos",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "screws"
+    }
+   }
+  },
+  {
+   "id": "horn:du-bro:936:1",
+   "categoria": "horn",
+   "forma": "basePlana",
+   "fabricante": "Du-Bro",
+   "modelo": "Micro Razor Control Horn",
+   "codigo": "936",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "DU-BRO Micro Razor Control Horn – Lightweight Horns for Park Flyers",
+     "url": "https://dubro.com/products/micro-razor-control-horn",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "simples",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "bottom support plate"
+    },
+    "altura": {
+     "v": 20.64,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "20.64 mm",
+     "nota": "overall height"
+    },
+    "furosQuantidade": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "two adjustment positions"
+    },
+    "massa": {
+     "v": 0.49,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.49 grams"
+    }
+   }
+  },
+  {
+   "id": "horn:du-bro:919:1",
+   "categoria": "horn",
+   "forma": "basePlana",
+   "fabricante": "Du-Bro",
+   "modelo": "Micro2 Control Horn",
+   "codigo": "919",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "pagina",
+     "titulo": "DU-BRO Micro2 Control Horn – Strong 5/8\" Horns for Larger Micro Aircraft",
+     "url": "https://dubro.com/products/micro2-control-horn",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "altura": {
+     "v": 15.875,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5/8 inch",
+     "nota": "With a height of 5/8 inch"
+    },
+    "massa": {
+     "v": 0.3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "0.3 grams"
+    },
+    "fixacao": {
+     "v": "colagem",
+     "f": 1,
+     "t": "catalogo",
+     "orig": "hobby adhesives"
+    }
+   }
+  }
+ ]
+}

@@ -117,7 +117,8 @@ function mapear2(a: Valor, b: Valor, f: (x: Escalar, y: Escalar) => Escalar): Va
   const ls = Math.max(A.length, B.length), cs = Math.max(A[0]?.length ?? 0, B[0]?.length ?? 0);
   const pega = (M: Escalar[][], l: number, c: number): Escalar => {
     const ll = M.length === 1 ? 0 : l, cc = M[0].length === 1 ? 0 : c;
-    return M[ll]?.[cc] ?? erro("#N/D");
+    const v = M[ll]?.[cc];
+    return v === undefined ? erro("#N/D") : v; // célula vazia (null) existe: segue como vazia
   };
   return Array.from({ length: ls }, (_, l) => Array.from({ length: cs }, (_, c) => f(pega(A, l, c), pega(B, l, c))));
 }

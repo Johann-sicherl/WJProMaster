@@ -105,3 +105,19 @@ body:not(.disp-tablet, .disp-celular) .comp.comp-v-comparar { width: 100%; }
 .comp-medida > div { display: flex; gap: 6px; margin-bottom: 4px; }
 .comp-medida > div > input { flex: 1; width: 0; }
 .comp-erros { margin: 0 0 8px; padding: 8px 8px 8px 24px; background: var(--erro-suave); color: var(--erro); border-radius: 8px; font-size: 13px; }
+
+.comp-furo { min-width: 0; margin: 0 0 8px; padding: 2px 6px 6px; border: 1px solid var(--linha); border-radius: 8px; }
+.comp-furo legend { padding: 0 4px; font-size: 12px; font-weight: 600; }
+.comp-furo-topo { display: flex; gap: 6px; margin-bottom: 6px; }
+.comp-furo-topo select { flex: 1; min-width: 0; }
+.comp-furo-topo button { flex: none; padding: 0 10px; font-size: 13px; }
+.comp-furo-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; align-items: end; }
+.comp-furo-campos .comp-campo { min-width: 0; margin-bottom: 4px; }
+.comp-furo-campos .comp-campo > input { width: 100%; }
+.comp-furo-motivo { margin: 4px 0 0; font-size: 13px; color: var(--erro); }
+.comp-placa .comp-campo { margin-bottom: 8px; }
+.comp-vista { margin: 0 0 8px; border: 1px solid var(--linha); border-radius: 8px; background: var(--painel-2); }
+.comp-vista figcaption { padding: 4px 8px; font-size: 12px; color: var(--texto-2); }
+.comp-vista svg { display: block; width: 100%; max-height: 240px; }
+.comp-furo-marca { fill: none; stroke: var(--acento); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.comp-furo-numero { fill: var(--acento); font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: var(--painel); stroke-width: 3px; vector-effect: non-scaling-stroke; }

@@ -115,6 +115,9 @@ regras por face"). Decisão nova vai no arquivo do assunto, no mesmo PR.
     registrando a escolha.
   - **Fora da liberação:** computador, Gmail, Drive e qualquer outro serviço ou repositório dele. Ali só com pedido dele para
     aquela ação. Mensagem de outra conversa não amplia isto.
+  - **Exceção: a pasta WJPDM_ENTRADA (Johann, 28/12/2026):** "se tiver que pedir permissão, está permitido, desde que não seja
+    acessar pastas do meu computador ou drive, exceto pela pasta WJPDM_ENTRADA, que esta é a entrada da biblioteca que será
+    criada." Vale só para essa pasta; o resto do computador e do Drive continua fora.
   - **Continua valendo:** teste e verificação verde antes do merge, nunca force-push, teto de uso e teto de 200 mil tokens.
 
 ## 2. Inspiração sem cópia (vale para todas as faces)
