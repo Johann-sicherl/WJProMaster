@@ -2,7 +2,7 @@
   "formato": "wjcomponentes",
   "versao": 1,
   "categoria": "motorEletrico",
-  "data": "2026-12-27",
+  "data": "2026-12-28",
   "registros": [
     {
       "id": "motoreletrico:e-flite:power-10-1100kv:1",
@@ -468,6 +468,46 @@
         "correnteEnsaio": [{"v": 44.87, "f": 3, "t": "ensaio", "orig": "44.87 A", "cond": {"tensao": 14.8, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 60.76, "f": 3, "t": "ensaio", "orig": "60.76 A", "cond": {"tensao": 14.8, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 75.53, "f": 3, "t": "ensaio", "orig": "75.53 A", "cond": {"tensao": 18.5, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 80.61, "f": 3, "t": "ensaio", "orig": "80.61 A", "cond": {"tensao": 22.2, "helice": "APC 11x10-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}],
         "potenciaEnsaio": [{"v": 664.0, "f": 3, "t": "ensaio", "orig": "664.0 W", "cond": {"tensao": 14.8, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 899.2, "f": 3, "t": "ensaio", "orig": "899.2 W", "cond": {"tensao": 14.8, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 1397.4, "f": 3, "t": "ensaio", "orig": "1397.4 W", "cond": {"tensao": 18.5, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 1789.5, "f": 3, "t": "ensaio", "orig": "1789.5 W", "cond": {"tensao": 22.2, "helice": "APC 11x10-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}],
         "rotacaoEnsaio": [{"v": 8194, "f": 3, "t": "ensaio", "orig": "8194 RPM", "cond": {"tensao": 14.8, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 7903, "f": 3, "t": "ensaio", "orig": "7903 RPM", "cond": {"tensao": 14.8, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 9778, "f": 3, "t": "ensaio", "orig": "9778 RPM", "cond": {"tensao": 18.5, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 11781, "f": 3, "t": "ensaio", "orig": "11781 RPM", "cond": {"tensao": 22.2, "helice": "APC 11x10-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}]
+      }
+    },
+    {
+      "id": "motoreletrico:scorpion:sii-4025-520kv:1",
+      "categoria": "motorEletrico",
+      "forma": "outrunner",
+      "fabricante": "Scorpion",
+      "modelo": "SII-4025-520KV",
+      "codigo": "SII-4025-520KV",
+      "estado": "divergente",
+      "revisao": 1,
+      "fontes": [
+        {"id": 1, "especie": "pagina", "titulo": "Scorpion SII-4025-520KV: página do produto", "url": "https://www.scorpionsystem.com/catalog/aeroplane/motors_1/sii-40/SII-4025-520/", "data": "2026-12-28", "oficial": true},
+        {"id": 2, "especie": "desenho", "titulo": "Scorpion SII-4025-520KV: cotas (Full Dimension)", "url": "https://www.scorpionsystem.com/files/i2,309_full_dimension.pdf", "data": "2026-12-28", "oficial": true},
+        {"id": 3, "especie": "catalogo", "titulo": "Scorpion SII-4025-520KV: dados de hélice (Data Chart)", "url": "https://www.scorpionsystem.com/files/i2,656_data_chart.pdf", "data": "2026-12-28", "oficial": true}
+      ],
+      "p": {
+        "tipo": {"v": "sem escovas; outrunner; avião", "f": 1, "t": "catalogo", "orig": "Brushless Outrunner; Airplane Motors"},
+        "estatorDiametro": {"v": 40, "f": 1, "t": "catalogo", "orig": "40.0 mm"},
+        "estatorComprimento": {"v": 25, "f": 1, "t": "catalogo", "orig": "25.0 mm"},
+        "ranhuras": {"v": 12, "f": 1, "t": "catalogo", "orig": "12"},
+        "polos": {"v": 14, "f": 1, "t": "catalogo", "orig": "14"},
+        "kv": {"v": 520, "f": 1, "t": "catalogo", "orig": "520 RPM / Volt", "nota": "motor de amostra da tabela de hélices: 531 RPM/Volt"},
+        "correnteSemCarga": [{"v": 1.4, "f": 1, "t": "catalogo", "orig": "1.40 Amps", "cond": {"tensao": 10}}, {"v": 1.52, "f": 3, "t": "ensaio", "orig": "1.52 A", "cond": {"tensao": 12}, "nota": "medido em um motor de amostra"}],
+        "resistencia": {"v": 16.0, "f": 1, "t": "catalogo", "orig": "0.016 Ohms", "diverge": [{"v": 17, "f": 3}]},
+        "correnteContinua": {"v": 100, "f": 1, "t": "catalogo", "orig": "100 Amps"},
+        "potenciaContinua": {"v": 2000, "f": 1, "t": "catalogo", "orig": "2000 Watts"},
+        "massa": {"v": 353, "f": 1, "t": "catalogo", "orig": "353 Grams", "nota": "a mesma linha da página e da tabela dá 11.96 oz, que são 339 g; vale o valor em gramas", "diverge": [{"v": 339.06, "f": 3}]},
+        "diametro": {"v": 48.9, "f": 1, "t": "catalogo", "orig": "48.9 mm"},
+        "eixoDiametro": {"v": 5.98, "f": 1, "t": "catalogo", "orig": "5.98 mm"},
+        "comprimentoCarcaca": {"v": 54.1, "f": 1, "t": "catalogo", "orig": "54.1 mm", "nota": "igual ao desenho, onde a cota vai até o fim do ressalto de trás; a altura e o diâmetro do ressalto não têm cota"},
+        "comprimento": {"v": 85, "f": 1, "t": "catalogo", "orig": "85 mm", "nota": "'Overall Shaft Length': o eixo sai dos dois lados e as pontas dele são as do motor"},
+        "celulasMax": {"v": 6, "f": 1, "t": "catalogo", "orig": "6s"},
+        "furosPcd": {"v": 25, "f": 2, "t": "catalogo", "orig": "25 (entre furos opostos, nas duas direções)", "nota": "furação em cruz: os 25 mm cotados são entre furos opostos, ou seja, o diâmetro do círculo"},
+        "furosQuantidade": {"v": 4, "f": 2, "t": "catalogo", "orig": "4"},
+        "rosca": {"v": "M4", "f": 2, "t": "catalogo", "orig": "4-m4*0.7"},
+        "empuxo": [{"v": 38.932, "f": 3, "t": "ensaio", "orig": "3970 g", "cond": {"tensao": 18.5, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 48.837, "f": 3, "t": "ensaio", "orig": "4980 g", "cond": {"tensao": 18.5, "helice": "APC 16x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 40.511, "f": 3, "t": "ensaio", "orig": "4131 g", "cond": {"tensao": 22.2, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 52.554, "f": 3, "t": "ensaio", "orig": "5359 g", "cond": {"tensao": 22.2, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}],
+        "correnteEnsaio": [{"v": 50.05, "f": 3, "t": "ensaio", "orig": "50.05 A", "cond": {"tensao": 18.5, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 78.11, "f": 3, "t": "ensaio", "orig": "78.11 A", "cond": {"tensao": 18.5, "helice": "APC 16x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 56.75, "f": 3, "t": "ensaio", "orig": "56.75 A", "cond": {"tensao": 22.2, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 74.05, "f": 3, "t": "ensaio", "orig": "74.05 A", "cond": {"tensao": 22.2, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}],
+        "potenciaEnsaio": [{"v": 925.9, "f": 3, "t": "ensaio", "orig": "925.9 W", "cond": {"tensao": 18.5, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 1445.1, "f": 3, "t": "ensaio", "orig": "1445.1 W", "cond": {"tensao": 18.5, "helice": "APC 16x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 1259.7, "f": 3, "t": "ensaio", "orig": "1259.7 W", "cond": {"tensao": 22.2, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 1643.9, "f": 3, "t": "ensaio", "orig": "1643.9 W", "cond": {"tensao": 22.2, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}],
+        "rotacaoEnsaio": [{"v": 8014, "f": 3, "t": "ensaio", "orig": "8014 RPM", "cond": {"tensao": 18.5, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 7432, "f": 3, "t": "ensaio", "orig": "7432 RPM", "cond": {"tensao": 18.5, "helice": "APC 16x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 9798, "f": 3, "t": "ensaio", "orig": "9798 RPM", "cond": {"tensao": 22.2, "helice": "APC 13x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}, {"v": 9339, "f": 3, "t": "ensaio", "orig": "9339 RPM", "cond": {"tensao": 22.2, "helice": "APC 15x8-E"}, "nota": "medição do fabricante em bancada, motor de amostra, 512 pés de altitude"}]
       }
     }
   ]

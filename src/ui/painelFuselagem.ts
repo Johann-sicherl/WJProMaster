@@ -5,6 +5,7 @@
 // Sem importar o .css (o esquema também é lido em Node pelos testes): quem importa painelFuselagem.css é o main.ts.
 
 import type { FeatureFuselagem, SecaoFuselagem } from "../aeronave/tipos";
+import { acompanharProporcao, naProporcao, proporcaoDaRevolucao, type MedidaRevolucao } from "../aeronave/proporcao";
 import { motivoMetade } from "../esboco/aerofolio";
 import type { Campo, ContextoFormulario, Esquema } from "./formulario";
 
@@ -345,6 +346,7 @@ function linhaDoPerfil(f: F, ctx: ContextoFormulario): HTMLElement {
     const p = await abrirSeletorPerfis({ somenteSimetricos: true, ...(naca ? { selecionado: `naca:${naca}` } : {}) });
     if (!p) return;
     f.perfil = { nome: p.nome, extradorso: p.extradorso, intradorso: p.intradorso };
+    medidaMudou("comprimento", f, ctx); // o comprimento fica; o diâmetro vai para a proporção do perfil novo
     ctx.aoMudar(true);
   })());
   box.append(rot, b);
@@ -359,6 +361,51 @@ function linhaDoEsboco(f: F, o: OpcoesFuselagem): HTMLElement {
   rot.textContent = "Esboço";
   const nome = f.esboco ? o.nomeDoEsboco(f.esboco) : undefined;
   box.append(rot, botao(nome ?? "Escolher esboço…", "Escolher o esboço da extrusão", () => o.escolherEsboco()));
+  return box;
+}
+
+// ---------- proporção do perfil na revolução ----------
+
+/** Comprimento ou diâmetro mudou: o outro acompanha, também no campo que está na tela. */
+function medidaMudou(qual: MedidaRevolucao, f: F, ctx: ContextoFormulario, campo?: HTMLInputElement) {
+  const outra = acompanharProporcao(f, qual, (m) => !!ctx.equacao(m)), painel = campo?.closest(".painel-comando");
+  const aviso = painel?.querySelector(".fus-proporcao");
+  if (aviso) aviso.textContent = textoProporcao(f, ctx);
+  const alvo = outra && painel?.querySelector<HTMLInputElement>(`input[data-cam="${outra}"]`);
+  if (alvo) alvo.value = String(f[outra]);
+}
+
+/** A proporção do perfil e, se as medidas estão fora dela, por quê. */
+export function textoProporcao(f: F, ctx: Pick<ContextoFormulario, "equacao">): string {
+  const p = proporcaoDaRevolucao(f.perfil);
+  if (p === null) return "Com um perfil simétrico escolhido, o comprimento e o diâmetro ficam na proporção dele.";
+  const base = `Proporção do perfil: diâmetro = ${mm(100 * p)} % do comprimento.`;
+  if (naProporcao(f) || !(f.comprimento! > 0 && f.diametro! > 0)) return base;
+  const agora = `${base} Agora está em ${mm((100 * f.diametro!) / f.comprimento!)} %`;
+  if (f.diametroLivre) return `${agora}.`;
+  const presas = (["comprimento", "diametro"] as const).filter((m) => ctx.equacao(m));
+  if (!presas.length) return `${agora}: ao mudar um dos dois campos, o outro vai para a proporção do perfil.`;
+  const nome = { comprimento: "o comprimento", diametro: "o diâmetro" };
+  return `${agora}, porque ${presas.map((m) => `${nome[m]} segue “${ctx.equacao(m)!.replace(/^=/, "")}”`).join(" e ")}. Para acompanhar, desvincule o campo.`;
+}
+
+function linhaDaProporcao(f: F, ctx: ContextoFormulario): HTMLElement {
+  const box = document.createElement("div"), l = document.createElement("label"), cb = document.createElement("input");
+  l.className = "interruptor";
+  cb.type = "checkbox";
+  cb.checked = !f.diametroLivre;
+  cb.onchange = () => {
+    if (cb.checked) delete f.diametroLivre;
+    else f.diametroLivre = true;
+    // ligar de novo: o comprimento manda, a menos que ele seja o único que pode mudar
+    medidaMudou(ctx.equacao("diametro") ? "diametro" : "comprimento", f, ctx);
+    ctx.aoMudar(true);
+  };
+  l.append(cb, Object.assign(document.createElement("span"), { textContent: "Manter a proporção do perfil" }));
+  const p = document.createElement("p");
+  p.className = "dica fus-proporcao";
+  p.textContent = textoProporcao(f, ctx);
+  box.append(l, p);
   return box;
 }
 
@@ -405,13 +452,15 @@ export function esquemaFuselagem(f: F, o: OpcoesFuselagem): Esquema<F> {
       { t: "info", texto: () => "⚠ Só perfis simétricos: a revolução gira meio perfil em torno do eixo." } as C,
       { t: "elemento", criar: (x, ctx) => linhaDoPerfil(x, ctx) } as C,
       erro("perfil", erros),
-      ...num("Comprimento", "comprimento", { min: 0, passo: 10 }),
-      ...num("Diâmetro máximo", "diametro", { min: 0, passo: 5 }),
+      { t: "elemento", criar: (x, ctx) => linhaDaProporcao(x, ctx) } as C,
+      ...num("Comprimento", "comprimento", { min: 0, passo: 10, aoMudar: (x, ctx, campo) => medidaMudou("comprimento", x, ctx, campo) }),
+      ...num("Diâmetro máximo", "diametro", { min: 0, passo: 5, aoMudar: (x, ctx, campo) => medidaMudou("diametro", x, ctx, campo) }),
     ] }] : []),
     ...(f.modo === "extrusao" ? [{ titulo: "Extrusão", campos: [
       { t: "elemento", criar: (x) => linhaDoEsboco(x, o) } as C,
       erro("esboco", erros),
-      ...num("Comprimento", "comprimento", { min: 0, passo: 10 }),
+      // o comprimento é o mesmo da revolução: ao voltar para ela, o diâmetro já está na proporção
+      ...num("Comprimento", "comprimento", { min: 0, passo: 10, aoMudar: (x, ctx, campo) => medidaMudou("comprimento", x, ctx, campo) }),
       { t: "info", texto: () => "Esboço da seção (plano YZ): sai para trás. Esboço de lado ou de cima: metade para cada lado do plano." } as C,
     ] }] : []),
     { titulo: "Posição", campos: [
