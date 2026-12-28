@@ -85,7 +85,7 @@ async function rodar(b, disp, viewport) {
   const servo = c[0].id;
   await digitar("X", 2500);
   ok(t("enquadrar conta o componente longe da peça"), await p.evaluate(() => {
-    const v = window.__cad.viewport, dentro = () => { const q = v.mundoParaTela([2500, 0, 0]); return q.x > 0 && q.y > 0 && q.x < v.container.clientWidth && q.y < v.container.clientHeight; };
+    const v = window.__cad.viewport, { y, z } = window.__cad.doc().features.find((f) => f.tipo === "componente").pose, dentro = () => { const q = v.mundoParaTela([2500, y, z]); return q.x > 0 && q.y > 0 && q.x < v.container.clientWidth && q.y < v.container.clientHeight; };
     const antes = dentro();
     v.enquadrar(false);
     return !antes && dentro();
@@ -93,6 +93,8 @@ async function rodar(b, disp, viewport) {
   await tocar(p.locator("#btn-desfazer"));
   await p.evaluate(() => window.__cad.viewport.enquadrar(false));
   await digitar("X", 260);
+  await digitar("Y", 0);
+  await digitar("Z", 0);
   await digitar("Z", 120);
   ok(t("X e Z editados"), (await comps())[0].pose.x === 260 && JSON.stringify(await naVista()) === JSON.stringify([[servo, 260, 0, 120]]), JSON.stringify(await naVista()));
   await tocar(painel.locator("label", { hasText: "Espelhar do outro lado" }).first());
@@ -127,7 +129,8 @@ async function rodar(b, disp, viewport) {
   await toolbox("Componentes"); await escolher("Motores elétricos", "SII-2215-900KV"); await por();
   ok(t("com o painel aberto a peça fica translúcida: vê-se o de dentro"), await translucida());
   await captura("04b-motor-dentro");
-  await digitar("X", -30);
+  ok(t("motor nasce no nariz, com o eixo para a frente"), await p.evaluate(() => { const l = window.__cad.doc().features, m = l.findLast((f) => f.tipo === "componente"), f = l.find((x) => x.tipo === "fuselagem"); return m.pose.ry === 180 && Math.abs(m.pose.x - f.pose.x - f.secoes[0].x) <= 1; }));
+  for (const [k, v] of [["X", -30], ["Y", 0], ["Giro em Y", 0]]) await digitar(k, v);
   await tocar(painel.locator(".pc-ok"));
   c = await comps();
   ok(t("motor posto, e a peça volta a ser opaca"), c.length === 2 && c[1].pose.x === -30 && (await naVista()).length === 3 && !(await translucida()));
@@ -420,7 +423,92 @@ async function naVista(b, disp, viewport) {
     await captura("25-espelho");
     await okDoPainel();
   }
-  /*MAIS*/
+  // ---------- avisos ----------
+  const avisosDaCena = () => p.evaluate(() => [...window.__cad.viewport.compComAviso]);
+  const conferido = async () => { await p.waitForTimeout(700); await pronto(); };
+  {
+    const tocam = `${bat.nome} e ${ser.nome} podem se tocar`;
+    const d = await doc();
+    d.features.find((f) => f.id === ser.id).espelhar = false;
+    await abrir(d);
+    await montar(DENTRO, { x: 100, y: 150, z: 0 });
+    await conferido();
+    ok(t("fora da casca: aviso no componente, e nenhum no que está dentro"), (await avisosDaCena()).includes(ser.id) && !(await avisosDaCena()).includes(bat.id), (await avisosDaCena()).join());
+    await vista("frontal"); await perto([130, 60, 0], 160);
+    await noPonto(await tela([100, 155, 0]));
+    ok(t("tocar nele diz o motivo"), (await aviso.innerText()).includes(`${ser.nome} passa`), await aviso.innerText());
+    await noPonto(await tela([100, 155, 0]), 2);
+    await gaveta(false);
+    const meio = await arrastar(TIPOS[0], await tela([100, 155, 0]), await tela([160, 25, 0]), { no: async () => { await p.waitForTimeout(200); return avisosDaCena(); } });
+    ok(t("no meio do arraste nada é recalculado"), JSON.stringify(meio) === JSON.stringify([ser.id]), meio.join());
+    await conferido();
+    ok(t("ao soltar em cima do outro: aviso no painel, com os dois nomes"), (await painel.innerText()).includes(tocam) && (await avisosDaCena()).length === 2, (await painel.innerText()).replace(/\s+/g, " ").slice(0, 120));
+    await captura("26-aviso");
+    if (celular) { await gaveta(true); await captura("26b-aviso-painel"); }
+    const campoY = painel.locator('input[data-cam="pose.y"]');
+    await campoY.scrollIntoViewIfNeeded(); await campoY.fill("150"); await campoY.dispatchEvent("change");
+    await conferido();
+    ok(t("ao confirmar um campo o aviso de toque some"), !(await painel.innerText()).includes("podem se tocar") && (await painel.innerText()).includes("da casca"));
+    await apertar(p.locator("#btn-desfazer"));
+    await conferido();
+    ok(t("↶ traz o aviso de volta"), (await painel.innerText()).includes(tocam));
+    await okDoPainel();
+    await gaveta(true);
+    const marcados = await p.evaluate(() => [...document.querySelectorAll("#arvore .item.componente.com-aviso")].map((e) => e.title));
+    ok(t("na árvore, os dois marcados com o motivo"), marcados.length === 2 && marcados.every((x) => x.includes(tocam)), marcados.join(" | "));
+    await p.locator("#arvore .item.componente").first().scrollIntoViewIfNeeded();
+    await captura("27-aviso-arvore");
+    await gaveta(false);
+  }
+
+  // ---------- 60 componentes ----------
+  {
+    const d = await doc(), modelo = d.features.filter((f) => f.tipo === "componente"), resto = d.features.filter((f) => f.tipo !== "componente");
+    const sessenta = Array.from({ length: 60 }, (_, i) => ({ ...structuredClone(modelo[i % 2]), id: `c60_${i}`, nome: `Componente ${i + 1}`, espelhar: false, pose: { x: (i % 10) * 200 - 700, y: 250 + Math.floor(i / 10) * 80, z: 0, rx: 0, ry: 0, rz: 0 } }));
+    await abrir({ ...d, features: resto });
+    // mediana e pior intervalo entre quadros enquanto `fn` roda, e a maior tarefa que segurou a tela
+    const medir = async (fn) => {
+      await p.evaluate(() => {
+        const q = (window.__q = { l: [], longa: 0, on: true });
+        let a = performance.now();
+        const passo = () => { const n = performance.now(); q.l.push(n - a); a = n; if (q.on) requestAnimationFrame(passo); };
+        requestAnimationFrame(passo);
+        q.obs = new PerformanceObserver((x) => { for (const e of x.getEntries()) q.longa = Math.max(q.longa, e.duration); });
+        q.obs.observe({ entryTypes: ["longtask"] });
+      });
+      await fn();
+      return p.evaluate(() => { const q = window.__q; q.on = false; q.obs.disconnect(); const l = q.l.slice(1).sort((a, b) => a - b); return { quadro: Math.round(l[l.length >> 1]), pior: Math.round(l[l.length - 1]), longa: Math.round(q.longa) }; });
+    };
+    const girar = () => medir(async () => {
+      const v = await p.evaluate(() => { const r = window.__cad.viewport.container.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 60 }; });
+      await arrastar(TIPOS[0], v, { x: v.x + 80, y: v.y - 30 });
+    });
+    const semNenhum = await girar();
+    await abrir({ ...d, features: [...resto, ...sessenta] });
+    await conferido();
+    await vista("frontal");
+    await p.evaluate(() => window.__cad.viewport.enquadrar(false));
+    await p.waitForTimeout(400);
+    const chamadas = await p.evaluate(() => { const v = window.__cad.viewport; return v.grupoComponentes.children.filter((m) => m.isMesh).reduce((s, m) => [s[0] + m.material.length, s[1] + m.geometry.attributes.position.count / 3], [0, 0]); });
+    console.log(`     ${t("60 componentes")}: ${chamadas[0]} trechos, ${chamadas[1]} triângulos`);
+    await captura("28-sessenta");
+    const alvo = sessenta[1], onde1 = [alvo.pose.x, alvo.pose.y + 8, 0];
+    const orbita = await girar();
+    await vista("frontal");
+    await p.evaluate(() => window.__cad.viewport.enquadrar(false));
+    await p.waitForTimeout(300);
+    await noPonto(await tela(onde1), 2);
+    await gaveta(false);
+    ok(t("60 componentes: toque duplo abre o certo"), (await p.locator("#st-estado").innerText()).includes(alvo.nome), await p.locator("#st-estado").innerText());
+    const de60 = await tela(onde1), ate60 = await tela([onde1[0], onde1[1] - 60, 0]);
+    const arraste = await medir(() => arrastar(TIPOS[0], de60, ate60));
+    ok(t("60 componentes: o arraste move só o escolhido"), (await pose(alvo.id))[1] !== alvo.pose.y && JSON.stringify(await pose(sessenta[2].id)) === JSON.stringify([sessenta[2].pose.x, sessenta[2].pose.y, 0]));
+    await okDoPainel();
+    const por60 = await medir(async () => { await por("Receptores"); });
+    ok(t("60 componentes: pôr mais um"), (await comps()).length === 61);
+    console.log(`     ${t("60 componentes, ms")}: orbitar sem nenhum ${JSON.stringify(semNenhum)}, orbitar ${JSON.stringify(orbita)}, arrastar ${JSON.stringify(arraste)}, pôr ${JSON.stringify(por60)}`);
+    await okDoPainel();
+  }
   await ctx.close();
 }
 

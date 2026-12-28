@@ -6,7 +6,7 @@ import type { Forma, FormaAsa, FormaFuselagem } from "../aeronave/estrutura/form
 import { secaoDaAsa } from "../aeronave/estrutura/forma";
 import { anelInterno } from "../aeronave/estrutura/secao";
 import type { Pose } from "../aeronave/tipos";
-import { compor, escalar, inverso, lugarDaParte, matrizDosGiros, type Lado, type Lugar, type M3, type Unidade } from "./lugar";
+import { aplicar, compor, escalar, inverso, lugarDaParte, matrizDosGiros, type Lado, type Lugar, type M3, type Unidade } from "./lugar";
 import type { Apoio, Bloco, V3 } from "./tipos";
 
 /** mm; encostar não é invadir */
@@ -38,6 +38,8 @@ const vetorial = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] -
 /** Menor deslocamento (mm) que separa as duas caixas; 0 = não se invadem. */
 export function invasao(a: Caixa, b: Caixa): number {
   const d = a.centro.map((v, i) => b.centro[i] - v) as V3;
+  // esferas em volta das caixas: longe, nem começa
+  if (Math.hypot(...d) >= Math.hypot(...a.meia) + Math.hypot(...b.meia)) return 0;
   const alcance = (c: Caixa, n: V3) => c.meia.reduce((s, m, i) => s + m * Math.abs(escalar(c.eixos[i], n)), 0);
   let menor = Infinity;
   for (const n of [...a.eixos, ...b.eixos, ...a.eixos.flatMap((u) => b.eixos.map((v) => vetorial(u, v)))]) {
@@ -184,6 +186,8 @@ function* pontosDasArestas({ centro, meia, eixos }: Caixa): Generator<V3> {
   }
 }
 
+const avisoFora = (a: Avaliado, medida: number): Aviso => ({ tipo: "fora", quem: [quem(a)], medida, texto: `${a.nome} passa ${texto(medida)} da casca.` });
+
 /**
  * Componentes presos a uma parte e que passam do oco dela. O espelho não é
  * conferido: a parte do outro lado é o espelho também, e o resultado é o do original.
@@ -195,6 +199,38 @@ export function foraDaCasca(itens: readonly Avaliado[], casca: Casca): Aviso[] {
     const { lugar } = a.unidade, local = volta ? compor(volta, lugar) : lugar;
     let pior = 0;
     for (const b of a.apoio.blocos) if (b.que === "corpo") for (const p of pontosDasArestas(caixaDoBloco(b, local))) pior = Math.max(pior, medir(p));
-    return pior > TOLERANCIA ? [{ tipo: "fora", quem: [quem(a)], medida: pior, texto: `${a.nome} passa ${texto(pior)} da casca.` }] : [];
+    return pior > TOLERANCIA ? [avisoFora(a, pior)] : [];
   });
+}
+
+/** Casca de uma parte da aeronave; `espelhar` = há outra igual do outro lado de Z = 0. */
+export interface CascaDaPeca extends Casca { id: string; espelhar?: boolean }
+
+/**
+ * Para o componente que não está preso a parte nenhuma: cada ponto precisa estar dentro de alguma casca (a bateria pode
+ * passar da fuselagem para a raiz da asa). Preso a uma (`em`), só a dela vale. Quem pode ficar fora não é conferido.
+ */
+export function foraDasCascas(cascas: readonly CascaDaPeca[]): (a: Avaliado, em?: string) => Aviso | null {
+  const medidores = cascas.map((c) => {
+    const medir = medidorDaCasca(c), volta = c.pose && inverso(lugarDaParte(c.pose)), daqui = (p: V3) => medir(volta ? aplicar(volta, p) : p);
+    return { id: c.id, medir: c.espelhar ? (p: V3) => Math.min(daqui(p), daqui([p[0], p[1], -p[2]])) : daqui };
+  });
+  return (a, em) => {
+    if (a.apoio.podeFicarFora) return null;
+    const l = medidores.filter((m) => em === undefined || m.id === em);
+    if (!l.length) return null;
+    let pior = 0;
+    for (const b of a.apoio.blocos) if (b.que === "corpo") for (const p of pontosDasArestas(caixaDoBloco(b, a.unidade.lugar))) {
+      let menor = Infinity;
+      for (let i = 0; i < l.length; i++) {
+        menor = Math.min(menor, l[i].medir(p));
+        if (menor > TOLERANCIA) continue;
+        // o próximo ponto começa pela casca que serviu a este
+        if (i) l.unshift(...l.splice(i, 1));
+        break;
+      }
+      pior = Math.max(pior, menor);
+    }
+    return pior > TOLERANCIA ? avisoFora(a, pior) : null;
+  };
 }

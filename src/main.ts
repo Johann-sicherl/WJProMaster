@@ -61,7 +61,7 @@ import {
   type Vec3, nomeUnico, type AssinaturaFace,
   deBase64,
   paraBase64,
-  type FeatureComponente,
+  type FeatureComponente, type Ficha,
 } from "./model";
 import { Viewport, type Entidade, type EstiloExibicao, type IdReferencia, type TipoEntidade, type Vista } from "./viewport";
 import { EditorEsboco, type Ferramenta, type Hospedeiro } from "./esboco/editor";
@@ -82,7 +82,9 @@ import { ligarArrasteAeronave, type ArrasteAeronave, type ParteArrastavel } from
 import { esquemaCarenagem } from "./ui/painelCarenagem";
 import { abrirComponentes, type FichaPropria, type PainelComponentes } from "./ui/painelComponentes";
 import { arrasteDoComponente, componentesDaPeca, componentesPorCategoria, esquemaComponente, rotuloDaCategoria } from "./ui/painelComponente";
+import { conferirComponentes, type Conferencia } from "./componentes/conferencia";
 import { fichasParaGravar, porComponente } from "./componentes/edicao";
+import { posicaoSugerida } from "./componentes/sugestao";
 import { esquemaEstrutura, mostrarProgresso, RECOLHIDAS_ESTRUTURA } from "./ui/painelEstrutura";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -265,6 +267,8 @@ let pontoTocado: Vec3 | null = null;
 let errosPorFeature = new Map<string, string>();
 /** avisos que não impedem o recurso (corpo separado no "mesclar"); um por linha */
 let avisosPorFeature = new Map<string, string>();
+/** os mesmos sem a conferência dos componentes, que chega depois */
+let avisosSemConferencia = new Map<string, string>();
 let tempos: { id: string; ms: number }[] = [];
 let referenciasKernel: InfoReferencia[] = [];
 /** Faces da peça final de cada recurso (destaque ao selecionar na árvore). */
@@ -521,6 +525,9 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     avisosPorFeature.set(a.id, antes ? `${antes}\n${a.mensagem}` : a.mensagem);
   }
   for (const [id, m] of comps.avisos) avisosPorFeature.set(id, m);
+  avisosSemConferencia = avisosPorFeature;
+  juntarConferencia(); // a anterior vale até a nova chegar
+  agendarConferencia();
   tempos = r.tempos;
   referenciasKernel = r.referencias;
   planosResolvidos.clear();
@@ -569,6 +576,39 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
   }
   atualizarAlcas();
   atualizarArraste(); // setas e faces da malha nova
+}
+
+/** Componentes que podem se tocar ou passam da casca; refeita depois de cada reconstrução, fora do arraste. */
+let conferencia: Conferencia = { avisos: new Map(), naoConferidos: new Map() };
+let conferindo = 0;
+function juntarConferencia() {
+  avisosPorFeature = new Map(avisosSemConferencia);
+  for (const [id, l] of conferencia.avisos) if (doc.features.some((f) => f.id === id)) avisosPorFeature.set(id, [avisosPorFeature.get(id), ...l].filter(Boolean).join("\n"));
+}
+/** Em pedaços de até 8 ms, para a vista não travar; reconstruir de novo larga a conta no meio. */
+function agendarConferencia() {
+  clearTimeout(conferindo);
+  const passos = conferirComponentes(doc, ativas());
+  const andar = () => {
+    const fim = performance.now() + 8;
+    let r = passos.next();
+    while (!r.done && performance.now() < fim) r = passos.next();
+    if (!r.done) {
+      conferindo = window.setTimeout(andar);
+      return;
+    }
+    conferindo = 0;
+    const texto = (c: Conferencia) => JSON.stringify([[...c.avisos], [...c.naoConferidos]]), mudou = texto(r.value) !== texto(conferencia);
+    conferencia = r.value;
+    if (!mudou) return;
+    juntarConferencia();
+    atualizarStatus();
+    renderizarArvore();
+    atualizarDestaques();
+    const digitando = document.activeElement instanceof HTMLInputElement && $("painel-comando").contains(document.activeElement);
+    if (comando?.f.tipo === "componente" && comando.mensagens !== mensagensDoComando(comando.f) && !digitando) renderizarComando();
+  };
+  conferindo = window.setTimeout(andar);
 }
 
 function atualizarStatus() {
@@ -1501,7 +1541,7 @@ function esquemaComando(c: { f: Feature; modo?: "chapa" | "corpo" }): Esquema<Fe
       usado: carenagensCalculadas[f.id],
     }) as unknown as Esquema<Feature>;
   }
-  if (c.f.tipo === "componente") return esquemaComponente(c.f, doc, avisosPorFeature.get(c.f.id)) as unknown as Esquema<Feature>;
+  if (c.f.tipo === "componente") return esquemaComponente(c.f, doc, avisosPorFeature.get(c.f.id), conferencia.naoConferidos.get(c.f.id)) as unknown as Esquema<Feature>;
   if (c.f.tipo === "estrutura") return esquemaEstrutura(c.f, opcoesEstrutura(c.f)) as unknown as Esquema<Feature>;
   if (c.modo === "corpo") {
     const corpo = (c as ComandoAtivo).corpo!;
@@ -1680,6 +1720,7 @@ const redesenhaPorMensagens = (f: Feature) => f.tipo === "fuselagem" || f.tipo =
 function mensagensDoComando(f: Feature): string {
   if (f.tipo === "aeronave") return partesDe(f.id, doc.features).map((p) => mensagensDe(p.id)).join() + mensagensDe(f.id);
   if (f.tipo === "carenagem") return mensagensDe(f.id) + JSON.stringify(carenagensCalculadas[f.id]);
+  if (f.tipo === "componente") return mensagensDe(f.id) + (conferencia.naoConferidos.get(f.id) ?? "");
   if (f.tipo === "estrutura") return mensagensDe(f.id) + JSON.stringify(estruturasCalculadas[f.id]) + (geracao?.id === f.id);
   return mensagensDe(f.id);
 }
@@ -1897,7 +1938,8 @@ function escolherComponente(dona?: string) {
       baseAberta = null;
       if (!doc.features.some((f) => f.id === grupo.id)) return avisar("A Aeronave não existe mais.", 6000);
       const origem = (r as Partial<FichaPropria>).origem === "propria" ? "propria" : "base";
-      abrirComando(porComponente(doc, grupo.id, { ...r, origem }), true);
+      const ficha = { ...r, origem } as Ficha;
+      abrirComando(porComponente(doc, grupo.id, ficha, { pose: posicaoSugerida(doc, grupo.id, ficha) }), true);
     },
     aoFechar: () => { baseAberta = null; },
   });
@@ -2826,6 +2868,12 @@ function componenteSob(e: MouseEvent): FeatureComponente | undefined {
   return id === undefined ? undefined : doc.features.find((f): f is FeatureComponente => f.id === id && f.tipo === "componente");
 }
 
+/** Componente tocado, na vista ou na árvore: o motivo do contorno âmbar. */
+function dizerAvisos(f: Feature) {
+  const m = avisosPorFeature.get(f.id);
+  if (f.tipo === "componente" && m) avisar(m, 6000);
+}
+
 function instalarToqueCurto() {
   viewport.aoToqueDuplo = (e) => {
     // duplo clique numa face: mostra as cotas do recurso que a criou, para editar no modelo
@@ -2961,6 +3009,7 @@ function instalarToqueCurto() {
       if (!somar) limparSelPeca();
       selecionar({ tipo: "feature", id: comp.id }, somar);
       $("arvore").querySelector(".item.componente.ativo")?.scrollIntoView({ block: "nearest" });
+      dizerAvisos(comp);
       return mostrarBarra(acoesDaFeature(comp), e.clientX, e.clientY);
     }
     const ent = refPrioritaria ? null : viewport.picarEntidade(e.clientX, e.clientY, filtrar(TODAS), tol);
@@ -3968,7 +4017,10 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       if (ev.ctrlKey || ev.shiftKey || ev.metaKey) return selecionar({ tipo: "feature", id: f.id }, true);
       limparSelPeca();
       selecionar(f.id === idSelecionado() ? null : { tipo: "feature", id: f.id });
-      if (selecao) mostrarBarraNoItem(li, acoesDaFeature(f));
+      if (selecao) {
+        mostrarBarraNoItem(li, acoesDaFeature(f));
+        dizerAvisos(f);
+      }
     };
     li.ondblclick = () => {
       esconderBarraContexto();

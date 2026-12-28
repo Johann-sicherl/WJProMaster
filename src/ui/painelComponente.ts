@@ -15,12 +15,13 @@ import type { Campo, Esquema } from "./formulario";
 type C = Campo<FeatureComponente>;
 const eComponente = (f: Feature): f is FeatureComponente => f.tipo === "componente";
 
-export function esquemaComponente(f: FeatureComponente, doc: Documento, avisos: string | undefined): Esquema<FeatureComponente> {
+export function esquemaComponente(f: FeatureComponente, doc: Documento, avisos: string | undefined, naoConferido?: string): Esquema<FeatureComponente> {
   const ficha = fichaDe(doc, f), num = (rot: string, k: string, un: string): C => ({ t: "num", rot, cam: `pose.${k}`, un, passo: un === "mm" ? 1 : 5 });
   return { titulo: "Componente", caixas: [
     { titulo: "Ficha", campos: [
       { t: "info", texto: () => (ficha ? [ficha.fabricante, ficha.modelo].filter(Boolean).join(" ") || "Ficha sem nome" : "A ficha deste componente não está no arquivo.") },
-      ...(avisos ? [{ t: "info", texto: () => `⚠ ${avisos}` } as C] : []),
+      ...(avisos?.split("\n") ?? []).map((a): C => ({ t: "info", texto: () => `⚠ ${a}` })),
+      ...(naoConferido ? [{ t: "info", texto: () => naoConferido } as C] : []),
     ] },
     { titulo: "Posição", campos: [num("X", "x", "mm"), num("Y", "y", "mm"), num("Z", "z", "mm"),
       { t: "check", rot: "Espelhar do outro lado (Z = 0)", cam: "espelhar" }] },
