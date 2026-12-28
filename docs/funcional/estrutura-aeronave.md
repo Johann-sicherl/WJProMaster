@@ -683,3 +683,21 @@ Sem esse problema: bateria em X 40, 92 e 150 com Y −30, −15 ou 20, e motor a
 Atenção ao conferir: ficha costuma trazer valor **típico**, não mínimo; a resistência à tração não é a de flexão nem a de compressão, e o tubo fletido trabalha nas duas.
 
 **Conferência.** O teste soma a carga em 200 mil forças pontuais, com a fórmula de livro da viga em balanço para cada uma, e bate a 0,01 % em asa afilada e de dois painéis, com o tubo até 100, 60 e 37,3 %. Também confere carga uniforme (F·s/2 e F·s³/(8·E·I)), asa triangular, exemplo do §5, proporções, sugestão e recusas. As 24 mutações do código fizeram o teste falhar.
+
+### 10.13 E11: asa com superfícies móveis (contrato, 28/12/2026; **nada programado nem medido ainda**)
+
+**E11a, aileron e outras articuladas.** Chapa, fenda e slat continuam recusados, com o motivo.
+
+- **Geometria já pronta:** `prepararSuperficies(envoltoria(p, m), superficies, inteira)` (`src/aeronave/superficies.ts`), com a asa sem incidência e `vertical: false`, dá `abertura`, `movel`, `eixo`, `livre`, `faixa` e os volumes teóricos no mesmo sistema de `FormaAsa`. `giro(pronta, graus)` é a matriz da deflexão. Não refazer essa conta.
+- **Forma:** `FormaAsa` ganha `moveis?: SuperficiePronta[]`. Sem superfícies o campo não existe, e a malha sai idêntica à de antes. Falha de `prepararSuperficies` vira recusa com o motivo dela.
+- **Ferramenta em malha** (`src/aeronave/estrutura/moveis.ts`, novo): `deAneis` com as duas seções (arco amostrado + `atras`), depois `trimByPlane` por `planos`. Arco circunscrito na abertura e inscrito na móvel: a corda entre nós nunca come a folga. `mais` engrossa: raio + `mais`, pontas e planos afastados `mais`.
+- **Asa fixa** = (pele − abertura) − (vazio − abertura engrossada da parede). Isso deixa a parede no berço e nos dois lados do recorte.
+- **Móvel** = pele ∩ ferramenta da móvel, menos o oco ∩ a mesma ferramenta encolhida da parede, com as nervuras do mesmo passo. Onde o oco não cabe, sai maciça, com aviso.
+- **Partes:** a móvel é cortada à parte, com cortes próprios. No corte da asa que cruza o recorte, o `oco` e o `vao` de `entradaDaAsa` perdem a abertura engrossada da mesma parede que a luva pede ali; a rampa da luva varia a parede ao longo de Z e precisa de atenção.
+- **Dobradiça (escolha da sessão, editável): arame de aço no eixo real.** Ø 1 mm, furo + 0,2, em mancais da asa que entram em rasgos do nariz da móvel, um perto de cada ponta e os outros a no máximo 120 mm. Motivo: a folga só se mantém girando no eixo de `prepararSuperficies`; fita ou dobradiça colada na pele muda o eixo. O arame entra por um canal no prolongamento do eixo até a ponta da asa. **A conferir primeiro:** se o canal e o mancal cabem na espessura do trecho de 200 a 700 mm do caso de prova. Se não couberem, recusar a dobradiça com o motivo e deixar a móvel sair sem ela.
+- **Campo novo, a ligar pela central:** `EstruturaDaParte.moveis?: { superficie: number; dobradica?: "arame" | "nenhuma"; arame?: number; folgaDoFuro?: number; passo?: number }[]`. Ausente = automático. Entra em `chaveDe` e `lerEstrutura`.
+- **Peça na lista:** `PecaDaEstrutura` ganha `movel?: { superficie: number; nome: string }`, como `placa`.
+- **Recusas de hoje que mudam de teste:** `teste-estrutura.ts` (≈ 294), `teste-estrutura-recurso.ts` (≈ 108) e `teste-componentes-vista.ts` (≈ 86). `formaDe` (`src/kernel/estrutura.ts`) só passa as curvas quando não há superfície. `src/componentes/conferencia.ts` também lê `formaDaAsa`.
+- **Prova:** folga medida entre as malhas em todo o vão, a 0° e nos dois extremos; volume contra `volumeAbertura` e `volumeMovel` na pele cheia; demais critérios do §6.
+
+**E11b, winglet.** Peça própria com encaixe na ponta: a asa termina na última estação, e o winglet encaixa com o tubo e uma lingueta na folga da luva. A forma vem de `src/aeronave/winglet.ts`, ainda não estudada para isto. O canal do arame sai na ponta: o encaixe precisa deixá-lo livre.
