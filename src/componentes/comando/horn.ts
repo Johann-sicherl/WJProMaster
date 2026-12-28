@@ -124,7 +124,11 @@ export function gerarHorn(pele: Pele, q: QuadroDoHorn, c: ConjuntoComando["horn"
     base: { secoes: [secao(0), secao(3)] },
     placa: { quadro: q, contorno: [...pes.slice(i0, i1 + 1).map((_, i) => meio(i0 + i)), tras, ...cadeia, frente], furos: alturas.map((h) => ({ x: xc, h, d: c.furoDiametro })), espessura: e },
     furos: alturas.map((h) => noQuadro(q, xc, h, 0)), sobreAPele, pe: [x0, x1],
-    borda: [...ws.flatMap((w, j) => [noQuadro(q, x0, topo[j][0], w), noQuadro(q, x0, altura(x0, w), w)]), ...[ws[1], ws[2]].flatMap((w) => [frente, ...cadeia].map(([x, h]) => noQuadro(q, x, h, w)))],
+    borda: [
+      ...ws.flatMap((w, j) => [0, 0.5, 1].map((u) => noQuadro(q, x0, topo[j][0] - u * b.altura, w))),
+      // a frente da placa é uma reta comprida: confere também no meio dela
+      ...[ws[1], ws[2]].flatMap((w) => [tras, ...cadeia, frente].flatMap((p, i, l) => (i ? [0, 0.25, 0.5, 0.75, 1].map((u) => noQuadro(q, l[i - 1][0] + (p[0] - l[i - 1][0]) * u, l[i - 1][1] + (p[1] - l[i - 1][1]) * u, w)) : []))),
+    ],
   };
 }
 

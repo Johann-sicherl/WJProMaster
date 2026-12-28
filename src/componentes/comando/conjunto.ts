@@ -10,7 +10,7 @@ import { aplicar, compor, girar, inverso, PARADO, type Lugar, type M3 } from "..
 import { ehReceita, type PecaDaReceita, type Receita } from "../receita";
 import type { Furo, Registro, V3 } from "../tipos";
 import { analisar, circuloDe, girarPonto, mecanismo, movelEm, noCirculo, servoEm, type Cinematica, type Mecanismo } from "./cinematica";
-import { gerarHorn, noQuadro, type HornPronto, type QuadroDoHorn } from "./horn";
+import { gerarHorn, noQuadro, peleNoQuadro, type HornPronto, type QuadroDoHorn } from "./horn";
 import { cruz, girarEm, mais, norma, paraFora, ponto, unitario, type Pele } from "./pele";
 import { conferirCampos, ErroComando, type ConjuntoComando, type Ponta } from "./tipos";
 
@@ -205,6 +205,9 @@ export function montarConjunto(pele: Pele, sup: SuperficiePronta, c: ConjuntoCom
     const atras = ponto(mais(p, eixo.origem, -1), eixo.e1) > 0, q = atras ? girarPonto(p, eixo.origem, aMovel, -d) : p, [x0, x1] = pele.corda(Math.max(0, Math.min(pele.semi, q[2])));
     return q[0] < x0 || q[0] > x1 || q[2] < 0 || q[2] > pele.semi ? Infinity : pele.folga(q, face);
   };
+  // quina da asa na frente da móvel: onde a abertura corta a pele
+  const [ab0, ab1] = sup.abertura.secoes, rAb = ab0.raio + ((ab1.raio - ab0.raio) * (t - sup.abertura.t[0])) / (sup.abertura.t[1] - sup.abertura.t[0]), h0 = peleNoQuadro(pele, quadro, 0, 0);
+  const labio = Math.sqrt(Math.max(0, rAb * rAb - h0 * h0)), hLabio = peleNoQuadro(pele, quadro, -labio, 0);
   let folgaDaHaste = Infinity, desvio = 0, hornNaAsa = Infinity;
   for (const g of passos) {
     const d = movelEm(mec, g);
@@ -212,7 +215,11 @@ export function montarConjunto(pele: Pele, sup: SuperficiePronta, c: ConjuntoCom
     const a = noCirculo(kServo, g), b = noCirculo(kMovel, d), v = mais(b, a, -1), x = unitario(v);
     for (let i = 0; i <= 24; i++) folgaDaHaste = Math.min(folgaDaHaste, folgaEm(mais(a, v, i / 24), d) - c.haste.diametro / 2);
     desvio = Math.max(desvio, ...[u, eixo.a].map((n) => (Math.asin(Math.min(1, Math.abs(ponto(x, n)))) * 180) / Math.PI));
-    for (const p of horn.borda) { const q = girarPonto(p, eixo.origem, aMovel, d); if (ponto(mais(q, eixo.origem, -1), eixo.e1) < 0) hornNaAsa = Math.min(hornNaAsa, pele.folga(q, face)); }
+    for (const p of horn.borda) {
+      const q = girarPonto(p, eixo.origem, aMovel, d), r = mais(q, eixo.origem, -1), px = ponto(r, eixo.e1);
+      // entre a borda da asa e a dobradiça há o vão da abertura: ali o que conta é a distância à quina
+      hornNaAsa = Math.min(hornNaAsa, px < -labio ? pele.folga(q, face) : Math.hypot(px + labio, ponto(r, quadro.h) - hLabio));
+    }
   }
 
   // ---- avisos
