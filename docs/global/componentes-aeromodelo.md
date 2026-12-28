@@ -206,7 +206,7 @@ Contrato, campos, unidades, conferência e busca prontos em `src/componentes/`; 
 - **Colisão:** um aviso por par, o pior (corpo, varredura, folga); folga com folga não conta; tolerância de 0,05 mm.
 - **Fora da casca:** mede cantos e arestas a cada 4 mm e não confere o lado espelhado. A asa é aberta na raiz e na ponta; a fuselagem, tampada.
 - **`giro` do `Bloco`**: graus, X→Y→Z sobre eixos fixos, em torno do centro do bloco. Os geradores (B2b, B2c) seguem isto.
-- **`encaixe`:** o gerador devolve o `Lugar` onde o que é montado nele se apoia (eixo do motor, estria do servo). Sem ele vale a origem da mãe.
+- **`encaixe`:** o gerador devolve o `Lugar` onde o que é montado nele se apoia, no sistema dele e sem giro. **Motor:** a face de onde o eixo sai, `[x0, 0, 0]`. **Servo:** a base do eixo estriado, `[x, yt, 0]`. Sem ele vale a origem da mãe.
 - **Para a B5:** `formaDaAsa` recusa asa com móveis, winglet ou transição suave de três ou mais estações; ali a tela diz "não conferido", nunca "sem aviso". `unidades` devolve `soltos` (parte ou mãe que não existe, ou círculo), a mostrar como aviso.
 
 ### 1.8 Escolhas da B2c (ESC, bateria, receptor, braço e horn, 27/12/2026)
@@ -351,7 +351,7 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 
 - **Também não entra em `ctx.malhas`** (os corpos de STL): com um deles na peça, Dividir e Combinar recusam, como a §10.9 da estrutura já registrou.
 - **O que se perde:** o componente não sai no STEP nem no STL da aeronave e, na primeira versão, **não aparece quando a peça é inserida numa Montagem**. O sólido exato existe no `.wjcad` do cofre (§6), e serve à Montagem.
-- **No kernel:** `regenerar.ts` só ignora o tipo `componente`. A conferir na B5: se mudar só componentes ainda dispara reconstrução; se sim, evitar em `main.ts`.
+- **No kernel:** `regenerar.ts` só ignora o tipo `componente`. Mudar só componentes não reconstrói: `cliente.ts` tira os componentes antes de montar a chave de estado, e o pedido é atendido com o último resultado, sem ir ao Worker (conferido em `teste-componentes-recurso.ts`).
 
 ### 3.3 Posição livre
 
@@ -381,6 +381,38 @@ export interface Ficha extends Registro { origem: "base" | "propria"; copiadaDe?
 - **Varredura:** disco da hélice e giro do braço contam como bloco à parte.
 - **Fora da casca:** cantos e arestas do corpo contra a seção da parte, usando `secaoDaAsa` e as seções da fuselagem, já descontada a parede. Motor, hélice, braço e horn podem ficar fora sem aviso.
 - **Nunca bloqueia.** Ícone na árvore e contorno âmbar na vista, com o motivo ao tocar.
+
+### 3.7 Escolhas da B5 e contrato para a B7a (28/12/2026)
+
+**Escolhas [escolha]:**
+
+- **Componente só é filho da aeronave**, nunca da parte (`em`) nem da mãe (`montadoEm`). Excluir uma delas não o leva junto: ele fica no mesmo lugar, e o filho herda a parte e a mãe de quem o carregava. Fórmula ligada à pose sai quando a pose é refeita assim.
+- **Copiar** vai para longe do plano de simetria (largura + 5 mm no Z do componente) e **não leva o que está montado nele**.
+- **Separar o espelho** separa também os filhos espelhados. O novo só continua preso à parte se ela está em Z = 0 e sem giro; **o de um montado fica solto na aeronave**. Ninguém se move.
+- **Ficha sem `origem` válida vira `"propria"`**: a tela não oferece trocá-la pela da base.
+- **`id` de ficha repetido no arquivo: fica a primeira.** Pôr um componente cuja ficha já está no arquivo também não a troca.
+- **Categoria desconhecida** (arquivo de versão mais nova) fica guardada, só sem desenho.
+
+**O que a B7a usa:**
+
+| Para | Função |
+|---|---|
+| Pôr, copiar, repetir, separar o par | `porComponente`, `copiarComponente`, `repetirComponente`, `separarEspelho` (`src/componentes/edicao.ts`); mudam o documento, e quem chama registra o passo |
+| Excluir | `excluirDaAeronave` ou `excluirRecursos`: os dois soltam quem fica |
+| Lugar de cada um na aeronave | `colocadosDe(doc, grupo)` → `unidades(componentes, partes)`; devolve `unidades` e `soltos`. **Os suprimidos vêm junto: a tela filtra** |
+| Desenho | `receitaDa(ficha)`: a receita, ou `{ falta }` com o texto do motivo; nunca lança por causa da ficha |
+| Ficha e encaixe | `fichaDe(doc, c)`, `encaixeDa(ficha)` |
+| Listar | `componentesDe(id, features)`; `partesDe` não os traz |
+
+- **Reconstrução:** pode chamar `kernel.regenerar` a cada mudança. Se só componentes mudaram, `aoRegenerar` volta com o mesmo resultado, com `previaRemovido: null`, sem ir ao Worker.
+- **Desfazer:** a fotografia é o documento inteiro, `fichas` incluído. Nada a fazer para o ↶ da barra.
+
+**Falta, e é da B7a:**
+
+- Aviso **"sem aeronave"** (`aeronave` vazia ou que não existe) e os de `soltos`.
+- **Painel:** `src/ui/esquemas.ts` só tem o caso vazio. Para o ↶ dentro dele, `"componente"` entra na lista de tipos com `passos` em `abrirComando` (`src/main.ts`).
+- **Gravar só as fichas usadas:** `fichasUsadas(doc)` está pronta e testada, mas **ninguém a chama**. Ligar ao salvar; até lá a ficha sem uso fica no arquivo. O ✕ de um componente novo também deixa a ficha no documento, e o salvar a tira.
+- Montagem: a chave da peça (`chaveDe`) conta os componentes; mexer neles refaz a peça uma vez ao atualizar a montagem.
 
 ## 4. Tela
 
@@ -530,7 +562,7 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 | **B2c** (entregue) | ESC, bateria, receptor, braço, horn: arquivos próprios em `geradores/` | Opus | B2a | o mesmo; `teste-geradores-2.ts` |
 | **B3a–h** | Dados, um arquivo por categoria: `src/componentes/dados/<categoria>.json` | Sonnet | B1 e a conferência de fontes e licenças | cada valor com fonte, data e tipo; amostra de 10 % relida por outra conversa; teste da B1 verde |
 | **B4** (entregue, §1.7) | Posição, espelho, massa, colisão, fora da casca: `src/componentes/{lugar,avisos}.ts` | Opus | B1 | espelho = matriz, sinal dos giros, caixas giradas contra casos à mão, massa ausente não soma; `teste-componentes-lugar.ts` |
-| **B5** | Recurso no documento: `src/model.ts`, `src/kernel/regenerar.ts`, `src/aeronave/{grupo,edicao,painel}.ts`, ícone e rótulo | Opus | B1, B4 e **E6b mesclada** | salvar e abrir, arquivo antigo igual, campo torto lido, kernel com a mesma malha com e sem componentes; `teste-componentes-documento.ts` |
+| **B5** (entregue, §3.7) | Recurso no documento: `src/model.ts`, `src/kernel/{regenerar,cliente}.ts`, `src/componentes/{recurso,edicao}.ts`, `src/aeronave/{grupo,edicao}.ts`, ícone e rótulo | Opus | B1, B4 e **E6b mesclada** | salvar e abrir, arquivo antigo igual, campo torto lido, kernel com a mesma malha com e sem componentes; `teste-componentes-recurso.ts` |
 | **B6** (entregue, §1.6) | Tela da base, módulo isolado: `src/ui/painelComponentes.ts` e `.css` | Sonnet | B1 | buscar, filtrar, comparar, ficha e editar próprio em 1280×800, celular e computador; `roteiro-componentes.cjs` |
 | **B7a** | Ligação: `src/main.ts`, `src/viewport.ts`, `src/ui/{arrasteAeronave,camadaComponentes}.ts` | Opus | B2b, B2c, B5, B6; **em fila com a E7** | pôr, mover, copiar, espelhar, excluir, desfazer; 60 componentes; tempo no tablet registrado |
 | **B7b** | Anel de giro, massa no painel, avisos na árvore, CSV e JSON, fichas no cofre | Sonnet | B7a | roteiro no tablet |
