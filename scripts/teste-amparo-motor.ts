@@ -362,6 +362,15 @@ if (grupo(5, "fichas reais (Scorpion) com o diâmetro livre atrás INVENTADO, no
     feitas++;
     soltar(caso);
   }
+  {
+    // bico em cone de Ø40 (x = 0) a Ø100 (x = 60), reto depois; placa a 90, motor de Ø60 com folga de 0,3 (Ø60,6) no eixo.
+    // O cone tem Ø60,6 em x = 20,6: corpo de 80 (de 10 a 90) solta a ponta; de 65 (de 25 a 90) só entra no oco; de 95 abre o nariz
+    const BICO = secoes([0, 40, 40], [60, 100, 100], [600, 100, 100]), motor = (l: number) => planejar(BICO, [comp(com(FICTICIO, { diametro: 60, comprimentoCarcaca: l, comprimento: l + 5 }), { x: 90, ry: 180 })]).r;
+    const solta = motor(80), dentroDele = motor(65), aberto = motor(95);
+    ok("motor mais largo que o bico: recusa, com o motivo, em vez de soltar a ponta", !solta.amparos.length && /mais larg.*a (9|1\d|20)(,\d+)? mm do começo.*ponta sairia solta/.test(solta.falhas[0]?.motivo ?? ""), solta.falhas);
+    ok("mais curto, para onde o cone já é mais largo; ou mais comprido, abrindo o nariz: aceita", dentroDele.amparos.length === 1 && aberto.amparos.length === 1, [...dentroDele.falhas, ...aberto.falhas]);
+    for (const l of [65, 95]) { const c = comp(com(FICTICIO, { diametro: 60, comprimentoCarcaca: l, comprimento: l + 5 }), { x: 90, ry: 180 }), q = fazer(BICO, c); k.escopo((g) => { const r = conferir(g(comBatente(k, corpo(q.plano), q.w)), { eixo: 0 }); ok(`corpo de ${l}: a fuselagem sai num pedaço só`, r.pedacos === 1 && !r.abertas, r.pedacos); }); soltar(q); }
+  }
   ok("há ficha real, completada, com placa e batente", feitas > 0, `${feitas} feitas`);
   console.log(`     sem a medida inventada, o plano aceita ${puras}`);
 }
