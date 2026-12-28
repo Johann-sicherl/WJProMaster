@@ -544,7 +544,8 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 - **Batente da parede de fogo:** sempre do lado do **nariz**. O avião anda para lá, puxando ou empurrando, e a `carga` de empuxo do gerador só diz o eixo, não o sentido.
 - **Motor:** até 15° do eixo da fuselagem; precisa deixar 2 mm para o batente em toda a volta.
 - **Placa menor para passar pela luva (`recuo`, B10a-4, 28/12/2026):** calculado depois dos cortes, em `amparo/placa.ts`. Se a placa não passa por trás, encolhe por lado o que falta + a folga, e o batente sobe o mesmo tanto (tubo de Ø100: 0,8 + 0,3 = 1,1 mm; batente de 3,1), com aviso para centrar ao colar. Passando com menos que a folga, fica como está, com aviso. Sem corte atrás, não encolhe. Depois do corte a luva é medida reta (`contornoDoTunel`).
-- **Teto do recuo: 5 mm por lado** (escolha da central, B10a-5; `REGRAS_PLACA.recuoMaximo`). Acima, recusa, diz a causa e manda mudar o corte de trás para mais perto da placa (§5.9).
+- **Teto do recuo: 5 mm por lado** (escolha da central, B10a-5; `REGRAS_PLACA.recuoMaximo`). Acima, com corte automático ele procura outro lugar (item seguinte); com corte à mão recusa, diz a causa e de onde a onde o corte de trás serve (§5.9).
+- **O corte automático procura lugar para a placa (B10a-6, 28/12/2026):** só na fuselagem com motor, sem corte à mão, e só quando alguma placa seria recusada ou encolheria; a regra está na §5.9. Os cortes refeitos por qualquer amparo também fogem da junta da asa (`PlanoDaParte.evitar`, que `planoDaFuselagemComJunta` preenche): antes disso eles podiam voltar para cima dela.
 - **Conferido de novo com o recuo:** motor na frente e furos contra o batente mais alto; motor atrás contra a saia (folga + recuo + 1,8 mm; vale também sem recuo); rampa do batente a 12 mm + folga do corte da frente, que muda de lugar ou, feito à mão, recusa o amparo.
 - **Ligação automática na fuselagem:** o mais perto entre duas cavernas (uma de cada lado, a até meio passo) e a pele. **Na asa:** duas nervuras paralelas vizinhas ou o tubo, a até meio passo; só então a pele, com aviso. A nervura da fuselagem não conta: é uma faixa junto da pele.
 - **Caverna é só o anel:** a distância vai até o material dela, e não até o plano.
@@ -575,12 +576,29 @@ corpo = comBatente(oficina, corpo, paredes[0]);   // (corpo − abrir) ∪ baten
 - **Placa que não entra por trás encolhe (B10a-4 e B10a-5, 28/12/2026):** a luva da emenda, colada nesta parte, é mais estreita que a placa. Ela encolhe por lado o que falta + a folga e o batente sobe o mesmo tanto.
   - **Conta do tubo de Ø100** (parede 0,9, folga 0,3): a luva deixa 50 − 0,9 − 0,2 − 0,9 = 48,0 de raio e a placa teria 48,8; recuo 0,8 + 0,3 = **1,1 mm**, placa de Ø95,4, batente de **3,1 mm** com rampa de 4,34. Entre a placa e a pele ficam 1,4 mm (folga + recuo): ela não se centra sozinha e cola na face do batente, em que pega 1,7 mm.
   - **Fuselagem que afina:** soma-se o que ela perde de raio da placa ao fim da luva. Cone que perde 1/30 mm por mm: (corte + 12 − começo da placa) ÷ 30 + 1,1.
-  - **Teto de 5 mm por lado** [escolha da central]: batente mais alto que 7 mm come o espaço do motor. Acima disso recusa, diz a causa e sugere trazer o corte de trás para perto da placa ou levar o motor. O corte automático não procura esse lugar sozinho: num cone de Ø100 a Ø60 em 600 mm, motor a 60 e corte automático a 200, daria 6,2 e recusa; com o corte à mão em 120, dá 3,5.
+  - **Teto de 5 mm por lado** [escolha da central]: batente mais alto que 7 mm come o espaço do motor. Acima disso recusa, diz a causa e sugere trazer o corte de trás para perto da placa ou levar o motor.
+  - **Busca do corte (B10a-6, `procurarCortes` em `plano.ts` e `cortarPeloCusto` em `cortes.ts`):** com o mesmo número de partes, escolhe os cortes com menos placas recusadas; depois, com o menor encolhimento somado (em passos de 0,1 mm); no empate, as partes mais iguais. Todos respeitam a impressora, as cavernas, a faixa dos amparos, a rampa do batente e a junta da asa. Se não há ganho, os cortes ficam como estavam.
+    - **Mais partes** só quando sem isso alguma placa seria recusada: uma por motor, no máximo, com aviso.
+    - **Parte mais curta:** vale a regra que já existia, 17 mm entre cortes e das pontas (luva + 5).
+    - **Sem lugar:** a recusa diz o melhor lugar achado e quanto a placa encolheria ali. **Corte à mão** nunca muda; a recusa diz de onde a onde ele serve, ou que falta mais um corte.
+    - **Motor na última parte** continua como era: sem corte atrás, a placa não tem por onde entrar, e só a malha avisa. A busca nunca leva um motor para lá.
+    - **Tempo no computador:** 0,2 a 0,4 s por motor, só quando a busca roda. O recuo é medido por amostra e o corte escolhido é conferido pela conta exata.
+
+    | Motor a 60 mm, menos onde diz outro (P1S) | Antes: cortes; recuo | Depois: cortes; recuo; partes |
+    |---|---|---|
+    | Cone de Ø100 a Ø60 em 600 mm | 200 e 400; recusado (6,2) | 134 e 362; 3,97; 3 |
+    | O mesmo na Kobra 3 | 200 e 400; recusado (6,2) | 113 e 351; 3,27; 3 |
+    | O mesmo, corpo atrás, motor a 300 | 200 e 400; 4,95 | 181 e 362; 3,69; 3 |
+    | O mesmo, dois motores (60 e 280) | 200 e 400; os dois recusados | 134 e 360; 3,97 e 4,29; 3 |
+    | Ø100 a Ø30 | 200 e 400; recusado | 89, 259 e 429; 3,49; 4, com aviso |
+    | Ø100 a Ø30, corpo atrás, motor a 300 | recusado | recusado: o melhor, a 353, daria 5,1 |
+    | Tubo de Ø100 | 200 e 400; 1,10 | igual |
+  - **Película no plano do corte (corrigida em parte na B10a-6):** `abrir` acabava no plano do corte e, em cerca de metade dos lugares, deixava ali nervura de espessura zero, fechando a passagem da placa. Agora passa 1 mm dele, que a luva já limpa na parte seguinte. **Só quando a placa encolhe:** a que passa inteira guarda a malha de antes, com o defeito.
   - **Passa com menos que a folga:** não encolhe, só avisa que talvez precise lixar.
   - **O aviso diz a causa:** a luva da emenda ou a fuselagem que afina.
   - **Motor atrás da placa que come a saia é recusado, mesmo sem recuo:** a saia pede folga + recuo + 1,8 mm entre o corpo e a pele. Ø95 em tubo de Ø100 antes era aceito; com emenda atrás, Ø92 já não cabe e Ø90 cabe.
   - **Sem corte atrás:** não encolhe; a malha avisa que a placa não tem por onde entrar.
-  - **Conferido na malha:** em tubo, tubo a 15°, folga de 0,6, caixote e cone logo abaixo do teto, o volume varrido pela placa até sair da parte cortada não toca em nada, e o menor vão é a folga pedida (±0,02 mm). Sem recuo, placa, batente, abertura e corpo saem iguais, byte a byte, aos de antes dele.
+  - **Conferido na malha:** em tubo, tubo a 15°, folga de 0,6, caixote e cone logo abaixo do teto, e nos cortes que a busca achou (P1S, Kobra 3, uma parte a mais, dois motores, com a junta da asa), o volume varrido pela placa até sair da parte cortada não toca em nada, e o menor vão é a folga pedida (±0,02 mm). Sem recuo, placa, batente, abertura e corpo saem iguais, byte a byte, aos de antes dele.
 - **Recusa:** folga acima de 1 mm (a placa pegaria menos de 1 mm do batente), recuo acima de 5 mm, seção pequena para a saia, placa maior que a mesa, malha aberta ou em pedaços.
 - **Fichas reais:** nenhuma passa no plano hoje. As 6 da Scorpion geram placa e batente com o diâmetro livre atrás inventado só no teste.
 

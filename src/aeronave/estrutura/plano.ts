@@ -39,6 +39,8 @@ export interface PlanoDaParte {
   junta?: Junta;
   /** a fuselagem recebe a junta (`planoDaFuselagemComJunta`) */
   recebe?: EncaixeDaJunta;
+  /** lugares, além das cavernas, de que o corte automático foge (a junta da asa): quem refaz os cortes também precisa deles */
+  evitar?: number[];
 }
 
 /** A junta no sistema local da fuselagem: eixos paralelos a Z, dados por (x, y); os dois lados são espelhos em Z = 0. */
@@ -144,10 +146,10 @@ export function planoDaFuselagemComJunta(g: GeralEstrutura, linha: EstruturaDaPa
   const p = planejarParte(g, linha, f);
   if (f.tipo !== "fuselagem" || p.tipo !== "casca") throw new ErroEstrutura("A junta desmontável ainda só vale para fuselagem em casca com reforço.");
   const { recebe, livre: [a, b] } = encaixeDaJunta(f, p, j, pose), emCima = p.cortes.find((c) => c > a + 1e-9 && c < b - 1e-9);
-  if (emCima === undefined) return { ...p, recebe };
+  const d = REGRAS.luva.comprimento + REGRAS.longeDoCorte, n = Math.max(1, Math.ceil((b - a - 2 * d) / d)), evitar = Array.from({ length: n + 1 }, (_, i) => a + d + ((b - a - 2 * d) * i) / n);
+  if (emCima === undefined) return { ...p, recebe, evitar };
   if (linha.cortes.length) throw new ErroEstrutura(`O corte a ${mm(emCima - f.de)} do nariz cai em cima da junta da asa. Ponha o corte até ${mm(a - f.de)} ou a partir de ${mm(b - f.de)}.`);
-  const d = REGRAS.luva.comprimento + REGRAS.longeDoCorte, n = Math.max(1, Math.ceil((b - a - 2 * d) / d));
-  try { return { ...planejarParte(g, linha, f, Array.from({ length: n + 1 }, (_, i) => a + d + ((b - a - 2 * d) * i) / n)), recebe }; }
+  try { return { ...planejarParte(g, linha, f, evitar), recebe, evitar }; }
   catch (x) { throw x instanceof ErroEstrutura ? new ErroEstrutura(`Com a junta da asa, que ocupa de ${mm(a + d - f.de)} a ${mm(b - d - f.de)} do nariz: ${x.message}`) : x; }
 }
 

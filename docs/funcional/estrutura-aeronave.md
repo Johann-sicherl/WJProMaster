@@ -571,7 +571,7 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **Luva do tubo:** uma em cada parede, de 1,5 × Ø, medida no eixo (`REGRAS_JUNTA.luva`). Na fuselagem estreita encurta: no máximo metade da meia largura (`luvaNaLargura`), e por isso as duas nunca se encontram. A boca abre em funil para o tubo que vem torto do outro lado.
 - **Pé:** a fuselagem imprime em pé, com X para cima; a luva desce a 45° até a parede. O pé é oco, com a parede da casca; o teto do vão é uma quina a 45° e uma nervura no meio a sustenta. Sem a nervura a quina começaria no ar: a conta de balanço não vê isso, a de camadas vê.
 - **Parafuso:** reforço de 2 mm por dentro da parede com o mesmo apoio a 45°, maciço; a cabeça e a chave têm o caminho livre de nervuras.
-- **Cortes:** os automáticos desviam da junta; o corte à mão em cima dela é recusado, com as duas medidas que servem.
+- **Cortes:** os automáticos desviam da junta, e o plano leva esses lugares em `evitar` para quem refaz os cortes (`planejarAmparos`); o corte à mão em cima dela é recusado, com as duas medidas que servem.
 - **Sem junta:** as 13 malhas (3 fuselagens) saem iguais às de 048584f.
 
 Luva antiga (tubo atravessado de lado a lado, c7f61d9) × nova, só o que a junta soma. Balanço: área que pede suporte; sem junta são 297 mm² (272 com dois filetes, 115 na estreita).
