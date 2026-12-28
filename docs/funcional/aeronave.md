@@ -523,6 +523,20 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 - **Última parte:** a Aeronave fica vazia na árvore, sem erro, com o ponto de partida no painel.
 - **Limite:** recurso que aponta para um corpo inteiro (Mover corpo, Combinar) não entra na lista do que sai junto; se perder o corpo, avisa na árvore.
 
+### CG e CP: o motor do CP (CG2, 28/12/2026)
+
+`calcularCp` (`src/aeronave/cp.ts`), sem tela. Recebe as asas da aeronave (a primeira é a principal), o CG e a condição (ângulo ou CL).
+
+- **Devolve:** CL, Cm em torno do CG, CP, ponto neutro, margem estática (% da corda média; positiva = estável) e dCm/dCL.
+- **Sem CP:** com sustentação quase nula (|CN| < 0,01), ou com o CP a mais de 5 cordas médias do CG, vem `cp: null` e o motivo em `semCp`.
+- **Asa sem cauda** funciona. O Assistente continua recusando esse caso.
+- **Móveis articuladas** (aileron, flap, profundor, leme, V): −tan δ na inclinação atrás da dobradiça; fuga para baixo é positiva. Lados contrários se anulam no CL e no Cm. Com fenda, chapa e slat ficam fora, com aviso.
+- **Winglet:** a lâmina da ponta continua a asa e soma nela; a enterrada (duplo, penas) é superfície à parte. Placa e anel ficam fora, com aviso.
+- **Limites:** sem viscosidade, estol nem hélice. O elevon real rende menos que o calculado.
+- **Pendência, incidência com winglet em pé:** 4° de incidência dão 1,7 % mais CL que 4° de ataque, e deveriam dar o mesmo. A superfície da malha não
+  guarda o deslocamento da fuga ao longo da lâmina. Com incidência 0 não acontece.
+- **Pendência, fuselagem:** Munk e Multhopp (NACA TM 1036) não abriram na rede da sessão, então a fórmula não entrou. Com `temFuselagem`, sai o aviso "a margem real é menor".
+
 ## 7. Riscos
 
 | Risco | O que fazer |
