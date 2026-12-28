@@ -116,6 +116,29 @@ igual("entrada data", interpretarEntrada("25/12/2026").valor, dataParaSerie(2026
 igual("entrada moeda", interpretarEntrada("R$ 10,50").formato, "moeda");
 igual("entrada texto forçado", interpretarEntrada("'0123").valor, "0123");
 
+// aferição, causas 1 a 3: vazia dentro de conta com intervalo, erro no que é somado, data escrita no critério
+for (const [a, e] of [
+  ["J1", "2"], ["J3", "4"], ["K1", "10"], ["K2", "20"], ["K3", "30"], // J2 vazia
+  ["L1", "x"], ["L2", "y"], ["L3", "x"], ["M1", "5"], ["M2", "=1/0"], ["M3", "7"],
+  ["N1", "31/01/2026"], ["N2", "01/02/2026"], ["N3", "'10/02/2026"], ["N4", "10/02/2026 14:30"], ["N5", "sem data"],
+]) pôr(a, e);
+calc.invalidar();
+igual("vazia em conta com intervalo vale 0", f("=SOMA(J1:J3*K1:K3)"), 140);
+igual("vazia comparada em intervalo", f('=SOMARPRODUTO((J1:J3="")*K1:K3)'), 20);
+igual("posição que não existe segue #N/D", f("=SOMA(J1:J3*K1:K2)"), "#N/D");
+igual("SOMASE com erro no que é somado", f('=SOMASE(L1:L3;"y";M1:M3)'), "#DIV/0!");
+igual("SOMASE com erro fora do que é somado", f('=SOMASE(L1:L3;"x";M1:M3)'), 12);
+igual("SOMASE sem intervalo de soma: erro não atende a >0", f('=SOMASE(M1:M3;">0")'), 12);
+igual("SOMASES com erro", f('=SOMASES(M1:M3;L1:L3;"y")'), "#DIV/0!");
+igual("MÉDIASE com erro fora", f('=MÉDIASE(L1:L3;"x";M1:M3)'), 6);
+igual("MÉDIASES com erro", f('=MÉDIASES(M1:M3;K1:K3;">=20")'), "#DIV/0!");
+igual("data no critério: >= só conta data de verdade", f('=CONT.SE(N1:N5;">=01/02/2026")'), 2);
+igual("data no critério: <", f('=CONT.SE(N1:N5;"<01/02/2026")'), 1);
+igual("data no critério: igual acha também a guardada como texto", f('=CONT.SE(N1:N5;"10/02/2026")'), 1);
+igual("data no critério: <> conta as outras", f('=CONT.SE(N1:N5;"<>01/02/2026")'), 4);
+igual("data e hora no critério", f('=CONT.SE(N1:N5;">10/02/2026 14:00")'), 1);
+igual("período com SOMASES", f('=SOMASES(K1:K3;N1:N3;">=01/01/2026";N1:N3;"<=31/01/2026")'), 10);
+
 // copiar/colar com referências relativas
 igual("deslocar relativas", deslocarReferencias("=A1+$B$2+C$3+$D4", 2, 1), "=B3+$B$2+D$3+$D6");
 igual("deslocar para fora vira #REF!", deslocarReferencias("=A1", -1, 0), "=#REF!");

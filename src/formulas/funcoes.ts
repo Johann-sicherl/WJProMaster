@@ -2,7 +2,7 @@
 // equivalentes em inglês. Comportamento das funções de planilha de mercado, implementação nossa.
 
 import type { Avaliador } from "./avaliar";
-import { comoLogico, comoNumero, comoTexto, comparar, dataParaSerie, lerNumeroBR, numeroParaTexto, serieParaData } from "./conversao";
+import { comoLogico, comoNumero, comoTexto, comparar, dataParaSerie, lerData, lerNumeroBR, numeroParaTexto, serieParaData } from "./conversao";
 import { erro, ehErro, ehMatriz, ErroF, type Escalar, type No, type Valor } from "./tipos";
 
 export interface DefFuncao {
@@ -69,7 +69,7 @@ function numerica(n: number, f: (...x: number[]) => number | ErroF, cat: string,
   };
 }
 
-/** Critério de CONT.SE/SOMASE: ">10", "<>x", "=abc", "ab*", 5. */
+/** Critério de CONT.SE/SOMASE: ">10", ">=01/02/2026", "<>x", "=abc", "ab*", 5. */
 export function criterio(c: Escalar): (v: Escalar) => boolean {
   if (typeof c === "number" || typeof c === "boolean") return (v) => v === c || (typeof v === "string" && lerNumeroBR(v) === c);
   if (c === null) return (v) => v === null || v === "";
@@ -82,6 +82,15 @@ export function criterio(c: Escalar): (v: Escalar) => boolean {
       const x = typeof v === "number" ? v : typeof v === "string" ? lerNumeroBR(v) : null;
       if (x === null) return op === "<>";
       return op === "=" ? x === n : op === "<>" ? x !== n : op === "<" ? x < n : op === ">" ? x > n : op === "<=" ? x <= n : x >= n;
+    };
+  }
+  const dt = lerData(resto);
+  if (dt !== null) {
+    // data ou hora escrita no critério: maior/menor só contra números; igual também acha a data guardada como texto
+    return (v) => {
+      const x = typeof v === "number" ? v : typeof v === "string" && (op === "=" || op === "<>") ? lerNumeroBR(v) ?? lerData(v) : null;
+      if (x === null) return op === "<>";
+      return op === "=" ? x === dt : op === "<>" ? x !== dt : op === "<" ? x < dt : op === ">" ? x > dt : op === "<=" ? x <= dt : x >= dt;
     };
   }
   // texto com curingas * e ? (~ escapa)
@@ -114,6 +123,18 @@ function mascara(pares: Valor[], forma: Escalar[][]): boolean[] | ErroF {
     });
   }
   return ok;
+}
+
+/** Números das posições que passam no critério (SOMASE, MÉDIASE…); erro numa delas é o resultado. */
+function numerosOnde(valores: Escalar[], passa: boolean[]): number[] | ErroF {
+  const out: number[] = [];
+  for (let i = 0; i < passa.length; i++) {
+    if (!passa[i]) continue;
+    const v = valores[i];
+    if (ehErro(v)) return v;
+    if (typeof v === "number") out.push(v);
+  }
+  return out;
 }
 
 const media = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
@@ -327,31 +348,25 @@ def(["CONT.SES", "COUNTIFS"], { min: 2, categoria: "Estatística", sintaxe: "CON
   return ehErro(m) ? m : m.filter(Boolean).length;
 } });
 def(["SOMASE", "SUMIF"], { min: 2, max: 3, categoria: "Matemática", sintaxe: "SOMASE(intervalo; critério; [intervalo_soma])", descricao: "Soma onde o critério é atendido.", f: (a) => {
-  const c = criterio(esc1(a[1]));
-  const r = plano(a[0]), s = plano(a[2] ?? a[0]);
-  let t = 0;
-  r.forEach((v, i) => {
-    if (c(v) && typeof s[i] === "number") t += s[i] as number;
-  });
-  return t;
+  const xs = numerosOnde(plano(a[2] ?? a[0]), plano(a[0]).map(criterio(esc1(a[1]))));
+  return ehErro(xs) ? xs : xs.reduce((t, v) => t + v, 0);
 } });
 def(["SOMASES", "SUMIFS"], { min: 3, categoria: "Matemática", sintaxe: "SOMASES(intervalo_soma; intervalo1; critério1; …)", descricao: "Soma onde todos os critérios são atendidos.", f: (a) => {
-  const s = plano(a[0]);
   const m = mascara(a.slice(1), matriz(a[0]));
   if (ehErro(m)) return m;
-  return s.reduce<number>((t, v, i) => t + (m[i] && typeof v === "number" ? v : 0), 0);
+  const xs = numerosOnde(plano(a[0]), m);
+  return ehErro(xs) ? xs : xs.reduce((t, v) => t + v, 0);
 } });
 def(["MEDIASE", "AVERAGEIF"], { min: 2, max: 3, categoria: "Estatística", sintaxe: "MÉDIASE(intervalo; critério; [intervalo_média])", descricao: "Média onde o critério é atendido.", f: (a) => {
-  const c = criterio(esc1(a[1]));
-  const r = plano(a[0]), s = plano(a[2] ?? a[0]);
-  const xs = r.flatMap((v, i) => (c(v) && typeof s[i] === "number" ? [s[i] as number] : []));
+  const xs = numerosOnde(plano(a[2] ?? a[0]), plano(a[0]).map(criterio(esc1(a[1]))));
+  if (ehErro(xs)) return xs;
   return xs.length ? media(xs) : erro("#DIV/0!");
 } });
 def(["MEDIASES", "AVERAGEIFS"], { min: 3, categoria: "Estatística", sintaxe: "MÉDIASES(intervalo_média; intervalo1; critério1; …)", descricao: "Média onde todos os critérios são atendidos.", f: (a) => {
-  const s = plano(a[0]);
   const m = mascara(a.slice(1), matriz(a[0]));
   if (ehErro(m)) return m;
-  const xs = s.flatMap((v, i) => (m[i] && typeof v === "number" ? [v] : []));
+  const xs = numerosOnde(plano(a[0]), m);
+  if (ehErro(xs)) return xs;
   return xs.length ? media(xs) : erro("#DIV/0!");
 } });
 for (const [nomes, ordem, d] of [[["MAIOR", "LARGE"], -1, "k-ésimo maior valor."], [["MENOR", "SMALL"], 1, "k-ésimo menor valor."]] as const) {

@@ -1,6 +1,6 @@
 // Roteiro da tela da base de componentes (fatia B6) em tablet (1280×800, toque), celular e computador: categorias, base
 // vazia, medir o meu, desfazer, busca, filtros, "Sem este dado", comparar, ficha com fonte e tipo, copiar e editar,
-// excluir. O módulo ainda não está ligado ao app (B7a): o roteiro serve uma página só dele pela rota do Playwright, sobre
+// excluir; furos de braço e horn (acrescentar, duplicar, remover, recusa, prévia, gravar e reabrir). O módulo ainda não está ligado ao app (B7a): o roteiro serve uma página só dele pela rota do Playwright, sobre
 // o servidor de desenvolvimento, sem publicar página nova.
 //   pnpm dev --port 5199 e depois: node scripts/roteiro-componentes.cjs [pasta-das-capturas]
 // TODAS AS FICHAS ABAIXO SÃO FICTÍCIAS (fabricante "FICTÍCIO"): só existem aqui, para o teste; nunca entram no app.
@@ -219,6 +219,103 @@ async function cenario(b, nome, perfil, contexto) {
   ok("↶ traz de volta", (await p.evaluate(() => window.__fichas.length)) === 1);
   await tocar(q(".comp-fechar"));
   ok("✕ fecha o painel", (await q(".comp").count()) === 0 && (await p.evaluate(() => window.__fechado)) === 1);
+  // ---------- furos de braço e horn ----------
+  await abrir();
+  const escrever = async (rotulo, valor) => { await q(".comp-campo", { hasText: rotulo }).locator("input").first().fill(valor); };
+  const furo = (n) => q(".comp-furo").nth(n - 1);
+  const noFuro = (n, chave, valor) => furo(n).locator(`[data-furo="${chave}"] input`).fill(valor);
+  const novoFuro = (uso) => tocar(q(`.comp-furo-novo[data-uso="${uso}"]`));
+  const motivoDoFuro = async (n) => ((await furo(n).locator(".comp-furo-motivo").isVisible()) ? furo(n).locator(".comp-furo-motivo").innerText() : "");
+  const avisoPrevia = async () => ((await q(".comp-previa-motivo").count()) ? q(".comp-previa-motivo").innerText() : "");
+  const fichas = () => p.evaluate(() => window.__fichas);
+
+  await categoria("Braços de servo");
+  await tocar(botao("+ Medir o meu"));
+  ok("braço: oferece furo da haste e central, sem fixação", (await q(".comp-furo-novo").count()) === 2 && (await q('.comp-furo-novo[data-uso="fixacao"]').count()) === 0);
+  ok("prévia diz o que falta", /Para desenhar falta.*Espessura/.test(await avisoPrevia()), await avisoPrevia());
+  await escrever("Modelo", "Braço medido");
+  await escrever("Como mediu", "paquímetro");
+  await medida("espessura").fill("2");
+  await medida("comprimentoUtil").fill("18");
+  await novoFuro("acionamento");
+  await noFuro(1, "x", "10");
+  await noFuro(1, "d", "1,6");
+  ok("incompleto: o motivo aparece ao lado", /falta Z, a altura da placa/.test(await motivoDoFuro(1)), await motivoDoFuro(1));
+  await tocar(botao("✓ Salvar ficha"));
+  ok("furo incompleto não grava", /Furo 1: falta/.test(await q(".comp-erros").innerText()) && (await fichas()).length === 0);
+  ok("e o digitado não se perde", (await furo(1).locator('[data-furo="x"] input').inputValue()) === "10" && (await medida("espessura").inputValue()) === "2");
+  await noFuro(1, "z", "0");
+  await q('.comp-placa input').fill("3");
+  ok("completo, o motivo some", (await motivoDoFuro(1)) === "" && (await q(".comp-placa").count()) === 1);
+  ok("prévia desenhada com o furo numerado", (await q(".comp-vista svg polygon").count()) > 20 && (await q(".comp-furo-numero").allTextContents()).join() === "1");
+  await tocar(furo(1).locator(".comp-furo-duplicar"));
+  ok("duplicado no mesmo lugar é recusado", /mesmo lugar do furo 1/.test(await motivoDoFuro(2)), await motivoDoFuro(2));
+  await noFuro(2, "x", "14");
+  await novoFuro("acionamento");
+  await tocar(furo(3).locator(".comp-furo-remover"));
+  ok("remover tira o furo", (await q(".comp-furo").count()) === 2);
+  await novoFuro("eixo");
+  ok("furo central só pede o diâmetro", (await furo(3).locator('[data-furo="x"], [data-furo="z"]').count()) === 0);
+  await noFuro(3, "d", "4,8");
+  await tocar(furo(1).locator('[data-furo="d"] button'));
+  await q(".tc").waitFor();
+  ok("calculadora no campo do furo", await q(".tc").isVisible());
+  await p.keyboard.press("Escape");
+  if (await q(".tc").isVisible()) await p.mouse.click(2, 2);
+  await conferirTela("furos do braço");
+  await furo(1).scrollIntoViewIfNeeded();
+  await foto("7-braco-furos");
+  await q(".comp-vista").first().scrollIntoViewIfNeeded();
+  await foto("8-braco-previa");
+  await q('.comp-placa input').fill("-1");
+  ok("recusa do gerador aparece em português, sem derrubar a tela", /Não dá para desenhar: a placa fica abaixo do cubo/.test(await avisoPrevia()), await avisoPrevia());
+  await foto("9-braco-recusa");
+  await q('.comp-placa input').fill("3");
+  await tocar(botao("✓ Salvar ficha"));
+  const braco = (await fichas())[0];
+  ok("braço gravado com os furos medidos", braco?.furos?.t === "medido" && braco.furos.v.length === 3 && braco.furos.v[1].x === 14 && braco.furos.v[0].y === 3 && braco.furos.v[2].uso === "eixo" && braco.fontes.some((x) => x.id === braco.furos.f && x.titulo === "paquímetro"), JSON.stringify(braco?.furos));
+  await tocar(botao("Editar"));
+  ok("reabrir traz os furos e a altura", (await q(".comp-furo").count()) === 3 && (await q(".comp-placa input").inputValue()) === "3" && (await furo(2).locator('[data-furo="x"] input').inputValue()) === "14");
+  await tocar(q(".comp-ok"));
+  ok("salvar sem mexer mantém a lista", JSON.stringify((await fichas())[0].furos) === JSON.stringify(braco.furos));
+
+  // horn
+  await abrir();
+  await categoria("Horns de comando");
+  await tocar(botao("+ Medir o meu"));
+  await escrever("Modelo", "Horn medido");
+  await escrever("Como mediu", "paquímetro");
+  for (const [k, n] of [["espessura", "2"], ["baseComprimento", "18"], ["baseLargura", "6"], ["alturaUtil", "14"]]) await medida(k).fill(n);
+  ok("sem furos o horn já desenha", (await q(".comp-vista").count()) === 2);
+  await novoFuro("acionamento");
+  await noFuro(1, "x", "0");
+  await noFuro(1, "y", "14");
+  await noFuro(1, "d", "1,6");
+  ok("horn simples não pede o lado Z no furo da haste", (await furo(1).locator('[data-furo="z"]').count()) === 0);
+  await novoFuro("fixacao");
+  await noFuro(2, "x", "-7");
+  await noFuro(2, "z", "0");
+  await noFuro(2, "d", "2");
+  await furo(2).locator('[data-furo="rosca"] input').fill("M2");
+  await tocar(furo(2).locator(".comp-furo-duplicar"));
+  await noFuro(3, "x", "7");
+  ok("três furos aceitos", (await q(".comp-furo-motivo:visible").count()) === 0 && (await q(".comp-furo-numero").count()) === 3);
+  await conferirTela("furos do horn");
+  await furo(1).scrollIntoViewIfNeeded();
+  await foto("10-horn-furos");
+  await q(".comp-vista").last().scrollIntoViewIfNeeded();
+  await foto("11-horn-previa");
+  await tocar(q(".comp-ok"));
+  const horn = (await fichas())[0];
+  ok("horn gravado", horn?.furos?.v.length === 3 && horn.furos.v[1].x === -7 && horn.furos.v[1].rosca === "M2" && horn.furos.v[1].y === 0, JSON.stringify(horn?.furos));
+  await tocar(botao("Editar"));
+  ok("reabrir o horn traz os furos", (await q(".comp-furo").count()) === 3 && (await furo(3).locator('[data-furo="x"] input').inputValue()) === "7");
+  await tocar(furo(3).locator(".comp-furo-remover"));
+  await tocar(q(".comp-ok"));
+  const menos = (await fichas())[0];
+  ok("remover e salvar mantém a origem dos que ficaram", menos.furos.v.length === 2 && menos.revisao === 2 && menos.furos.f === horn.furos.f);
+  await tocar(q(".comp-fechar"));
+  ok("✕ fecha o painel no fim", (await q(".comp").count()) === 0);
   await ctx.close();
 }
 

@@ -1,0 +1,3937 @@
+{
+ "formato": "wjcomponentes",
+ "versao": 1,
+ "categoria": "servo",
+ "data": "2026-12-27",
+ "registros": [
+  {
+   "id": "servo:hitec:hs-55:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Hitec",
+   "modelo": "HS-55",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-55 General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19301",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "HS-55: página do produto, Hitec RCD USA",
+     "url": "https://hitecrcd.com/hs-55-economy-feather-servo/",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-55: HS-55.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20683",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "analógico",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 22.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "22.8 mm"
+    },
+    "largura": {
+     "v": 11.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "11.6 mm"
+    },
+    "altura": {
+     "v": 24.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "24.0 mm"
+    },
+    "massa": {
+     "v": 8.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8.0 g",
+     "nota": "sem o braço"
+    },
+    "comprimentoComAbas": {
+     "v": 32.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "32.6 mm"
+    },
+    "abaEspessura": {
+     "v": 1.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1.0 mm"
+    },
+    "abaAltura": {
+     "v": 16.7,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "16.7 mm"
+    },
+    "furosEntreX": {
+     "v": 28.6,
+     "f": 1,
+     "t": "calculado",
+     "nota": "19.6 + 9.0 mm: cotas do desenho do eixo até cada furo"
+    },
+    "furosEntreZ": {
+     "v": 0,
+     "f": 1,
+     "t": "catalogo",
+     "nota": "um furo por aba no desenho"
+    },
+    "furoDiametro": {
+     "v": 2.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.0 mm"
+    },
+    "eixoBorda": {
+     "v": 6.01,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em HS-55.stp: paredes do corpo em X = −11,3 e 11,3, eixo de saída em X = 5,29; 11,3 − 5,29 = 6,01 mm. Há um ressalto de 0,3 mm na parede do lado do eixo (até X = 11,6, 3,8 mm de largura), não contado. O corpo do STEP tem 22,6 mm contra 22,8 da ficha: com as cotas do desenho (meia ficha 11,4 menos 5,3) daria 6,1."
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V"
+    },
+    "torque": [
+     {
+      "v": 0.1177,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1.2 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.1471,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1.5 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.18,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.18 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      },
+      "diverge": [
+       {
+        "v": 0.17,
+        "f": 2
+       }
+      ]
+     },
+     {
+      "v": 0.14,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.14 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.005,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "5 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.006,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "6 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.15,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "150 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.18,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "180 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": {
+     "v": 0.45,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "450 mA",
+     "nota": "a folha de dados traz traço; a página não diz a tensão"
+    },
+    "deadband": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 µs",
+     "diverge": [
+      {
+       "v": 8,
+       "f": 2
+      }
+     ]
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica, não programável"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "sem núcleo",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "5 Resin Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "estrias": {
+     "v": 15,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 4.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "15T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": false,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 250,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "250 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19301",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20683",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 3:2; tolerância geral ±0,1 mm; IP4X. O desenho cota 20,8 mm até o topo da carcaça principal; os 24,0 mm vão até o topo da torre.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:hitec:hs-65mg:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Hitec",
+   "modelo": "HS-65MG",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-65MG General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19303",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "HS-65MG: página do produto, Hitec RCD USA",
+     "url": "https://hitecrcd.com/hs-65mg-metal-gear-analog-micro-servo/",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-65MG: HS-65MG.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20742",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "analógico",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 23.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "23.6 mm"
+    },
+    "largura": {
+     "v": 11.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "11.6 mm"
+    },
+    "altura": {
+     "v": 24.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "24.0 mm",
+     "diverge": [
+      {
+       "v": 26.0,
+       "f": 1
+      }
+     ]
+    },
+    "massa": {
+     "v": 12.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "12.5 g",
+     "nota": "sem o braço",
+     "diverge": [
+      {
+       "v": 11.9,
+       "f": 2
+      }
+     ]
+    },
+    "comprimentoComAbas": {
+     "v": 32.3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "32.3 mm"
+    },
+    "abaEspessura": {
+     "v": 2.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.0 mm"
+    },
+    "abaAltura": {
+     "v": 17.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "17.0 mm"
+    },
+    "furosEntreX": {
+     "v": 27.0,
+     "f": 1,
+     "t": "calculado",
+     "nota": "19.2 + 7.8 mm: cotas do desenho do eixo até cada furo"
+    },
+    "furosEntreZ": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 mm"
+    },
+    "furoDiametro": {
+     "v": 2.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.0 mm"
+    },
+    "eixoBorda": {
+     "v": 6.1,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em HS-65MG.stp: paredes do corpo em X = −11,797 e 11,797, eixo de saída em X = 5,7; 11,797 − 5,7 = 6,1 mm. Corpo do STEP 23,6 mm, igual à ficha."
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V"
+    },
+    "torque": [
+     {
+      "v": 0.1765,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1.8 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.2157,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "2.2 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.14,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.14 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.11,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.11 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.008,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "8 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.008,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "8 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.18,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "180 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.22,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "220 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": [
+     {
+      "v": 0.96,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "960 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 1.2,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1200 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "deadband": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 µs"
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica, não programável"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "metal e resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "1 Resin & 4 Metal Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "rolamentos": {
+     "v": 1,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estrias": {
+     "v": 25,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 5.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "M25T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": false,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 160,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "160 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19303",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20742",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 1:1; tolerância geral ±0,1 mm; IP4X. A tabela da folha dá 24,0 mm de altura e o desenho cota 26,0 mm até o topo da torre (20,0 mm até a carcaça). Cada aba tem ainda um furo central: 20,0 + 8,6 = 28,6 mm entre eles.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:hitec:hs-82mg:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Hitec",
+   "modelo": "HS-82MG",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-82MG General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19307",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "HS-82MG: página do produto, Hitec RCD USA",
+     "url": "https://hitecrcd.com/hs-82mg-standard-metal-gear-micro-servo/",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-82MG: hs-82mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20834",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "analógico",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 30.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "30.0 mm",
+     "diverge": [
+      {
+       "v": 29.8,
+       "f": 2
+      }
+     ]
+    },
+    "largura": {
+     "v": 12.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "12.0 mm"
+    },
+    "altura": {
+     "v": 29.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "29.6 mm"
+    },
+    "massa": {
+     "v": 19.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "19.0 g",
+     "nota": "sem o braço"
+    },
+    "comprimentoComAbas": {
+     "v": 40.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "40.8 mm"
+    },
+    "abaEspessura": {
+     "v": 2.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.0 mm"
+    },
+    "abaAltura": {
+     "v": 19.9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "19.9 mm"
+    },
+    "furosEntreX": {
+     "v": 36.4,
+     "f": 1,
+     "t": "calculado",
+     "nota": "22.8 + 13.6 mm: cotas do desenho do eixo até cada furo"
+    },
+    "furosEntreZ": {
+     "v": 0,
+     "f": 1,
+     "t": "catalogo",
+     "nota": "um furo por aba no desenho"
+    },
+    "furoDiametro": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 10.23,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-82mg.stp: paredes do corpo em X = −14,9 e 14,9, eixo de saída em X = 4,671; 14,9 − 4,671 = 10,23 mm. Eixo tomado no centro da estria (o ressalto em volta está em X = 4,6). Corpo do STEP 29,8 mm contra 30,0 da ficha."
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V"
+    },
+    "torque": [
+     {
+      "v": 0.2746,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "2.8 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.3334,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.4 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.12,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.12 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.1,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.1 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.01,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "10 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.01,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "10 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.22,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "220 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.28,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "280 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": [
+     {
+      "v": 1.45,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1450 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 1.8,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1800 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "deadband": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 µs"
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica, não programável"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "metal",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "4 Metal Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "estrias": {
+     "v": 24,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "24T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": false,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 250,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "250 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19307",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20834",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 1:1; tolerância geral ±0,1 mm; IP4X. O desenho cota 26,0 mm até a carcaça principal.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:hitec:hs-85mg:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Hitec",
+   "modelo": "HS-85MG",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-85MG General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19309",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "HS-85MG: página do produto, Hitec RCD USA",
+     "url": "https://hitecrcd.com/hs-85mg-premium-metal-gear-micro-servo/",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-85MG: hs-85mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20840",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "analógico",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 29.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "29.0 mm"
+    },
+    "largura": {
+     "v": 13.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "13.0 mm"
+    },
+    "altura": {
+     "v": 29.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "29.4 mm",
+     "diverge": [
+      {
+       "v": 30.0,
+       "f": 2
+      }
+     ]
+    },
+    "massa": {
+     "v": 21.9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "21.9 g",
+     "nota": "sem o braço"
+    },
+    "comprimentoComAbas": {
+     "v": 39.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "39.8 mm"
+    },
+    "abaEspessura": {
+     "v": 2.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.0 mm"
+    },
+    "abaAltura": {
+     "v": 19.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "19.2 mm"
+    },
+    "furosEntreX": {
+     "v": 35.3,
+     "f": 1,
+     "t": "calculado",
+     "nota": "25.5 + 9.8 mm: cotas do desenho do eixo até cada furo"
+    },
+    "furosEntreZ": {
+     "v": 0,
+     "f": 1,
+     "t": "catalogo",
+     "nota": "um furo por aba no desenho"
+    },
+    "furoDiametro": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 6.63,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-85mg.stp: paredes do corpo em X = −14,5 e 14,5, eixo de saída em X = 7,87; 14,5 − 7,87 = 6,63 mm. Corpo do STEP 29,0 mm, igual à ficha."
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V"
+    },
+    "torque": [
+     {
+      "v": 0.2942,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.0 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.3432,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.5 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.16,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.16 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.14,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.14 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.008,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "8 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.008,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "8 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.24,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "240 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.24,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "240 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": {
+     "v": 1.2,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "1200 mA",
+     "nota": "a folha de dados traz traço; a página não diz a tensão"
+    },
+    "deadband": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 µs",
+     "diverge": [
+      {
+       "v": 8,
+       "f": 2
+      }
+     ]
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica, não programável"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "metal e resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "1 Resin & 4 Metal Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "rolamentos": {
+     "v": 1,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estrias": {
+     "v": 24,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "24T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": false,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 250,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "250 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19309",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20840",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 1:1; tolerância geral ±0,1 mm; IP4X.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:hitec:hs-125mg:1",
+   "categoria": "servo",
+   "forma": "asa",
+   "fabricante": "Hitec",
+   "modelo": "HS-125MG",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-125MG General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19321",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "HS-125MG: página do produto, Hitec RCD USA",
+     "url": "https://hitecrcd.com/hs-125mg-slim-metal-gear-wing-servo/",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-125MG: hs-125mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20614",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "analógico",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 30.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "30.0 mm"
+    },
+    "largura": {
+     "v": 10.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "10.0 mm"
+    },
+    "altura": {
+     "v": 34.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "34.0 mm"
+    },
+    "massa": {
+     "v": 24.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "24.0 g",
+     "nota": "sem o braço"
+    },
+    "comprimentoComAbas": {
+     "v": 42.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "42.0 mm"
+    },
+    "abaEspessura": {
+     "v": 2.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.0 mm"
+    },
+    "furoDiametro": {
+     "v": 2.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.4 mm"
+    },
+    "eixoBorda": {
+     "v": 6.3,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-125mg.stp: paredes do corpo em X = −15 e 15, eixo de saída em X = 8,7; 15 − 8,7 = 6,3 mm. Corpo do STEP 30,0 mm, igual à ficha."
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V"
+    },
+    "torque": [
+     {
+      "v": 0.2942,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.0 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.3432,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.5 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.17,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.17 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.13,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.13 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.007,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "7 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.008,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "8 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.25,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "250 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.33,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "330 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": {
+     "v": 1.2,
+     "f": 2,
+     "t": "catalogo",
+     "orig": "1200 mA",
+     "nota": "a folha de dados traz traço; a página não diz a tensão"
+    },
+    "deadband": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 µs",
+     "diverge": [
+      {
+       "v": 1,
+       "f": 2
+      }
+     ]
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica, não programável"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "metal e resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "1 Metal + Plastic & 4 Metal Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "rolamentos": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estrias": {
+     "v": 25,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 5.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "M25T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": false,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 300,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "300 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19321",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20614",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 1:1; tolerância geral ±0,1 mm; IP4X. Servo de asa: as abas saem das duas pontas e de baixo, no plano do comprimento × altura (rasgos de 6,4 × 2,4 mm). A página da Hitec nos EUA dá 230 mA sem carga, sem dizer a tensão. Entre os rasgos das pontas: 26,7 + 9,3 = 36,0 mm; rasgo de baixo a 31,5 mm do eixo deles. Essas cotas não cabem em furosEntreX/Z nem em abaAltura.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:hitec:hs-5085mg:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Hitec",
+   "modelo": "HS-5085MG",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-5085MG General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19237",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "HS-5085MG: página do produto, Hitec RCD USA",
+     "url": "https://hitecrcd.com/hs-5085mg-premium-metal-gear-micro-servo/",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-5085MG: hs-5085mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20656",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "digital",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 29.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "29.0 mm"
+    },
+    "largura": {
+     "v": 13.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "13.0 mm"
+    },
+    "altura": {
+     "v": 29.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "29.4 mm"
+    },
+    "massa": {
+     "v": 21.9,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "21.9 g",
+     "nota": "sem o braço"
+    },
+    "comprimentoComAbas": {
+     "v": 39.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "39.8 mm"
+    },
+    "abaEspessura": {
+     "v": 2.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.0 mm"
+    },
+    "abaAltura": {
+     "v": 19.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "19.2 mm"
+    },
+    "furosEntreX": {
+     "v": 35.3,
+     "f": 1,
+     "t": "calculado",
+     "nota": "25.6 + 9.7 mm: cotas do desenho do eixo até cada furo"
+    },
+    "furosEntreZ": {
+     "v": 0,
+     "f": 1,
+     "t": "catalogo",
+     "nota": "um furo por aba no desenho"
+    },
+    "furoDiametro": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 6.63,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-5085mg.stp: paredes do corpo em X = −14,5 e 14,5, eixo de saída em X = 7,87; 14,5 − 7,87 = 6,63 mm. Corpo do STEP 29,0 mm, igual à ficha. O desenho dá os furos a 25,6 e 9,7 mm do eixo, que colocam o eixo a 7,95 mm do meio (o STEP, a 7,87; a geometria dele é a do HS-85MG)."
+    },
+    "tensaoMin": {
+     "v": 3.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "3.5 V"
+    },
+    "tensaoMax": {
+     "v": 8.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8.4 V",
+     "diverge": [
+      {
+       "v": 6.8,
+       "f": 2
+      }
+     ]
+    },
+    "torque": [
+     {
+      "v": 0.353,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.6 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.4217,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "4.3 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.17,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.17 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.13,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.13 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.003,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.003,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.22,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "220 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.28,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "280 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": [
+     {
+      "v": 1.45,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1450 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 1.8,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1800 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "deadband": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2 µs"
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica; programável até 175°"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "metal e resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "1 Resin & 4 Metal Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "rolamentos": {
+     "v": 1,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estrias": {
+     "v": 24,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "24T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": true,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 250,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "250 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19237",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20656",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 1:1; tolerância geral ±0,1 mm; IP4X. A folha recomenda a tensão máxima só por pouco tempo.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:hitec:hs-225mg:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Hitec",
+   "modelo": "HS-225MG",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-225MG General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19311",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "HS-225MG: página do produto, Hitec RCD USA",
+     "url": "https://hitecrcd.com/hs-225mg-metal-gear-mighty-mini-servo/",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-225MG: hs-225mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20620",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "analógico",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 32.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "32.2 mm",
+     "diverge": [
+      {
+       "v": 32.4,
+       "f": 2
+      }
+     ]
+    },
+    "largura": {
+     "v": 16.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "16.8 mm"
+    },
+    "altura": {
+     "v": 31.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "31.0 mm"
+    },
+    "massa": {
+     "v": 31.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "31.0 g",
+     "nota": "sem o braço"
+    },
+    "comprimentoComAbas": {
+     "v": 44.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "44.0 mm"
+    },
+    "abaEspessura": {
+     "v": 2.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.2 mm"
+    },
+    "abaAltura": {
+     "v": 23.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "23.8 mm"
+    },
+    "furosEntreX": {
+     "v": 39.0,
+     "f": 1,
+     "t": "calculado",
+     "nota": "26.9 + 12.1 mm: cotas do desenho do eixo até cada furo"
+    },
+    "furosEntreZ": {
+     "v": 8.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8.0 mm"
+    },
+    "furoDiametro": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 8.7,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-225mg.stp: paredes do corpo em X = −16,1 e 16,1, eixo de saída em X = 7,4; 16,1 − 7,4 = 8,7 mm. Corpo do STEP 32,2 mm, igual à ficha."
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V"
+    },
+    "torque": [
+     {
+      "v": 0.3628,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.7 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      },
+      "diverge": [
+       {
+        "v": 0.0375,
+        "f": 2
+       }
+      ]
+     },
+     {
+      "v": 0.4315,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "4.4 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      },
+      "diverge": [
+       {
+        "v": 0.0462,
+        "f": 2
+       }
+      ]
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.15,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.15 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      },
+      "diverge": [
+       {
+        "v": 0.14,
+        "f": 2
+       }
+      ]
+     },
+     {
+      "v": 0.13,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.13 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      },
+      "diverge": [
+       {
+        "v": 0.11,
+        "f": 2
+       }
+      ]
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.007,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "7 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.008,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "8 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.26,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "260 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.36,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "360 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": [
+     {
+      "v": 1.6,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1600 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 2.0,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "2000 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "deadband": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 µs",
+     "diverge": [
+      {
+       "v": 8,
+       "f": 2
+      }
+     ]
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica, não programável"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "metal e resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "1 Metal + Plastic & 3 Metal Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "rolamentos": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo",
+     "diverge": [
+      {
+       "v": 1,
+       "f": 2
+      }
+     ]
+    },
+    "estrias": {
+     "v": 24,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "24T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": false,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 300,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "300 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19311",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20620",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 1:1; tolerância geral ±0,1 mm; IP4X. A página da Hitec nos EUA dá 1200 mA de bloqueio e 300 mA sem carga, sem dizer a tensão.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:hitec:hs-311:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Hitec",
+   "modelo": "HS-311",
+   "estado": "conferido",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-311 General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19312",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-311: hs-311.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20623",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "analógico",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 40.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "40.0 mm"
+    },
+    "largura": {
+     "v": 20.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "20.0 mm"
+    },
+    "altura": {
+     "v": 36.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "36.5 mm"
+    },
+    "massa": {
+     "v": 43.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "43.0 g",
+     "nota": "sem o braço"
+    },
+    "comprimentoComAbas": {
+     "v": 52.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "52.8 mm"
+    },
+    "abaEspessura": {
+     "v": 2.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.5 mm"
+    },
+    "abaAltura": {
+     "v": 26.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "26.5 mm"
+    },
+    "furosEntreX": {
+     "v": 47.8,
+     "f": 1,
+     "t": "calculado",
+     "nota": "33.9 + 13.9 mm: cotas do desenho do eixo até cada furo"
+    },
+    "furosEntreZ": {
+     "v": 10.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "10.2 mm"
+    },
+    "furoDiametro": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 10.0,
+     "f": 2,
+     "t": "calculado",
+     "nota": "medido em hs-311.stp: paredes do corpo em X = −20 e 20, eixo de saída em X = 10; 20 − 10 = 10 mm. Corpo do STEP 40,0 mm, igual à ficha; a saliência do cabo (até X = 21,5) não conta."
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V"
+    },
+    "torque": [
+     {
+      "v": 0.2942,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.0 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.3628,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.7 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.19,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.19 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.15,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.15 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.007,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "7 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.008,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "8 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.16,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "160 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.18,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "180 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": [
+     {
+      "v": 0.7,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "700 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.8,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "800 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "deadband": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 µs"
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica, não programável"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "4 Resin Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "rolamentos": {
+     "v": 0,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estrias": {
+     "v": 24,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "24T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": false,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 300,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "300 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19312",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20623",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 1:1; tolerância geral ±0,1 mm; IP4X. Bucha de resina no lugar do rolamento.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:hitec:hs-425bb:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Hitec",
+   "modelo": "HS-425BB",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-425BB General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19724",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "HS-425BB: página do produto, Hitec RCD USA",
+     "url": "https://hitecrcd.com/hs-425bb-deluxe-ball-bearing-standard-servo/",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-425BB: hs-425bb.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20638",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "analógico",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 40.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "40.6 mm"
+    },
+    "largura": {
+     "v": 19.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "19.8 mm"
+    },
+    "altura": {
+     "v": 36.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "36.6 mm"
+    },
+    "massa": {
+     "v": 46.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "46.0 g",
+     "nota": "sem o braço",
+     "diverge": [
+      {
+       "v": 45.5,
+       "f": 2
+      }
+     ]
+    },
+    "comprimentoComAbas": {
+     "v": 53.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "53.4 mm"
+    },
+    "abaEspessura": {
+     "v": 2.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.5 mm"
+    },
+    "abaAltura": {
+     "v": 26.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "26.8 mm"
+    },
+    "furosEntreX": {
+     "v": 48.4,
+     "f": 1,
+     "t": "calculado",
+     "nota": "34.2 + 14.2 mm: cotas do desenho do eixo até cada furo"
+    },
+    "furosEntreZ": {
+     "v": 10.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "10.0 mm"
+    },
+    "furoDiametro": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 10.3,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-425bb.stp: paredes do corpo em X = −20,3 e 20,3, eixo de saída em X = 10; 20,3 − 10 = 10,3 mm. Corpo do STEP 40,6 mm, igual à ficha; a saliência do cabo (até X = 21,8) não conta."
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V"
+    },
+    "torque": [
+     {
+      "v": 0.304,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.1 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      },
+      "diverge": [
+       {
+        "v": 0.0317,
+        "f": 2
+       }
+      ]
+     },
+     {
+      "v": 0.3825,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "3.9 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      },
+      "diverge": [
+       {
+        "v": 0.0394,
+        "f": 2
+       }
+      ]
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.21,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.21 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.16,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.16 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.008,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "8 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.008,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "8 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.15,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "150 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.18,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "180 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": [
+     {
+      "v": 0.6,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "600 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.75,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "750 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "deadband": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 µs",
+     "diverge": [
+      {
+       "v": 8,
+       "f": 2
+      }
+     ]
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica, não programável"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "4 Resin Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "rolamentos": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estrias": {
+     "v": 24,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "24T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": false,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 300,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "300 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19724",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20638",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 1:1; tolerância geral ±0,1 mm; IP4X. A página da Hitec nos EUA dá 800 mA de bloqueio, sem dizer a tensão.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:hitec:hs-645mg:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Hitec",
+   "modelo": "HS-645MG",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "HS-645MG General Specification, Ver2.1 (Hitec), anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19317",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "HS-645MG: página do produto, Hitec RCD USA",
+     "url": "https://hitecrcd.com/hs-645mg-high-torque-metal-gear-premium-sport-servo/",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 3,
+     "especie": "desenho",
+     "titulo": "3D-CAD-Modell (STEP) - Servo HS-645MG: hs-645mg.stp no .zip anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20731",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "analógico",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 40.6,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "40.6 mm",
+     "diverge": [
+      {
+       "v": 40.8,
+       "f": 1
+      }
+     ]
+    },
+    "largura": {
+     "v": 19.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "19.8 mm",
+     "diverge": [
+      {
+       "v": 20.0,
+       "f": 1
+      }
+     ]
+    },
+    "altura": {
+     "v": 37.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "37.8 mm"
+    },
+    "massa": {
+     "v": 55.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "55.2 g",
+     "nota": "sem o braço"
+    },
+    "comprimentoComAbas": {
+     "v": 53.4,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "53.4 mm"
+    },
+    "abaEspessura": {
+     "v": 2.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.5 mm"
+    },
+    "abaAltura": {
+     "v": 27.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "27.0 mm"
+    },
+    "furosEntreX": {
+     "v": 48.4,
+     "f": 1,
+     "t": "calculado",
+     "nota": "34.2 + 14.2 mm: cotas do desenho do eixo até cada furo"
+    },
+    "furosEntreZ": {
+     "v": 10.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "10.2 mm"
+    },
+    "furoDiametro": {
+     "v": 4.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.5 mm"
+    },
+    "eixoBorda": {
+     "v": 10.3,
+     "f": 3,
+     "t": "calculado",
+     "nota": "medido em hs-645mg.stp: paredes do corpo em X = −20,3 e 20,3, eixo de saída em X = 10; 20,3 − 10 = 10,3 mm. Corpo do STEP 40,6 mm, igual à ficha; a saliência do cabo (até X = 21,8) não conta."
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V",
+     "diverge": [
+      {
+       "v": 3.5,
+       "f": 2
+      }
+     ]
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V",
+     "diverge": [
+      {
+       "v": 6.8,
+       "f": 2
+      }
+     ]
+    },
+    "torque": [
+     {
+      "v": 0.7551,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "7.7 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.9414,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "9.6 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.24,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.24 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.2,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.2 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": [
+     {
+      "v": 0.009,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "9 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.009,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "9 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.35,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "350 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.45,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "450 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "deadband": {
+     "v": 8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "8 µs"
+    },
+    "amplitude": {
+     "v": 120,
+     "f": 1,
+     "t": "calculado",
+     "nota": "±60° de fábrica, não programável"
+    },
+    "pulsoMin": {
+     "v": 900,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "900 µs"
+    },
+    "pulsoMax": {
+     "v": 2100,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2100 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "materialEngrenagem": {
+     "v": "metal e resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "1 Metal + Plastic & 3 Metal Gears"
+    },
+    "material": {
+     "v": "plástico de engenharia",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Engineering Plastic"
+    },
+    "rolamentos": {
+     "v": 2,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estrias": {
+     "v": 24,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 mm"
+    },
+    "estriasPerfil": {
+     "v": "24T",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "programavel": {
+     "v": false,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -20,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-20 °C"
+    },
+    "temperaturaMax": {
+     "v": 60,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "60 °C"
+    },
+    "caboComprimento": {
+     "v": 300,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "300 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=19317",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "arquivoCad": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20731",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "Desenho da folha em escala 1:1; tolerância geral ±0,1 mm; IP4X. O desenho cota 40,8 × 20,0 mm no corpo; a tabela da mesma folha dá 40,6 × 19,8 mm.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:multiplex:ms-12014:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Multiplex",
+   "modelo": "MS-12014",
+   "estado": "conferido",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "Specification Confirmation DS-S006, anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20266",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "digital",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 23.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "23.0 mm"
+    },
+    "largura": {
+     "v": 12.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "12.0 mm"
+    },
+    "altura": {
+     "v": 23.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "23.2 mm",
+     "nota": "até o topo da carcaça; o desenho cota 27,3 mm até o topo da torre"
+    },
+    "massa": {
+     "v": 10,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "10 g"
+    },
+    "comprimentoComAbas": {
+     "v": 32.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "32.5 mm"
+    },
+    "abaAltura": {
+     "v": 16.3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "16.3 mm"
+    },
+    "furosEntreX": {
+     "v": 27.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "27.8 mm"
+    },
+    "furosEntreZ": {
+     "v": 0,
+     "f": 1,
+     "t": "catalogo",
+     "nota": "um furo por aba no desenho"
+    },
+    "furoDiametro": {
+     "v": 2.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.2 mm"
+    },
+    "tensaoMin": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6.0 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6 V"
+    },
+    "torque": [
+     {
+      "v": 0.1471,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1.5 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      },
+      "nota": "torque máximo"
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.12,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.12 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      },
+      "nota": "sem carga"
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.1,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "100 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": [
+     {
+      "v": 0.8,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "800 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": {
+     "v": 0.02,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "20 mA",
+     "nota": "a folha dá o limite (≤) sem dizer a tensão"
+    },
+    "deadband": {
+     "v": 5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "5 µs"
+    },
+    "amplitude": {
+     "v": 90,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "90°"
+    },
+    "limiteMecanico": {
+     "v": 210,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "210°"
+    },
+    "pulsoMin": {
+     "v": 500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "500 µs"
+    },
+    "pulsoMax": {
+     "v": 2500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2500 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Core motor"
+    },
+    "materialEngrenagem": {
+     "v": "resina",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Plastic gear"
+    },
+    "material": {
+     "v": "ABS",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estrias": {
+     "v": 40,
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estriasDiametro": {
+     "v": 4.85,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.85 mm"
+    },
+    "sentido": {
+     "v": "anti-horário",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -10,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-10 °C"
+    },
+    "temperaturaMax": {
+     "v": 50,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "50 °C"
+    },
+    "caboComprimento": {
+     "v": 1000,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1000 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20266",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "A folha anexada traz o código do fornecedor (DS-S006). Os máximos de sinal da folha são os daqui.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  },
+  {
+   "id": "servo:multiplex:ms-12022:1",
+   "categoria": "servo",
+   "forma": "padrao",
+   "fabricante": "Multiplex",
+   "modelo": "MS-12022",
+   "estado": "rascunho",
+   "revisao": 1,
+   "fontes": [
+    {
+     "id": 1,
+     "especie": "catalogo",
+     "titulo": "Specification Confirmation DS-S006M-XF-02, anexo da página do produto na loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20278",
+     "data": "2026-12-27",
+     "oficial": true
+    },
+    {
+     "id": 2,
+     "especie": "pagina",
+     "titulo": "Servo MS-12022 MG DIGI: página do produto, loja Multiplex",
+     "url": "https://shop.multiplex-rc.de/de/servo-ms-12022-mg-digi-p2637/",
+     "data": "2026-12-27",
+     "oficial": true
+    }
+   ],
+   "p": {
+    "tipo": {
+     "v": "digital",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "comprimento": {
+     "v": 23.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "23.0 mm"
+    },
+    "largura": {
+     "v": 12.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "12.0 mm"
+    },
+    "altura": {
+     "v": 23.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "23.2 mm",
+     "nota": "até o topo da carcaça; o desenho cota 27,3 mm até o topo da torre"
+    },
+    "massa": {
+     "v": 13.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "13.5 g",
+     "diverge": [
+      {
+       "v": 15.36,
+       "f": 2
+      }
+     ]
+    },
+    "comprimentoComAbas": {
+     "v": 32.5,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "32.5 mm"
+    },
+    "abaAltura": {
+     "v": 16.3,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "16.3 mm"
+    },
+    "furosEntreX": {
+     "v": 27.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "27.8 mm"
+    },
+    "furosEntreZ": {
+     "v": 0,
+     "f": 1,
+     "t": "catalogo",
+     "nota": "um furo por aba no desenho"
+    },
+    "furoDiametro": {
+     "v": 2.2,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2.2 mm"
+    },
+    "tensaoMin": {
+     "v": 4.8,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.8 V"
+    },
+    "tensaoMax": {
+     "v": 6.0,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "6 V"
+    },
+    "torque": [
+     {
+      "v": 0.1765,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1.8 kgf·cm",
+      "cond": {
+       "tensao": 4.8
+      },
+      "nota": "torque máximo"
+     },
+     {
+      "v": 0.2157,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "2.2 kgf·cm",
+      "cond": {
+       "tensao": 6.0
+      },
+      "nota": "torque máximo"
+     }
+    ],
+    "velocidade": [
+     {
+      "v": 0.17,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.17 sec/60°",
+      "cond": {
+       "tensao": 4.8
+      },
+      "nota": "sem carga"
+     },
+     {
+      "v": 0.15,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "0.15 sec/60°",
+      "cond": {
+       "tensao": 6.0
+      },
+      "nota": "sem carga"
+     }
+    ],
+    "correnteSemCarga": [
+     {
+      "v": 0.08,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "80 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 0.09,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "90 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteBloqueio": [
+     {
+      "v": 1.2,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1200 mA",
+      "cond": {
+       "tensao": 4.8
+      }
+     },
+     {
+      "v": 1.4,
+      "f": 1,
+      "t": "catalogo",
+      "orig": "1400 mA",
+      "cond": {
+       "tensao": 6.0
+      }
+     }
+    ],
+    "correnteRepouso": {
+     "v": 0.01,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "10 mA",
+     "nota": "a folha dá o limite (≤) sem dizer a tensão"
+    },
+    "deadband": {
+     "v": 7,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "7 µs"
+    },
+    "amplitude": {
+     "v": 90,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "90°"
+    },
+    "limiteMecanico": {
+     "v": 210,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "210°"
+    },
+    "pulsoMin": {
+     "v": 700,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "700 µs"
+    },
+    "pulsoMax": {
+     "v": 2300,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "2300 µs"
+    },
+    "pulsoNeutro": {
+     "v": 1500,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "1500 µs"
+    },
+    "protocolo": {
+     "v": "PWM",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "tipoMotor": {
+     "v": "com escovas",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Core motor"
+    },
+    "materialEngrenagem": {
+     "v": "metal",
+     "f": 1,
+     "t": "catalogo",
+     "nota": "Metal"
+    },
+    "material": {
+     "v": "ABS",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "estrias": {
+     "v": 40,
+     "f": 1,
+     "t": "catalogo",
+     "diverge": [
+      {
+       "v": 24,
+       "f": 2
+      }
+     ]
+    },
+    "estriasDiametro": {
+     "v": 4.85,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "4.85 mm",
+     "diverge": [
+      {
+       "v": 6.0,
+       "f": 2
+      }
+     ]
+    },
+    "sentido": {
+     "v": "horário",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "temperaturaMin": {
+     "v": -10,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "-10 °C"
+    },
+    "temperaturaMax": {
+     "v": 50,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "50 °C"
+    },
+    "caboComprimento": {
+     "v": 325,
+     "f": 1,
+     "t": "catalogo",
+     "orig": "325 mm"
+    },
+    "desenho": {
+     "v": "https://shop.multiplex-rc.de/module/dcshop/webforms/download_file.php?file=20278",
+     "f": 1,
+     "t": "catalogo"
+    },
+    "observacoes": {
+     "v": "A folha anexada traz o código do fornecedor (DS-S006M-XF-02). Os máximos de sinal da folha são os daqui. A página e a folha discordam em peso e estria: medir a peça antes de usar.",
+     "f": 1,
+     "t": "catalogo"
+    }
+   }
+  }
+ ]
+}

@@ -68,6 +68,10 @@
     Em paralelo só o que não mexe nos mesmos arquivos (`src/model.ts`, `src/main.ts` e `src/kernel/regenerar.ts` em sequência),
     cada conversa com tarefa única e pequena, e o teto de uso. Substitui os limites de 2 e de 5 Opus acima. A liberação e os
     limites dela estão no núcleo ("Autonomia").
+  - **Fila aberta de uma vez (Johann, 27/12/2026, 20h11, com 30 % da semana e 22 % da janela de 5 h usados):** "Pode abrir tudo,
+    não tenho expectativa de usar hoje a não ser para este fim". Aplicação (escolha da central): abrir já tudo o que pode ir em
+    paralelo, sem segurar por ritmo; o teto de 70 % continua. **Limite medido:** com 9 filhas ativas mais a central, a décima
+    foi criada mas a nuvem recusou iniciá-la; ela guarda o prompt e começa com uma mensagem quando outra terminar.
   - **Rede dos fabricantes (Johann, 27/12/2026):** 24 endereços de fabricantes de aeromodelo liberados no ambiente das sessões, só
     para ler as medidas da base de componentes. Lojas, eCalc e bancos de dados não foram liberados. Site que recusa leitura
     automática (APC, 403) não é contornado: usar outra marca ou pedir o arquivo ao Johann.
