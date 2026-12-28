@@ -70,16 +70,20 @@ function cientifico(v: number): string {
 }
 /** Como `fmt`, mas "0" só para zero de verdade: nos sistemas a sobra de arredondamento já foi zerada. */
 const fmtS = (v: number) => (v !== 0 && Math.abs(v) < 1e-12 ? cientifico(v) : fmt(v));
-/** Fração exata p/q (q ≤ 1000) quando o número é uma, senão null. */
+/**
+ * Fração p/q (q ≤ 1000) quando o número é uma, senão null: igual a ele dentro do arredondamento de uma conta curta, e não por
+ * coincidência (perto de um número grande há sempre alguma fração; ali só vale a de denominador pequeno, ou a de um decimal exato).
+ */
 export function fracao(v: number): string | null {
   if (!Number.isFinite(v) || Math.abs(v - Math.round(v)) < 1e-9) return null;
-  let h0 = 1, h1 = 0, k0 = 0, k1 = 1, x = Math.abs(v);
+  const alvo = Math.abs(v), folga = 8 * Number.EPSILON * alvo, decimal = Number(v.toPrecision(14)) === v;
+  let h0 = 1, h1 = 0, k0 = 0, k1 = 1, x = alvo;
   for (let i = 0; i < 20; i++) {
     const a = Math.floor(x);
     [h0, h1] = [a * h0 + h1, h0];
     [k0, k1] = [a * k0 + k1, k0];
     if (k0 > 1000) return null;
-    if (Math.abs(Math.abs(v) - h0 / k0) < 1e-9 * Math.max(1, Math.abs(v))) return `${v < 0 ? "−" : ""}${h0}/${k0}`;
+    if (Math.abs(alvo - h0 / k0) <= folga) return k0 * k0 * folga < 1e-4 || (decimal && h0 / k0 === alvo) ? `${v < 0 ? "−" : ""}${h0}/${k0}` : null;
     x = 1 / (x - a);
     if (!Number.isFinite(x)) return null;
   }

@@ -355,6 +355,9 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
     igual("E5: aceleração 0,00015 m/s²", R("newton", { calc: "a", F: 0.0003, m: 2 }).destaques[0][1], "0,00015 m/s²");
     igual("E5: tangente a e⁻ˣ em 8", CALCULO.derivada.resolver({ f: "e^(-x)", x: "x", ordem: "1", x0: "8" }).destaques.at(-1)?.[1], "y = −0,0003355x + 0,003019");
   }
+  // E8 da aferição: a fração ao lado do número é igual a ele
+  for (const v of [100000.1234567, 123456.7891, 25000.31831, 0.333333333, 0.33333333333333, 2.7182818284, 1234567890.1234567, 1e5 * PI]) igual(`E8: ${v} não é fração`, fracao(v), null);
+  for (const [v, t] of [[100000 / 3, "100000/3"], [1e9 / 7, "1000000000/7"], [25000.125, "200001/8"], [1234567890.125, "9876543121/8"], [0.142857142857143, "1/7"], [8325106 / 333, "8325106/333"], [0.1 + 0.2, "3/10"], [1 - 2 / 3, "1/3"], [-0.001, "−1/1000"], [123456.75, "493827/4"], [Math.sin(PI / 6), "1/2"]] as [number, string][]) igual(`E8: ${v} = ${t}`, fracao(v), t);
   igual("todas as calculadoras do catálogo existem", MATERIAS.flatMap((m) => m.calculadoras).every((c) => c.id === "cg2d" || CALCULADORAS[c.id] || CALCULO[c.id]), true);
 }
 
