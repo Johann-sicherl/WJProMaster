@@ -553,6 +553,7 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 
 - **Normal do assento:** aponta do amparo para o componente e manda em tudo. No inrunner o corpo fica atrás da placa.
 - **Batente da parede de fogo:** sempre do lado do **nariz**. O avião anda para lá, puxando ou empurrando, e a `carga` de empuxo do gerador só diz o eixo, não o sentido.
+- **Motor mais largo que a fuselagem** [escolha]: se o lugar dele corta o corpo de lado a lado e sobra ponta à frente, o plano recusa e diz a que distância do começo. Se ele vai até sair pelo nariz, fica o nariz aberto e o plano aceita.
 - **Motor:** até 15° do eixo da fuselagem; precisa deixar 2 mm para o batente em toda a volta.
 - **Placa menor para passar pela luva (`recuo`, B10a-4, 28/12/2026):** calculado depois dos cortes, em `amparo/placa.ts`. Se a placa não passa por trás, encolhe por lado o que falta + a folga, e o batente sobe o mesmo tanto (tubo de Ø100: 0,8 + 0,3 = 1,1 mm; batente de 3,1), com aviso para centrar ao colar. Passando com menos que a folga, fica como está, com aviso. Sem corte atrás, não encolhe. Depois do corte a luva é medida reta (`contornoDoTunel`).
 - **Teto do recuo: 5 mm por lado** (escolha da central, B10a-5; `REGRAS_PLACA.recuoMaximo`). Acima, com corte automático ele procura outro lugar (item seguinte); com corte à mão recusa, diz a causa e de onde a onde o corte de trás serve (§5.9).

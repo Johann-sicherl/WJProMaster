@@ -643,6 +643,27 @@ Luva antiga (tubo atravessado de lado a lado, c7f61d9) × nova, só o que a junt
 
 Sem esse problema: bateria em X 40, 92 e 150 com Y −30, −15 ou 20, e motor até X −60.
 
+**E5g, em andamento (28/12/2026): medido de novo, nada corrigido ainda** (`scripts/medir-amparo-junta.ts`, provisório; 2 filetes; tubo em X 58,6, Y 3,2; parafuso em X 126,8, Y 3,2). A tabela acima olha só o amparo; o **componente** também fecha o caminho, e a frase de cima não vale para a bateria em X 92, Y −15.
+
+| Componente em X, Y, Z | Amparo no tubo / parafuso (mm³) | Componente com a folga no tubo / parafuso (mm³) |
+|---|---|---|
+| Bateria 92, −15, 0 | 0 / 0 | 1898 / 982 |
+| Bateria 92, 0, 0 | 288 / 8 | 1790 / 982 |
+| Bateria 92, 5, 0 | 1346 / 940 | 442 / 134 |
+| Bateria 92, −30 ou 20, 0 | 0 / 0 | 0 / 0 |
+| ESC 92, 5, 0 | 1079 / 0 | 0 / 0 |
+| ESC 92, −15, 0 | 0 / 0 | 0 / 0 |
+| Servo 45 / 60 / 75, 0, 30 | 308 / 316 / 316 no tubo | 148 / 629 / 0 no tubo |
+| Servo 130, 0, 30 | 0 / 164 | 0 / 336 |
+
+**Desenho proposto (escolha da sessão, a implementar):**
+
+- **Onde conferir:** em `amparo/unir.ts`, na malha, só com `plano.recebe`. `fuselagem.ts` passa a exportar o que `pecasDoEncaixe` já calcula: o material (luvas, pés e reforços, só o que está dentro da `inteira`) e o caminho (tubo de lado a lado; furo, cabeça e chave do parafuso).
+- **Recusa:** `corpo` ou `vazio` no caminho; `vazio` no material; `batente`, `placa` ou lugar do motor no caminho; `abrir` no material. Ela diz se é tubo, parafuso ou luva.
+- **Quanto afastar:** deslocar em X (nariz, cauda) e em Y (cima, baixo) pela projeção em XY, já que o caminho corre em Z, e só dizer a medida depois de refazer o amparo ali e ver que passa. As pernas mudam com a posição.
+- **Motor:** a junta entra em `noCaminho` (`amparo/plano.ts`) como um amparo atrás da placa, para o corte automático separar os dois quando houver os 34 mm; sem lugar, recusa.
+- **Corte da chave:** o caminho inteiro recusa mais que o preciso; bastam `vaoPedido` mm a partir do apoio da cabeça (29,7 de 89,3 aqui).
+
 ### 10.12 E10a: conta da longarina (28/12/2026)
 
 `src/aeronave/estrutura/longarina.ts`, conta pura; teste `scripts/teste-estrutura-longarina.ts`. Ainda sem tela. É estimativa para orientar a escolha do tubo, não aprovação.
