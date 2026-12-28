@@ -656,6 +656,8 @@ function seta(x0: number, y0: number, x1: number, y1: number, cor: string, rot: 
   return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${cor}" stroke-width="2.4"/><polygon points="${a}" fill="${cor}"/><text x="${(x1 + 8 * Math.cos(ang)).toFixed(1)}" y="${(y1 + 8 * Math.sin(ang) + 4).toFixed(1)}" fill="${cor}" class="forca">${rot}</text>`;
 }
 
+const SEM_MASSA = "A massa precisa ser maior que zero.";
+
 const newton: DefCalculadora = {
   id: "newton",
   forma: "2ª lei de Newton: F = m·a  (F resultante)",
@@ -723,6 +725,16 @@ const newton: DefCalculadora = {
   },
 };
 
+/** O que impede a conta com atrito: a resposta sairia de uma situação que não existe. */
+function entradaRuim(m: number, us: number, uk: number, g: number): string[] {
+  const e: string[] = [];
+  if (!(m > 0)) e.push(SEM_MASSA);
+  if (g < 0) e.push("A gravidade não pode ser negativa.");
+  if (us < 0 || uk < 0) e.push("O coeficiente de atrito não pode ser negativo: confira μe e μc.");
+  else if (uk > us) e.push(`O atrito cinético não pode ser maior que o estático: confira μc = ${fmt(uk)} e μe = ${fmt(us)}. Se só um for conhecido, use o mesmo valor nos dois.`);
+  return e;
+}
+
 /** Movimento de um bloco com atrito: força motriz líquida `motriz` (sinal = sentido), normal N. */
 function comAtrito(r: Resultado, motriz: number, N: number, us: number, uk: number, m: number) {
   const fmax = us * N;
@@ -755,7 +767,9 @@ const plano: DefCalculadora = {
   resolver(v) {
     const r = novo();
     const m = num(v.m), th = num(v.th), us = num(v.us), uk = num(v.uk), F = num(v.F), g = num(v.g, 9.81);
-    if (!(m > 0)) return { ...r, avisos: ["A massa precisa ser maior que zero."] };
+    r.avisos.push(...entradaRuim(m, us, uk, g));
+    if (th < 0 || th > 90) r.avisos.push(`O ângulo do plano vai de 0° (horizontal) a 90° (vertical): confira θ = ${fmt(th)}°.`);
+    if (r.avisos.length) return r;
     const P = m * g, Px = P * Math.sin(th * RAD), Py = P * Math.cos(th * RAD), N = Py;
     r.passos.push({ titulo: "Peso e componentes", linhas: [`P = m·g = ${fmt(m)}·${fmt(g)} = ${fmt(P)} N`, `P∥ = P·sen θ = ${fmt(P)}·sen ${fmt(th)}° = ${fmt(Px)} N (desce o plano)`, `P⊥ = P·cos θ = ${fmt(P)}·cos ${fmt(th)}° = ${fmt(Py)} N`] });
     r.passos.push({ titulo: "Normal (equilíbrio perpendicular ao plano)", linhas: [`N = P⊥ = ${fmt(N)} N`] });
@@ -806,7 +820,8 @@ const atrito: DefCalculadora = {
   resolver(v) {
     const r = novo();
     const m = num(v.m), F = num(v.F), th = num(v.th), us = num(v.us), uk = num(v.uk), g = num(v.g, 9.81);
-    if (!(m > 0)) return { ...r, avisos: ["A massa precisa ser maior que zero."] };
+    r.avisos.push(...entradaRuim(m, us, uk, g));
+    if (r.avisos.length) return r;
     const P = m * g, Fx = F * Math.cos(th * RAD), Fy = F * Math.sin(th * RAD);
     const N = P - Fy;
     r.passos.push({ titulo: "Componentes de F", linhas: [`Fx = F·cos θ = ${fmt(F)}·cos ${fmt(th)}° = ${fmt(Fx)} N`, `Fy = F·sen θ = ${fmt(Fy)} N`] });
@@ -822,7 +837,11 @@ const atrito: DefCalculadora = {
     const k = 60 / Math.max(P, F, 1e-9);
     s += seta(160, 130, 160, 130 + P * k, "#1e2730", "P") + seta(160, 130, 160, 130 - N * k, "#2e8b57", "N");
     if (F > 0) s += seta(190, 130, 190 + F * k * Math.cos(th * RAD), 130 - F * k * Math.sin(th * RAD), "#e07a10", "F");
-    if ((r.numeros.fat ?? 0) > 1e-9) s += seta(130, 145, 130 - r.numeros.fat * k, 145, "#c9372c", "Fat");
+    if ((r.numeros.fat ?? 0) > 1e-9) {
+      // contra Fx: F para trás (θ entre 90° e 270°) inverte o atrito
+      const sgn = Fx < 0 ? -1 : 1, x = 160 - 30 * sgn;
+      s += seta(x, 145, x - sgn * r.numeros.fat * k, 145, "#c9372c", "Fat");
+    }
     r.svg = `${s}</svg>`;
     return r;
   },
