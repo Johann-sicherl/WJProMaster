@@ -1,4 +1,4 @@
-# Passagem das centrais (60ª, 28/12/2026)
+# Passagem das centrais (61ª, 28/12/2026)
 
 > Só o que ainda vale. O que veio de relato de filha e a central não conferiu está dito. É estado, não ordem. O nome do arquivo
 > ficou o da 55ª para não quebrar ligações; os relatos antigos ficam no histórico do git.
@@ -6,9 +6,7 @@
 ## Publicado
 
 - PR #241 (estrutura no app), #242 (STL por peça), #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
-- Lote de 28/12 (b11b, e5f, b7a2, fichas-motor, seta e o conserto da E5g): ainda sem PR. Junção em 3ff9464; suíte da 60ª parou
-  no meio (53 de 121, todos verdes): rodar inteira de novo, com o build. Quatro fichas de motor relidas nos desenhos: 28 cotas iguais,
-  1 arredondamento, nada impede publicar.
+- PR #244 (junta da asa, amparo, componentes na vista, 13 fichas Scorpion): aberto em f64c660 com os 121 testes e o build verdes.
 
 ## Contexto (medido em 28/12)
 
@@ -27,7 +25,7 @@ tarefa 2, quando prontas. Suíte inteira, PR, "Verificar PR" verde, sha conferid
 
 | Tarefa | Conversa | Ramo |
 |---|---|---|
-| E11a parte 3: **a abrir** (a parte 2 parou por contexto, sem terminar) | arquivar session_01MWdNygaDpqxDASpHT4e6q5 | claude/estrutura-e11 (2abc2ce) |
+| E11a parte 5: **a abrir, só depois do % do Johann** (partes 2, 3 e 4 arquivadas, paradas por contexto) | nenhuma | claude/estrutura-e11 (52fda7e) |
 | E5g tarefa 2: amparo e componente respeitam a junta | session_01MWdNygsiYkhXg4Sn3GqNRa | claude/estrutura-e5g |
 
 Prontas, por juntar: CG2 em claude/aeronave-cp (a3b5f5c; relato: winglet em pé a 4° saiu de 1,71 % para 0 com tolerância de 1 %, teste-cp 72 ok;
@@ -53,26 +51,29 @@ claude/componentes-script-fichas (0620d52): não repetir. TP0 em claude/trem-tp0
   sistema da aeronave, asa principal primeiro, `semCp` e `avisos`.
 - **TP0:** a rede das sessões bloqueia faa.gov, fzt.haw-hamburg.de e library.modelaviation.com. Pedido para o ChatGPT entregue ao Johann
   (§3.5 do documento do trem); valor só entra depois de lido no PDF.
-- **E11a parte 2 (relato, 2abc2ce, central-45 já junta): NÃO mesclar ainda.** Entrou: `FormaAsa.moveis`; `calcular` com `asaComRecortes` e
-  `partesDaMovel`; móvel com cortes e luva; `PecaDaEstrutura.movel` e nome no STL; chave por trecho, corda e folga; recusas com medida para
-  tubo, fuselagem e parafuso da junta. Winglet, chapa, fenda e slat seguem recusados. `teste-estrutura-moveis` e `-moveis-app` verdes.
-- **E11a parte 3, a abrir (Opus, mesmo ramo):**
-  1. Trocar as 3 recusas: `teste-estrutura.ts` (~294), `teste-estrutura-recurso.ts` (~108), `teste-componentes-vista.ts` (~86).
-  2. Pôr `teste-estrutura-moveis-app.ts` no package.json e no mapa; `teste-mapa`.
-  3. Rodar os outros `teste-estrutura-*`; o da junta no kernel tem os resumos que provam a asa sem móvel igual byte a byte (**não conferido**).
-  4. **Balanço:** o §6 manda 1 %; há peças com 1,63 % e 1,32 %, e o teste novo aceita 2 %, limite escolhido pela filha. Voltar a 1 % e achar
-     a causa; se não der, trazer os números à central. Medir a parede também nas peças já cortadas.
-  5. Critério do resto na abertura trocado de volume para espessura (menos de 0,00001 mm), com causa medida (vértices em 32 bits): rever.
-  6. No grupo "junta", o caso de corda 72 % cai na faixa de 5 a 60 %, não no tubo: trocar por um que prove o tubo.
-  7. `conferencia.ts` não avisa componente dentro do recorte. Prova no tablet, `pnpm build`, §10.13, §4.3 e mapa.
+- **E11a, estado (relatos das partes 2 a 4; NÃO mesclar ainda), 52fda7e:** asa com aileron gera plano, peças próprias e STL; as 3 recusas
+  antigas viraram casos novos; `-moveis-app` está na suíte e no mapa. Winglet, chapa, fenda, bipartido e slat seguem recusados. A tampa da móvel
+  virou telhado de 45° (asa reta: 0,06 % de balanço). Girar a peça de baixo na impressão entrou em `partesDaMovel`, mas sozinho não resolve a
+  asa enflechada: as nervuras cruzadas a 45° passam do limite de 47° (casos ainda entre 0,97 e 1,42 %).
+- **E11a parte 5, a abrir (Opus, mesmo ramo). Decisão da central (opção recomendada pela filha):** girar também as nervuras, **só na peça de
+  baixo** (na prova: 0,00 a 0,34 %; nas peças de cima a grade girada sobe a 1,89 a 2,40 %, por isso só na de baixo).
+  1. Em `malhaDaMovel` (moveis.ts), cada placa recebe a matriz que leva Z a `s.eixo.a`, em torno de `s.eixo.origem`. Os cortes são escolhidos
+     depois da malha: refazer essa ordem. Provar a emenda na luva, com a grade diferente dos dois lados do corte.
+  2. Avisar quando a peça girada não couber e voltar a em pé (hoje sem aviso).
+  3. Balanço de 1 % nos grupos "casos" e "junta"; corte perto da ponta de cima (luva contra telhado); parede das móveis cortadas.
+  4. Comparar os STL da asa **sem** móvel com 06d6f49, byte a byte: `montar` (cortes.ts) mudou e serve a todas.
+  5. Repetir -junta, -junta-asa, -junta-fuselagem, -longarina, -lugar, -partes, -partes-fuselagem, -resumo e teste-amparo-estrutura.
+- **E11a parte 6, depois:** resto na abertura por espessura (rever); caso de corda 72 % que prove o tubo; `conferencia.ts` avisar componente
+  dentro do recorte; prova no tablet, `pnpm build`, §4.3, §10.13 e mapa.
+- **À parte da E11a:** balanço de 2,50 % na raiz com junta e de 1,24 % na ponta arredondada, com ou sem aileron.
 - **Medir contexto de filha:** `get_session` marca 0 durante a conversa; usar `list_events`. A parte 2 passou de 200 mil sem ver.
 
 ## Respostas do Johann (28/12/2026) e perguntas em aberto
 
 - **Uso:** "Semana entre 50 e 70 %". Só as tarefas principais; **perguntar o % de novo antes de abrir a próxima leva** (teto de 70 %).
-- **Asa voadora:** ele quer que a central **estime** massa e velocidade a partir do projeto e mostre a faixa para ele confirmar. Não feito.
-  Os números não entram no repositório.
-- Conferência horária da 57ª e da 59ª: apagadas. Em uso: trig_017x3fFDGFCc4naKvLy5JDwP, presa à 60ª (quem assumir cria a sua e apaga esta).
+- **Limite semanal:** `allowed_warning` visto às 13h58 UTC de 28/12. Filhas mandadas parar; **não abrir nem retomar nada sem o % do Johann**.
+- **Asa voadora:** faixa estimada e mostrada a ele em 28/12 na conversa da 61ª; falta ele confirmar e dizer o material.
+- Conferência horária em uso: trig_01GUvrS7UR4CS5Z1Em574zhE, presa à 61ª (quem assumir cria a sua e apaga esta).
 
 **O repositório é público:** medidas do projeto do Johann não entram em teste, documento nem commit; usar uma asa parecida, inventada.
 
