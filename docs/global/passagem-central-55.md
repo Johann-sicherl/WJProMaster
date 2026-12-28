@@ -24,7 +24,7 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
 | Tarefa | Conversa | Ramo | Estado |
 |---|---|---|---|
 | E5g: os dois vermelhos; depois o amparo e o componente enxergam a junta | session_01MWdNygJmegxDv9aorLedJm | claude/estrutura-e5g | rodando |
-| E11a parte 1: `moveis.ts`, malha e teste | session_01MWdNyfpBwmfVnpPYBPhutb | claude/estrutura-e11 | rodando |
+| E11a parte 1: `moveis.ts`, malha e teste | terminada | claude/estrutura-e11 (f1c49ea) | pronta; abrir a parte 2 no mesmo ramo |
 | CG1: `massas.ts` e `cg.ts` | terminada | claude/aeronave-cg-cp (12e685c) | pronta, por juntar |
 | CG2: `cp.ts` | terminada | claude/aeronave-cp (1f55400) | pronta, com um erro conhecido; por juntar |
 | B15a: conjunto do servo, em ramo limpo | session_01MWdNygzMu58amtPpN2QWyF | claude/comando-servo | rodando |
@@ -42,7 +42,13 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
   penas, winglet com torção. Para a tela: Worker, `temFuselagem`, CG no sistema da aeronave, asa principal primeiro, `semCp` e `avisos`.
 - **TP0:** a rede das sessões bloqueia faa.gov, fzt.haw-hamburg.de e library.modelaviation.com. Pedido para o ChatGPT entregue ao Johann
   (§3.5 do documento do trem); valor só entra depois de lido no PDF.
-- **E11a parte 2:** partes, dobradiça e kernel (difícil: a luva do corte que cruza o recorte). Winglet (E11b) depois.
+- **E11a parte 1 (relato):** 6 meias asas NACA, 0 arestas abertas, folga e parede certas; asa sem recorte sai idêntica byte a byte. O limite
+  do resto dentro da abertura subiu de 0,001 para 0,01 mm³ (um caso deu 0,0014, atribuído a arredondamento sem prova): conferir. Trecho que
+  acaba antes da ponta deixa a fuga da asa começando no ar: pede suporte ou corte. Não testados: asa com junta e móvel, `guiada`, `inteira`.
+- **E11a parte 2, a abrir (Opus):** ler §10.13 ("Como ficou a parte 1"), `moveis.ts`, `entradaDaAsa` em `partes.ts` e, em `kernel/estrutura.ts`,
+  `chaveDe`, `formaDe`, `calcular`, `medirPartes`. Fazer: `FormaAsa.moveis` e tirar a recusa de `forma.ts`; `calcular` com `asaComRecortes` e
+  `malhaDaMovel`; móvel com cortes próprios; luva que cruza o recorte; `PecaDaEstrutura.movel`; trocar os três testes de recusa; conferir
+  `componentes/conferencia.ts`. Dobradiça depois, e o winglet (E11b) por último.
 
 ## Perguntas ao Johann em aberto
 
