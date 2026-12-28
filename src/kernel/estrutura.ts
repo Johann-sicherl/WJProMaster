@@ -9,7 +9,7 @@ import type { CurvasDaAsa } from "../aerofolios/asaCurvas";
 import { asaPorCurvas } from "../aerofolios/asaCurvas";
 import { ajustesQueValem, amparosDaAeronave, chaveDosAmparos, type AmparosDaAeronave, type AmparosPedidos } from "../aeronave/estrutura/amparo/doDocumento";
 import type { AjusteAmparo, ComponenteAmparado, FalhaDoAmparo, PlanoDoAmparo, TipoAmparo } from "../aeronave/estrutura/amparo/tipos";
-import { unirAmparos } from "../aeronave/estrutura/amparo/unir";
+import { semEles, unirAmparos } from "../aeronave/estrutura/amparo/unir";
 import { malhaDaAsa } from "../aeronave/estrutura/asa";
 import { formaDaAsa, formaDaFuselagem, type Forma } from "../aeronave/estrutura/forma";
 import { malhaDaFuselagem } from "../aeronave/estrutura/fuselagem";
@@ -461,11 +461,11 @@ export class EstruturasGuardadas {
     type Quem = Pick<ComponenteAmparado, "componente" | "lado">;
     const mesmo = (a: Quem, b: Quem) => a.componente === b.componente && a.lado === b.lado;
     const tentar = async (fora: readonly Quem[]): Promise<Tentativa> => {
-      const k = await motor.abrir(), soltos: M[] = [], componentes = p.amparados.filter((c) => !fora.some((x) => mesmo(x, c)));
+      const k = await motor.abrir(), soltos: M[] = [], [componentes, ajustes] = semEles(p.amparados, p.ajustes, fora);
       let suspeita = false;
       try {
         await etapa("malha");
-        const inteira = this.inteiraDe(k, p.base, plano), r = unirAmparos(k, e, p.linha, plano, inteira, componentes, p.ajustes);
+        const inteira = this.inteiraDe(k, p.base, plano), r = unirAmparos(k, e, p.linha, plano, inteira, componentes, ajustes);
         soltos.push(...r.placas.map((x) => x.placa));
         if (r.corpo) soltos.push(r.corpo);
         // o gerador de cada amparo segura o erro dele; se não foi recusa nossa, a memória é suspeita

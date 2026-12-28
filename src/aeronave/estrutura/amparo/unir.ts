@@ -31,6 +31,12 @@ export interface FuselagemAmparada {
   avisos: string[];
 }
 
+/** Tira unidades da lista, e os ajustes que só valiam para elas (senão o plano avisaria que ficaram sem dono). */
+export function semEles(componentes: readonly ComponenteAmparado[], ajustes: readonly AjusteAmparo[], fora: readonly Pick<ComponenteAmparado, "componente" | "lado">[]): [ComponenteAmparado[], AjusteAmparo[]] {
+  const ficam = componentes.filter((c) => !fora.some((x) => x.componente === c.componente && x.lado === c.lado));
+  return [ficam, ajustes.filter((a) => ficam.some((c) => c.componente === a.componente) || !fora.some((x) => x.componente === a.componente))];
+}
+
 export function unirAmparos(k: OficinaMalha, g: GeralEstrutura, linha: EstruturaDaParte, plano: PlanoDaParte, inteira: M, componentes: readonly ComponenteAmparado[], ajustes: readonly AjusteAmparo[]): FuselagemAmparada {
   // Quadros e janelas da treliça saem dos cortes, e o amparo muda os cortes (§5.8). Enquanto a malha da treliça não
   // existe (E3b), recusa: refazer os itens aqui sem malha para conferir deixaria passar peça errada.
@@ -39,7 +45,7 @@ export function unirAmparos(k: OficinaMalha, g: GeralEstrutura, linha: Estrutura
   const r = planejarAmparos(g, linha, plano, componentes, ajustes), novo: PlanoDaParte = { ...plano, cortes: r.cortes, partes: r.partes }, falhas = [...r.falhas], placas: M[] = [];
   const plano1 = (x: { componente: string; lado: string }) => r.amparos.find((a) => a.componente === x.componente && a.lado === x.lado)!;
   try {
-    return k.escopo((s) => {
+    const feita = k.escopo((s): FuselagemAmparada => {
       const motores = malhasDosMotores(k, g, novo, r.amparos);
       for (const w of motores.paredes) { placas.push(w.placa); s(w.batente); s(w.abrir); }
       const outras = malhasDasBandejasEBercos(k, novo, r);
@@ -51,7 +57,7 @@ export function unirAmparos(k: OficinaMalha, g: GeralEstrutura, linha: Estrutura
       // A placa entra por trás, reta, até o lugar dela: nada desta parte impressa pode ficar no caminho.
       const noCaminho = (x: Omit<FalhaDoAmparo, "motivo">, w: ParedeDeFogo) => {
         const doComeco = (v: number) => mm(v - plano.forma.de), de = plano1(w).faixa[1] + LONGE_DO_AMPARO, ate = plano1(x).faixa[0] - LONGE_DO_AMPARO;
-        return falhar(x, `Ele fecha o lugar do motor "${w.nome}" ou o caminho por onde a placa da parede de fogo entra por trás. ${ate >= de ? `Faça um corte à mão entre ${doComeco(de)} e ${doComeco(ate)} do começo, para os dois ficarem em partes diferentes (com um corte à mão, todos os outros também passam a ser à mão)` : `Afaste-o do motor pelo menos ${mm(de - ate)}, para caber um corte entre os dois`}.`);
+        return falhar(x, `Ele fecha o lugar do motor "${w.nome}" ou o caminho por onde a placa da parede de fogo entra por trás. ${ate >= de ? `Faça um corte à mão entre ${doComeco(de)} e ${doComeco(ate)} do começo, para os dois ficarem em partes diferentes (com um corte à mão, todos os outros também passam a ser à mão)` : `Afaste-o do motor pelo menos ${mm(de - ate)} e faça um corte à mão entre os dois`}.`);
       };
       const paredes: ParedeDeFogo[] = [];
       for (const w of motores.paredes) {
@@ -78,6 +84,12 @@ export function unirAmparos(k: OficinaMalha, g: GeralEstrutura, linha: Estrutura
       for (const w of motores.paredes) if (!paredes.includes(w)) s(w.placa);
       return { corpo, plano: novo, placas: ficam, prontos, falhas, avisos: r.avisos };
     });
+    const caiu = falhas.slice(r.falhas.length);
+    if (!caiu.length) return feita;
+    // quem caiu na malha ainda empurrou os cortes: refaz sem ele, como se nunca tivesse entrado
+    for (const m of [feita.corpo, ...feita.placas.map((x) => x.placa)]) m?.delete();
+    const outra = unirAmparos(k, g, linha, plano, inteira, ...semEles(componentes, ajustes, caiu));
+    return { ...outra, falhas: [...outra.falhas, ...caiu] };
   } catch (x) {
     for (const m of placas) try { m.delete(); } catch { /* já liberada ou memória perdida */ }
     throw x;
