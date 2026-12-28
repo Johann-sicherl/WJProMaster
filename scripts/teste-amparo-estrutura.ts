@@ -128,12 +128,17 @@ ok("cada um diz o tipo e a peça em que está", JSON.stringify(fus.amparos.map((
 const placa = fus.pecas.findIndex((x) => x.placa), partes = fus.pecas.filter((x) => !x.placa);
 ok("três partes e a placa do motor, à parte e com nome próprio", partes.length === 3 && placa === 3 && fus.pecas.length === 4 && nomeDaPeca(fus, fus.pecas[3]) === "Fuselagem · parede de fogo de motor" && nomeDaPeca(fus, fus.pecas[1]) === "Fuselagem · 2 de 3", fus.pecas.map((x) => nomeDaPeca(fus, x)));
 {
-  const x = fus.pecas[placa], m = lerStl(A.g.stl("e", x.copia!)), c = conferir(m, { eixo: 2 });
-  ok("placa no STL: deitada na mesa, 1 pedaço, fechada", c.pedacos === 1 && !c.abertas && perto(c.min[2], 0, 1e-4) && perto(c.max[2], x.impressao.altura, 0.01) && perto(c.max[0] - c.min[0], x.impressao.mesa[0], 0.05), c);
-  // face do nariz na mesa: quase a seção toda encosta (π·47,7² menos furos)
-  let na = 0;
-  for (let t = 0; t < m.tri.length; t += 3) { const [a, b, d] = [0, 1, 2].map((j) => m.pos.subarray(3 * m.tri[t + j], 3 * m.tri[t + j] + 3)); if (Math.max(a[2], b[2], d[2]) < 0.001) na += Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) / 2; }
-  ok("placa: a face do motor é a que vai na mesa", na > 5500 && na < Math.PI * 47.75 ** 2, na);
+  const { r: torto, g: gt } = await novo(DOC, [comp("motor", "MOTOR", { x: 60, rz: 10 })]);
+  for (const [nome, g, p] of [["reta", A.g, fus], ["de motor inclinado 10°", gt, daFus(torto)]] as const) {
+    const x = p.pecas.find((y) => y.placa);
+    if (!x) { ok(`placa ${nome}: gerada`, false, p.amparos); continue; }
+    const m = lerStl(g.stl("e", x.copia!)), c = conferir(m, { eixo: 2 });
+    ok(`placa ${nome} no STL: deitada na mesa, 1 pedaço, fechada`, c.pedacos === 1 && !c.abertas && perto(c.min[2], 0, 1e-4) && perto(c.max[2], x.impressao.altura, 0.01) && perto(c.max[0] - c.min[0], x.impressao.mesa[0], 0.05), c);
+    // face do nariz na mesa: quase a seção toda encosta (π·47,7² menos furos)
+    let na = 0;
+    for (let t = 0; t < m.tri.length; t += 3) { const [a, b, d] = [0, 1, 2].map((j) => m.pos.subarray(3 * m.tri[t + j], 3 * m.tri[t + j] + 3)); if (Math.max(a[2], b[2], d[2]) < 0.001) na += Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) / 2; }
+    ok(`placa ${nome}: a face do motor é a que vai na mesa`, na > 5500 && na < (Math.PI * 47.75 ** 2) / Math.cos(Math.PI / 18), na);
+  }
 }
 
 const plano = planoDe(E), am = amparosDaAeronave(E, DOC, pedidosAgora, () => formaDaFuselagem(TUBO)).partes.get("fus")!.amparados, conta = planejarAmparos(E, estruturaDaPartePadrao("fus"), plano, am);
@@ -180,6 +185,24 @@ for (const c of CS) for (const l of [lugarDaPose(c.pose), ...(c.espelhar ? [espe
   ok("e o batente está lá: 1 mm para o nariz ela já bate", k.escopo((s) => comum(s(w.translate([-1, 0, 0])), solidas[0])) > 100);
   // bandeja unida, e não encostada: o fundo dela existe entre a bateria e a pele
   ok("a bandeja existe sob a bateria", voltas(pecas[1], [300, -21, 0]) === 1);
+}
+
+// ---------- 1b. onde os vãos e os cortes de fábrica atrapalham ----------
+{
+  // bateria no fundo do tubo, na altura das nervuras (5 mm junto da pele) e em cima do corte de fábrica, que é em 200;
+  // e o fundo do receptor entra 0,8 mm na folga de ar do ESC
+  const cs = [comp("bateria", "BATERIA", { x: 205, y: -43 }), comp("esc", "ESC", { x: 480, y: -25 }), comp("rx", "RX", { x: 480, y: -11 })], x = await novo(DOC, cs), p = daFus(x.r);
+  pedidosAgora = amparosPedidos([...DOC, ...cs], FICHAS);
+  ok("bateria no fundo, ESC e receptor: saem os três", resumoDe(x.r) === "bateria:pronto esc:pronto rx:pronto" && p.pecas.every((y) => !y.erro), p.amparos.map((a) => a.motivo));
+  const ms = p.pecas.map((_, i) => doStl(x.g, x.r, i)), cx = ms.map((y) => conferir(y, { eixo: 0 })), cortes = cx.slice(1).map((c) => c.min[0]);
+  ok("o corte de fábrica, em 200, sai de cima da bateria (155 a 255) e fica a 17 mm dela", plano.cortes[0] === 200 && cortes.length > 0 && cortes.every((c) => c <= 155 - 17 || c >= 255 + 17), cortes);
+  ok("tudo fechado, em 1 pedaço e sem trinca", cx.every((c) => !c.abertas && c.pedacos === 1) && ms.every((y) => trincas(y, 60).ruins === 0));
+  // a caixa do componente com a folga (1 mm na bateria, 3 no ESC), escrita à mão: nada da peça dentro dela
+  const vazio = (de: V3, ate: V3) => ms.reduce((s, y) => s + k.escopo((q) => comum(q(k.deMalha(y)), q(k.placa(de.map((v, i) => (v + ate[i]) / 2) as V3, de.map((v, i) => ate[i] - v) as V3)))), 0);
+  const caixa: [V3, V3] = [[154, -43, -18], [256, -17, 18]], naInteira = k.escopo((q) => comum(inteira, q(k.placa([205, -30, 0], [102, 26, 36]))));
+  ok("as nervuras passavam no lugar da bateria", naInteira > 20, naInteira);
+  ok("e o vão dela sai limpo, com a folga", vazio(...caixa) < 0.05, vazio(...caixa));
+  ok("a folga de ar do ESC também, apesar do fundo do receptor", vazio([452, -25, -15.5], [508, -12, 15.5]) < 0.05, vazio([452, -25, -15.5], [508, -12, 15.5]));
 }
 
 // ---------- 2. sem componentes, igual byte a byte ----------
@@ -267,9 +290,10 @@ for (const c of CS) for (const l of [lugarDaPose(c.pose), ...(c.espelhar ? [espe
   ok("amparo que estraga a peça sai sozinho, e o outro fica", resumoDe(s1.r) === "bateria:recusado esc:pronto" && daFus(s1.r).pecas.every((x) => !x.erro) && /pedaço solto/.test(motivoDe(s1.r, "bateria")), daFus(s1.r));
   const s2 = await novo(DOC, [b, esc], sabotada(300, true));
   ok("pane do motor de malhas ao unir: idem, com a memória refeita", resumoDe(s2.r) === "bateria:recusado esc:pronto" && daFus(s2.r).estado === "pronta" && daFus(s2.r).pecas.length === 3 && daFus(s2.r).pecas.every((x) => !x.erro), daFus(s2.r));
-  // defeito que não é do amparo: nenhum é culpado à toa
-  const muitos = linha({ cortes: [{ id: 1, modo: "mm", valor: 200 }, { id: 2, modo: "mm", valor: 219 }, { id: 3, modo: "mm", valor: 400 }] }), s3 = await novo([AERONAVE, TUBO, muitos], [comp("bateria", "BATERIA", { x: 300, y: -20 })]);
-  ok("peça que já era ruim por causa dos cortes: o erro é dela, e o amparo não leva a culpa", resumoDe(s3.r) === "bateria:pronto" && !!daFus(s3.r).pecas[1].erro && !daFus(s3.r).pecas[2].erro, daFus(s3.r));
+  // defeito que não é do amparo: o corte cai onde a pele inclina demais, na mesma peça da bateria
+  const garrafa = { ...TUBO, secoes: ([[0, 100], [600, 100], [640, 40], [800, 40]] as const).map(([x, d], i) => ({ id: i + 1, x, altura: d, largura: d, centroY: 0, canto: 0 })) } as Feature;
+  const s3 = await novo([AERONAVE, garrafa, linha({ cortes: [200, 400, 620].map((valor, i) => ({ id: i + 1, modo: "mm", valor })) })], [comp("bateria", "BATERIA", { x: 500, y: -20 })]);
+  ok("peça que já era ruim por causa do corte: o erro é dela, e o amparo não leva a culpa", resumoDe(s3.r) === "bateria:pronto" && daFus(s3.r).amparos[0].numero === 3 && /inclina/.test(daFus(s3.r).pecas[2].erro ?? "") && !daFus(s3.r).pecas[0].erro, daFus(s3.r));
 }
 
 // ---------- 5. em que parte, espelho, asa e treliça ----------

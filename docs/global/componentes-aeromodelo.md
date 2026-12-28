@@ -1,6 +1,6 @@
 # Componentes de aeromodelo: base, geradores, posição e amparo
 
-> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7), B6 (§1.6), B9 (§5.8) e B10b (§5.10), ainda sem ligação ao app; nada foi medido no tablet nem impresso.**
+> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7), B6 (§1.6), B9 (§5.8), B10a (§5.9), B10b (§5.10) e B11a (§5.11, amparo ligado à estrutura no kernel; falta a tela); nada foi medido no tablet nem impresso.**
 > Ligada a [aeronave.md](../funcional/aeronave.md) e [estrutura-aeronave.md](../funcional/estrutura-aeronave.md) (E5, E6 e §4.3).
 > **[escolha]** = proposta desta especificação, não frase do Johann; muda se ele pedir. "≈" = medida aproximada.
 
@@ -602,6 +602,35 @@ Todas são **[escolha]**, a ensaiar:
 - **Recusas:** perna que não chega à pele (quase sempre porque o componente a atravessa) e amparo em pedaços soltos. Uma rampa no lugar de outro componente **com amparo** é recortada, com aviso.
 - **Fora da B10b:** tampa na pele (só o aviso do plano), furo em gota, trilho para ajustar o centro de massa, coluna de parafuso mais larga que a base e a asa (B13).
 
+### 5.11 Como ficou a B11a (28/12/2026)
+
+O amparo ligado à estrutura, no kernel e **sem tela**: a parte da fuselagem sai do `gerar` com batente, bandejas e berços já unidos, vãos abertos e cortes longe deles. `src/aeronave/estrutura/amparo/doDocumento.ts` (quais componentes, em que parte, o que entra na chave), `amparo/unir.ts` (a ordem na malha) e `src/kernel/estrutura.ts`. Nada foi impresso nem medido no tablet.
+
+**Contrato para a B12:**
+
+- **Ligar:** passar `doc.fichas` no 4º campo: `kernel.regenerar(ativas(), planificado, previa, doc.fichas)`. Sem ele, nenhum componente conta e tudo sai como antes. É o que a tela de hoje faz.
+- **Resultado, por parte:** `ParteDaEstrutura.amparos` = `{ componente, lado, nome, estado: "pronto" | "recusado", motivo?, tipo?, numero?, avisos }`; `numero` é a peça impressa em que ele está. O componente que não está em parte nenhuma vem em `ResultadoEstrutura.amparosSemParte`. Os motivos também chegam aos avisos do recurso Estrutura.
+- **Placa da parede de fogo:** peça a mais em `pecas`, com `placa: { componente, lado, nome }`, STL já deitado, e conta na massa. `nomeDaPeca` já dá o nome dela.
+- **Ajustes à mão:** `EstruturaDaParte.amparos` (§5.1), lidos do arquivo com o que veio torto fora.
+- **Durante a geração:** `retratoDaGeracao` não olha os componentes. Mover um deles nessa hora não cancela: a parte termina e aparece desatualizada.
+
+**Escolhas [escolha]:**
+
+- **Só fuselagem em casca.** Na asa o componente é recusado com o motivo (B13) e não entra na chave dela. **Treliça:** a fuselagem em treliça ainda não é gerada (E3b), e a recusa dela vale antes. Quem fizer a E3b encontra em `unir.ts` uma segunda recusa, a trocar por quadros e janelas refeitos com os cortes novos (§5.8).
+- **Em que parte entra:** a parte a que o componente está preso. Sem ela, ou para o espelho, a que contém o assento, com a fuselagem antes da asa. Parte com cópia do outro lado: o amparo é feito uma vez e a cópia já o leva.
+- **Ordem na malha:** inteira → abre o lugar do motor e o caminho da placa → une batentes, bandejas e berços → subtrai os componentes → corta. Apara solta de até 50 mm³ sai.
+- **Nada no caminho da placa:** ela entra por trás, reta. Bandeja ou berço atrás dela **na mesma peça impressa** é recusado, e a mensagem diz entre que medidas cortar à mão, ou quanto afastar. O corte automático não procura esse lugar sozinho. O mesmo vale para dois motores que se fecham.
+- **Quem é recusado na malha deixa de empurrar os cortes:** a parte é refeita como se ele não estivesse lá.
+- **Amparo que estraga a peça** (malha aberta, pedaço solto, pane): refaz sem os suspeitos, depois sem cada um, e recusa só o culpado. Se a peça continua ruim sem eles, o defeito é dela, e eles ficam.
+- **Desatualiza (§5.4):** posição na parte, forma do apoio, medida que falta, ajuste, ligar ou desligar. **Não desatualiza:** peso, nome, fontes, ordem na árvore, mover a parte com o componente preso a ela, componente sem amparo.
+- **Aviso com o nome de outro componente** (choque entre dois) guarda o nome de quando a parte foi gerada.
+
+**Desempenho:** a última fuselagem inteira, antes do amparo, fica guardada. Mexer no componente não refaz oco nem nervuras, perto de metade do tempo (1,3 de 2,8 s na fuselagem do convencional de 1,2 m, em Node). Mexer só em componentes vai ao Worker como `reconferir`, que compara chaves e devolve as estruturas; a peça não é reconstruída.
+
+**Conferido** em `scripts/teste-amparo-estrutura.ts`, no STL relido, com fichas fictícias num tubo de Ø100: motor, bateria, ESC, receptor e servo dos dois lados na mesma fuselagem.
+
+**Falta:** a tela (B12); a junta da asa, que é etapa própria (o lugar dela está marcado em `calcular`); corte automático entre a placa e a bandeja; medir no tablet; imprimir.
+
 ## 6. Entrega em WJPDM_ENTRADA
 
 - **O que vai:** um `.wjcad` por registro **conferido** da 1ª leva, sólido e editável, com variáveis nomeadas (`Comprimento`, `EntreFuros`…), feito pela saída 2 da receita e seguindo [modelagem-wjcad.md](modelagem-wjcad.md).
@@ -633,7 +662,7 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 | **B9** (entregue, §5.8) | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |
 | **B10a** | Malha da parede de fogo: `amparo/motor.ts` | Opus | B9 | 1 pedaço, fechada, furos, balanço ≤ 1 %, cabe na mesa |
 | **B10b** (entregue, §5.10) | Malha das bandejas, do receptor e do berço na fuselagem: `amparo/{pernas,bandejas,servo}.ts` | Opus | B9 | o mesmo, com retirada livre |
-| **B11** | Amparo na estrutura: `src/kernel/estrutura.ts`, `estrutura/{tipos,partes,cortes}.ts`, `src/model.ts` | Opus | E6b, B5, B10a, B10b | mover o servo refaz só aquela parte; falha isolada; STL relido fechado |
+| **B11** (B11a entregue, §5.11) | Amparo na estrutura: `src/kernel/estrutura.ts`, `estrutura/{tipos,partes,cortes}.ts`, `src/model.ts` | Opus | E6b, B5, B10a, B10b | mover o servo refaz só aquela parte; falha isolada; STL relido fechado |
 | **B12** | Tela do amparo: `src/ui/painelAmparo.ts`, `src/main.ts` | Sonnet | B11, B7a, E7 | gerar, ajustar e atualizar no tablet |
 | **B13** | Berço e nacele na asa: `amparo/{servoAsa,nacele}.ts` | Opus | **E5**, B11 | asa com aileron, servo e haste sem tocar a móvel |
 | **B14** | Combustão e turbinas: 2 geradores e dados | Opus, Sonnet | B8 | como B2 e B3; consumo sempre com condição |

@@ -177,6 +177,7 @@ interface EstruturaDaParte {
   cortes: Marca[];               // vazio = automático
   tubos: { id: number; diametro: number; folga: number; corda: number; ate: number }[]; // % da corda; alcance em % da meia envergadura
   aberturas: { id: number; em: Marca; lado: "cima" | "baixo" | "esquerda" | "direita"; forma: "retangulo" | "circulo"; comprimento: number; largura: number; reforco: number }[];
+  amparos?: AjusteAmparo[];  // componentes-aeromodelo.md §5.1; ausente = automático
 }
 
 /** Posição ao longo da parte. `fracao` acompanha a forma; `mm` fica no lugar. */
