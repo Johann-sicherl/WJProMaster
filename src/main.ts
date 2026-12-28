@@ -68,7 +68,7 @@ import { EditorEsboco, type Ferramenta, type Hospedeiro } from "./esboco/editor"
 import { renderizarPainelEsboco } from "./esboco/painel";
 import { eixoXParaNormal, escalar, paraMundo, planosResolvidos, referencial } from "./esboco/referencial";
 import { desenharCota, textoComprimentoSelecao, textoCota } from "./esboco/cotas";
-import { textoDistanciaSelecao } from "./distanciaFaces";
+import { textoAnguloPrincipal, textoDistanciaSelecao } from "./distanciaFaces";
 import { CotasNoModelo, type RotuloModelo } from "./ui/cotasModelo";
 import { asaRetangular, type AsaCalculada } from "./aerofolios/asa";
 import { alturaCorpo, corpoPadrao, diametroCorpo, erroCorpo, montarCorpo, type ParamCorpo } from "./aerofolios/corpo";
@@ -4916,7 +4916,7 @@ async function mostrarPropSecao() {
     ${tabela([
       ["I1 (máximo)", mm4(p.I1)],
       ["I2 (mínimo)", mm4(p.I2)],
-      [`Ângulo de ${U} ao eixo 1`, `${num(p.angulo, 2)}°`],
+      [`Ângulo de ${U} ao eixo 1`, textoAnguloPrincipal(p)],
     ])}
     <p class="dica">Toque outra face plana para trocar. W = I ÷ distância do centroide à fibra mais afastada.</p>`);
   } catch (e) {

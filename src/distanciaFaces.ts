@@ -46,3 +46,11 @@ export function textoDistanciaSelecao(sel: readonly Referencia[]): string | null
   const ang = anguloFaces(sel[0], sel[1]);
   return ang === null ? null : `Ângulo ${fmt(ang, 2)}°`;
 }
+
+/**
+ * Ângulo do eixo principal 1 na janela "Propriedades de seção": com I1 = I2 (círculo, quadrado, flange de furos
+ * iguais) todo eixo do plano é principal, e mostrar 0° diria que há um só. Mesma folga relativa do kernel (1e−6).
+ */
+export function textoAnguloPrincipal(p: { I1: number; I2: number; angulo: number }): string {
+  return p.I1 - p.I2 <= 1e-6 * p.I1 ? "qualquer" : `${fmt(p.angulo, 2)}°`;
+}
