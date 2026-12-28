@@ -513,3 +513,12 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 2. **O tubo da junta é reto e paralelo a Z.** O da E2 segue a meia espessura e faria um V no meio. O reto cabe enquanto a asa o contém; flecha e diedro encurtam o alcance.
 3. **O parafuso corre em Z, perto de 65 % da corda:** cabeça por dentro da fuselagem, porca presa na raiz da asa. Um tubo redondo sozinho deixa a asa girar; o parafuso fora do eixo dele prende e trava o giro, sem furar o carbono. Pede uma abertura para a chave (campo da E9).
 4. **Asa voadora e modelo de 250 mm ficam de fora.** Na primeira não há fuselagem e os tubos fariam um V de 49°; no segundo não há lugar para a chave, e a aeronave já é pequena para transportar inteira.
+
+**Ainda não medido:** o alcance do tubo reto (a tabela é do inclinado) e a falta de lugar para a chave no de 250 mm, que é estimativa (vão de ~20 mm entre as cabeças contra ~24 pedidos por M2 × 8).
+
+**Desenho de `junta.ts` (nada escrito):** entram a forma e a pose da asa e da fuselagem, `inteira`, tubo, parafuso, parede, filete e folga; saem tubo, lado, parafuso e avisos, em coordenadas da peça.
+
+- **Lado:** para cada ponto da seção da asa, Z em que ela cruza a pele (`meiaLarguraEm`, repetindo com a seção daquele Z). Ponto sem cruzamento = asa por cima, por baixo ou além da fuselagem: recusar.
+- **Tubo:** `x, y` = média da meia espessura no lado e no fim. Conferir a distância à pele da asa em todo o trecho (exportar `aPele`, `dentroDaSecao` e `meioDaCorda` de `posicoes.ts`) e a luva dentro da fuselagem. Não coube: dizer até onde cabe; menos de 6 diâmetros dentro da asa é recusa (proporção nossa, não resistência).
+- **Parafuso:** M3, M2,5 ou M2, o maior que couber. Reforço de 2 mm por dentro da fuselagem e 2 mm na raiz da asa; comprimento comercial que cubra reforços, folga, porca e 1 mm. Conferir a porca longe da pele da asa, a distância à luva do tubo e o vão para parafuso, cabeça e braço curto da chave.
+- **Recusar também:** sem fuselagem, meia asa só, asa ou fuselagem girada ou fora do meio.
