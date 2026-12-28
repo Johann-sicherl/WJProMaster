@@ -1,4 +1,4 @@
-# Passagem das centrais (58ª, 28/12/2026, 13:15 UTC)
+# Passagem das centrais (59ª, 28/12/2026, 13:20 UTC)
 
 > Só o que ainda vale. O que veio de relato de filha e a central não conferiu está dito. É estado, não ordem. O nome do arquivo
 > ficou o da 55ª para não quebrar ligações; os relatos antigos ficam no histórico do git.
@@ -7,40 +7,43 @@
 
 - PR #241 (estrutura no app), #242 (STL por peça) e #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
 
-## Contexto: por que as filhas pararam (medido em 28/12)
+## Contexto (medido em 28/12)
 
-**Toda conversa já abre com ~85 mil tokens** (instruções e ferramentas dos conectores), antes de ler qualquer regra. Com a parada a
-160 mil, as cinco filhas da 58ª leram e pararam: quatro sem código e a B15a ainda rodando quando isto foi escrito. Valer daqui em diante:
-parada a **180 mil** (a do núcleo das regras), tarefa que caiba em ~70 mil tokens de trabalho, leitura **por trecho** já indicada no
-prompt, medição desde o primeiro turno. A 58ª também passou (205 mil) por despejar saídas longas.
+Toda conversa abre com ~85 mil tokens. Filha para a **180 mil**; tarefa de ~70 mil tokens de trabalho, leitura **por trecho** indicada no
+prompt, medição desde o primeiro turno. As respostas de `get_session`, `archive_session` e `list_triggers` são longas: usar pouco.
 
 ## Lote seguinte (no ramo claude/central-45, sem PR)
 
-Já juntos: b11b, e5f, b7a2 e fichas-motor, mais a correção da seta (`arrasteAeronave.ts`). `check`, `build` e o mapa verdes. Passaram:
-junta, junta-asa, junta-fuselagem, estrutura-kernel, exportar, amparo-plano, amparo-bandejas, amparo-estrutura, componentes-recurso, -base,
--lugar, -malha, -vista, geradores 1 e 2, arraste. **Dois vermelhos, a resolver antes do PR (não são para ajustar o teste sem entender):**
-- `teste-amparo-motor.ts`: "SII-4035-250KV: o batente se une à fuselagem", saem 2 pedaços. É ficha nova, das de motor.
-- `teste-estrutura-junta-kernel.ts`: "sem junta, STL e chave iguais aos de antes" (deu `15 1aadebc6479abbdb 7a4aed6b0c520370`). O teste veio do
-  e5f e a referência é anterior ao b11b: ver se o que mudou foi só a chave ou também o STL.
-Falta a suíte inteira e reabrir uns 4 desenhos das fichas de motor.
+Já juntos: b11b, e5f, b7a2, fichas-motor e a correção da seta (`arrasteAeronave.ts`). Dois vermelhos conhecidos, com a filha E5g:
+- `teste-amparo-motor.ts`: "SII-4035-250KV: o batente se une à fuselagem", saem 2 pedaços (ficha nova de motor).
+- `teste-estrutura-junta-kernel.ts`: "sem junta, STL e chave iguais aos de antes"; a referência é anterior ao b11b.
+Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de motor, PR, "Verificar PR" verde, sha conferido, merge, deploy.
 
-## Filhas a reabrir, no mesmo ramo (o estado de cada uma está no ramo)
+## Filhas da 59ª (relatos vão para ela; quem assumir lê o ramo)
 
-- **E11a, asa com superfície móvel:** `claude/estrutura-e11` (a835479), só o contrato, na §10.13 da estrutura. Ler §10.13, §10.5 e §10.6;
-  `forma.ts`, `asa.ts` e `partes.ts` inteiros; `superficies.ts` 130–275 e 816–888; `kernel/estrutura.ts` 215–275 e 455–505. Dividir: (1)
-  `moveis.ts`, malha e teste; (2) partes, dobradiça e kernel. Difícil: a luva do corte que cruza o recorte. Winglet (E11b) depois.
-- **E5g, amparo e junta:** `claude/estrutura-e5g` (00ec941), medição e desenho na §10.11. O **componente** também fecha o caminho, não só o
-  amparo (bateria em X 92, Y −15: 1898 mm³ no caminho do tubo). Ler `unir.ts`; em `amparo/plano.ts`, `noCaminho` e `procurarCortes`; em
-  `fuselagem.ts`, `pecasDoEncaixe` e `malhaDaFuselagem`; em `plano.ts`, `encaixeDaJunta`. Apagar `scripts/medir-amparo-junta.ts` no fim.
-  Dar a esta filha os dois vermelhos acima.
-- **CG1 + CG2:** `claude/aeronave-cg-cp`, sem código. Dividir: (1) `massas.ts` e `cg.ts`; (2) `cp.ts`. Reusar `somarMassas` de
-  `componentes/lugar.ts`, `massa` e `centro` de `PecaDaEstrutura`, `superficieDaAsa`, `malhaVortices` e `resolverVortices` (`referencia.ponto` =
-  CG dá o Cm em torno dele). Elevon: somar −tan δ a `inclinacao` atrás da dobradiça, com estações extras nas bordas do trecho. Winglet: cada
-  lâmina como superfície com `giro` e `origem`. `assistente.ts` recusa asa sem cauda. Fuselagem por Munk e Multhopp: citados de memória pela
-  filha, conferir na fonte. Os perfis Prandtl-D não estão no repositório: o teste fixo usa NACA; o caso real é conferido pela central.
-- **TP0, trem de pouso:** `claude/trem-tp0` (3a4b382), rascunho sem nenhum critério com fonte (§3.2). NASA, EASA, govinfo e Virginia Tech
-  recusam a rede da sessão (403), sem contorno. Tentar o que o agente de páginas alcança; o resto vira pedido ao ChatGPT do Johann.
-- **B15a, comando do servo:** `claude/comando-b15`, em andamento; o relato vem para a central que a abriu (58ª).
+| Tarefa | Conversa | Ramo | Estado |
+|---|---|---|---|
+| E5g: os dois vermelhos; depois o amparo e o componente enxergam a junta | session_01MWdNygJmegxDv9aorLedJm | claude/estrutura-e5g | rodando |
+| E11a parte 1: `moveis.ts`, malha e teste | session_01MWdNyfpBwmfVnpPYBPhutb | claude/estrutura-e11 | rodando |
+| CG1: `massas.ts` e `cg.ts` | terminada | claude/aeronave-cg-cp (12e685c) | pronta, por juntar |
+| CG2: `cp.ts` | session_01MWdNyh87E3THAGPeDmhH2f | claude/aeronave-cp | rodando |
+| B15a: conjunto do servo, em ramo limpo | session_01MWdNygzMu58amtPpN2QWyF | claude/comando-servo | rodando |
+| Script de fichas | session_01MWdNyhfxt7XLawgK3sYhiR | claude/componentes-script-fichas | rodando |
+| TP0: trem de pouso | terminada | claude/trem-tp0 (23d6e1f) | nenhum critério com fonte |
+
+- **claude/comando-b15 NÃO PODE SER MESCLADO:** o histórico tem medidas do projeto do Johann. Pedido a ele, sem resposta ainda: apagar o
+  ramo depois que claude/comando-servo estiver enviado.
+- **CG1 (relato):** teste-cg 41 ok. Falta para a tela (CG3): volume, área e centro de cada casca; onde guardar material, enchimento, lastros
+  e massas digitadas; diâmetro interno ou g/m em `TuboEstrutura`; ao mover a bateria, passar o que está montado nela. Não testada com
+  estrutura vinda do kernel.
+- **TP0:** a rede das sessões bloqueia faa.gov, fzt.haw-hamburg.de e library.modelaviation.com. Pedido para o ChatGPT entregue ao Johann
+  (§3.5 do documento do trem); valor só entra depois de lido no PDF.
+- **E11a parte 2:** partes, dobradiça e kernel (difícil: a luva do corte que cruza o recorte). Winglet (E11b) depois.
+
+## Perguntas ao Johann em aberto
+
+% da semana e da janela de 5 h (último: 30 % da semana, 27/12 à noite); massa e velocidade da asa; apagar o ramo claude/comando-b15; apagar a
+conferência horária da 57ª (trig_01FhFVCD1ogy5AnE3ne5e12m). A conferência em uso é a trig_017Nq34tSZuK2Sj4qD2J6VUG, presa à 59ª.
 
 **O repositório é público:** medidas do projeto do Johann não entram em teste, documento nem commit; usar uma asa parecida, inventada.
 
