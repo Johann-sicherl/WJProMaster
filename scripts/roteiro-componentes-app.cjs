@@ -67,6 +67,8 @@ async function rodar(b, disp, viewport) {
   // ---------- pôr ----------
   await toolbox("Componentes");
   ok(t("abre a base pelo menu, com toque"), await base.isVisible());
+  const abaDoCofre = () => p.locator(".wjc-aba").isVisible();
+  if (celular) ok(t("a aba do cofre não cobre a base"), !(await abaDoCofre()));
   await alvos("categorias da base", ".comp button");
   await captura("01-base");
   await escolher("Servos");
@@ -192,7 +194,9 @@ async function rodar(b, disp, viewport) {
   await captura("08a-barra");
   await tocar(p.locator("#barra-contexto button", { hasText: "Excluir" }));
   await captura("08-excluir");
+  if (celular) ok(t("nem o diálogo de excluir"), !(await abaDoCofre()));
   await tocar(p.locator('.dialogo-excluir [data-b="ok"]'));
+  ok(t("a aba do cofre volta"), await abaDoCofre());
   ok(t("excluído pela árvore: sai da vista também"), (await comps()).length === 1 && !(await naVista()).some(([id]) => id === motor.id));
   await gaveta(false);
   await tocar(p.locator("#btn-desfazer"));
