@@ -17,7 +17,7 @@ const PASSO = 10;
 /** Quanto o que corta passa da boca que tem de ficar aberta (mm). */
 const SOBRA = 1;
 /** Célula menor que isto (mm³) não é oco, é lasca entre nervura, luva e pele: sai cheia. */
-const CELULA_MINIMA = 1;
+export const CELULA_MINIMA = 1;
 
 const anel = (s: { ext: P2[]; int: P2[] }, z: number): V3[] => [...s.ext, ...s.int.slice(1).reverse()].map(([x, y]): V3 => [x, y, z]);
 
@@ -70,7 +70,7 @@ export function ocoDaAsa(k: OficinaMalha, f: FormaAsa, ocos: [number, number][],
 }
 
 /** Placa da nervura: contém Y e a reta z = em + sentido·(x − x0), no trecho em que ela cruza a asa. */
-function placaDaNervura(k: OficinaMalha, f: FormaAsa, n: Nervura): M {
+export function placaDaNervura(k: OficinaMalha, f: FormaAsa, n: Nervura): M {
   const ys = [...f.ext, ...f.int].flat().map((p) => p[1]), y0 = Math.min(...ys) - SOBRA, y1 = Math.max(...ys) + SOBRA;
   const z = (n.trecho[0] + n.trecho[1]) / 2;
   // a sobra cobre a quina da placa que passa da linha do meio
@@ -141,8 +141,11 @@ function pecasDaJunta(k: OficinaMalha, p: PlanoDaParte, j: Junta): { z0: number;
   };
 }
 
-/** Meia asa pronta, num sólido só. O devolvido é de quem chamou. Só o tipo casca; os outros são da E2b. */
-export function malhaDaAsa(k: OficinaMalha, p: PlanoDaParte): M {
+/**
+ * Meia asa pronta, num sólido só. O devolvido é de quem chamou. Só o tipo casca; os outros são da E2b.
+ * `recortes` (moveis.ts): o que sai da asa e o que fica cheio em volta; continuam de quem chamou.
+ */
+export function malhaDaAsa(k: OficinaMalha, p: PlanoDaParte, recortes?: { cheios: M[]; fora: M[] }): M {
   const f = p.forma;
   if (f.tipo !== "asa" || p.tipo !== "casca") throw new ErroEstrutura("Esta malha só vale para asa em casca com reforço.");
   return k.escopo((g) => {
@@ -155,10 +158,12 @@ export function malhaDaAsa(k: OficinaMalha, p: PlanoDaParte): M {
     cheios.push(...luvas.map(g));
     const junta = p.junta && pecasDaJunta(k, p, p.junta);
     if (junta) { junta.fora.forEach(g); cheios.push(...junta.cheios.map(g)); }
+    if (recortes) cheios.push(...recortes.cheios);
     let corpo = g(peleDaAsa(k, f)), vazio = g(ocoDaAsa(k, f, p.ocos, { em: () => p.parede, quebras: [] }));
     if (cheios.length) vazio = g(k.semRestos(g(vazio.subtract(g(k.unir(cheios)))), CELULA_MINIMA));
     corpo = corpo.subtract(vazio);
-    if (furos.length || junta) corpo = g(corpo).subtract(g(k.unir([...furos, ...(junta?.fora ?? [])])));
+    const fora = [...furos, ...(junta?.fora ?? []), ...(recortes?.fora ?? [])];
+    if (fora.length) corpo = g(corpo).subtract(g(k.unir(fora)));
     return junta && junta.z0 > f.de ? g(corpo).trimByPlane([0, 0, 1], junta.z0) : corpo;
   });
 }

@@ -684,7 +684,7 @@ Atenção ao conferir: ficha costuma trazer valor **típico**, não mínimo; a r
 
 **Conferência.** O teste soma a carga em 200 mil forças pontuais, com a fórmula de livro da viga em balanço para cada uma, e bate a 0,01 % em asa afilada e de dois painéis, com o tubo até 100, 60 e 37,3 %. Também confere carga uniforme (F·s/2 e F·s³/(8·E·I)), asa triangular, exemplo do §5, proporções, sugestão e recusas. As 24 mutações do código fizeram o teste falhar.
 
-### 10.13 E11: asa com superfícies móveis (contrato, 28/12/2026; **nada programado nem medido ainda**)
+### 10.13 E11: asa com superfícies móveis (contrato, 28/12/2026; **malha da E11a pronta, ainda sem ligação ao app**)
 
 **E11a, aileron e outras articuladas.** Chapa, fenda e slat continuam recusados, com o motivo.
 
@@ -699,5 +699,14 @@ Atenção ao conferir: ficha costuma trazer valor **típico**, não mínimo; a r
 - **Peça na lista:** `PecaDaEstrutura` ganha `movel?: { superficie: number; nome: string }`, como `placa`.
 - **Recusas de hoje que mudam de teste:** `teste-estrutura.ts` (≈ 294), `teste-estrutura-recurso.ts` (≈ 108) e `teste-componentes-vista.ts` (≈ 86). `formaDe` (`src/kernel/estrutura.ts`) só passa as curvas quando não há superfície. `src/componentes/conferencia.ts` também lê `formaDaAsa`.
 - **Prova:** folga medida entre as malhas em todo o vão, a 0° e nos dois extremos; volume contra `volumeAbertura` e `volumeMovel` na pele cheia; demais critérios do §6.
+
+**Como ficou a parte 1 (28/12/2026, `src/aeronave/estrutura/moveis.ts`): só a malha.** `formaDaAsa` continua recusando.
+
+- `superficiesDaAsa(p, inteira, guiada?)` → `SuperficiePronta[]`, com as recusas; `asaComRecortes(k, plano, moveis)` → `M`; `malhaDaMovel(k, plano, s)` → `{ corpo, macica, avisos }`. O plano vem da forma sem `superficies`. `malhaDaAsa` ganhou o parâmetro opcional `recortes`; sem ele, a malha sai idêntica.
+- Medido em 6 meias asas de 400 mm (reta e enflechada, no meio e até a ponta; 3 estações com diedro e torção; duas encostadas): 0 arestas abertas e 1 pedaço em cada peça; folga pedida de 0,5 → 0,500 a 0°, −30° e 30°; interferência 0; volume cheio contra `volumeAbertura` e `volumeMovel` até 0,03 %; parede do berço e do nariz de 0,897 a 0,903 para 0,9; 0,3 a 0,5 s por asa no computador.
+- Aberturas encostadas crescem 0,01 mm: no mesmo plano, sobrava uma película solta entre as duas.
+- Recusas: tubo que atravessa o recorte e trecho que começa dentro da fuselagem (com junta; esta sem teste). Escolha da sessão: na raiz e na ponta da asa a móvel sai de boca aberta, como a asa; nos outros fins, fechada.
+- **Balanço:** até 0,21 % da área, dentro do critério, mas concentrado: no fim de um trecho que acaba antes da ponta, a fuga da asa recomeça no ar, em toda a corda da móvel. Vai pedir suporte ou corte ali. Não foi fatiado.
+- **Luva do corte que cruza o recorte (ideia, não testada):** em `entradaDaAsa`, tirar do `vao` a abertura engrossada em `parede` e do `oco(a, b, t)` a abertura engrossada em `t`. Na rampa, `t` muda com Z: fatiar `[a, b]` nas `quebras` e em passos de 1 mm, usando em cada fatia o maior `t` dela. `cabe` também precisa olhar o que sobra da seção à frente do berço.
 
 **E11b, winglet.** Peça própria com encaixe na ponta: a asa termina na última estação, e o winglet encaixa com o tubo e uma lingueta na folga da luva. A forma vem de `src/aeronave/winglet.ts`, ainda não estudada para isto. O canal do arame sai na ponta: o encaixe precisa deixá-lo livre.
