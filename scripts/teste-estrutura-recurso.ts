@@ -16,7 +16,7 @@ function verdade(nome: string, v: boolean, extra = "") {
 }
 const copiar = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const AERONAVE = { id: "g", tipo: "aeronave", nome: "Aeronave", suprimida: false, carenagemAutomatica: false, unir: "aoExportar" } as Feature;
-const estrutura = (o: Partial<FeatureEstrutura> = {}): FeatureEstrutura => ({ ...estruturaNeutra(), id: "e", nome: "Estrutura", suprimida: false, tipo: "estrutura", aeronave: "g", ...o });
+const estrutura = (o: Partial<FeatureEstrutura> = {}): FeatureEstrutura => ({ ...estruturaNeutra(), paredes: 2, id: "e", nome: "Estrutura", suprimida: false, tipo: "estrutura", aeronave: "g", ...o });
 /** O que `regenerar` leria: toda asa e fuselagem ativa, menos as `comErro`. */
 const lidasDe = (fs: Feature[], comErro: string[] = []): PartesLidas => new Map(fs.flatMap((f) =>
   comErro.includes(f.id) ? [] : f.tipo === "asa" ? [[f.id, { asa: f }] as const] : f.tipo === "fuselagem" ? [[f.id, { fuselagem: f }] as const] : []));
@@ -165,7 +165,7 @@ for (const etapa of ["malha", "cortes"]) {
   const inteira = estrutura({ paredes: 3, massaTotal: 800, partes: [{ ...estruturaDaPartePadrao("asa"), passo: 70, tubos: [{ id: 1, diametro: 6, folga: 0.1, corda: 30, ate: 100 }] }] });
   verdade("salvar e reabrir não muda nada", JSON.stringify(ler(inteira)) === JSON.stringify(inteira));
   const vazia = ler({ id: "e", nome: "Estrutura", suprimida: false, tipo: "estrutura" });
-  verdade("só o tipo: ganha os campos de fábrica", vazia.aeronave === "" && vazia.tipoEstrutura === "casca" && vazia.filete === 0.45 && vazia.paredes === 2 && Array.isArray(vazia.partes));
+  verdade("só o tipo: ganha os campos de fábrica", vazia.aeronave === "" && vazia.tipoEstrutura === "casca" && vazia.filete === 0.45 && vazia.paredes === 1 && Array.isArray(vazia.partes));
   const torta = ler({ ...estrutura(), tipoEstrutura: "gaiola", filete: "x", massaTotal: null, partes: [null, 3, { passo: 1 }, { parte: "asa", tipoEstrutura: "x", passo: "a", cortes: [{ modo: "mm", valor: 5 }, { id: 1, modo: "mm", valor: 9 }, { id: 1, modo: "mm", valor: 12 }], itens: "?" }] });
   const p = torta.partes[0];
   verdade("campos tortos acertados", torta.tipoEstrutura === "casca" && torta.filete === 0.45 && !("massaTotal" in torta) && torta.partes.length === 1 && !("tipoEstrutura" in p) && !("passo" in p) && !p.itens.length && !p.tubos.length && new Set(p.cortes.map((c) => c.id)).size === 3);

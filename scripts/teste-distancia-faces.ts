@@ -1,4 +1,4 @@
-import { anguloFaces, distanciaFacesParalelas, textoDistanciaSelecao } from "../src/distanciaFaces";
+import { anguloFaces, distanciaFacesParalelas, textoAnguloPrincipal, textoDistanciaSelecao } from "../src/distanciaFaces";
 import type { Referencia, Vec3 } from "../src/model";
 
 let falhas = 0;
@@ -34,5 +34,11 @@ ok(textoDistanciaSelecao([topo, face([0, 0, 0], inclinada(35.126))]) === "Ângul
 ok(Math.abs(anguloFaces(topo, face([0, 0, 0], inclinada(145)))! - 35) < 1e-9, "145° entre normais = 35° entre planos");
 ok(anguloFaces(topo, face([0, 0, 0], [0, 0, 1], "cilindro")) === null, "cilindro: sem ângulo");
 ok(textoDistanciaSelecao([topo, { tipo: "vertice", p: [0, 0, 0] }]) === null, "face + vértice: texto normal");
+// Propriedades de seção: principais iguais → não há um eixo 1
+ok(textoAnguloPrincipal({ I1: 1000, I2: 1000, angulo: 0 }) === "qualquer", "I1 = I2: qualquer");
+ok(textoAnguloPrincipal({ I1: 1e6, I2: 1e6 - 0.5, angulo: 0 }) === "qualquer", "diferença de ruído (5e−7): qualquer");
+ok(textoAnguloPrincipal({ I1: 1e6, I2: 1e6 - 2, angulo: 0 }) === "0°", "diferença real (2e−6): mostra o ângulo");
+ok(textoAnguloPrincipal({ I1: 2000, I2: 500, angulo: 0 }) === "0°", "retângulo alinhado: 0°");
+ok(textoAnguloPrincipal({ I1: 2000, I2: 500, angulo: -33.456 }) === "-33,46°", "até 2 casas, vírgula pt-BR");
 if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1); }
 console.log("distância entre faces: tudo certo");

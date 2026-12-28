@@ -89,6 +89,11 @@ regras por face"). Decisão nova vai no arquivo do assunto, no mesmo PR.
     - O `teste-mapa` barra página fora do Vite/`sw.js` e teste fora do `pnpm teste` (entrada apagada ao
       juntar trabalhos).
 
+- **Prioridade única: a Aeronave do WJCAD (Johann, 28/12/2026):** "Quero que você concentre todos os nossos esforços no WLCAD na
+  função AERONAVE". Aplicação (escolha da central): a fila é correção da fuselagem → estrutura da aeronave (E6b, E7, E8, E5) →
+  componentes dentro da aeronave (B5, B7, amparos). Outras faces, a biblioteca de arquivos dos componentes (B8) e a aferição que
+  não é da Aeronave ficam em pausa, com o trabalho guardado no ramo, até ele pedir de novo.
+
 - **Contexto e perguntas — o que toda conversa filha cumpre** (o resto da orquestração: `regras/central.md`):
   - **Troca de conversa com resumo de passagem:** toda conversa de código (não só a central) acima de
     ~200 mil tokens faz push, manda à central um resumo de até ~40 linhas (entregue, falta, decisões, testes,

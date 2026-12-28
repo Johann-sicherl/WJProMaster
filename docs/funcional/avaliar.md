@@ -57,7 +57,7 @@ Janela flutuante (não bloqueia o modelo), resultados atualizam a cada clique.
 ## 3. Propriedades de seção (Section Properties) — ✅ (08/11/2026)
 Toque numa **face plana**: área, centroide, momentos de inércia de área **no centroide** (eixos
 paralelos aos globais quando a face é paralela a um plano principal; senão eixos u/v do plano),
-produto de inércia, **J polar**, **eixos principais** (I1, I2 e ângulo), **módulos de resistência**
+produto de inércia, **J polar**, **eixos principais** (I1, I2 e ângulo; com I1 = I2 o ângulo aparece como "qualquer"), **módulos de resistência**
 W = I ÷ fibra mais afastada (extremo exato em reta, arco e elipse; refinado nas outras curvas) e **raios de giração** (`propriedadesSecao` em `src/kernel/avaliar.ts`).
 Região de esboço e momentos na origem: ⏸.
 

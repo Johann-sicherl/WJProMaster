@@ -1,6 +1,6 @@
 // Roteiro de interface (C5, 27/11/2026): faixa de comandos rolável em computador (1280×720 e 1024×600, mouse),
 // tablet (1280×800, toque) e celular (390×844) na Peça, na Montagem e no Desenho, e a aba Toolbox (ordem das
-// abas, Engrenagem na Peça, Biblioteca só na Montagem). Uso: pnpm dev --port 5199 e depois
+// abas, botões em ordem na Peça e na Montagem, Engrenagem na Peça, Biblioteca só na Montagem). Uso: pnpm dev --port 5199 e depois
 //   node scripts/roteiro-toolbox.cjs
 const { chromium } = require("playwright");
 const BASE = process.env.URL_BASE ?? "http://localhost:5199/";
@@ -112,7 +112,8 @@ async function ultimoAcessivel(p, tocar) {
     await p.locator("#abas button", { hasText: "Toolbox" }).tap();
     await p.waitForTimeout(200);
     const tool = await p.locator("#faixa-comandos button.cmd").allTextContents();
-    conferir(tool.length === 2 && /Biblioteca de componentes/.test(tool[0]) && /Engrenagem/.test(tool[1]), `tablet: Toolbox = ${tool.join(" | ")}`);
+    // lista exata e em ordem (o selo "Montagem" da Biblioteca entra no texto do botão)
+    conferir(tool.join(" | ") === "Biblioteca de componentesMontagem | Engrenagem | Aeronave | Sustentação e arrasto… | Perfis aerodinâmicos", `tablet: Toolbox = ${tool.join(" | ")}`);
     const bib = p.locator("#faixa-comandos button.cmd", { hasText: "Biblioteca de componentes" });
     conferir((await bib.getAttribute("aria-disabled")) === "true", "tablet: Biblioteca desabilitada na Peça (selo Montagem)");
     await bib.tap({ force: true });
@@ -161,7 +162,7 @@ async function ultimoAcessivel(p, tocar) {
       const tb = p.locator("#abas button", { hasText: "Toolbox" });
       await tb.click();
       const cmds = await p.locator("#faixa-comandos button.cmd").allTextContents();
-      conferir(cmds.length === 2 && /Biblioteca/.test(cmds[0]) && /Engrenagem/.test(cmds[1]), `Montagem: Toolbox = ${cmds.join(" | ")}`);
+      conferir(cmds.join(" | ") === "Biblioteca de componentes | Engrenagem | Perfis aerodinâmicos", `Montagem: Toolbox = ${cmds.join(" | ")}`);
     }
     await ctx.close();
   }
