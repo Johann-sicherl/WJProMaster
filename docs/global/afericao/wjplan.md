@@ -84,20 +84,21 @@ como texto, que já era achada antes. Data impossível no critério (31/02/2026)
 **Conferido no navegador** (build, tablet 1280×800, toque duplo na célula e fórmula digitada): dez fórmulas das três causas com o
 valor da conta à mão, e o recálculo ao trocar o `=1/0` por 40. Sem erro de página.
 
-### 3.2 Causa 7 vista na tela (antes da correção)
+### 3.2 Causa 7 na tela (antes e depois da correção)
 
-O motor foi corrigido (seção 3.1). **A conferência na tela depois da correção ainda não foi feita.** O texto abaixo é o de antes.
+Chromium, tablet simulado 1280×800 com toque, perfil tablet. **Antes** (build de 27/12/2026), uma célula com exceção apagava o
+resto da planilha (células seguintes, cabeçalhos e marca da seleção), e recarregar não resolvia. **Depois** (build de 28/12/2026,
+com a correção da seção 3.1), conferido pelas capturas, sem erro de página:
 
-Chromium, tablet simulado 1280×800, build de 27/12/2026. **Uma célula com exceção apaga o resto da planilha:** o desenho para nela, e
-somem as células seguintes, os cabeçalhos de linha e coluna e a marca da seleção. Recarregar não resolve. Os dados
-não se perdem: a barra mostra a fórmula, e o que se digita em outra célula é salvo, mas não aparece.
+| Situação | Antes | Depois (visto) |
+|---|---|---|
+| `=MDC(Y1:Y3)` e `=MMC(Y1:Y3)` com o intervalo vazio | grade apagada a partir da célula | 0; a grade continua desenhada, também depois de recarregar |
+| `=CARACT(2000000)` | grade apagada a partir da célula | #VALOR!; `=CARACT(-1)` também |
+| Coluna encadeada, indo direto à última linha pela caixa de nome | 2.000, 5.000 e 20.000 linhas apagavam a grade | 500, 1.000, 2.000, 5.000 e 20.000 mostram o número da linha |
+| MÍNIMO e MÁXIMO de lista longa | 135 mil e 160 mil linhas apagavam a grade | 100 mil, 135 mil e 160 mil: 1 e o total de linhas |
 
-| Situação | Na tela |
-|---|---|
-| `=MDC(Y1:Y3)` ou `=MMC(Y1:Y3)` com o intervalo vazio | grade apagada a partir da célula, também logo depois de digitar |
-| `=CARACT(2000000)` | grade apagada a partir da célula; `=CARACT(-1)` dá #VALOR!, sem problema |
-| Coluna encadeada, indo direto à última linha pela caixa de nome | 500 e 1.000 linhas normais; 2.000, 5.000 e 20.000 apagam a grade |
-| MÍNIMO e MÁXIMO de lista longa | 100 mil linhas normal; 135 mil e 160 mil apagam a grade |
+As quatro primeiras fórmulas foram digitadas na célula (toque duplo). As colunas e listas longas entraram pelo salvamento automático
+do navegador, como um documento reaberto.
 
 ## 4. Não aferido
 

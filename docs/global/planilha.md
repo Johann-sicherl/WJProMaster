@@ -12,8 +12,13 @@ Status de tudo: **G2** salvo indicação.
 - ~150 funções (matemática, estatística, lógica, procura incl. PROCX, texto, data e hora com
   dias úteis, informação, financeiras VPL/VF/VP/PGTO/TIR, CONVERTER de unidades de engenharia);
 - cálculo sob demanda com memória; deslocar referências ao copiar; ajustar ao inserir/excluir;
-- aferição independente em `docs/global/afericao/wjplan.md` (27/12/2026: 403 de 476 casos; 15 causas abertas). Corrigidas: vazia em
-  conta com intervalo, erro no que SOMASE/SOMASES/MÉDIASE/MÉDIASES somam, data escrita no critério (`">=01/02/2026"`).
+- uma fórmula que estoura no cálculo vira erro só na célula dela, sem apagar o resto da grade; coluna encadeada longa calcula;
+  MDC e MMC de intervalo vazio dão 0, CARACT inválido dá #VALOR!, MÍNIMO e MÁXIMO aceitam listas longas;
+- ARREDMULTB, ARREDMULTB.BAIXO e TETO não perdem um passo com múltiplo decimal (`=ARREDMULTB.BAIXO(0,3;0,1)` = 0,3);
+- TIR: quando Newton falha, a raiz é cercada e fechada por bisseção; com mais de uma raiz e Newton falhando, sai a mais próxima
+  da estimativa (duas raízes muito juntas podem dar #NÚM!);
+- aferição independente em `docs/global/afericao/wjplan.md` (28/12/2026: 416 de 476 casos; 12 causas abertas). Corrigidas também:
+  vazia em conta com intervalo, erro no que SOMASE/SOMASES/MÉDIASE/MÉDIASES somam, data escrita no critério (`">=01/02/2026"`).
 
 ✅ **Planilha**:
 - grade em Canvas (só o visível; 1.048.576 × 16.384), zoom, painéis congelados, linhas de grade;
