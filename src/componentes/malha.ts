@@ -130,6 +130,12 @@ const SECAO: P2[] = [[-0.5, 0], [0.1, 0], [0.43, 0], [0.5, 0.25], [0.43, 0.6], [
 /** Área da seção ÷ (corda × espessura). */
 export const AREA_DA_SECAO = area(SECAO);
 
+/** Contorno da seção `i` da pá, em [x, z], com a pá apontada para +Y (sem o `angulo`): os mesmos pontos da malha. */
+export function secaoDaPa(p: Extract<Primitiva, { tipo: "pa" }>, i: number): P2[] {
+  const n = SECAO.length, { pos } = malhaDaPrimitiva({ ...p, angulo: 0 });
+  return Array.from({ length: n }, (_, j): P2 => [pos[(i * n + j) * 3], pos[(i * n + j) * 3 + 2]]);
+}
+
 function pa(p: Extract<Primitiva, { tipo: "pa" }>): Solta {
   positivo(p.raio, "o raio da hélice");
   const esp = p.espessura ?? 0.1, c = p.cordas;
