@@ -47,8 +47,8 @@ export interface PlanoDaParte {
 export interface EncaixeDaJunta {
   /** `dentro`: |Z| da boca de cada luva; `boca`: quanto o funil abre no raio */
   tubo: { eixo: P2; furo: number; luva: number; dentro: number; boca: number };
-  /** `apoio`: |Z| do apoio da cabeça; `disco` e `passagem`: raios do reforço e do caminho da cabeça e da chave */
-  parafuso: { eixo: P2; apoio: number; furo: number; disco: number; passagem: number };
+  /** `apoio`: |Z| do apoio da cabeça; `disco` e `passagem`: raios do reforço e do caminho da cabeça e da chave; `vao`: quanto desse caminho, a partir do apoio, a montagem pede */
+  parafuso: { eixo: P2; apoio: number; furo: number; disco: number; passagem: number; vao: number };
 }
 
 /** Medidas de uma parte: as da mão ou, sem elas, as da regra. */
@@ -136,7 +136,7 @@ function encaixeDaJunta(f: FormaFuselagem, p: PlanoDaParte, j: Junta, pose: Pose
   // a frente do corte raspa as nervuras além da luva: isso também fica antes da junta
   const nervura = Math.max(0, ...p.itens.map((i) => (i.tipo === "nervura" ? i.altura ?? 0 : 0))), raspa = Math.max(0, p.folga + REGRAS.rampa * nervura + 1 - REGRAS.longeDoCorte);
   return {
-    recebe: { tubo, parafuso: { eixo: eixoB, apoio, furo: b.furo, disco, passagem: b.diametroDaCabeca / 2 + p.folga } },
+    recebe: { tubo, parafuso: { eixo: eixoB, apoio, furo: b.furo, disco, passagem: b.diametroDaCabeca / 2 + p.folga, vao: b.vaoPedido } },
     livre: [Math.max(f.de, Math.min(...pes) - raspa) - L.comprimento - REGRAS.longeDoCorte, Math.max(eixo[0] + rTubo, eixoB[0] + disco) + L.comprimento + REGRAS.longeDoCorte],
   };
 }
