@@ -3,17 +3,18 @@
 // são descritos aqui por fórmula de ponto ("está dentro?"), somada em cubinhos; o batente reto também sai por conta fechada.
 // Nenhuma ficha real de motor passa no plano hoje (falta o diâmetro livre atrás). Aqui há uma ficha FICTÍCIA e as reais da
 // Scorpion com essa única medida INVENTADA para o teste.
-// Rodar: pnpm exec tsx scripts/teste-amparo-motor.ts (com um número de 1 a 6, só aquele grupo: dá para rodar em paralelo)
+// Rodar: pnpm exec tsx scripts/teste-amparo-motor.ts (com um número de 1 a 7, só aquele grupo: dá para rodar em paralelo)
 import { readFileSync } from "node:fs";
 import { comBatente, malhaDaParedeDeFogo, malhasDosMotores, REGRAS_PLACA, type ParedeDeFogo } from "../src/aeronave/estrutura/amparo/motor";
 import { planejarAmparos } from "../src/aeronave/estrutura/amparo/plano";
 import type { AjusteAmparo, ComponenteAmparado, PlanoDoAmparo } from "../src/aeronave/estrutura/amparo/tipos";
-import { formaDaFuselagem, type Forma } from "../src/aeronave/estrutura/forma";
+import { formaDaAsa, formaDaFuselagem, type Forma, type FormaAsa, type FormaFuselagem } from "../src/aeronave/estrutura/forma";
 import { malhaDaFuselagem } from "../src/aeronave/estrutura/fuselagem";
 import { abrirMalha, conferir, lerStl, paraMalha, paraStl, type M, type Malha, type V3 } from "../src/aeronave/estrutura/malha";
 import { partesDaFuselagem } from "../src/aeronave/estrutura/partes";
-import { planejarParte, type GeralEstrutura, type PlanoDaParte } from "../src/aeronave/estrutura/plano";
-import { estruturaDaPartePadrao } from "../src/aeronave/estrutura/regras";
+import { juntaDaAsa } from "../src/aeronave/estrutura/junta";
+import { planejarParte, planoDaFuselagemComJunta, type GeralEstrutura, type PlanoDaParte } from "../src/aeronave/estrutura/plano";
+import { estruturaDaPartePadrao, tuboPadrao } from "../src/aeronave/estrutura/regras";
 import type { EstruturaDaParte } from "../src/aeronave/estrutura/tipos";
 import { partesDoModelo } from "../src/aeronave/modelos";
 import type { FeatureFuselagem, SecaoFuselagem } from "../src/aeronave/tipos";
@@ -22,6 +23,7 @@ import { gerarMotorEletrico } from "../src/componentes/geradores/motorEletrico";
 import { aplicar, lugarDaPose, type PoseLivre } from "../src/componentes/lugar";
 import { ehReceita } from "../src/componentes/receita";
 import type { ArquivoDaBase, Registro } from "../src/componentes/tipos";
+import type { ParamAsa } from "../src/model";
 
 let falhas = 0;
 const GRUPO = Number(process.argv[2] ?? 0), grupo = (n: number, nome: string) => { const vai = !GRUPO || GRUPO === n; if (vai) console.log(`--- ${nome}`); return vai; };
@@ -363,6 +365,32 @@ if (grupo(5, "fichas reais (Scorpion) com o diâmetro livre atrás INVENTADO, no
   ok("há ficha real, completada, com placa e batente", feitas > 0, `${feitas} feitas`);
   console.log(`     sem a medida inventada, o plano aceita ${puras}`);
 }
+/** A parte cortada de verdade, no STL relido, e o caminho da placa por dentro dela até sair pela luva. */
+function entraPorTras(nome: string, r: Caso, c: ComponenteAmparado, [menor, maior]: [number, number]) {
+  const pede = r.amparo.folga;
+  ok(`${nome}: recuo entre ${menor} e ${maior}`, r.amparo.recuo >= menor && r.amparo.recuo <= maior, r.amparo.recuo);
+  conferirTudo(nome, r, c);
+  k.escopo((g) => {
+    const x = conferir(r.w.placa, { eixo: 0 }), partes = partesDaFuselagem(k, r.plano, g(comBatente(k, corpo(r.plano), r.w)));
+    partes.forEach((p) => p.corpo && g(p.corpo));
+    const i = r.plano.partes.findIndex((p) => x.min[0] >= p.de && x.min[0] < p.ate), parte = partes[i];
+    if (!parte?.corpo) return ok(`${nome}: a parte da placa foi cortada`, false, parte?.erro);
+    const m = lerStl(paraStl(parte.corpo)), q = conferir(m, { eixo: 0 }), t = trincas(m, [r.plano.partes[i].ate - 16, Infinity]);
+    ok(`${nome}: a parte cortada, com batente e luva, tem 1 pedaço, fechado e sem trinca na luva`, q.pedacos === 1 && q.abertas === 0 && t.ruins === 0 && t.vistos > 100, `${q.pedacos} pedaço(s), ${q.abertas} abertas, ${t.vistos} vistos ${t.onde}`);
+    ok(`${nome}: a luva sai 12 mm da parte`, perto(q.max[0], r.plano.partes[i].ate + 12, 0.01), q.max[0]);
+    // tudo o que a placa varre do lugar dela (1 mm atrás do batente) até sair inteira: a casca convexa das duas pontas
+    const varre = (placa: M) => g(k.wasm.Manifold.hull([g(placa.translate([1, 0, 0])), g(placa.translate([q.max[0] + 1 - x.min[0], 0, 0]))]));
+    const passa = varre(r.w.placa), vao = passa.minGap(parte.corpo, 5);
+    // sem recuo ela passa com o vão que tiver, às vezes menor que a folga (o plano avisa que talvez precise lixar)
+    ok(`${nome}: no caminho todo a placa não toca em nada e o menor vão é ${r.amparo.recuo ? `a folga de ${pede}` : "maior que 0,1"}`, k.interferencia(passa, parte.corpo) < 1e-6 && vao >= (r.amparo.recuo ? pede - 0.01 : 0.1) && vao <= pede + 0.02, vao);
+    if (!r.amparo.recuo) return;
+    // a conferência tem de saber reprovar: a placa de antes, sem recuo, bate na luva
+    const antiga = malhaDaParedeDeFogo(k, G, r.plano, semRecuo(r.amparo));
+    [antiga.placa, antiga.batente, antiga.abrir].forEach(g);
+    ok(`${nome}: a placa sem o recuo bateria`, k.interferencia(varre(antiga.placa), parte.corpo) > 10, n2(k.interferencia(varre(antiga.placa), parte.corpo)));
+  });
+}
+
 if (grupo(6, "a placa entra por trás, medido na malha das partes cortadas")) {
   const cortes = (...l: number[]): Partial<EstruturaDaParte> => ({ cortes: l.map((valor, i) => ({ id: i + 1, modo: "mm" as const, valor })) });
   const casos: [nome: string, f: Forma, c: ComponenteAmparado, recuo: [number, number], ajustes?: AjusteAmparo[], parte?: Partial<EstruturaDaParte>][] = [
@@ -374,30 +402,74 @@ if (grupo(6, "a placa entra por trás, medido na malha das partes cortadas")) {
     // cone de Ø100 a Ø60 em 600 e corte a 401: (413 − 296,4) ÷ 30 + 1,1 = 4,987, logo abaixo do teto de 5
     ["cone, logo abaixo do teto", secoes([0, 100, 100], [600, 60, 60]), comp(com(FICTICIO, {}, "inrunner"), { x: 300, ry: 180 }), [4.97, 5], undefined, cortes(200, 401)],
   ];
-  for (const [nome, f, c, [menor, maior], ajustes, parte] of casos) {
-    const r = fazer(f, c, ajustes, G, parte), pede = r.amparo.folga;
-    ok(`${nome}: recuo entre ${menor} e ${maior}`, r.amparo.recuo >= menor && r.amparo.recuo <= maior, r.amparo.recuo);
-    conferirTudo(nome, r, c);
-    k.escopo((g) => {
-      const x = conferir(r.w.placa, { eixo: 0 }), partes = partesDaFuselagem(k, r.plano, g(comBatente(k, corpo(r.plano), r.w)));
-      partes.forEach((p) => p.corpo && g(p.corpo));
-      const i = r.plano.partes.findIndex((p) => x.min[0] >= p.de && x.min[0] < p.ate), parte = partes[i];
-      if (!parte?.corpo) return ok(`${nome}: a parte da placa foi cortada`, false, parte?.erro);
-      const m = lerStl(paraStl(parte.corpo)), q = conferir(m, { eixo: 0 }), t = trincas(m, [r.plano.partes[i].ate - 16, Infinity]);
-      ok(`${nome}: a parte cortada, com batente e luva, tem 1 pedaço, fechado e sem trinca na luva`, q.pedacos === 1 && q.abertas === 0 && t.ruins === 0 && t.vistos > 100, `${q.pedacos} pedaço(s), ${q.abertas} abertas, ${t.vistos} vistos ${t.onde}`);
-      ok(`${nome}: a luva sai 12 mm da parte`, perto(q.max[0], r.plano.partes[i].ate + 12, 0.01), q.max[0]);
-      // tudo o que a placa varre do lugar dela (1 mm atrás do batente) até sair inteira: a casca convexa das duas pontas
-      const varre = (placa: M) => g(k.wasm.Manifold.hull([g(placa.translate([1, 0, 0])), g(placa.translate([q.max[0] + 1 - x.min[0], 0, 0]))]));
-      const passa = varre(r.w.placa), vao = passa.minGap(parte.corpo, 5);
-      ok(`${nome}: no caminho todo a placa não toca em nada e o menor vão é a folga de ${pede}`, k.interferencia(passa, parte.corpo) < 1e-6 && vao >= pede - 0.01 && vao <= pede + 0.02, vao);
-      // a conferência tem de saber reprovar: a placa de antes, sem recuo, bate na luva
-      const antiga = malhaDaParedeDeFogo(k, G, r.plano, semRecuo(r.amparo));
-      [antiga.placa, antiga.batente, antiga.abrir].forEach(g);
-      ok(`${nome}: a placa sem o recuo bateria`, k.interferencia(varre(antiga.placa), parte.corpo) > 10, n2(k.interferencia(varre(antiga.placa), parte.corpo)));
-    });
+  for (const [nome, f, c, faixa, ajustes, parte] of casos) {
+    const r = fazer(f, c, ajustes, G, parte);
+    entraPorTras(nome, r, c, faixa);
     soltar(r);
   }
 }
+if (grupo(7, "o corte automático que a busca achou, medido na malha")) {
+  // cone que perde `k` de raio por mm: a placa que começa em x0 encolhe (corte + 12 − x0) k + 1,1
+  const conta = (corte: number, x0: number, k: number): [number, number] => { const v = (corte + 12 - x0) * k + 1.1; return [v - 0.02, v + 0.02]; };
+  const conferirPlano = (nome: string, plano: PlanoDaParte, l: ComponenteAmparado[], amparos: PlanoDoAmparo[], falhas: unknown, ks: [number, number][]) => {
+    ok(`${nome}: todos planejados sem corte à mão`, amparos.length === l.length, falhas);
+    amparos.forEach((amparo, i) => {
+      const c = l.find((x) => x.componente === amparo.componente)!, r = { plano, amparo, w: malhaDaParedeDeFogo(k, G, plano, amparo) }, [x0, afina] = ks[i];
+      entraPorTras(l.length > 1 ? `${nome}, ${c.componente}` : nome, r, c, conta(plano.cortes.find((x) => x > x0)!, x0, afina));
+      soltar(r);
+    });
+  };
+  const CONE = secoes([0, 100, 100], [600, 60, 60]), nariz = comp(FICTICIO, { x: 60, ry: 180 }), meio = comp(com(FICTICIO, {}, "inrunner"), { x: 280, ry: 180 }, "do meio");
+  const casos: [nome: string, f: Forma, l: ComponenteAmparado[], partes: number, ks: [number, number][], g: GeralEstrutura][] = [
+    ["cone na P1S", CONE, [nariz], 3, [[60, 1 / 30]], G],
+    ["cone na Kobra 3", CONE, [nariz], 3, [[60, 1 / 30]], { ...G, impressora: "acu-k3" }],
+    ["cone agudo, uma parte a mais", secoes([0, 100, 100], [600, 30, 30]), [nariz], 4, [[60, 35 / 600]], G],
+    ["cone com dois motores", CONE, [nariz, meio], 3, [[60, 1 / 30], [276.4, 1 / 30]], G],
+  ];
+  for (const [nome, f, l, partes, ks, g] of casos) {
+    const { plano, r } = planejar(f, l, [], g);
+    ok(`${nome}: ${partes} partes`, plano.partes.length === partes, plano.cortes);
+    conferirPlano(nome, plano, l, r.amparos, r.falhas, ks);
+  }
+  // o caminho da placa acabava no plano do corte e deixava ali uma película de nervura: 101 e 113 tinham, 105 não
+  for (const c of [101, 105, 113]) {
+    const { plano, r } = planejar(CONE, [nariz], [], G, { cortes: [c, c + (600 - c) / 3, c + (2 * (600 - c)) / 3].map((valor, i) => ({ id: i + 1, modo: "mm" as const, valor })) }), w = malhaDaParedeDeFogo(k, G, plano, r.amparos[0]);
+    k.escopo((g) => {
+      const l = partesDaFuselagem(k, plano, g(comBatente(k, corpo(plano), w)));
+      l.forEach((x) => x.corpo && g(x.corpo));
+      const ruins = l.slice(0, 2).map((x) => (x.corpo ? trincas(lerStl(paraStl(x.corpo)), [c - 3, c + 14]).ruins : -1));
+      ok(`corte a ${c}: nenhuma película no plano dele, dos dois lados`, ruins.join() === "0,0", ruins);
+    });
+    soltar({ plano, amparo: r.amparos[0], w });
+  }
+  // a placa que passa inteira, sem recuo, também: a fuselagem engorda para trás. A 144 a película de antes fechava a passagem
+  const ENGORDA = secoes([0, 90, 80, 0.8], [400, 130, 110, 0.8]), noCaixote = comp(FICTICIO, { x: 40, ry: 180 });
+  for (const c of [130, 144]) {
+    const r = fazer(ENGORDA, noCaixote, [], G, { cortes: [{ id: 1, modo: "mm", valor: c }, { id: 2, modo: "mm", valor: 270 }] });
+    entraPorTras(`sem recuo, corte a ${c}`, r, noCaixote, [0, 0]);
+    k.escopo((g) => {
+      const l = partesDaFuselagem(k, r.plano, g(comBatente(k, corpo(r.plano), r.w)));
+      l.forEach((x) => x.corpo && g(x.corpo));
+      const ruins = l.slice(0, 2).map((x) => (x.corpo ? trincas(lerStl(paraStl(x.corpo)), [c - 3, c + 14]).ruins : -1));
+      ok(`sem recuo, corte a ${c}: nenhuma película no plano dele, dos dois lados`, ruins.join() === "0,0", ruins);
+    });
+    soltar(r);
+  }
+  // com a junta da asa na mesma fuselagem: Ø130 a Ø60 em 836 mm, tubo de Ø8
+  const [asa, fus] = ["asa", "fuselagem"].map((q) => partesDoModelo("convencional").find((x) => x.tipo === q)!) as [ParamAsa & { pose: FeatureFuselagem["pose"] }, FeatureFuselagem];
+  const afina = { ...fus, secoes: [[-200, 130], [636, 60]].map(([x, d], i) => ({ ...fus.secoes[0], id: i + 1, x, altura: d, largura: d, canto: 0 })) } as FeatureFuselagem;
+  const ff = formaDaFuselagem(afina) as FormaFuselagem, linha = estruturaDaPartePadrao("f");
+  const j = juntaDaAsa({ forma: formaDaAsa(asa) as FormaAsa, pose: asa.pose, inteira: true }, { forma: ff, pose: afina.pose }, { tubo: { ...tuboPadrao(1, 8), ate: 60 }, filete: G.filete, folga: G.folga, paredeAsa: 0.9, paredeFuselagem: 0.9 });
+  const p = planoDaFuselagemComJunta(G, linha, ff, j, afina.pose), motor = comp(FICTICIO, { x: -160, ry: 180 }), r = planejarAmparos(G, linha, p, [motor]), plano = { ...p, cortes: r.cortes, partes: r.partes };
+  conferirPlano("com a junta da asa", plano, [motor], r.amparos, r.falhas, [[-160, 35 / 836]]);
+  k.escopo((g) => {
+    const l = partesDaFuselagem(k, plano, corpo(plano));
+    l.forEach((x) => x.corpo && g(x.corpo));
+    const { tubo, parafuso } = plano.recebe!, com = l.filter((x, i) => [tubo.eixo[0], parafuso.eixo[0]].some((v) => v > plano.partes[i].de && v < plano.partes[i].ate));
+    ok("com a junta da asa: todas as partes saem, e a junta inteira fica numa só", l.every((x) => x.corpo) && com.length === 1, l.map((x) => x.erro));
+  });
+}
+
 ok("regras: placa de 3,6, reforço de 1,8 e raio de 2", perto(E, 8 * G.filete, 1e-9) && perto(REGRAS_PLACA.filetes.reforco * G.filete, W, 1e-9) && REGRAS_PLACA.raio === RAIO);
 ok("regras: a placa encolhe até 5 mm de cada lado", REGRAS_PLACA.recuoMaximo === 5);
 

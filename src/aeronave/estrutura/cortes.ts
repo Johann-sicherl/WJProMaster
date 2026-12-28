@@ -78,3 +78,48 @@ export function cortar(f: Forma, e: Espaco, longe: number[], aMao: number[] = []
   }
   throw new ErroEstrutura(motivo ? `Não há como dividir em partes que caibam. ${motivo}` : `Não há lugar para os cortes: as cavernas e quebras de painel estão a menos de ${mm(2 * LONGE)} umas das outras.`);
 }
+
+/** Do começo e do fim da parte, a grade em que `cortarPeloCusto` procura (mm). */
+const PASSO_DA_BUSCA = 1;
+
+/**
+ * Os cortes em `n` partes com o menor custo total; no empate, as partes mais iguais. Mesmas regras de `cortar`: longe das
+ * pontas, de `longe` e uns dos outros, e cada parte cabendo na impressora. `custo(de, ate)` é o de uma parte, inteiro;
+ * `Infinity` = não pode. Olha a grade de 1 em 1 mm e os lugares em que a parte enche a impressora: sempre dá o mesmo
+ * resultado. null = não há como.
+ */
+export function cortarPeloCusto(f: Forma, e: Espaco, longe: number[], n: number, custo: (de: number, ate: number) => number): { cortes: number[]; partes: ParteImpressa[]; custo: number } | null {
+  const sobra = f.tipo === "asa" ? f.sobra : 0, a = f.de + LONGE, b = f.ate - LONGE, cheia = e.altura - LUVA;
+  const lugares = [
+    ...Array.from({ length: Math.max(0, Math.floor((b - a) / PASSO_DA_BUSCA) + 1) }, (_, i) => a + i * PASSO_DA_BUSCA),
+    ...Array.from({ length: n }, (_, i) => [f.de + (i + 1) * cheia, f.ate + sobra - e.altura - i * cheia]).flat(),
+    ...longe.flatMap((p) => [p - LONGE, p + LONGE]),
+  ].filter((x) => x >= a - 1e-9 && x <= b + 1e-9 && longe.every((p) => Math.abs(x - p) >= LONGE - 1e-9)).sort((x, y) => x - y).filter((x, i, l) => !i || x - l[i - 1] > 1e-6);
+  const g = [f.de, ...lugares, f.ate], fim = g.length - 1, folgada = naMesa(pegada(f, f.de, f.ate), e.mesa) !== null;
+  const cabe = (i: number, j: number) => g[j] - g[i] + (j === fim ? sobra : LUVA) <= e.altura + 1e-9 && (folgada || naMesa(pegada(f, g[i], j === fim ? g[j] : Math.min(f.ate, g[j] + LUVA)), e.mesa) !== null);
+  // quem cabe até um lugar cabe até todos os de antes: acha o último por metades
+  const alcance = g.map((_, i) => { let p = i, q = fim; while (p < q) { const m = Math.ceil((p + q) / 2); if (m < fim && cabe(i, m)) p = m; else q = m - 1; } return p; });
+
+  interface Estado { custo: number; desigual: number; antes: number }
+  let atual: (Estado | null)[] = g.map((_, i) => (i ? null : { custo: 0, desigual: 0, antes: 0 }));
+  const camadas = [atual];
+  for (let k = 1; k <= n; k++) {
+    const novo: (Estado | null)[] = g.map(() => null);
+    atual.forEach((s, i) => {
+      if (!s) return;
+      const ir = (j: number) => {
+        if (i && g[j] - g[i] < LONGE - 1e-9) return;
+        const c = s.custo + custo(g[i], g[j]), desigual = s.desigual + (g[j] - g[i]) ** 2, m = novo[j];
+        if (c < Infinity && (!m || c < m.custo || (c === m.custo && desigual < m.desigual - 1e-6))) novo[j] = { custo: c, desigual, antes: i };
+      };
+      if (k === n) { if (cabe(i, fim)) ir(fim); } else for (let j = i + 1; j <= alcance[i]; j++) ir(j);
+    });
+    camadas.push((atual = novo));
+  }
+  const ultimo = atual[fim];
+  if (!ultimo) return null;
+  const cortes: number[] = [];
+  for (let k = n, j = fim; k > 1; k--) { j = camadas[k][j]!.antes; cortes.unshift(g[j]); }
+  const partes = montar(f, cortes, e, sobra);
+  return typeof partes === "string" ? null : { cortes, partes, custo: ultimo.custo };
+}

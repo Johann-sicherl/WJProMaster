@@ -8,14 +8,14 @@ import type { P2 } from "../../../aerofolios/curva";
 import { caixaDoBloco, invasao, medidorDaCasca, TOLERANCIA, type Caixa } from "../../../componentes/avisos";
 import { aplicar, compor, escalar, girar, inverso, type Lugar, type M3 } from "../../../componentes/lugar";
 import type { V3 } from "../../../componentes/tipos";
-import { cortar } from "../cortes";
+import { cortar, cortarPeloCusto } from "../cortes";
 import { secaoDaAsa, type Forma } from "../forma";
 import { medidasDaParte, type GeralEstrutura, type PlanoDaParte } from "../plano";
 import type { Caverna, Nervura } from "../posicoes";
 import { ErroEstrutura, espacoUtil, impressora, mm, posicaoDaMarca, REGRAS } from "../regras";
 import { contornoDaFuselagem, secaoInterna } from "../secao";
 import type { EstruturaDaParte } from "../tipos";
-import { causaDoAperto, medidorDaSaida, naoPassa, placaNoLugar, rampaDoBatente, recuoParaPassar, REGRAS_PLACA, saidaDaPlaca, trechoDaPlaca } from "./placa";
+import { causaDoAperto, medidorDaSaida, medidorDeFolga, naoPassa, placaNoLugar, rampaDoBatente, recuoParaPassar, RECUO_SEM_FIM, REGRAS_PLACA, saidaDaPlaca, trechoDaPlaca, type Aperto, type FaltasNaPele, type PlacaNoLugar } from "./placa";
 import { conferirFicha, LONGE_DO_AMPARO, medidasDoAmparo, REGRAS_AMPARO, tipoDoAmparo } from "./regras";
 import type { AjusteAmparo, Candidato, ComponenteAmparado, FalhaDoAmparo, FuroDoAmparo, Ligar, PlanoDoAmparo, PlanoDosAmparos, TipoAmparo } from "./tipos";
 
@@ -326,25 +326,35 @@ function conferirNaVolta(P: Parte, x: number, ponto: V3, n: V3, raio: number, al
   if (sobra < altura - 1e-6) throw new ErroEstrutura(`Entre o motor e a pele ${sobra > 0 ? `sobram ${mm(sobra)}` : "não sobra lugar"}, e o batente da parede de fogo pede ${mm(altura)} em toda a volta${porque}. Leve o motor para onde a fuselagem é mais larga.`);
 }
 
+/** A placa cheia e o que ela encontra ao sair por trás. */
+interface Passagem { q: PlacaNoLugar; x0: number; x1: number; antes: Aperto | null; recuo: number }
+
+/** Conta da saída da placa com os cortes em `partes`; `antes` null = parte fechada atrás. */
+function medirPassagem(P: Parte, a: PlanoDoAmparo, partes: readonly { de: number; ate: number }[], pele: FaltasNaPele): Passagem | null {
+  const { f, plano: p } = P;
+  if (f.tipo !== "fuselagem" || !a.batente) return null;
+  const q = placaNoLugar(f, a), t0 = p.parede + a.folga, [x0, x1] = trechoDaPlaca(q, t0), saida = saidaDaPlaca(f, { ocos: p.ocos, partes }, x0);
+  // parte fechada atrás: encolher não adianta, e a malha já avisa que falta um corte
+  if (saida.fechada) return { q, x0, x1, antes: null, recuo: 0 };
+  const medir = medidorDaSaida(f, p, q, x1, saida, pele), antes = medir(t0);
+  return { q, x0, x1, antes, recuo: recuoParaPassar((t) => (t === t0 ? antes : medir(t)), t0, a.folga) };
+}
+
 /**
  * Parede de fogo com os cortes já no lugar: a placa entra por trás, e quando a luva da emenda ou a pele não deixam ela
  * encolhe e o batente cresce o mesmo tanto. Confere de novo o que depende da altura do batente. Devolve um plano novo.
  */
-function comRecuo(P: Parte, c: ComponenteAmparado, a: PlanoDoAmparo, partes: PlanoDaParte["partes"]): PlanoDoAmparo {
+function comRecuo(P: Parte, c: ComponenteAmparado, a: PlanoDoAmparo, passagem: Passagem | null, automatico: boolean): PlanoDoAmparo {
   const { f, plano: p } = P, { ponto, normal: n } = a.assento;
-  if (f.tipo !== "fuselagem" || !a.batente) return a;
-  const q = placaNoLugar(f, a), t0 = p.parede + a.folga, [x0, x1] = trechoDaPlaca(q, t0), saida = saidaDaPlaca(f, { ocos: p.ocos, partes }, x0), avisos = [...a.avisos];
-  let recuo = 0, porque = "";
-  // parte fechada atrás: encolher não adianta, e a malha já avisa que falta um corte
-  if (!saida.fechada) {
-    const medir = medidorDaSaida(f, p, q, x1, saida), antes = medir(t0);
-    recuo = recuoParaPassar(medir, t0, a.folga);
-    if (naoPassa(antes)) {
-      const causa = causaDoAperto(antes);
-      porque = `, porque ${causa} e a placa sai menor para entrar por trás`;
-      avisos.push(`A placa da parede de fogo sai ${mm(recuo)} menor de cada lado para entrar por trás, porque ${causa}; o batente sobe para ${mm(a.batente.altura + recuo)}. Centre a placa ao colar.`);
-    } else if (antes.falta > 1e-3 - a.folga) avisos.push(`A placa da parede de fogo entra por trás com só ${mm(Math.max(0, -antes.falta))} de folga de um lado: talvez precise lixar.`);
-  }
+  if (!passagem || f.tipo !== "fuselagem" || !a.batente) return a;
+  const { q, x0, x1, antes, recuo } = passagem, avisos = [...a.avisos], { recuoMaximo } = REGRAS_PLACA;
+  let porque = "";
+  if (antes && naoPassa(antes)) {
+    const causa = causaDoAperto(antes);
+    if (recuo > recuoMaximo + 1e-6) throw new ErroEstrutura(`Para entrar por trás, a placa da parede de fogo teria de encolher mais de ${mm(recuoMaximo)} de cada lado, porque ${causa}, e o batente subiria o mesmo tanto, comendo o espaço do motor. ${automatico ? "Leve" : "Mude o corte de trás de lugar, para mais perto da placa, ou leve"} o motor para onde a fuselagem afina menos.`);
+    porque = `, porque ${causa} e a placa sai menor para entrar por trás`;
+    avisos.push(`A placa da parede de fogo sai ${mm(recuo)} menor de cada lado para entrar por trás, porque ${causa}; o batente sobe para ${mm(a.batente.altura + recuo)}. Centre a placa ao colar.`);
+  } else if (antes && antes.falta > 1e-3 - a.folga) avisos.push(`A placa da parede de fogo entra por trás com só ${mm(Math.max(0, -antes.falta))} de folga de um lado: talvez precise lixar.`);
 
   if (n[0] > 0) {
     // o corpo do motor atrás da placa fica por dentro da saia
@@ -397,6 +407,13 @@ function furosDoAmparo(P: Parte, c: ComponenteAmparado, lugar: Lugar, n: V3, mot
 
 // ---------- todos os da parte ----------
 
+/** Peso de uma placa recusada na busca do corte: maior que qualquer soma de encolhimentos. */
+const RECUSA = 1e6;
+/** Encolhimento menor que isto não muda o corte de lugar (mm): é menos que o erro da impressão. */
+const GANHO_DO_CORTE = 0.1;
+/** A placa com o corte de trás num lugar; `plano` null = recusada, por `motivo`. */
+interface Tentativa { recuo: number; fechada: boolean; plano: PlanoDoAmparo | null; motivo: string }
+
 /** Pontos que `cortar` já sabe evitar e que, juntos, fecham a faixa inteira. */
 export function pontosDaFaixa([a, b]: [number, number]): number[] {
   const n = Math.max(1, Math.ceil((b - a) / LONGE_DO_AMPARO));
@@ -430,11 +447,16 @@ export function planejarAmparos(g: GeralEstrutura, p: EstruturaDaParte, plano: P
   };
   amparos.forEach(conferirAMao);
   let { cortes, partes } = plano;
+  /** cavernas, quebras de painel e a junta da asa */
+  const longe = [...plano.itens.flatMap((i) => (i.tipo === "caverna" ? [i.em] : [])), ...(f.tipo === "asa" ? f.z.slice(1, -1) : []), ...(plano.evitar ?? [])];
+  /** quantas partes a busca somou para uma placa passar */
+  let aMais = 0;
   const recortar = () => {
     if (aMao.length) return;
+    aMais = 0;
     ({ cortes, partes } = plano);
     if (!amparos.length) return;
-    const longe = [...plano.itens.flatMap((i) => (i.tipo === "caverna" ? [i.em] : [])), ...(f.tipo === "asa" ? f.z.slice(1, -1) : [])], espaco = espacoUtil(impressora(g.impressora));
+    const espaco = espacoUtil(impressora(g.impressora));
     const tentar = (l: PlanoDoAmparo[]) => { try { return cortar(f, espaco, [...longe, ...l.flatMap((a) => pontosDaFaixa(a.faixa))]); } catch (e) { if (e instanceof ErroEstrutura) return null; throw e; } };
     let r = tentar(amparos);
     // tira primeiro o que resolve sozinho; se nenhum resolve, o mais comprido. Sem nenhum, valem os cortes do plano
@@ -447,22 +469,152 @@ export function planejarAmparos(g: GeralEstrutura, p: EstruturaDaParte, plano: P
   };
   recortar();
 
+  const doTipo = () => amparos.filter((x) => x.tipo === "paredeDeFogo"), semRampa = new Map(doTipo().map((a) => [a, a.faixa] as const));
+  const dono = (a: PlanoDoAmparo) => componentes.find((c) => c.componente === a.componente && c.lado === a.lado)!;
+  /** a placa com o corte de trás em `ate`: não depende dos outros cortes, por isso é guardada */
+  const guardadas = new Map<PlanoDoAmparo, Map<number, Tentativa>>(), peles = new Map(doTipo().map((a): [PlanoDoAmparo, FaltasNaPele] => [a, new Map()]));
+  const experimentar = (a: PlanoDoAmparo, ate: number): Tentativa => {
+    let l = guardadas.get(a);
+    if (!l) guardadas.set(a, (l = new Map()));
+    let t = l.get(ate);
+    if (!t) {
+      const passagem = medirPassagem(P, a, ate < f.ate ? [{ de: f.de, ate }, { de: ate, ate: f.ate }] : [{ de: f.de, ate }], peles.get(a)!), recuo = passagem?.recuo ?? 0, fechada = passagem?.antes === null;
+      try { t = { recuo, fechada, plano: comRecuo(P, dono(a), { ...a, faixa: semRampa.get(a)! }, passagem, !aMao.length), motivo: "" }; }
+      catch (e) { t = { recuo, fechada, plano: null, motivo: e instanceof Error ? e.message : String(e) }; }
+      l.set(ate, t);
+    }
+    return t;
+  };
+  const daPlaca = (a: PlanoDoAmparo) => experimentar(a, partes.find((q) => q.ate >= semRampa.get(a)![1] - 1e-6)?.ate ?? f.ate);
+
+  /** A conta exata de mm em mm é lenta: mede de 32 em 32 mm e divide só onde o encolhimento não é uma reta ou a placa passa a ser recusada. */
+  const amostrar = (a: PlanoDoAmparo, ate: number) => {
+    const inicio = Math.ceil(semRampa.get(a)![1] + LONGE_DO_AMPARO - f.de - 1e-6), fim = Math.floor(Math.min(f.ate - LONGE_DO_AMPARO, ate) - f.de + 1e-6), em = (x: number) => experimentar(a, f.de + x);
+    const dividir = (p: number, q: number) => {
+      if (q - p < 2) return;
+      const m = Math.floor((p + q) / 2), [u, v, w] = [em(p), em(m), em(q)], reta = u.recuo + ((w.recuo - u.recuo) * (m - p)) / (q - p), foraDoTeto = [u, v, w].every((t) => !t.plano && t.recuo > REGRAS_PLACA.recuoMaximo);
+      if (foraDoTeto || (Math.abs(v.recuo - reta) <= GANHO_DO_CORTE / 2 && !u.plano === !v.plano && !v.plano === !w.plano)) return;
+      dividir(p, m);
+      dividir(m, q);
+    };
+    for (let x = inicio; x < fim; x += 32) dividir(x, Math.min(x + 32, fim));
+    if (inicio <= fim) em(inicio);
+  };
+  /** Entre dois lugares medidos, a reta; a rampa da frente, a pior dos dois. */
+  const estimar = (a: PlanoDoAmparo) => {
+    const l = [...guardadas.get(a)!].filter(([x]) => x < f.ate).sort((x, y) => x[0] - y[0]);
+    return (ate: number): { recuo: number; passa: boolean; fechada: boolean; frente: number } => {
+      const i = l.findIndex(([x]) => x >= ate), k = ate >= f.ate ? -1 : i < 0 ? l.length - 1 : i, [x1, w] = k < 0 ? [ate, experimentar(a, ate)] : l[k], [x0, u] = x1 === ate || k < 1 || i < 0 ? [x1, w] : l[k - 1];
+      const s = x1 > x0 ? (ate - x0) / (x1 - x0) : 1, perto = s < 0.5 ? u : w;
+      return { recuo: u.recuo + (w.recuo - u.recuo) * s, passa: !!perto.plano, fechada: perto.fechada, frente: Math.min(u.plano?.faixa[0] ?? Infinity, w.plano?.faixa[0] ?? Infinity) };
+    };
+  };
+
+  /**
+   * Faixas dos amparos que fechariam o caminho da placa de `a` se ficassem na mesma peça impressa, entre os que um corte
+   * ainda pode separar dela. Quem decide mesmo é a malha (unir.ts): aqui basta o que é material com certeza.
+   */
+  const noCaminho = (a: PlanoDoAmparo): [number, number][] => {
+    if (f.tipo !== "fuselagem") return [];
+    const q = placaNoLugar(f, a), aneis = [0, q.topo].map((v) => q.anel(v, plano.parede).map((r): P2 => [r[2], r[1]])), sombra = aneis.map(medidorDeFolga), fim = semRampa.get(a)![1];
+    return amparos.flatMap((x) => {
+      const faixa = semRampa.get(x) ?? x.faixa, c = cantos(x.base);
+      if (x === a || faixa[0] - fim < 2 * LONGE_DO_AMPARO - 1e-9) return [];
+      // o batente dá a volta toda: fecha se a placa não passa por dentro dele. O resto: a base na sombra da placa
+      const dentro = x.tipo === "paredeDeFogo" ? medidorDeFolga(contornoDaFuselagem(f, x.assento.ponto[0], plano.parede + x.batente!.altura)) : null;
+      const fecha = dentro ? aneis.some((l) => l.some((v) => dentro(v) < 0)) : c.some((u) => c.some((v) => sombra.some((m) => m([(u[2] + v[2]) / 2, (u[1] + v[1]) / 2]) > 0)));
+      return fecha ? [faixa] : [];
+    });
+  };
+
+  /**
+   * Troca os cortes automáticos quando alguma placa seria recusada ou encolheria, ou quando outro amparo fecha o caminho
+   * dela: menos recusas primeiro, depois o menor encolhimento somado. Só usa mais partes para ter menos recusas.
+   */
+  const procurarCortes = () => {
+    const motores = doTipo(), agora = motores.map(daPlaca);
+    const atras = motores.map((a) => noCaminho(a));
+    const preso = atras.some((l, i) => l.some((x) => partes.some((q) => q.de <= semRampa.get(motores[i])![0] + 1e-6 && q.ate >= x[1] - 1e-6)));
+    if (!preso && agora.every((t) => t.plano && !t.recuo)) return;
+    const faixas = motores.map((a) => semRampa.get(a)!), n0 = partes.length, espaco = espacoUtil(impressora(g.impressora));
+    const proibido = [...longe, ...amparos.flatMap((a) => pontosDaFaixa(semRampa.get(a) ?? a.faixa))];
+    motores.forEach((a, i) => amostrar(a, faixas[i][0] + espaco.altura));
+    const fazerCusto = () => {
+      const contas = motores.map((a) => { const e = estimar(a), l = new Map<number, ReturnType<typeof e>>(); return (ate: number) => { let r = l.get(ate); if (!r) l.set(ate, (r = e(ate))); return r; }; });
+      return (de: number, ate: number) => {
+        let soma = 0;
+        for (let i = 0; i < motores.length; i++) {
+          if (de > faixas[i][0] + 1e-6 || ate < faixas[i][1] - 1e-6) continue;
+          const t = contas[i](ate);
+          // a rampa do batente mais alto não pode chegar ao corte da frente
+          if (t.passa && de > f.de && de > t.frente - LONGE_DO_AMPARO + 1e-9) return Infinity;
+          // sem corte atrás a placa nem entra: pior que a recusa, menos para quem já estava assim
+          soma += t.fechada && t.passa ? (agora[i].fechada ? 0 : 2 * RECUSA) : (t.passa ? 0 : RECUSA) + Math.ceil(t.recuo / GANHO_DO_CORTE - 1e-6);
+          // quem ficou nesta parte, no caminho da placa, é recusado
+          if (t.passa) for (const x of atras[i]) if (ate >= x[1] - 1e-6) soma += RECUSA;
+        }
+        return soma;
+      };
+    };
+    let custo = fazerCusto(), melhor = partes.reduce((s, q) => s + custo(q.de, q.ate), 0);
+    const recusas = (v: number) => Math.floor(v / RECUSA);
+    for (let n = n0; n <= n0 + motores.length && (n === n0 || melhor >= RECUSA); n++) {
+      // sem placa recusada, uma parte a mais só vale se livra alguém do caminho dela
+      const soSeLivra = n > n0 && motores.every((a) => daPlaca(a).plano);
+      // o corte escolhido é sempre conferido pela conta exata: se era só estimado, mede e escolhe de novo
+      for (let mediu = true; mediu; ) {
+        mediu = false;
+        const r = cortarPeloCusto(f, espaco, proibido, n, custo);
+        if (!r || r.custo >= melhor || (soSeLivra && recusas(r.custo) >= recusas(melhor))) break;
+        motores.forEach((a, i) => { const { ate } = r.partes.find((q) => q.ate >= faixas[i][1] - 1e-6)!; if (!guardadas.get(a)!.has(ate)) { experimentar(a, ate); mediu = true; } });
+        if (mediu) custo = fazerCusto(); else { melhor = r.custo; ({ cortes, partes } = r); aMais = n - n0; }
+      }
+    }
+  };
+  /** O que somar à recusa de uma placa que não passa: o melhor que o automático achou, ou onde o corte à mão serve. */
+  const saidaDaRecusa = (a: PlanoDoAmparo, t: Tentativa): string => {
+    if (!t.recuo) return "";
+    const fim = semRampa.get(a)![1], atras = (l: readonly number[]) => l.find((x) => x >= fim)!;
+    if (!aMao.length) return ` O corte automático já procurou: no melhor lugar que achou, a ${doComeco(P, atras(cortes))} do começo, a placa encolheria ${t.recuo >= RECUO_SEM_FIM ? `${mm(RECUO_SEM_FIM)} ou mais` : mm(t.recuo)} de cada lado.`;
+    const ordem = [...aMao].sort((x, y) => x - y), velho = atras(ordem), espaco = espacoUtil(impressora(g.impressora)), proibido = [...longe, ...amparos.filter((x) => x !== a).flatMap((x) => pontosDaFaixa(x.faixa))];
+    const ultimo = Math.min(ordem.find((x) => x > velho) ?? f.ate, semRampa.get(a)![0] + espaco.altura) - LONGE_DO_AMPARO;
+    amostrar(a, ultimo);
+    const conta = estimar(a);
+    /** do primeiro lugar que serve até o último seguido */
+    const trechoQue = (serve: (x: number) => boolean): string => {
+      let de = NaN, ate = NaN;
+      for (let x = f.de + Math.ceil(fim + LONGE_DO_AMPARO - f.de - 1e-6); x <= ultimo + 1e-9; x++) if (serve(x)) { if (Number.isNaN(de)) de = x; ate = x; } else if (!Number.isNaN(de)) break;
+      return Number.isNaN(de) ? "" : ate > de ? `de ${doComeco(P, de)} a ${doComeco(P, ate)}` : `a ${doComeco(P, de)}`;
+    };
+    const passa = (x: number) => { const r = conta(x); return r.passa && proibido.every((v) => Math.abs(v - x) >= LONGE_DO_AMPARO - 1e-9) && !ordem.some((v) => v < fim && v > r.frente - LONGE_DO_AMPARO + 1e-9); };
+    const cabe = (x: number) => { try { cortar(f, espaco, [], ordem.map((v) => (v === velho ? x : v))); return true; } catch { return false; } };
+    const serve = trechoQue((x) => passa(x) && cabe(x));
+    if (serve) return ` Com o corte de trás ${serve} do começo, a placa passa.`;
+    const comOutro = trechoQue(passa);
+    return comOutro ? ` Com o corte de trás ${comOutro} do começo a placa passa, mas aí é preciso mais um corte: as partes não cabem na impressora.` : " Nenhum lugar para o corte de trás resolve.";
+  };
+
   // a placa do motor depende do corte de trás, e a rampa do batente dela pode mudar os cortes: repete até assentar
   const doMotor = new Map<PlanoDoAmparo, PlanoDoAmparo>();
   for (let volta = 0, refazer = true; refazer; volta++) {
     refazer = false;
-    for (const a of amparos.filter((x) => x.tipo === "paredeDeFogo")) try {
-      if (volta > 20) throw new ErroEstrutura("Os cortes da fuselagem e o batente da parede de fogo não assentam: leve o motor um pouco para a frente ou para trás.");
-      const r = comRecuo(P, componentes.find((c) => c.componente === a.componente && c.lado === a.lado)!, a, partes);
-      doMotor.set(a, r);
-      a.faixa = r.faixa;
+    if (!aMao.length) procurarCortes();
+    for (const a of doTipo()) {
+      const t = daPlaca(a), solta = volta > 20;
+      if (!t.plano || solta) {
+        tirar(a, solta ? "Os cortes da fuselagem e o batente da parede de fogo não assentam: leve o motor um pouco para a frente ou para trás." : t.motivo + saidaDaRecusa(a, t));
+        // sem este motor os cortes são outros: os que ficam começam de novo
+        for (const x of doTipo()) x.faixa = semRampa.get(x)!;
+        refazer = true;
+        break;
+      }
+      doMotor.set(a, t.plano);
+      a.faixa = t.plano.faixa;
       if (aMao.length) conferirAMao(a); else if (corteNaFaixa(cortes, a) !== undefined) refazer = true;
-    } catch (e) {
-      tirar(a, e instanceof Error ? e.message : String(e));
-      refazer = true;
     }
     if (refazer) recortar();
   }
+  if (aMais) avisos.push(`A fuselagem sai em ${partes.length} partes, ${aMais === 1 ? "uma" : aMais} a mais, para a placa da parede de fogo entrar por trás.`);
   amparos = amparos.map((a) => doMotor.get(a) ?? a);
 
   // um componente no amparo ou no caminho de saída do outro

@@ -7,10 +7,12 @@ import { makeCompound, measureArea, setOC, type Shape3D } from "replicad";
 import type { Feature, Referencia, Vec3 } from "../model";
 import { posicionar, projetar, type Corte } from "./projecao";
 import type { Camera, Orientacao } from "../desenho/modelo";
-import { calcularPreviaAdiada, definirSolverEsboco, descartarPreviaAdiada, ehFatal, esquecerSolidosImportados, exportarComAvisos, exportarDxf, malhasAtuais, massaDaPeca, pecaAtual, regenerar, regenerarComRecuperacao, temDadosDe, temPreviaAdiada, type MalhaSimples } from "./regenerar";
+import { calcularPreviaAdiada, definirSolverEsboco, descartarPreviaAdiada, ehFatal, esquecerSolidosImportados, exportarComAvisos, exportarDxf, malhasAtuais, massaDaPeca, pecaAtual, regenerar, reconferirEstruturas, regenerarComRecuperacao, temDadosDe, temPreviaAdiada, type MalhaSimples } from "./regenerar";
 import wasmPlaneGcs from "@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url";
 import { conferirPares, massaGuardada, type MassaDoComponente } from "./conjunto";
 import manifoldUrl from "manifold-3d/manifold.wasm?url";
+import type { AmparosPedidos } from "../aeronave/estrutura/amparo/doDocumento";
+import type { TrocaDeEstruturas } from "./juncao";
 import { EstruturasGuardadas, type ProgressoEstrutura } from "./estrutura";
 import { SolverEsboco } from "../esboco/solver";
 
@@ -21,7 +23,9 @@ import { lerMontagemStep } from "./importar";
 import { simplificarStl, type MalhaStl } from "./stl";
 
 export type PedidoKernel =
-  | { tipo: "regenerar"; seq: number; features: Feature[]; planificar?: boolean; previa?: string }
+  | { tipo: "regenerar"; seq: number; features: Feature[]; planificar?: boolean; previa?: string; amparos?: AmparosPedidos }
+  /** Só os componentes com amparo mudaram desde a última reconstrução: responde com `reconferido`. */
+  | { tipo: "reconferir"; seq: number; amparos?: AmparosPedidos }
   | { tipo: "dxf"; seq: number; nome: string }
   | { tipo: "exportar"; seq: number; formato: "step" | "stl" }
   | { tipo: "medir"; seq: number; refs: Referencia[] }
@@ -63,6 +67,7 @@ export type RespostaKernel =
   | { tipo: "regenerado"; seq: number; resultado: ReturnType<typeof regenerar>; ms: number }
   /** Material removido da prévia, mandado depois da peça (null: nada removido ou prévia descartada). */
   | { tipo: "previa"; seq: number; malha: MalhaSimples | null; ms: number }
+  | { tipo: "reconferido"; seq: number; troca: TrocaDeEstruturas; ms: number }
   | { tipo: "progressoEstrutura"; seq: number; progresso: ProgressoEstrutura }
   | { tipo: "resposta"; seq: number; dados: unknown }
   | { tipo: "erro"; seq: number; mensagem: string };
@@ -203,7 +208,7 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
         const t0 = performance.now();
         // a peça vai primeiro; o material removido da prévia (uma booleana a mais, metade do tempo de um
         // filete) sai numa segunda mensagem — e nem é calculado se outro toque já chegou
-        const resultado = await regenerarComRecuperacao(p.features, 0.05, { planificar: p.planificar, previa: p.previa, previaDepois: !!p.previa, estruturas }, carregarKernel);
+        const resultado = await regenerarComRecuperacao(p.features, 0.05, { planificar: p.planificar, previa: p.previa, previaDepois: !!p.previa, estruturas, amparos: p.amparos }, carregarKernel);
         const ms = performance.now() - t0;
         const m = resultado.malha;
         enviar(
@@ -219,6 +224,11 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
         const t1 = performance.now();
         const pr = calcularPreviaAdiada();
         enviar({ tipo: "previa", seq: p.seq, malha: pr, ms: performance.now() - t1 }, pr ? [pr.vertices.buffer, pr.normais.buffer, pr.triangulos.buffer, pr.arestas.buffer] : []);
+        break;
+      }
+      case "reconferir": {
+        const t0 = performance.now(), troca = reconferirEstruturas(estruturas, p.amparos);
+        enviar({ tipo: "reconferido", seq: p.seq, troca, ms: performance.now() - t0 });
         break;
       }
       case "gerarEstrutura":

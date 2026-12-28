@@ -5,13 +5,15 @@
 
 import type { LeituraMontagem } from "./importar";
 import { marcar } from "../comum/medicao";
-import { assinaturaDados, LIMITE_DADOS_UMA_VEZ, PREFIXO_ENVIADO, type Feature, type Referencia } from "../model";
+import { assinaturaDados, LIMITE_DADOS_UMA_VEZ, PREFIXO_ENVIADO, type Feature, type Ficha, type Referencia } from "../model";
 import type { PedidoKernel, RespostaKernel } from "./worker";
 import type { MassaDoComponente, ParInterferencia } from "./conjunto";
 import type { ArquivoExportado, InfoReferencia, MassaDaPeca, ResultadoRegeneracao } from "./regenerar";
 import type { Corte, Projecao } from "./projecao";
 import type { Camera, Orientacao } from "../desenho/modelo";
+import { amparosPedidos, type AmparosPedidos } from "../aeronave/estrutura/amparo/doDocumento";
 import type { ProgressoEstrutura } from "./estrutura";
+import { trocarEstruturas } from "./juncao";
 import type { ResumoPlanificado } from "./dxf";
 import type { PropriedadesSecao, ResultadoMedida, ResultadoVerificacao } from "./avaliar";
 
@@ -26,6 +28,9 @@ export type ResultadoComponente = Pick<ResultadoRegeneracao, "malha" | "topologi
   plano?: { olho: [number, number, number]; direita: [number, number, number] };
 };
 
+/** `base` = só as estruturas mudam, e o resto do resultado é o dela. */
+interface EmVoo { seq: number; chave: string; peca: string; pedido: PedidoKernel; base?: ResultadoRegeneracao }
+
 export class ClienteKernel {
   private worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   private seq = 0;
@@ -38,15 +43,15 @@ export class ClienteKernel {
   private enviados = new Set<string>();
   private ultimoRegenerar: PedidoKernel | null = null;
   /** reconstrução que está no worker agora (as mensagens seguintes esperam em `fila`) */
-  private emVoo: { seq: number; chave: string; pedido: PedidoKernel } | null = null;
+  private emVoo: EmVoo | null = null;
   /** mensagens já copiadas (como estavam no momento do pedido) esperando a reconstrução em voo voltar */
-  private fila: { pedido: PedidoKernel; msg: unknown; chave?: string }[] = [];
+  private fila: { pedido: PedidoKernel; msg: unknown; chave?: string; peca?: string }[] = [];
   /** última reconstrução devolvida pelo worker: o mesmo estado pedido de novo é entregue sem recalcular */
-  private ultimoResultado: { chave: string; r: ResultadoRegeneracao; ms: number } | null = null;
+  private ultimoResultado: { chave: string; /** a chave sem os amparos */ peca: string; r: ResultadoRegeneracao; ms: number } | null = null;
   /** seq da reconstrução em voo que já vale como pedido final sem prévia (✓ durante a prévia) */
   private semPreviaNoSeq = 0;
   /** reconstruções feitas pelo worker e reaproveitadas (roteiro de desempenho) */
-  readonly contagem = { enviadas: 0, reaproveitadas: 0, descartadas: 0 };
+  readonly contagem = { enviadas: 0, reaproveitadas: 0, descartadas: 0, /** só as estruturas, sem reconstruir a peça */ reconferidas: 0 };
 
   readonly pronto: Promise<void>;
 
@@ -66,7 +71,7 @@ export class ClienteKernel {
             break;
           case "regenerado":
             if (this.emVoo?.seq === r.seq) {
-              this.ultimoResultado = { chave: this.emVoo.chave, r: r.resultado, ms: r.ms };
+              this.ultimoResultado = { chave: this.emVoo.chave, peca: this.emVoo.peca, r: r.resultado, ms: r.ms };
               this.emVoo = null;
             }
             if (r.seq === this.ultimaRegeneracao) {
@@ -76,6 +81,21 @@ export class ClienteKernel {
             } else this.contagem.descartadas++;
             this.esvaziarFila();
             break;
+          case "reconferido": {
+            const voo = this.emVoo?.seq === r.seq ? this.emVoo : null;
+            if (voo?.base) {
+              const resultado = trocarEstruturas(semPrevia(voo.base), r.troca);
+              this.ultimoResultado = { chave: voo.chave, peca: voo.peca, r: resultado, ms: r.ms };
+              this.emVoo = null;
+              if (r.seq === this.ultimaRegeneracao) {
+                marcar("kernel:volta");
+                this.aoRegenerar(resultado, r.ms);
+                marcar("kernel:aplicado");
+              } else this.contagem.descartadas++;
+            }
+            this.esvaziarFila();
+            break;
+          }
           case "previa":
             if (r.seq === this.ultimaRegeneracao && r.seq !== this.semPreviaNoSeq) {
               this.aoPrevia(r.malha, r.ms);
@@ -103,6 +123,7 @@ export class ClienteKernel {
             this.pendentes.delete(r.seq);
             if (this.emVoo?.seq === r.seq) {
               this.emVoo = null;
+              this.ultimoResultado = null; // o kernel pode ter parado no meio de outra peça
               this.esvaziarFila();
             }
             break;
@@ -115,14 +136,17 @@ export class ClienteKernel {
    * `previa`: id do recurso em edição (o kernel devolve o material que ele tira). Mesmo documento da
    * última reconstrução (o ✓ logo depois da prévia): entrega o resultado já calculado, sem a prévia;
    * se ele ainda está no worker, a volta dele já vale como final.
+   * `fichas` (as do documento): liga o amparo dos componentes na Estrutura; sem elas, nenhum componente conta. Mexer só
+   * neles confere a estrutura e não reconstrói a peça.
    */
-  regenerar(features: Feature[], planificar = false, previa?: string) {
+  regenerar(features: Feature[], planificar = false, previa?: string, fichas?: readonly Ficha[]) {
     if (previa && features.some((f) => f.id === previa && f.tipo === "componente")) previa = undefined;
+    const amparos: AmparosPedidos | undefined = amparosPedidos(features, fichas);
     features = semComponentes(features);
     const seq = ++this.seq;
-    const chave = `${this.geracao}|${chaveDoEstado(features, planificar)}`;
+    const peca = `${this.geracao}|${chaveDoEstado(features, planificar)}`, chave = amparos ? `${peca}|${JSON.stringify(amparos)}` : peca;
     this.ultimaRegeneracao = seq;
-    const pedido: PedidoKernel = (this.ultimoRegenerar = { tipo: "regenerar", seq, features, planificar, previa });
+    const pedido: PedidoKernel = (this.ultimoRegenerar = { tipo: "regenerar", seq, features, planificar, previa, amparos });
     if (!previa) {
       if (!this.fila.length && this.emVoo?.chave === chave) {
         // ✓ com a prévia ainda no worker: a volta dela é a peça final
@@ -147,16 +171,23 @@ export class ClienteKernel {
       this.fila.pop();
       this.contagem.descartadas++;
     }
-    this.fila.push({ pedido, msg: this.copiar(pedido), chave });
+    this.fila.push({ pedido, msg: this.copiar(pedido), chave, peca });
     this.esvaziarFila();
   }
 
   /** Manda o que espera na fila até sair uma reconstrução (ela segura as seguintes até voltar). */
   private esvaziarFila() {
     while (!this.emVoo && this.fila.length) {
-      const { pedido, msg, chave } = this.fila.shift()!;
+      const { pedido, msg, chave, peca } = this.fila.shift()!;
       if (pedido.tipo === "regenerar") {
-        this.emVoo = { seq: pedido.seq, chave: chave!, pedido };
+        const voo: EmVoo = (this.emVoo = { seq: pedido.seq, chave: chave!, peca: peca!, pedido });
+        const u = this.ultimoResultado;
+        if (!pedido.previa && !pedido.planificar && u && u.peca === peca) {
+          voo.base = u.r;
+          this.contagem.reconferidas++;
+          this.postar({ tipo: "reconferir", seq: pedido.seq, amparos: (msg as typeof pedido).amparos });
+          continue;
+        }
         this.contagem.enviadas++;
         marcar("kernel:envio");
       }
@@ -285,7 +316,7 @@ export class ClienteKernel {
   }
 }
 
-/** Componente comprado não entra no sólido: mexer só nele não pode mudar a chave nem reconstruir a peça. */
+/** Componente comprado não entra no sólido: mexer só nele não pode reconstruir a peça. O que tem amparo vai à parte. */
 const semComponentes = (l: Feature[]) => (l.some((f) => f.tipo === "componente") ? l.filter((f) => f.tipo !== "componente") : l);
 
 /** Estado que a reconstrução depende: a árvore (conteúdo importado grande pela assinatura) e o planificado. */

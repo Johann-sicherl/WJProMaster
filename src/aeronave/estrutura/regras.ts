@@ -2,7 +2,7 @@
 // Disposição por proporção: não é cálculo estrutural. Quase todos os valores são escolha nossa, a ensaiar.
 
 import { MAQUINAS, type Maquina } from "../../slicer/perfis";
-import type { EstruturaDaParte, FeatureEstrutura, Marca, TipoEstrutura, TuboEstrutura } from "./tipos";
+import type { EstruturaDaParte, FeatureEstrutura, JuntaEstrutura, Marca, TipoEstrutura, TuboEstrutura } from "./tipos";
 
 /** Motivo para recusar uma parte. `oferecerCasca`: neste tipo não cabe, mas a casca pode caber. */
 export class ErroEstrutura extends Error {
@@ -54,6 +54,8 @@ export const NOMES_TIPO: Record<TipoEstrutura, string> = { casca: "Casca com ref
 export const mm = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mm`;
 
 export const tuboPadrao = (id: number, diametro: number): TuboEstrutura => ({ id, diametro, folga: REGRAS.tubo.folga, corda: REGRAS.tubo.corda, ate: 100 });
+/** Junta de fábrica: o tubo da §10.11. */
+export const juntaPadrao = (): JuntaEstrutura => ({ tubo: { ...tuboPadrao(1, 8), ate: 60 } });
 export const estruturaDaPartePadrao = (parte: string): EstruturaDaParte => ({ parte, itens: [], cortes: [], tubos: [], aberturas: [] });
 
 /** Campos de fábrica do recurso, sem o grupo. */
@@ -76,12 +78,32 @@ export function lerEstrutura(f: FeatureEstrutura) {
   for (const k of ["filete", "folga"] as const) if (typeof f[k] !== "number") f[k] = n[k];
   if (typeof f.paredes !== "number") f.paredes = n.paredes;
   for (const k of ["massaTotal", "fatorCarga"] as const) if (k in f && typeof f[k] !== "number") delete f[k];
+  if ("junta" in f) {
+    if (!f.junta || typeof f.junta !== "object" || Array.isArray(f.junta)) delete f.junta;
+    else {
+      const j = f.junta, t = juntaPadrao().tubo, lido = j.tubo && typeof j.tubo === "object" ? j.tubo : t;
+      j.tubo = t;
+      for (const k of ["diametro", "folga", "corda", "ate"] as const) if (typeof lido[k] === "number") t[k] = lido[k];
+      if ("cordaDoParafuso" in j && typeof j.cordaDoParafuso !== "number") delete j.cordaDoParafuso;
+    }
+  }
   f.partes = objetos(f.partes).filter((p) => typeof p.parte === "string");
   for (const p of f.partes) {
     if ("tipoEstrutura" in p && !(p.tipoEstrutura! in NOMES_TIPO)) delete p.tipoEstrutura;
     for (const k of ["passo", "altura"] as const) if (k in p && typeof p[k] !== "number") delete p[k];
     p.itens = objetos(p.itens).filter((i) => typeof i.id === "string");
     for (const k of ["cortes", "tubos", "aberturas"] as const) numerar((p[k] = objetos(p[k] as never[])) as { id: number }[]);
+    if (!("amparos" in p)) continue;
+    const l = objetos(p.amparos!).filter((a) => typeof a.componente === "string" && a.componente);
+    for (const a of l) {
+      if (a.lado !== 1 && a.lado !== -1) delete a.lado;
+      for (const k of ["folga", "parede", "furo"] as const) if (k in a && typeof a[k] !== "number") delete a[k];
+      if (!["casca", "caverna", "nervura", "longarina"].includes(a.ligar!)) delete a.ligar;
+      if (!["parafuso", "inserto", "cinta"].includes(a.fixacao!)) delete a.fixacao;
+      if ("inserto" in a && !(typeof a.inserto?.diametro === "number" && typeof a.inserto.profundidade === "number")) delete a.inserto;
+      if ("suprimido" in a) a.suprimido = a.suprimido === true;
+    }
+    if (l.length) p.amparos = l; else delete p.amparos;
   }
 }
 
@@ -108,7 +130,19 @@ export function erroDaEstrutura(e: Omit<FeatureEstrutura, "id" | "nome" | "supri
   if (!entre(e.filete, 0.2, 1.2)) return "A largura do filete vai de 0,2 a 1,2 mm.";
   if (![1, 2, 3].includes(e.paredes)) return "A parede tem 1, 2 ou 3 filetes.";
   if (!entre(e.folga, 0, 1)) return "A folga do encaixe vai de 0 a 1 mm por lado.";
-  return null;
+  return e.junta ? erroDaJunta(e.junta) : null;
+}
+
+function erroDoTubo(t: TuboEstrutura, n: string): string | null {
+  if (!entre(t.diametro, 1, 100)) return `${n}: o diâmetro vai de 1 a 100 mm.`;
+  if (!entre(t.folga, 0, 1)) return `${n}: a folga vai de 0 a 1 mm por lado.`;
+  if (!entre(t.corda, 5, 90)) return `${n}: a posição vai de 5 a 90 % da corda.`;
+  return entre(t.ate, 1, 100) ? null : `${n}: o alcance vai de 1 a 100 % da meia envergadura.`;
+}
+
+/** O mesmo para os campos da junta. */
+export function erroDaJunta(j: JuntaEstrutura): string | null {
+  return erroDoTubo(j.tubo, "Tubo da junta") ?? (j.cordaDoParafuso === undefined || entre(j.cordaDoParafuso, 5, 90) ? null : "O parafuso da junta vai de 5 a 90 % da corda.");
 }
 
 /** O mesmo para os campos de uma parte. */
@@ -116,11 +150,8 @@ export function erroDaParte(p: EstruturaDaParte): string | null {
   if (p.passo !== undefined && !entre(p.passo, 15, 1000)) return "O passo vai de 15 a 1.000 mm.";
   if (p.altura !== undefined && !entre(p.altura, 0.5, 100)) return "A altura dos reforços vai de 0,5 a 100 mm.";
   for (const t of p.tubos) {
-    const n = `Tubo ${t.id}`;
-    if (!entre(t.diametro, 1, 100)) return `${n}: o diâmetro vai de 1 a 100 mm.`;
-    if (!entre(t.folga, 0, 1)) return `${n}: a folga vai de 0 a 1 mm por lado.`;
-    if (!entre(t.corda, 5, 90)) return `${n}: a posição vai de 5 a 90 % da corda.`;
-    if (!entre(t.ate, 1, 100)) return `${n}: o alcance vai de 1 a 100 % da meia envergadura.`;
+    const erro = erroDoTubo(t, `Tubo ${t.id}`);
+    if (erro) return erro;
   }
   for (const i of p.itens) {
     if (i.espessura !== undefined && !entre(i.espessura, 0.2, 20)) return `${i.id}: a espessura vai de 0,2 a 20 mm.`;
