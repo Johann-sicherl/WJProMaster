@@ -523,6 +523,15 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 - **Última parte:** a Aeronave fica vazia na árvore, sem erro, com o ponto de partida no painel.
 - **Limite:** recurso que aponta para um corpo inteiro (Mover corpo, Combinar) não entra na lista do que sai junto; se perder o corpo, avisa na árvore.
 
+**CG1: massas e centro de gravidade (28/12/2026), só o motor, ainda sem tela.** `src/aeronave/massas.ts`, `src/aeronave/cg.ts`, `scripts/teste-cg.ts`. Unidades: g e mm, no sistema da aeronave (frente = X menor).
+- **Lista (`ItemDeMassa`):** `chave`, `origem` (estrutura, casca, componente, tubo, lastro, digitada), `nome`, `lado`, `massa`, `centro`, `aprox` e `motivo`. Sem massa ou sem lugar, o campo é `null` e `motivo` diz por quê.
+- **Entradas:** `massasDaEstrutura(resultado, densidade?)`, `massasDosComponentes(doc, aeronave, ativas?)` e, em `juntarMassas`, as cascas (volume, área, centro, material e enchimento), os tubos (dois pontos e g/m, ou densidade com os diâmetros), os lastros e as digitadas.
+- **`calcularCg` → `ResultadoCg`:** `massa` e `centro` (`null` se nada entrou), `completo`, `aviso`, `faltantes`, `porOrigem` (para a tabela) e `aprox` (mostrar "≈"). Com falta, massa e centro são só do que entrou.
+- **`moverParaCg(itens, chave ou chaves, x, limites?)`:** `deslocamento` em X e o `cg` depois, ou `motivo` da recusa. As duas unidades de um par espelhado andam juntas; o que está montado no item só anda se a chave dele também for passada.
+- **`lastroParaCg(itens, ponto, x, maximo?)`:** gramas no ponto e o `cg` depois, ou `motivo` (ponto do lado errado, acima do que cabe).
+- **Escolhas da sessão** (não são frase do Johann): a casca de uma parte com Estrutura não entra, mesmo sem gerar; a estrutura não leva enchimento (já é só parede e reforço); componente com massa mas sem centro ou solto da parte conta como falta.
+- **Limites:** com enchimento abaixo de 100 %, o centro usado é o do sólido e a parede é área × espessura; cola, fios e pintura só entram digitados. O CG do Assistente e a massa da união continuam contas separadas até a tela (CG3).
+
 ## 7. Riscos
 
 | Risco | O que fazer |
