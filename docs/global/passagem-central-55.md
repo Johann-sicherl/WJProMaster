@@ -1,42 +1,44 @@
-# Passagem das centrais (59ª, 28/12/2026, 13:20 UTC)
+# Passagem das centrais (60ª, 28/12/2026)
 
 > Só o que ainda vale. O que veio de relato de filha e a central não conferiu está dito. É estado, não ordem. O nome do arquivo
 > ficou o da 55ª para não quebrar ligações; os relatos antigos ficam no histórico do git.
 
 ## Publicado
 
-- PR #241 (estrutura no app), #242 (STL por peça) e #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
+- PR #241 (estrutura no app), #242 (STL por peça), #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
+- Lote de 28/12 (b11b, e5f, b7a2, fichas-motor, seta e o conserto da E5g): ainda sem PR. Junção em 3ff9464; suíte da 60ª parou
+  no meio (53 de 121, todos verdes): rodar inteira de novo, com o build. Quatro fichas de motor relidas nos desenhos: 28 cotas iguais,
+  1 arredondamento, nada impede publicar.
 
 ## Contexto (medido em 28/12)
 
-Toda conversa abre com ~85 mil tokens. Filha para a **180 mil**; tarefa de ~70 mil tokens de trabalho, leitura **por trecho** indicada no
-prompt, medição desde o primeiro turno. As respostas de `get_session`, `archive_session` e `list_triggers` são longas: usar pouco.
+Conversa filha abre com ~85 mil tokens. A **central** abriu e chegou a 154 mil em cinco passos: ler passagem, `central.md` e `regras.md` de
+uma vez, mais as respostas longas de `archive_session`, `get_trigger` e `list_sessions`, consome quase tudo. A próxima lê esta passagem e
+só os trechos das regras que a tarefa pedir além do obrigatório, e troca a 170 mil. Filha para a 180 mil, com tarefa única e pequena.
 
-## Lote seguinte (no ramo claude/central-45, sem PR)
+## Segundo lote (a montar no ramo claude/central-45, depois do merge do primeiro)
 
-Já juntos: b11b, e5f, b7a2, fichas-motor e a correção da seta (`arrasteAeronave.ts`). Dois vermelhos conhecidos, com a filha E5g:
-- `teste-amparo-motor.ts`: "SII-4035-250KV: o batente se une à fuselagem", saem 2 pedaços (ficha nova de motor).
-- `teste-estrutura-junta-kernel.ts`: "sem junta, STL e chave iguais aos de antes"; a referência é anterior ao b11b.
-**Suíte inteira do lote em eb78d4e (59ª, 28/12): 121 testes, só esses dois vermelhos.** O conserto está em a1ab064 (E5g), por juntar.
-Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de motor, PR, "Verificar PR" verde, sha conferido, merge, deploy.
+Juntar claude/aeronave-cg-cp (12e685c), claude/comando-servo (7222b99) e claude/aeronave-cp (a3b5f5c); depois E11a parte 2 e E5g
+tarefa 2, quando prontas. Suíte inteira, PR, "Verificar PR" verde, sha conferido, merge, deploy. Depois, as telas (CG3, servo).
 
-## Filhas da 59ª (relatos vão para ela; quem assumir lê o ramo)
+## Filhas
 
-| Tarefa | Conversa | Ramo | Estado |
-|---|---|---|---|
-| E5g: tarefa 1 (os dois vermelhos) feita; tarefa 2 não começada | terminada (arquivar session_01MWdNygJmegxDv9aorLedJm) | claude/estrutura-e5g (a1ab064) | juntar ao lote; abrir a tarefa 2 |
-| E11a parte 1: `moveis.ts`, malha e teste | terminada | claude/estrutura-e11 (f1c49ea) | pronta; abrir a parte 2 no mesmo ramo |
-| CG1: `massas.ts` e `cg.ts` | terminada | claude/aeronave-cg-cp (12e685c) | pronta, por juntar |
-| CG2: `cp.ts` | terminada | claude/aeronave-cp (1f55400) | pronta, com um erro conhecido; por juntar |
-| B15a: conjunto do servo, motor | terminada (arquivar session_01MWdNygzMu58amtPpN2QWyF) | claude/comando-servo (7222b99) | pronta; por juntar |
-| Script de fichas | terminada (arquivar session_01MWdNyhfxt7XLawgK3sYhiR) | claude/componentes-script-fichas (0620d52) | rendeu quase nada; não repetir |
-| TP0: trem de pouso | terminada | claude/trem-tp0 (23d6e1f) | nenhum critério com fonte |
+**Abertas pela 60ª em 28/12 (relatos vão para ela; quem assumir avisa as filhas do novo endereço ou lê o ramo):**
 
-- **claude/comando-b15 NÃO PODE SER MESCLADO:** o histórico tem medidas do projeto do Johann. Pedido a ele, sem resposta ainda: apagar o
-  ramo depois que claude/comando-servo estiver enviado.
+| Tarefa | Conversa | Ramo |
+|---|---|---|
+| E11a parte 3: **a abrir** (a parte 2 parou por contexto, sem terminar) | arquivar session_01MWdNygaDpqxDASpHT4e6q5 | claude/estrutura-e11 (2abc2ce) |
+| E5g tarefa 2: amparo e componente respeitam a junta | session_01MWdNygsiYkhXg4Sn3GqNRa | claude/estrutura-e5g |
+
+Prontas, por juntar: CG2 em claude/aeronave-cp (a3b5f5c; relato: winglet em pé a 4° saiu de 1,71 % para 0 com tolerância de 1 %, teste-cp 72 ok;
+o commit a3b5f5c é um extra aceito pela central: a mesma causa com torção na ponta da asa; não testados penas e asa guiada com winglet), CG1 em claude/aeronave-cg-cp (12e685c) e B15a em claude/comando-servo (7222b99). Script de fichas em
+claude/componentes-script-fichas (0620d52): não repetir. TP0 em claude/trem-tp0 (23d6e1f): nenhum critério com fonte.
+
+- **claude/comando-b15 NÃO PODE SER MESCLADO** (o histórico tem medidas do projeto do Johann). Ele autorizou apagar em 28/12, mas a rede
+  da sessão recusa apagar ramo (403); não contornar. Falta ele apagar na página de ramos do GitHub.
 - **E5g tarefa 1 (relato):** o 4035 cortava o nariz de lado a lado; agora `conferirInteira` recusa com a distância. A referência da junta mudou
   só no STL de uma peça (b11b, até 0,03 mm), causa deduzida pelo código, não medida. Motor inclinado pode escapar da conferência.
-- **E5g tarefa 2, a abrir (Opus):** amparo e componente enxergam a junta. `pecasDoEncaixe` separa `cheios` e `fura`, mas não é exportada;
+- **E5g tarefa 2, aberta, em andamento:** amparo e componente enxergam a junta. `pecasDoEncaixe` separa `cheios` e `fura`, mas não é exportada;
   `unirAmparos` une depois do furo e pode tapá-lo. Recusa em `planejarUm` e conferência na malha em `unirAmparos`, ao lado de `noCaminho`.
 - **Script de fichas (relato):** nenhum dado que faltava apareceu; os 13 da Emax não têm rótulo que o OCR ligue à cota. Conferir no documento:
   Scorpion SII-3032-690KV (diâmetro 37,5 na página, 38 na ficha; carcaça 62,5 contra 61,85) e Multiplex MS-12022 (altura 27,3 contra 23,2,
@@ -47,24 +49,30 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
 - **CG1 (relato):** teste-cg 41 ok. Falta para a tela (CG3): volume, área e centro de cada casca; onde guardar material, enchimento, lastros
   e massas digitadas; diâmetro interno ou g/m em `TuboEstrutura`; ao mover a bateria, passar o que está montado nela. Não testada com
   estrutura vinda do kernel.
-- **CG2 (relato):** teste-cp 40 ok, teste-vortices 128 ok. Erro conhecido: winglet em pé com incidência 4° dá CL 1,7 % acima do equivalente
-  em ataque, e a filha **alargou a tolerância desse caso de 1 % para 2 %**. Corrigir antes de publicar o CP (montar a lâmina sem incidência e
-  girar a malha pronta) e voltar a 1 %. Fuselagem fora, com aviso: falta o PDF do NACA TM 1036 (Multhopp). Sem aferição: winglet duplo,
-  penas, winglet com torção. Para a tela: Worker, `temFuselagem`, CG no sistema da aeronave, asa principal primeiro, `semCp` e `avisos`.
+- **CG2 (relato):** fuselagem fora da conta, com aviso: falta o PDF do NACA TM 1036 (Multhopp). Para a tela: Worker, `temFuselagem`, CG no
+  sistema da aeronave, asa principal primeiro, `semCp` e `avisos`.
 - **TP0:** a rede das sessões bloqueia faa.gov, fzt.haw-hamburg.de e library.modelaviation.com. Pedido para o ChatGPT entregue ao Johann
   (§3.5 do documento do trem); valor só entra depois de lido no PDF.
-- **E11a parte 1 (relato):** 6 meias asas NACA, 0 arestas abertas, folga e parede certas; asa sem recorte sai idêntica byte a byte. O limite
-  do resto dentro da abertura subiu de 0,001 para 0,01 mm³ (um caso deu 0,0014, atribuído a arredondamento sem prova): conferir. Trecho que
-  acaba antes da ponta deixa a fuga da asa começando no ar: pede suporte ou corte. Não testados: asa com junta e móvel, `guiada`, `inteira`.
-- **E11a parte 2, a abrir (Opus):** ler §10.13 ("Como ficou a parte 1"), `moveis.ts`, `entradaDaAsa` em `partes.ts` e, em `kernel/estrutura.ts`,
-  `chaveDe`, `formaDe`, `calcular`, `medirPartes`. Fazer: `FormaAsa.moveis` e tirar a recusa de `forma.ts`; `calcular` com `asaComRecortes` e
-  `malhaDaMovel`; móvel com cortes próprios; luva que cruza o recorte; `PecaDaEstrutura.movel`; trocar os três testes de recusa; conferir
-  `componentes/conferencia.ts`. Dobradiça depois, e o winglet (E11b) por último.
+- **E11a parte 2 (relato, 2abc2ce, central-45 já junta): NÃO mesclar ainda.** Entrou: `FormaAsa.moveis`; `calcular` com `asaComRecortes` e
+  `partesDaMovel`; móvel com cortes e luva; `PecaDaEstrutura.movel` e nome no STL; chave por trecho, corda e folga; recusas com medida para
+  tubo, fuselagem e parafuso da junta. Winglet, chapa, fenda e slat seguem recusados. `teste-estrutura-moveis` e `-moveis-app` verdes.
+- **E11a parte 3, a abrir (Opus, mesmo ramo):**
+  1. Trocar as 3 recusas: `teste-estrutura.ts` (~294), `teste-estrutura-recurso.ts` (~108), `teste-componentes-vista.ts` (~86).
+  2. Pôr `teste-estrutura-moveis-app.ts` no package.json e no mapa; `teste-mapa`.
+  3. Rodar os outros `teste-estrutura-*`; o da junta no kernel tem os resumos que provam a asa sem móvel igual byte a byte (**não conferido**).
+  4. **Balanço:** o §6 manda 1 %; há peças com 1,63 % e 1,32 %, e o teste novo aceita 2 %, limite escolhido pela filha. Voltar a 1 % e achar
+     a causa; se não der, trazer os números à central. Medir a parede também nas peças já cortadas.
+  5. Critério do resto na abertura trocado de volume para espessura (menos de 0,00001 mm), com causa medida (vértices em 32 bits): rever.
+  6. No grupo "junta", o caso de corda 72 % cai na faixa de 5 a 60 %, não no tubo: trocar por um que prove o tubo.
+  7. `conferencia.ts` não avisa componente dentro do recorte. Prova no tablet, `pnpm build`, §10.13, §4.3 e mapa.
+- **Medir contexto de filha:** `get_session` marca 0 durante a conversa; usar `list_events`. A parte 2 passou de 200 mil sem ver.
 
-## Perguntas ao Johann em aberto
+## Respostas do Johann (28/12/2026) e perguntas em aberto
 
-% da semana e da janela de 5 h (último: 30 % da semana, 27/12 à noite); massa e velocidade da asa; apagar o ramo claude/comando-b15; apagar a
-conferência horária da 57ª (trig_01FhFVCD1ogy5AnE3ne5e12m). A conferência em uso é a trig_017Nq34tSZuK2Sj4qD2J6VUG, presa à 59ª.
+- **Uso:** "Semana entre 50 e 70 %". Só as tarefas principais; **perguntar o % de novo antes de abrir a próxima leva** (teto de 70 %).
+- **Asa voadora:** ele quer que a central **estime** massa e velocidade a partir do projeto e mostre a faixa para ele confirmar. Não feito.
+  Os números não entram no repositório.
+- Conferência horária da 57ª e da 59ª: apagadas. Em uso: trig_017x3fFDGFCc4naKvLy5JDwP, presa à 60ª (quem assumir cria a sua e apaga esta).
 
 **O repositório é público:** medidas do projeto do Johann não entram em teste, documento nem commit; usar uma asa parecida, inventada.
 
