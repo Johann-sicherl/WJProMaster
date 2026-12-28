@@ -17,6 +17,7 @@ prompt, medição desde o primeiro turno. As respostas de `get_session`, `archiv
 Já juntos: b11b, e5f, b7a2, fichas-motor e a correção da seta (`arrasteAeronave.ts`). Dois vermelhos conhecidos, com a filha E5g:
 - `teste-amparo-motor.ts`: "SII-4035-250KV: o batente se une à fuselagem", saem 2 pedaços (ficha nova de motor).
 - `teste-estrutura-junta-kernel.ts`: "sem junta, STL e chave iguais aos de antes"; a referência é anterior ao b11b.
+**Suíte inteira do lote em eb78d4e (59ª, 28/12): 121 testes, só esses dois vermelhos.** O conserto está em a1ab064 (E5g), por juntar.
 Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de motor, PR, "Verificar PR" verde, sha conferido, merge, deploy.
 
 ## Filhas da 59ª (relatos vão para ela; quem assumir lê o ramo)
