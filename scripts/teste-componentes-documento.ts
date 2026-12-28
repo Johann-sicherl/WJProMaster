@@ -27,7 +27,36 @@ function verdade(nome: string, v: boolean, extra = "") {
 }
 const fichas = (c: string): Registro[] => { const d = JSON.parse(readFileSync(`src/componentes/dados/${c}.json`, "utf8")); return Array.isArray(d) ? d : d.registros; };
 
-/** A mesma receita com os círculos facetados na área do círculo de verdade: tira da conta o erro do polígono. */
+/** Interpolação cúbica suave (spline natural) pelos pontos. */
+function suave(p: P2[]): (x: number) => number {
+  const n = p.length, h = p.slice(1).map((q, i) => q[0] - p[i][0]), m: number[] = Array(n).fill(0), c = [...m], d = [...m];
+  for (let i = 1; i < n - 1; i++) {
+    const b = 2 * (h[i - 1] + h[i]) - h[i - 1] * c[i - 1];
+    c[i] = h[i] / b;
+    d[i] = (6 * ((p[i + 1][1] - p[i][1]) / h[i] - (p[i][1] - p[i - 1][1]) / h[i - 1]) - h[i - 1] * d[i - 1]) / b;
+  }
+  for (let i = n - 2; i > 0; i--) m[i] = d[i] - c[i] * m[i + 1];
+  return (x) => {
+    let i = 0;
+    while (i < n - 2 && x > p[i + 1][0]) i++;
+    const a = (p[i + 1][0] - x) / h[i], b = 1 - a;
+    return a * p[i][1] + b * p[i + 1][1] + ((a ** 3 - a) * m[i] + (b ** 3 - b) * m[i + 1]) * h[i] ** 2 / 6;
+  };
+}
+/**
+ * Pá com `n` vezes mais estações. A receita só dá a corda nas estações: a malha da tela liga uma à outra com triângulos retos e o
+ * loft passa por elas numa curva. Medido em 4 hélices contra o loft: malha da tela 1,9 a 2,9 % menor na pá; afinada com a corda em
+ * reta ainda 1,1 a 2,2 % (a forma entre estações é outra); afinada com a corda suave, até 0,35 % (n = 8). Por isso a referência é a suave.
+ */
+function paFina(p: Extract<Primitiva, { tipo: "pa" }>, n = 8): Primitiva {
+  const f = suave(p.cordas);
+  return { ...p, cordas: p.cordas.flatMap((q, i): P2[] => {
+    const s = p.cordas[i + 1];
+    return s ? Array.from({ length: n }, (_, j): P2 => { const t = q[0] + ((s[0] - q[0]) * j) / n; return [t, j ? f(t) : q[1]]; }) : [q];
+  }) };
+}
+
+/** A mesma receita com os círculos facetados na área do círculo de verdade: tira da conta o erro do polígono. A pá sai com estações finas. */
 function areaCerta(p: Primitiva): Primitiva {
   const f = (r: number) => 1 / Math.sqrt(fatorDoPoligono(lados(r)));
   const redondo = (c: P2[]): P2[] => {
@@ -39,6 +68,7 @@ function areaCerta(p: Primitiva): Primitiva {
   if (p.tipo === "cilindro") return { ...p, raio: p.raio * f(p.raio) };
   if (p.tipo === "revolucao") { const g = f(Math.max(...p.perfil.map((q) => q[1]))); return { ...p, perfil: p.perfil.map(([t, r]) => [t, r * g]) }; }
   if (p.tipo === "extrusao") return { ...p, contorno: redondo(p.contorno), furos: p.furos?.map(redondo) };
+  if (p.tipo === "pa") return paFina(p);
   return p;
 }
 /** Volume e caixa da união das malhas: [volume bruto, volume com a área certa, caixa]. */
