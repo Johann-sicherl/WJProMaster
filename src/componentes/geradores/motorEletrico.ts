@@ -2,6 +2,7 @@
 // "inrunner": preso pela face do eixo, corpo para −X e eixo atravessando o apoio. Qualquer outra forma é a outrunner:
 // preso por trás, corpo para +X. `comprimento` é o total, com o eixo; a carcaça é `comprimentoCarcaca`.
 
+import { PARADO } from "../lugar";
 import { valoresDe } from "../campos";
 import { circulo, type Gerador, type P2, type PecaDaReceita } from "../receita";
 import type { Furo, V3 } from "../tipos";
@@ -37,6 +38,8 @@ export const gerarMotorEletrico: Gerador = (r) => {
   const livre = m.tem("livreAtras"), meio = (s * carcaca) / 2, frente: V3 = [x1, 0, 0];
   return {
     pecas, centroDeMassa: [meio, 0, 0],
+    // a hélice encosta na face de onde o eixo sai
+    encaixe: { r: PARADO.r, t: [x0, 0, 0] },
     apoio: {
       blocos: [
         { centro: [meio, 0, 0], meia: [carcaca / 2, D / 2, D / 2], que: "corpo" },
