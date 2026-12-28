@@ -23,7 +23,7 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
 
 | Tarefa | Conversa | Ramo | Estado |
 |---|---|---|---|
-| E5g: os dois vermelhos; depois o amparo e o componente enxergam a junta | session_01MWdNygJmegxDv9aorLedJm | claude/estrutura-e5g | rodando |
+| E5g: tarefa 1 (os dois vermelhos) feita; tarefa 2 não começada | terminada (arquivar session_01MWdNygJmegxDv9aorLedJm) | claude/estrutura-e5g (a1ab064) | juntar ao lote; abrir a tarefa 2 |
 | E11a parte 1: `moveis.ts`, malha e teste | terminada | claude/estrutura-e11 (f1c49ea) | pronta; abrir a parte 2 no mesmo ramo |
 | CG1: `massas.ts` e `cg.ts` | terminada | claude/aeronave-cg-cp (12e685c) | pronta, por juntar |
 | CG2: `cp.ts` | terminada | claude/aeronave-cp (1f55400) | pronta, com um erro conhecido; por juntar |
@@ -33,6 +33,10 @@ Depois: juntar o conserto, suíte inteira, reabrir uns 4 desenhos das fichas de 
 
 - **claude/comando-b15 NÃO PODE SER MESCLADO:** o histórico tem medidas do projeto do Johann. Pedido a ele, sem resposta ainda: apagar o
   ramo depois que claude/comando-servo estiver enviado.
+- **E5g tarefa 1 (relato):** o 4035 cortava o nariz de lado a lado; agora `conferirInteira` recusa com a distância. A referência da junta mudou
+  só no STL de uma peça (b11b, até 0,03 mm), causa deduzida pelo código, não medida. Motor inclinado pode escapar da conferência.
+- **E5g tarefa 2, a abrir (Opus):** amparo e componente enxergam a junta. `pecasDoEncaixe` separa `cheios` e `fura`, mas não é exportada;
+  `unirAmparos` une depois do furo e pode tapá-lo. Recusa em `planejarUm` e conferência na malha em `unirAmparos`, ao lado de `noCaminho`.
 - **B15a (relato):** teste-comando 131 ok, histórico limpo conferido pela central. O arraste só garante o horn: servo colado na dobradiça é
   recusado por `montarConjunto`, e a tela mantém a última posição boa. No kernel, só servo em pé e uma asa. Falta: tela, recurso no
   `model.ts`, fusão no `regenerar.ts` e berço (B13, campo `apoio`); contrato na §9 de `componentes-aeromodelo.md`.
