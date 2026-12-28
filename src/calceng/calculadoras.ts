@@ -53,17 +53,20 @@ export interface DefCalculadora {
 // números
 
 const SOBRE = "⁰¹²³⁴⁵⁶⁷⁸⁹";
-/** Número em pt-BR (até 4 casas; notação científica nos muito grandes/pequenos). */
+/** Número em pt-BR: até 4 casas, ou as que faltarem para 4 algarismos significativos (0,0001496); notação científica nos muito
+ * grandes/pequenos. Pedindo menos de 4 casas (eixo de gráfico), valem as pedidas. */
 export function fmt(v: number, casas = 4): string {
   if (!Number.isFinite(v)) return v > 0 ? "+∞" : v < 0 ? "−∞" : "—";
   const a = Math.abs(v);
   if (a < 1e-12) return "0";
   if (a < 1e-4 || a >= 1e12) return cientifico(v);
-  return v.toLocaleString("pt-BR", { maximumFractionDigits: casas }).replace(/^-/, "−");
+  const precisas = casas < 4 ? casas : Math.max(casas, 3 - Math.floor(Math.log10(a)));
+  return v.toLocaleString("pt-BR", { maximumFractionDigits: precisas }).replace(/^-/, "−");
 }
 function cientifico(v: number): string {
-  const e = Math.floor(Math.log10(Math.abs(v)));
-  return `${(v / 10 ** e).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} × 10${e < 0 ? "⁻" : ""}${String(Math.abs(e)).split("").map((d) => SOBRE[+d]).join("")}`;
+  // o expoente sai já do número arredondado: 9,9999 × 10⁻⁵ é 1 × 10⁻⁴, não 10 × 10⁻⁵
+  const [m, e] = v.toExponential(3).split("e");
+  return `${Number(m).toLocaleString("pt-BR", { maximumFractionDigits: 3 }).replace(/^-/, "−")} × 10${e[0] === "-" ? "⁻" : ""}${e.slice(1).split("").map((d) => SOBRE[+d]).join("")}`;
 }
 /** Como `fmt`, mas "0" só para zero de verdade: nos sistemas a sobra de arredondamento já foi zerada. */
 const fmtS = (v: number) => (v !== 0 && Math.abs(v) < 1e-12 ? cientifico(v) : fmt(v));

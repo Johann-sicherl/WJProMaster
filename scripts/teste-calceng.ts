@@ -272,8 +272,8 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
     const cm = R("cramer", { m: misto });
     igual("E3 cramer: D na tela", cm.destaques.find((d) => d[0] === "D")?.[1], "10");
     const pequeno = R("cramer", { m: vezes(base, [-5, -5, -5], [0, 0, 0, 0]) });
-    igual("E3 cramer: D = −10⁻¹⁵ não aparece como 0", pequeno.destaques.find((d) => d[0] === "D")?.[1], "-1 × 10⁻¹⁵");
-    igual("E3 cramer: nem na conta de x", pequeno.passos.find((q) => q.titulo === "Regra de Cramer")?.linhas?.[0], "x = Dx / D = -2 × 10⁻¹⁵ / (-1 × 10⁻¹⁵) = 2");
+    igual("E3 cramer: D = −10⁻¹⁵ não aparece como 0", pequeno.destaques.find((d) => d[0] === "D")?.[1], "−1 × 10⁻¹⁵");
+    igual("E3 cramer: nem na conta de x", pequeno.passos.find((q) => q.titulo === "Regra de Cramer")?.linhas?.[0], "x = Dx / D = −2 × 10⁻¹⁵ / (−1 × 10⁻¹⁵) = 2");
     igual("E3 sistemas: coeficiente pequeno não some da solução geral", R("sistemas", { m: [[2e11, -1, 0], [4e11, -2, 0]] }).passos.at(-1)?.linhas?.[0], "x = 5 × 10⁻¹²·y");
     igual("E3 gauss: pivô 10⁻¹⁴ troca de linha", resp("gauss", [[1e-14, 1, 1, 2], [1, 1, 1, 3], [1, 2, -1, 2]]), "1,1,1");
     const hilbert = Array.from({ length: 6 }, (_, i) => [...Array.from({ length: 6 }, (_, j) => 1 / (i + j + 1)), 1]);
@@ -341,12 +341,19 @@ function poli(e: FeatureEsboco, pts: [number, number][]) {
     rel("E4: x² + 10⁻¹³ tem raízes complexas", im.numeros.im, 3.1622776601683792e-7);
     igual("E4: x² + 10⁻¹³ na tela", im.destaques.find((d) => d[0] === "Complexas")?.[1], "0 ± 3,162 × 10⁻⁷·i");
     igual("E4: 10⁻⁵x² + 10⁻⁶x + 2·10⁻⁸ < 0 tem intervalo", R("inequacoes", { a: 1e-5, b: 1e-6, c: 2e-8 }).textos.solucao.startsWith("]−0,07"), true);
-    igual("E4: Δ de x² − 10⁻¹³ não aparece como 0", R("eq2", { a: 1, b: 0, c: -1e-13 }).passos[1].linhas?.[1], "Δ = 0² − 4·1·(-1 × 10⁻¹³) = 4 × 10⁻¹³");
+    igual("E4: Δ de x² − 10⁻¹³ não aparece como 0", R("eq2", { a: 1, b: 0, c: -1e-13 }).passos[1].linhas?.[1], "Δ = 0² − 4·1·(−1 × 10⁻¹³) = 4 × 10⁻¹³");
     igual("E4: raiz zero", (() => { const n = R("eq2", { a: 1, b: -3, c: 0 }).numeros; return `${n.x1} ${n.x2}`; })(), "0 3");
     igual("E4: 10⁻¹¹x² não vira 1º grau", R("eq2", { a: 1e-11, b: 1, c: 0 }).avisos.length, 0);
     igual("E4: com a < 0 o passo de Bhaskara dá a raiz que mostra", R("eq2", { a: -1, b: 0, c: 4 }).passos.find((q) => q.titulo.startsWith("Fórmula"))?.linhas?.slice(1).join(" | "), "x₁ = (0 + 4) / (−2) = −2 | x₂ = (0 − 4) / (−2) = 2");
     igual("E4: 1º grau, 10⁻¹¹x = 10⁻¹¹", R("eq1", { a: 1e-11, b: 0, c: 0, d: 1e-11 }).numeros.x, 1);
     igual("E4: 1º grau, 0,3x = (0,1 + 0,2)x + 1 é impossível", R("eq1", { a: 0.3, b: 0, c: 0.1 + 0.2, d: 1 }).textos.solucao, "vazio");
+  }
+  // E5 da aferição: número pequeno aparece com 4 algarismos significativos
+  {
+    const tela = (d: number) => R("eq1", { a: 1, b: 0, c: 0, d }).destaques[0][1].replace(/ \(.*/, "");
+    for (const [d, t] of [[0.00015, "0,00015"], [0.000149, "0,000149"], [0.00149, "0,00149"], [0.00055, "0,00055"], [0.000335462628, "0,0003355"], [-0.0012345678, "−0,001235"], [0.0123456, "0,01235"], [0.00099996, "0,001"], [0.123456, "0,1235"], [12.345678, "12,3457"], [1234.56789, "1.234,5679"], [1e-4, "0,0001"], [9.9999e-5, "1 × 10⁻⁴"], [-2.34567e-5, "−2,346 × 10⁻⁵"], [3.4e12, "3,4 × 10¹²"], [0, "0"]] as [number, string][]) igual(`E5: ${d} na tela`, tela(d), t);
+    igual("E5: aceleração 0,00015 m/s²", R("newton", { calc: "a", F: 0.0003, m: 2 }).destaques[0][1], "0,00015 m/s²");
+    igual("E5: tangente a e⁻ˣ em 8", CALCULO.derivada.resolver({ f: "e^(-x)", x: "x", ordem: "1", x0: "8" }).destaques.at(-1)?.[1], "y = −0,0003355x + 0,003019");
   }
   igual("todas as calculadoras do catálogo existem", MATERIAS.flatMap((m) => m.calculadoras).every((c) => c.id === "cg2d" || CALCULADORAS[c.id] || CALCULO[c.id]), true);
 }
