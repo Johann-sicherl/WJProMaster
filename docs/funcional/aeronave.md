@@ -174,13 +174,14 @@ Fonte: `src/aeronave/tipos.ts`; o bloco abaixo é o resumo. **Ajustes feitos na 
 /** Posição no sistema da aeronave: X para trás, Y para cima, Z envergadura. Aplicada antes de nomear as faces. */
 interface Pose { x: number; y: number; z: number; giro: number } // giro em torno de X: 90 = deriva, 35 = cauda em V
 
-interface FeatureAeronave extends FeatureBase { tipo: "aeronave"; carenagemAutomatica: boolean; unir: "aoExportar" | "sempre" }
+interface FeatureAeronave extends FeatureBase { tipo: "aeronave"; carenagemAutomatica: boolean; unir: "aoExportar" | "sempre"; semCarenagem?: string[] } // junções "asa+fuselagem" com a carenagem excluída
 
 interface FeatureFuselagem extends FeatureBase {
   tipo: "fuselagem"; aeronave: string; pose: Pose; espelhar: boolean; // espelhar = dois booms
   modo: "secoes" | "extrusao" | "revolucao";
   secoes: { id: number; x: number; altura: number; largura: number; centroY: number; canto: number }[]; // canto: 0 = elipse, 100 = quase retangular
   perfil?: PerfilEsboco; comprimento?: number; diametro?: number; // revolução, só simétrico
+  diametroLivre?: boolean; // ausente = comprimento e diâmetro na proporção do perfil
   esboco?: string; // extrusão
 }
 
@@ -373,7 +374,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Criar à mão:** `novaFeature("carenagem")` mais `aeronave`, `asa` e `fuselagem` (ids), depois das duas na árvore. `filhosDe` já a traz como dependente das duas. Ícone provisório: o da aeronave.
 - **Ler:** o que impede a carenagem vem em `avisos`, não em `erros`; `carenagens[id]` traz o raio e a cauda usados.
 - **Automática (escolha da central, não do Johann):** recurso de verdade na árvore, um por par asa + fuselagem que se encostam. `inserirCarenagens(doc)` (`src/aeronave/juncoes.ts`) põe as que faltam e ajusta a barra de retrocesso. Chamar ao criar, mover ou mudar parte, no mesmo passo de desfazer, **nunca ao abrir**.
-- **Excluir:** passar os ids por `suprimirEmVezDeExcluir(features, ids)`; os que ela devolve são suprimidos, porque a próxima edição criaria de novo. Desligar `carenagemAutomatica` não apaga nenhuma. Asa que se afasta: a carenagem fica, com aviso e sem corpo.
+- **Excluir (mudou em 28/12/2026):** `excluirDaAeronave(doc, ids)` (`src/aeronave/edicao.ts`) tira de verdade e anota a junção em `semCarenagem`, para a automática não criar de novo. Desligar `carenagemAutomatica` não apaga nenhuma. Asa que se afasta: a carenagem fica, com aviso e sem corpo.
 - **Teste leve de encosto** (`encosta`): igual ao motor em 29 posições; 6 ms por par em média, 17 ms no pior, no Node; tablet não medido.
 - **Não cria** com extrusão, asa suave de três ou mais estações, estabilizador no T e asa guiada por curvas (a forma dela só existe no kernel: criar à mão).
 - **Limites:** asa com `espelhar` só ganha a cópia na A9, e até lá a carenagem do outro lado fica sem asa; suprimir a asa solta a carenagem da memória; o volume total soma as sobreposições até a união (A12). Carenagem com asa por curvas testada no kernel: curvas retas dão o volume da asa por tabela (≤ 0,1 %) e a planta elíptica por spline sai válida, encostada na asa e na fuselagem.
@@ -421,7 +422,7 @@ Motores em arquivos novos, sem tocar nos ligados. `src/model.ts`, `src/main.ts` 
 - **Antes do OK** (sem kernel): asa ou fuselagem faltando ou suprimida, fuselagem por extrusão, asa suave de três ou mais estações (guiada por curvas fica com o kernel) e raio zero. Com um desses, os avisos do motor ficam ocultos, para não repetir o motivo.
 - **Provado** no tablet simulado, no celular e no computador com um app de mentira; falta o aparelho de verdade.
 
-**Como ficou a A8b (26/12/2026):** a Aeronave está no app. Botão **Aeronave** na aba Toolbox da Peça abre o painel com o ponto de partida; cria o grupo e as partes. Tocar duas vezes no grupo, numa parte ou numa carenagem (na árvore; parte e carenagem também na face) abre o painel. Parte aberta pela lista volta à aeronave no ✓ ou ✕. Dentro do painel o ↶ desfaz passo a passo; depois do ✓ o comando é um passo; ✕ devolve tudo. A carenagem automática entra no mesmo passo da mudança (nunca ao abrir); **Excluir** nela só suprime, para não voltar. Partes novas de `edicao.ts` entram logo depois das do grupo. **Unir as partes** saiu do painel: o motor ainda não fazia nada com `unir` (a opção voltou com a tela da A12). Limite: posição mudada só pela janela de variáveis globais (fora do painel) não cria carenagem nova até a próxima edição de uma parte. Provado em `scripts/roteiro-aeronave-toolbox.cjs` (tablet, celular, computador).
+**Como ficou a A8b (26/12/2026):** a Aeronave está no app. Botão **Aeronave** na aba Toolbox da Peça abre o painel com o ponto de partida; cria o grupo e as partes. Tocar duas vezes no grupo, numa parte ou numa carenagem (na árvore; parte e carenagem também na face) abre o painel. Parte aberta pela lista volta à aeronave no ✓ ou ✕. Dentro do painel o ↶ desfaz passo a passo; depois do ✓ o comando é um passo; ✕ devolve tudo. A carenagem automática entra no mesmo passo da mudança (nunca ao abrir); **Excluir** nela tira de verdade e ela não volta (desde 28/12/2026; antes só suprimia). Partes novas de `edicao.ts` entram logo depois das do grupo. **Unir as partes** saiu do painel: o motor ainda não fazia nada com `unir` (a opção voltou com a tela da A12). Limite: posição mudada só pela janela de variáveis globais (fora do painel) não cria carenagem nova até a próxima edição de uma parte. Provado em `scripts/roteiro-aeronave-toolbox.cjs` (tablet, celular, computador).
 
 **Como ficou a A4a (26/12/2026):** lâmina única (vertical, inclinado, para baixo e curvo), de −90° a 120°, nos dois lados da asa. Só o motor: nada na tela até a A11.
 - **Uso:** `comWinglet(asa, p, w, guiada?)` em `src/kernel/winglet.ts` recebe o `SolidoAsa` antes da pose e devolve outro com as faces trocadas. Falhou: devolve a asa que entrou, com o aviso "A asa ficou sem o winglet: motivo". Falha fatal do kernel continua subindo.
@@ -508,6 +509,19 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 - **Exportar** e **Propriedades de massa** avisam que a união leva alguns segundos. Se sair sem unir, a exportação abre "Exportado com aviso" e a massa mostra o aviso no alto (e o copia junto); unida, a massa diz que o material comum conta uma vez.
 - **Asa guiada por curvas:** o painel da Asa mostra o curso livre das superfícies depois da reconstrução.
 - Limites: os do bloco da ligação; tempos não medidos no tablet real.
+
+**Como ficou a proporção da revolução (28/12/2026, pedido do Johann):** comprimento e diâmetro andam juntos (`src/aeronave/proporcao.ts`; `scripts/roteiro-excluir-proporcao.cjs`).
+- **Uso:** mudar um dos dois, por número, − e +, calculadora ou variável, leva o outro à proporção do perfil (10 %: 1000 → 800 dá 80; 100 → 80 dá 800). Trocar o perfil mantém o comprimento. A caixa "Manter a proporção do perfil" vem ligada; desligada, os dois são livres (`diametroLivre`).
+- **Arquivo antigo** fora da proporção (800 × 64 num perfil de 9 %) abre igual, e o painel diz em quanto está. Só muda quando um dos dois é editado; trocar de configuração não o corrige.
+- **Campo com fórmula ou variável** não é mexido pelo outro: a fórmula fica, e o painel diz por que a proporção não fecha.
+- **Proporção usada:** a da curva do perfil, no décimo de % quando está a menos de 0,01 ponto dele (10,003 % vale 10 %).
+
+**Como ficou excluir partes (28/12/2026, pedido do Johann):** lixeira em cada linha da lista, toque longo ou botão direito na linha, e Delete com a parte escolhida.
+- **Pergunta sempre** e diz o que sai junto (`textoDaExclusao`): as carenagens presas à parte, os recursos feitos nas faces ou arestas dela e o que depende deles. ↶ devolve tudo; ✕ do painel cancela. Excluir pela árvore segue a mesma regra.
+- **Carenagem** excluída não volta sozinha; "Recriar as excluídas", na caixa Carenagem, traz de volta.
+- **Estrutura para impressão:** esquece a parte e continua; sai junto com a última asa ou fuselagem.
+- **Última parte:** a Aeronave fica vazia na árvore, sem erro, com o ponto de partida no painel.
+- **Limite:** recurso que aponta para um corpo inteiro (Mover corpo, Combinar) não entra na lista do que sai junto; se perder o corpo, avisa na árvore.
 
 ## 7. Riscos
 
