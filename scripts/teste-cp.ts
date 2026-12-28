@@ -99,9 +99,20 @@ console.log("\n# Winglet");
   perto("convergência com winglet: ponto neutro (mm)", pe.pontoNeutro!, fina.pontoNeutro!, 1.5);
   const alt = conta(voa({ incidencia: 4, winglet: w({ inclinacao: 0, cordaPonta: 50 }) }), 0, 100), alf = conta(voa({ winglet: w({ inclinacao: 0, cordaPonta: 50 }) }), 4, 100);
   perto("incidência 4° vale como α 4° também na lâmina (CL)", alt.CL / alf.CL, 1, 0.01);
-  const gira = (alfa: number, incidencia: number) => conta(voa({ incidencia, winglet: w({ inclinacao: 90, cordaPonta: 35 }) }), alfa, 0);
-  // deveria ser 1: medido 1,017, pendência em docs/funcional/aeronave.md §6
-  perto("e com o winglet em pé (CL; desvio conhecido de 1,7 %)", gira(0, 4).CL / gira(4, 0).CL, 1, 0.02);
+  // girar a asa inteira com o winglet é o mesmo que girar o ar: CL, momento em torno do eixo do giro e arrasto induzido
+  const pe90 = w({ inclinacao: 90, cordaPonta: 35 }), aBaixo = { altura: 40, inclinacao: 60 };
+  const casos: [string, number, Winglet | undefined, Partial<ParamAsa>?][] = [
+    ["em pé", 4, pe90], ["em pé", -3, pe90], ["em pé", 8, pe90], ["a 45°", 4, w({ inclinacao: 45, cordaPonta: 35 })], ["para baixo", 4, w({ inclinacao: -90, cordaPonta: 35 })],
+    ["em pé, com torção de −5°", 4, w({ inclinacao: 90, cordaPonta: 35, torcao: -5 })], ["duplo", 4, w({ forma: "duplo", inclinacao: 80, cordaPonta: 30, baixo: aBaixo })],
+    ["em pé, asa fora da origem", 4, pe90, { pose: { x: 50, y: 30, z: 0, giro: 0 } }], ["em pé, V a 35°", 4, pe90, { inteira: false, espelhar: true, pose: { x: 0, y: 0, z: 0, giro: 35 } }],
+  ];
+  for (const [nome, g, winglet, mais] of casos) {
+    // no V o eixo da incidência também sobe 35°: girar a peça deixa de ser girar o ar, e a comparação é com a asa sem winglet
+    const v = !!mais?.pose?.giro, eixo: Partial<EntradaCp> = { cg: [mais?.pose?.x ?? 0, mais?.pose?.y ?? 0, 0] };
+    const razao = (l: Winglet | undefined) => { const i = conta(voa({ ...mais, incidencia: g, winglet: l }), 0, 0, eixo), a = conta(voa({ ...mais, winglet: l }), g, 0, eixo); return [i.CL / a.CL, i.Cm / a.Cm, i.CDi / a.CDi]; };
+    const r = razao(winglet), alvo = v ? razao(undefined) : [1, 1, 1];
+    ["CL", "Cm", "CDi"].forEach((c, k) => perto(`winglet ${nome}: incidência ${g}° = α ${g}° (${c})`, r[k], alvo[k], v ? 0.02 : 0.01));
+  }
   const duplo = conta(voa({ winglet: w({ forma: "duplo", inclinacao: 80, cordaPonta: 30, baixo: { altura: 40, inclinacao: 60 } }) }), 4, 100);
   verdade("duplo: a costurada conta na asa, a enterrada à parte", duplo.superficies.length === 2, duplo.superficies.map((s) => s.nome).join(" | "));
   const placa = conta(voa({ winglet: w({ forma: "placa" }) }), 4, 100);

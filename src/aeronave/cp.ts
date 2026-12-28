@@ -7,9 +7,9 @@
 
 import type { ParamAsa, Vec3 } from "../model";
 import { montarConfig, paraCL, type AsaParaConta, type MalhaEscolhida } from "../aerofolios/contaVortices";
-import { montarAsa } from "../aerofolios/asa";
+import { montarAsa, naPeca } from "../aerofolios/asa";
 import { ErroAerofolio, type P2 } from "../aerofolios/curva";
-import { inclinacaoDoPerfil, malhaVortices, resolverVortices, type EstacaoVortices, type MalhaVortices, type SuperficieVortices } from "../aerofolios/vortices";
+import { girarEmX, giroTotal, inclinacaoDoPerfil, malhaVortices, resolverVortices, type EstacaoVortices, type MalhaVortices, type SuperficieVortices } from "../aerofolios/vortices";
 import { deflexaoOposta, TIPOS, tituloSuperficie } from "./superficies";
 import type { Superficie } from "./tipos";
 import { montarWinglet, type LaminaWinglet } from "./winglet";
@@ -156,7 +156,7 @@ function naSpline(polos: Vec3[], nos: number[], grau: number, t: number): Vec3 {
 
 /**
  * Lâmina → superfície com `giro` próprio, no meio dos ângulos do caminho, para as estações seguirem num sentido só. A
- * seção da lâmina é perpendicular ao caminho: torção, incidência e linha média entram juntas na inclinação, medidas nessa
+ * seção da lâmina é perpendicular ao caminho: torção e linha média entram juntas na inclinação, medidas nessa
  * direção (÷ cos do ângulo entre ela e a altura da superfície). null = o caminho dá volta demais (anel).
  */
 function superficieDaLamina(l: LaminaWinglet, lado: number, raiz: P2[], ponta: P2[]): SuperficieVortices | null {
@@ -190,6 +190,21 @@ function superficieDaLamina(l: LaminaWinglet, lado: number, raiz: P2[], ponta: P
   return { estacoes, giro: (giro * 180) / Math.PI };
 }
 
+/**
+ * Gira a malha pronta da lâmina com a incidência da asa, em torno do mesmo eixo dela. Não cabe nas estações: a queda da fuga
+ * corre ao longo da lâmina em pé, e a superfície só guarda a parte perpendicular (os vórtices ficavam sem girar, +1,7 % de CL a 4°).
+ */
+function incidir(m: MalhaVortices, lamina: number, asa: SuperficieVortices) {
+  if (!asa.incidencia) return;
+  const g = giroTotal(asa), ida = girarEmX(g), volta = girarEmX((360 - g) % 360), inclina = naPeca({ incidencia: asa.incidencia, vertical: false });
+  const { x, y } = asa.estacoes[0], o = asa.origem ?? [0, 0, 0], base = ida([x, y, 0]).map((v, i) => v + o[i]);
+  const vetor = (v: Vec3) => ida(inclina(...volta(v)));
+  const ponto = (p: Vec3) => vetor(p.map((v, i) => v - base[i]) as Vec3).map((v, i) => v + base[i]) as Vec3;
+  for (const f of m.filamentos) if (f.sup === lamina) [f.p, f.q, f.meio] = [ponto(f.p), f.q && ponto(f.q), ponto(f.meio)];
+  for (const f of m.faixas) if (f.sup === lamina) [f.fuga, f.quarto] = [f.fuga.map(ponto) as [Vec3, Vec3, Vec3], ponto(f.quarto)];
+  m.sup.forEach((s, i) => s === lamina && ([m.controle[i], m.normal[i]] = [ponto(m.controle[i]), vetor(m.normal[i])]));
+}
+
 /** Leva a borda da raiz da lâmina para a borda da ponta da asa: só coincidindo as duas se anulam, e a circulação passa. */
 function soldar(m: MalhaVortices, asa: number, lamina: number) {
   const bordas = (sup: number) => {
@@ -213,22 +228,22 @@ export function calcularCp(e: EntradaCp): ResultadoCp {
     // o que a tela da malha recusa (winglet e deflexão) entra logo abaixo
     e.asas.map((a) => ({ ...a, param: { ...a.param, winglet: undefined, superficies: undefined } })), e.somarOutroLado ?? true, e.mach ?? 0, malha);
   const laminas: SuperficieVortices[] = [];
-  /** de cada lâmina, a superfície em que ela está costurada; −1 = raiz enterrada na asa */
-  const donas: number[] = [];
+  /** de cada lâmina, a asa dela e se está costurada na ponta (ou com a raiz enterrada) */
+  const donas: { asa: number; costurada: boolean }[] = [];
   config.superficies = config.superficies.map((s, i) => {
     const { nome, param: p, guiada } = e.asas[indices[i]], w = p.winglet;
     const [entram, fora] = [true, false].map((sim) => (p.superficies ?? []).filter((v) => v.deflexao && (TIPOS[v.tipo]?.forma === "articulada") === sim));
     for (const v of fora) avisos.push(`${nome}: a deflexão de ${tituloSuperficie(v)} não entrou na conta.`);
     const pronta = comMoveis(s, p, entram);
     if (w) {
-      const m = montarWinglet(p, w, guiada), { estacoes, lado } = montarAsa(p, guiada), u = estacoes[estacoes.length - 1];
+      const m = montarWinglet({ ...p, incidencia: 0 }, w, guiada), { estacoes, lado } = montarAsa(p, guiada), u = estacoes[estacoes.length - 1];
       if (m.placa) avisos.push(`${nome}: a placa de ponta não entrou na conta.`);
       const perfil = p.perfis.find((x) => x.id === w.perfil), raiz = inclinacaoDoPerfil(u.extradorso, u.intradorso);
       const ponta = perfil ? inclinacaoDoPerfil(perfil.extradorso, perfil.intradorso) : raiz;
       for (const l of m.laminas) {
         const q = superficieDaLamina(l, lado, raiz, ponta);
         if (!q) avisos.push(`${nome}: a lâmina ${l.rotulo} dá a volta e não entrou na conta.`);
-        else donas.push(l.enterrada ? -1 : i), laminas.push({ ...q, nome: `${nome}, lâmina ${l.rotulo}`, giro: q.giro! + (p.pose?.giro ?? 0), origem: s.origem, nCorda: pronta.nCorda, nEnvergadura: N_LAMINA[malha] });
+        else donas.push({ asa: i, costurada: !l.enterrada }), laminas.push({ ...q, nome: `${nome}, lâmina ${l.rotulo}`, giro: q.giro! + (p.pose?.giro ?? 0), origem: s.origem, nCorda: pronta.nCorda, nEnvergadura: N_LAMINA[malha] });
       }
     }
     return pronta;
@@ -237,8 +252,9 @@ export function calcularCp(e: EntradaCp): ResultadoCp {
   config.superficies.push(...laminas);
   config.referencia = { ponto: e.cg, ...(e.corda !== undefined && { corda: e.corda }), ...(e.area !== undefined && { area: e.area }) };
   const m = malhaVortices(config);
+  donas.forEach((d, i) => incidir(m, asas + i, config.superficies[d.asa]));
   // a lâmina costurada continua a asa: com o núcleo que separa superfícies, a emenda viraria uma fenda (7 % menos CL)
-  const dona = m.nomes.map((_, i) => (i >= asas && donas[i - asas] >= 0 ? donas[i - asas] : i));
+  const dona = m.nomes.map((_, i) => (donas[i - asas]?.costurada ? donas[i - asas].asa : i));
   dona.forEach((d, i) => d !== i && soldar(m, d, i));
   for (const q of [...m.filamentos, ...m.faixas]) q.sup = dona[q.sup];
   m.sup = m.sup.map((i) => dona[i]);

@@ -533,8 +533,9 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 - **Móveis articuladas** (aileron, flap, profundor, leme, V): −tan δ na inclinação atrás da dobradiça; fuga para baixo é positiva. Lados contrários se anulam no CL e no Cm. Com fenda, chapa e slat ficam fora, com aviso.
 - **Winglet:** a lâmina da ponta continua a asa e soma nela; a enterrada (duplo, penas) é superfície à parte. Placa e anel ficam fora, com aviso.
 - **Limites:** sem viscosidade, estol nem hélice. O elevon real rende menos que o calculado.
-- **Pendência, incidência com winglet em pé:** 4° de incidência dão 1,7 % mais CL que 4° de ataque, e deveriam dar o mesmo. A superfície da malha não
-  guarda o deslocamento da fuga ao longo da lâmina. Com incidência 0 não acontece.
+- **Incidência com winglet** (corrigido em 28/12/2026): a lâmina é montada sem incidência e a malha pronta dela gira com a da asa, no mesmo eixo. Antes
+  os vórtices da lâmina não giravam (só as normais), com 1,7 % a mais de CL a 4° em pé e até 18 % a 45°. Agora incidência e ataque dão o mesmo CL, Cm e CDi: em pé,
+  a 45°, para baixo, com torção e duplo.
 - **Pendência, fuselagem:** Munk e Multhopp (NACA TM 1036) não abriram na rede da sessão, então a fórmula não entrou. Com `temFuselagem`, sai o aviso "a margem real é menor".
 
 ## 7. Riscos
