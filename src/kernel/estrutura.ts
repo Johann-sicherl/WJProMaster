@@ -13,9 +13,10 @@ import { semEles, unirAmparos } from "../aeronave/estrutura/amparo/unir";
 import { malhaDaAsa } from "../aeronave/estrutura/asa";
 import { formaDaAsa, formaDaFuselagem, type Forma } from "../aeronave/estrutura/forma";
 import { malhaDaFuselagem } from "../aeronave/estrutura/fuselagem";
+import { juntaDaAsa, type Junta } from "../aeronave/estrutura/junta";
 import { abrirMalha, conferir as medir, ErroMalha, paraMalha, paraStl, type M, type Malha, type OficinaMalha } from "../aeronave/estrutura/malha";
 import { massaDaParte, partesDaAsa, partesDaFuselagem, type ParteCortada } from "../aeronave/estrutura/partes";
-import { planejarParte, type PlanoDaParte } from "../aeronave/estrutura/plano";
+import { medidasDaParte, planejarParte, planoComJunta, planoDaFuselagemComJunta, type PlanoDaParte } from "../aeronave/estrutura/plano";
 import { ErroEstrutura, estruturaDaPartePadrao, NOMES_TIPO } from "../aeronave/estrutura/regras";
 import type { EstruturaDaParte, FeatureEstrutura } from "../aeronave/estrutura/tipos";
 import { estaSuprimida, partesDe } from "../aeronave/grupo";
@@ -83,6 +84,14 @@ export interface ParteDaEstrutura {
   /** da última geração, mais os que a ficha ou o lugar já recusam; só os de agora, nunca de uma parte desatualizada */
   amparos: AmparoDaEstrutura[];
 }
+/** Junta desmontável (§10.11): o que comprar, ou por que não sai. Medidas em mm; o tubo atravessa a fuselagem numa peça só. */
+export type JuntaDaEstrutura = { motivo: string } | {
+  motivo?: undefined;
+  tubo: { diametro: number; comprimento: number };
+  parafuso: { medida: string; comprimento: number; quantidade: number };
+  porca: { medida: string; quantidade: number };
+  avisos: string[];
+};
 export interface ResultadoEstrutura {
   /** "pronta" = nenhuma parte por gerar (pode haver parte com falha) */
   estado: "naoGerada" | "desatualizada" | "pronta";
@@ -91,6 +100,8 @@ export interface ResultadoEstrutura {
   avisos: string[];
   /** componentes com amparo que não estão dentro de nenhuma parte */
   amparosSemParte: AmparoDaEstrutura[];
+  /** só com a junta ligada; vale o documento de agora, mesmo antes de gerar */
+  junta?: JuntaDaEstrutura;
   /** g, só da estrutura gerada: não entra na massa da peça */
   massa: number;
   /** centro de massa na peça; ausente sem peça gerada */
@@ -135,7 +146,11 @@ interface Pedida {
   lida: NonNullable<ReturnType<PartesLidas["get"]>>;
   amparados: ComponenteAmparado[];
   ajustes: AjusteAmparo[];
+  /** só na asa principal e na fuselagem central, com a junta ligada */
+  junta?: JuntaPronta;
 }
+/** A conta da junta, com a fuselagem na origem e a asa em relação a ela: mover a aeronave inteira não muda nada. */
+interface JuntaPronta { chave: string; junta?: Junta; pose: Pose; motivo?: string }
 /** O motor de malhas durante um `gerar`: `largar` joga fora a memória do wasm depois de uma pane. */
 interface Motor { abrir(): Promise<OficinaMalha>; largar(): void }
 type Etapa = (n: ProgressoEstrutura["etapa"]) => Promise<void>;
@@ -198,12 +213,17 @@ function paraVista({ pos, tri }: Malha, m: Lugar, volume: number, area: number):
 
 const linhaDe = (e: FeatureEstrutura, id: string) => e.partes.find((p) => p.parte === id) ?? estruturaDaPartePadrao(id);
 
-/** Tudo o que muda a malha. Mover ou espelhar a parte, massa e fator de carga ficam de fora. */
-function chaveDe(e: FeatureEstrutura, parte: Parte, linha: EstruturaDaParte, curvas: unknown): string {
+/** O que o recurso tem de forma: mover ou espelhar a parte fica de fora. */
+function formaDoRecurso(parte: Parte) {
   const { pose, espelhar, inteira, ...dados } = dadosDoRecurso(parte);
   void [pose, espelhar, inteira];
+  return dados;
+}
+
+/** Tudo o que muda a malha. Mover ou espelhar a parte, massa e fator de carga ficam de fora. */
+function chaveDe(e: FeatureEstrutura, parte: Parte, linha: EstruturaDaParte, curvas: unknown): string {
   return JSON.stringify([
-    dados, curvas ?? null, linha.tipoEstrutura ?? e.tipoEstrutura, e.impressora, e.filete, e.paredes, e.folga,
+    formaDoRecurso(parte), curvas ?? null, linha.tipoEstrutura ?? e.tipoEstrutura, e.impressora, e.filete, e.paredes, e.folga,
     linha.passo ?? null, linha.altura ?? null, linha.itens, linha.cortes, linha.tubos, linha.aberturas,
   ]);
 }
@@ -225,6 +245,13 @@ class Cancelada extends Error {}
 const PANE = "O cálculo da malha desta parte falhou. Gere de novo; se repetir, mude a parede ou os cortes.";
 const contar = (l: PecaGuardada[]) => l.reduce((s, x) => s + (x.malha ? x.malha.tri.length / 3 : 0), 0);
 const recusado = ({ componente, lado, nome, motivo }: FalhaDoAmparo): AmparoDaEstrutura => ({ componente, lado, nome, estado: "recusado", motivo, avisos: [] });
+
+const SEM_ASA = "A junta desmontável não vale agora: não há asa principal ativa na Aeronave.";
+function resumoDaJunta(p: JuntaPronta | undefined): JuntaDaEstrutura {
+  if (!p?.junta) return { motivo: p?.motivo ?? SEM_ASA };
+  const { tubo, parafuso: { medida, comprimento }, avisos } = p.junta;
+  return { tubo: { diametro: tubo.diametro, comprimento: tubo.comprimento }, parafuso: { medida, comprimento, quantidade: 2 }, porca: { medida, quantidade: 2 }, avisos };
+}
 
 /** Mede a peça e tira a malha dela do wasm; aberta ou em pedaços, fica só o motivo. `nome` com o artigo. */
 function medirPeca(corpo: M | undefined, numero: number, nome: string, eixo: 0 | 2, impressao: PecaDaEstrutura["impressao"], erro?: string): PecaGuardada {
@@ -281,6 +308,8 @@ export class EstruturasGuardadas {
   private inteira: { chave: string; de: OficinaMalha["wasm"]; corpo: M } | null = null;
   /** formas já lidas para achar em que parte um componente está, por parte */
   private formas = new Map<string, { chave: string; forma: Forma | null }>();
+  /** a última junta de cada estrutura */
+  private juntas = new Map<string, JuntaPronta>();
   /** fuselagens inteiras calculadas para receber amparo (testes) */
   inteirasFeitas = 0;
 
@@ -351,7 +380,7 @@ export class EstruturasGuardadas {
   get comVista(): number { return [...this.guardadas.values()].filter((g) => g.vista).length; }
 
   /** Esquece tudo e cancela o cálculo em curso (troca de documento). */
-  esvaziar() { this.pedido++; this.guardadas.clear(); this.paraExportar.clear(); this.formas.clear(); this.soltarInteira(); this.ultima = { features: [], lidas: new Map() }; }
+  esvaziar() { this.pedido++; this.guardadas.clear(); this.paraExportar.clear(); this.formas.clear(); this.juntas.clear(); this.soltarInteira(); this.ultima = { features: [], lidas: new Map() }; }
 
   private async carregar(): Promise<OficinaMalha> {
     try { return await this.abrir(this.local); }
@@ -368,27 +397,63 @@ export class EstruturasGuardadas {
 
   /** Em que parte entra o amparo de cada componente. A forma de cada parte só é lida se houver componente solto na aeronave. */
   private amparosDe(e: FeatureEstrutura, features: Feature[], lidas: PartesLidas, pedidos: AmparosPedidos | undefined): AmparosDaAeronave {
-    return amparosDaAeronave(e, features, pedidos, (id) => {
-      const lida = lidas.get(id);
-      if (!lida) return null;
-      const chave = JSON.stringify(lida), pronta = this.formas.get(id);
-      if (pronta?.chave === chave) return pronta.forma;
-      let forma: Forma | null = null;
-      try { forma = formaDe(lida); } catch { /* a parte sem forma não recebe componente, e a estrutura dela já diz por quê */ }
-      this.formas.set(id, { chave, forma });
-      return forma;
-    });
+    return amparosDaAeronave(e, features, pedidos, (id) => this.formaGuardada(id, lidas));
+  }
+
+  private formaGuardada(id: string, lidas: PartesLidas): Forma | null {
+    const lida = lidas.get(id);
+    if (!lida) return null;
+    const chave = JSON.stringify(lida), pronta = this.formas.get(id);
+    if (pronta?.chave === chave) return pronta.forma;
+    let forma: Forma | null = null;
+    try { forma = formaDe(lida); } catch { /* a parte sem forma não recebe componente nem junta, e a estrutura dela já diz por quê */ }
+    this.formas.set(id, { chave, forma });
+    return forma;
+  }
+
+  /** A junta e as duas partes dela; null = desligada ou sem asa principal ativa. Só refaz a conta quando algo dela muda. */
+  private juntaDe(e: FeatureEstrutura, features: Feature[], lidas: PartesLidas): { asa: string; fuselagem?: string; pronta: JuntaPronta } | null {
+    if (!e.junta || !e.aeronave) return null;
+    // o mesmo critério de `asaPrincipal` e `fuselagemCentral` (src/aeronave/modelos.ts), entre as ativas
+    const ativas = partesDe(e.aeronave, features).filter((p) => !estaSuprimida(p, features));
+    const asa = ativas.find((p): p is FeatureAsa => p.tipo === "asa" && (p.papel ?? "asa") === "asa"), fus = ativas.find((p): p is FeatureFuselagem => p.tipo === "fuselagem" && !p.espelhar);
+    if (!asa) return null;
+    const lugar = (p: Parte | undefined): Pose => p?.pose ?? { x: 0, y: 0, z: 0, giro: 0 }, a = lugar(asa), f = lugar(fus), perto = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
+    const poseAsa: Pose = { x: perto(a.x - f.x), y: perto(a.y - f.y), z: a.z, giro: a.giro }, pose: Pose = { x: 0, y: 0, z: f.z, giro: f.giro };
+    const formaAsa = this.formaGuardada(asa.id, lidas), formaFus = fus ? this.formaGuardada(fus.id, lidas) : null, lidaAsa = lidas.get(asa.id);
+    const parede = (p: Parte, forma: Forma) => medidasDaParte(e, linhaDe(e, p.id), forma).parede;
+    const paredes = [formaAsa && parede(asa, formaAsa), fus && formaFus && parede(fus, formaFus)];
+    const chave = JSON.stringify([
+      e.junta, e.filete, e.folga, paredes, formaDoRecurso(asa), (lidaAsa && "curvas" in lidaAsa && lidaAsa.curvas) || null, !!asa.inteira, poseAsa,
+      fus ? [formaDoRecurso(fus), pose] : null,
+    ]);
+    let pronta = this.juntas.get(e.id);
+    if (pronta?.chave !== chave) {
+      pronta = { chave, pose };
+      const comErro = formaAsa?.tipo !== "asa" ? asa : fus && formaFus?.tipo !== "fuselagem" ? fus : null;
+      if (comErro) pronta.motivo = `A junta da asa espera "${comErro.nome}", que está com erro ou não pode receber estrutura.`;
+      else try {
+        pronta.junta = juntaDaAsa(
+          { forma: formaAsa as Extract<Forma, { tipo: "asa" }>, pose: poseAsa, inteira: !!asa.inteira }, fus ? { forma: formaFus as Extract<Forma, { tipo: "fuselagem" }>, pose } : null,
+          { ...e.junta, filete: e.filete, folga: e.folga, paredeAsa: paredes[0] as number, paredeFuselagem: (paredes[1] ?? 0) as number },
+        );
+      } catch (x) { pronta.motivo = x instanceof Error ? x.message : String(x); }
+      this.juntas.set(e.id, pronta);
+    }
+    return { asa: asa.id, fuselagem: fus?.id, pronta };
   }
 
   /** Asas e fuselagens ativas do grupo; sem `pedida`, a parte está com erro. */
   private partes(e: FeatureEstrutura, features: Feature[], lidas: PartesLidas, amparos: AmparosDaAeronave): { parte: Parte; pedida?: Pedida }[] {
+    const j = this.juntaDe(e, features, lidas);
     return (e.aeronave ? partesDe(e.aeronave, features) : []).flatMap((parte) => {
       if ((parte.tipo !== "asa" && parte.tipo !== "fuselagem") || estaSuprimida(parte, features)) return [];
       const lida = lidas.get(parte.id), linha = linhaDe(e, parte.id);
       if (!lida) return [{ parte }];
-      const amparados = amparos.partes.get(parte.id)?.amparados ?? [], ajustes = ajustesQueValem(linha.amparos), base = chaveDe(e, parte, linha, "curvas" in lida ? lida.curvas : null);
-      // sem componente amparado, a chave é a de sempre
-      return [{ parte, pedida: { parte, linha, lida, base, amparados, ajustes, chave: amparados.length ? `${base}#${JSON.stringify(chaveDosAmparos(amparados, ajustes))}` : base } }];
+      const amparados = amparos.partes.get(parte.id)?.amparados ?? [], ajustes = ajustesQueValem(linha.amparos), propria = chaveDe(e, parte, linha, "curvas" in lida ? lida.curvas : null);
+      // sem junta e sem componente amparado, a chave é a de sempre
+      const junta = j && (parte.id === j.asa || parte.id === j.fuselagem) ? j.pronta : undefined, base = junta ? `${propria}#junta${junta.chave}` : propria;
+      return [{ parte, pedida: { parte, linha, lida, base, junta, amparados, ajustes, chave: amparados.length ? `${base}#${JSON.stringify(chaveDosAmparos(amparados, ajustes))}` : base } }];
     });
   }
 
@@ -403,7 +468,9 @@ export class EstruturasGuardadas {
       const forma = formaDe(p.lida), tipo = p.linha.tipoEstrutura ?? e.tipoEstrutura;
       g.naPeca = daForma(forma);
       if (tipo !== "casca") throw new ErroEstrutura(`${NOMES_TIPO[tipo]} ainda não é gerada: use a casca com reforço.`, true);
-      plano = planejarParte(e, p.linha, forma);
+      const { junta, pose, motivo } = p.junta ?? {};
+      if (motivo) throw new ErroEstrutura(motivo);
+      plano = !junta ? planejarParte(e, p.linha, forma) : forma.tipo === "asa" ? planoComJunta(planejarParte(e, p.linha, forma), junta) : planoDaFuselagemComJunta(e, p.linha, forma, junta, pose!);
       g.avisos = plano.avisos;
     } catch (x) {
       g.motivo = x instanceof Error ? x.message : String(x);
@@ -411,7 +478,6 @@ export class EstruturasGuardadas {
       return { g, pane };
     }
     if (p.amparados.length) return this.comAmparos(e, p, plano, g, etapa, motor);
-    // A junta da asa (campo `junta`) entra aqui: muda a malha da asa e da fuselagem antes dos cortes, com e sem amparo.
     const asa = plano.forma.tipo === "asa", k = await motor.abrir();
     try {
       await etapa("malha");
@@ -557,12 +623,14 @@ export class EstruturasGuardadas {
     });
     if (!partes.length) avisos.push("Não há asa nem fuselagem ativa nesta Aeronave para receber a estrutura.");
     if (doGrupo.some((f) => f.tipo === "carenagem" && !estaSuprimida(f, features))) avisos.push("A carenagem não entra na estrutura.");
+    const pronta = e.junta && this.juntaDe(e, features, lidas)?.pronta;
+    if (e.junta && !pronta && doGrupo.length) avisos.push(SEM_ASA);
     const orfas = e.partes.filter((l) => !doGrupo.some((f) => f.id === l.parte)).length;
     if (orfas) avisos.push(orfas > 1 ? `As mudanças feitas em ${orfas} partes que não existem mais na Aeronave não valem.` : "As mudanças feitas numa parte que não existe mais na Aeronave não valem.");
     if (falhas) avisos.push(falhas > 1 ? `${falhas} peças não puderam ser geradas.` : "Uma peça não pôde ser gerada.");
     const tem = (...s: ParteDaEstrutura["estado"][]) => partes.some((p) => s.includes(p.estado));
     const estado = !tem("naoGerada", "desatualizada") ? (partes.length ? "pronta" : "naoGerada") : tem("pronta", "desatualizada") ? "desatualizada" : "naoGerada";
-    return { estado, partes, avisos, amparosSemParte: amparos.semParte.map(recusado), massa, ...(massa > 0 && { centro: soma.map((v) => v / massa) as Vec3 }) };
+    return { estado, partes, avisos, amparosSemParte: amparos.semParte.map(recusado), ...(e.junta && { junta: resumoDaJunta(pronta || undefined) }), massa, ...(massa > 0 && { centro: soma.map((v) => v / massa) as Vec3 }) };
   }
 
   /** O kernel não distingue apagar de retroceder a árvore: o que saiu do documento espera, até `LIMITE_FORA`, para poder voltar. */
