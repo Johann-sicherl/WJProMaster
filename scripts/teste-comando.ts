@@ -38,13 +38,13 @@ function recusa(nome: string, f: () => unknown, ...t: string[]) {
   verdade(`recusa: ${nome}`, e instanceof ErroComando && t.every((x) => (e as Error).message.includes(x)), `→ "${(e as Error | undefined)?.message ?? "não recusou"}"`);
 }
 
-// ---------- caso de prova: medidas da asa voadora, com 23112 (o perfil dela não está no repositório) ----------
+// ---------- asa inventada, afilada e de dobradiça enflechada, com NACA 23112 ----------
 interface Cena { p: ParamAsa; pele: Pele; sup: SuperficiePronta }
 function cena(naca = "23112", mais: Partial<Superficie> = {}, geral: Partial<ParamAsa> = {}, tipo: TipoSuperficie = "aileron"): Cena {
-  const s: Superficie = { id: 1, tipo, de: 200, ate: 700, corda: 25, folga: 0.5, deflexao: 0, ladoOposto: "contrario", ...mais };
+  const s: Superficie = { id: 1, tipo, de: 180, ate: 660, corda: 25, folga: 0.5, deflexao: 0, ladoOposto: "contrario", ...mais };
   const p = { ...paramAsaPadrao(), ...geral, superficies: [s] }, base = p.estacoes[0];
   p.estacoes = [];
-  for (const l of [{ corda: 240, posicao: 0 }, { corda: 120, posicao: 800, recuo: 403.0461 }]) { p.estacoes.push({ ...base, id: idEstacao(p.estacoes), ...l }); usarPerfil(p, p.estacoes.length - 1, perfilNaca(naca)); }
+  for (const l of [{ corda: 230, posicao: 0 }, { corda: 130, posicao: 760, recuo: 330 }]) { p.estacoes.push({ ...base, id: idEstacao(p.estacoes), ...l }); usarPerfil(p, p.estacoes.length - 1, perfilNaca(naca)); }
   const env = envoltoria(p, montarAsa(p)), { prontas, falhas: f } = prepararSuperficies(env, [s], p.inteira);
   if (!prontas.length) throw new Error(f.map((x) => x.motivo).join());
   return { p, pele: peleDaAsa(env), sup: prontas[0] };
