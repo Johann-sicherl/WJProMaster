@@ -93,6 +93,17 @@ export function lerEstrutura(f: FeatureEstrutura) {
     for (const k of ["passo", "altura"] as const) if (k in p && typeof p[k] !== "number") delete p[k];
     p.itens = objetos(p.itens).filter((i) => typeof i.id === "string");
     for (const k of ["cortes", "tubos", "aberturas"] as const) numerar((p[k] = objetos(p[k] as never[])) as { id: number }[]);
+    if (!("amparos" in p)) continue;
+    const l = objetos(p.amparos!).filter((a) => typeof a.componente === "string" && a.componente);
+    for (const a of l) {
+      if (a.lado !== 1 && a.lado !== -1) delete a.lado;
+      for (const k of ["folga", "parede", "furo"] as const) if (k in a && typeof a[k] !== "number") delete a[k];
+      if (!["casca", "caverna", "nervura", "longarina"].includes(a.ligar!)) delete a.ligar;
+      if (!["parafuso", "inserto", "cinta"].includes(a.fixacao!)) delete a.fixacao;
+      if ("inserto" in a && !(typeof a.inserto?.diametro === "number" && typeof a.inserto.profundidade === "number")) delete a.inserto;
+      if ("suprimido" in a) a.suprimido = a.suprimido === true;
+    }
+    if (l.length) p.amparos = l; else delete p.amparos;
   }
 }
 
