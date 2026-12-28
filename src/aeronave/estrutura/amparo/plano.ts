@@ -334,10 +334,20 @@ export function saidaDaJunta(g: GeralEstrutura, p: EstruturaDaParte, plano: Plan
   const medir = medidorDaJunta(recebe, false, Math.max(...[...evitar, f.de, f.ate].map((x) => f.pele.secaoEm(limitar(x, f.de, f.ate)).meiaLargura))), aj = ajusteDe(ajustes, c), [ini, fim] = [Math.min(...evitar), Math.max(...evitar)];
   const em = (d: P2, t: number) => { const passo = girar(inverso(P.daPeca), [d[0] * t, d[1] * t, 0]); return { ...c, lugar: { ...c.lugar, t: soma(c.lugar.t, passo) } }; };
   const planejar = (d: P2, t: number) => { try { return planejarUm(semJunta, em(d, t), tipoDoAmparo(c.ficha.categoria, f.tipo)!, aj); } catch (e) { if (e instanceof ErroEstrutura) return null; throw e; } };
-  const saidas: { nome: string; mm: number }[] = [], agora = planejar([1, 0], 0);
+  const saidas: { nome: string; mm: number; corte?: string }[] = [], agora = planejar([1, 0], 0);
   if (!agora) return "";
+  /** a janela do corte entre a placa e a junta, se com um corte à mão ali o motor de `c` entra */
+  const cortando = (c: ComponenteAmparado, a: PlanoDoAmparo): string | null => {
+    const de = a.faixa[1] + LONGE_DO_AMPARO, ate = ini - LONGE_DO_AMPARO, valor = (de + ate) / 2 - f.de, cortes = [...p.cortes, { id: Math.max(0, ...p.cortes.map((q) => q.id)) + 1, modo: "mm" as const, valor }];
+    try { if (!planejar1(g, { ...p, cortes }, { ...plano, ...cortar(f, espacoUtil(impressora(g.impressora)), [], cortes.map((q) => posicaoDaMarca(q, f.de, f.ate))) }, c, ajustes)) return null; }
+    catch (e) { if (e instanceof ErroEstrutura) return null; throw e; }
+    return `faça um corte à mão entre ${doComeco(P, de)} e ${doComeco(P, ate)} do começo`;
+  };
   // já há lugar para o corte entre a placa e a junta, e ele não está lá
-  if (motor && agora.faixa[1] <= ini - 2 * LONGE_DO_AMPARO) return ` ${p.cortes.length ? "Faça" : "O corte automático não achou lugar entre os dois: leve o motor para o nariz ou faça"} um corte à mão entre ${doComeco(P, agora.faixa[1] + LONGE_DO_AMPARO)} e ${doComeco(P, ini - LONGE_DO_AMPARO)} do começo.`;
+  if (motor && p.cortes.length && agora.faixa[1] <= ini - 2 * LONGE_DO_AMPARO) {
+    const janela = cortando(c, agora);
+    if (janela) return ` ${janela[0].toUpperCase()}${janela.slice(1)}.`;
+  }
   // quem bateu foi um detalhe da malha que esta conta não vê: sem medida, para não dizer uma que não serve
   if (!motor && !medir(formasPorCima(agora))) return " Afaste o componente dela.";
   for (const { nome, d } of LADOS) {
@@ -358,14 +368,16 @@ export function saidaDaJunta(g: GeralEstrutura, p: EstruturaDaParte, plano: Plan
       if (!la) break;
       if (!livreDe(la)(0)) { a = la; continue; }
       // sozinho na parte, com os cortes refeitos: a placa do motor precisa mesmo do corte entre ela e a junta
-      const r = planejar1(g, p, plano, em(d, t), ajustes);
-      if (r && (!motor || d[0] > 0 || r.cortes.some((x) => x >= r.amparos[0].faixa[1] + LONGE_DO_AMPARO - 1e-6 && x <= ini - LONGE_DO_AMPARO + 1e-6))) saidas.push({ nome, mm: t });
+      const r = planejar1(g, p, plano, em(d, t), ajustes), corte = motor && d[0] < 0 && p.cortes.length && !p.cortes.some((q) => { const x = posicaoDaMarca(q, f.de, f.ate); return x > la.faixa[1] && x < ini; }) ? cortando(em(d, t), la) : null;
+      if (corte) saidas.push({ nome, mm: t, corte });
+      else if (r && (!motor || d[0] > 0 || r.cortes.some((x) => x >= r.amparos[0].faixa[1] + LONGE_DO_AMPARO - 1e-6 && x <= ini - LONGE_DO_AMPARO + 1e-6))) saidas.push({ nome, mm: t });
       break;
     }
   }
   const [x, y] = saidas.sort((u, v) => u.mm - v.mm);
   if (!x) return ` Nenhum lugar ${motor ? "para o nariz ou para a cauda" : "em linha reta dali, para o nariz, para a cauda, para cima ou para baixo,"} serve${p.cortes.length ? " com os cortes feitos à mão" : ""}: mude o componente de posição ou a junta.`;
-  return ` Leve o componente ${mm(x.mm)} ${x.nome}${y ? ` ou ${mm(y.mm)} ${y.nome}` : ""}.`;
+  const levar = (v: (typeof saidas)[number]) => `${mm(v.mm)} ${v.nome}${v.corte ? ` e ${v.corte}` : ""}`;
+  return ` Leve o componente ${levar(x)}${y ? ` ou ${levar(y)}` : ""}.`;
 }
 const planejar1 = (g: GeralEstrutura, p: EstruturaDaParte, plano: PlanoDaParte, c: ComponenteAmparado, ajustes: readonly AjusteAmparo[]) => { const r = planejarAmparos(g, p, plano, [c], ajustes, false); return r.amparos.length ? r : null; };
 

@@ -28,7 +28,8 @@ const LONGE = 1e4, FATIA = 2;
 /** `certo`: só o que é da junta com certeza. Senão, com a boca em funil e o pé, por cima: serve para dizer até onde afastar. */
 function trechosDaJunta({ tubo: t, parafuso: b }: EncaixeDaJunta, certo: boolean, meia: number): Trecho[] {
   const mais = certo ? 0 : t.boca, l: Trecho[] = [
-    { onde: "tubo", eixo: t.eixo, raio: t.furo / 2 + mais, de: 0, ate: LONGE, desce: 0 },
+    { onde: "tubo", eixo: t.eixo, raio: t.furo / 2, de: 0, ate: t.dentro, desce: 0 },
+    { onde: "tubo", eixo: t.eixo, raio: t.furo / 2 + mais, de: t.dentro, ate: LONGE, desce: 0 },
     // a chave só precisa do vão pedido a partir do apoio da cabeça
     { onde: "parafuso", eixo: b.eixo, raio: b.passagem, de: Math.max(0, b.apoio - b.vao), ate: b.apoio, desce: 0 },
     { onde: "parafuso", eixo: b.eixo, raio: b.furo / 2, de: b.apoio, ate: LONGE, desce: 0 },
