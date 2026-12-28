@@ -79,6 +79,9 @@ import { esquemaAeronave, formAeronave, preencherVistasAeronave, type OpcoesAero
 import { facesDaParte } from "./aeronave/arraste";
 import { ligarArrasteAeronave, type ArrasteAeronave, type ParteArrastavel } from "./ui/arrasteAeronave";
 import { esquemaCarenagem } from "./ui/painelCarenagem";
+import { abrirComponentes, type FichaPropria, type PainelComponentes } from "./ui/painelComponentes";
+import { componentesDaPeca, componentesPorCategoria, esquemaComponente, rotuloDaCategoria } from "./ui/painelComponente";
+import { fichasParaGravar, porComponente } from "./componentes/edicao";
 import { esquemaEstrutura, mostrarProgresso, RECOLHIDAS_ESTRUTURA } from "./ui/painelEstrutura";
 import { CotasEngrenagemNaVista } from "./biblioteca/desenhoCotasEngrenagem";
 import { aoMudarCotasEngrenagem, cotasDasPrefs, cotasMarcadas } from "./biblioteca/painelEngrenagens";
@@ -500,6 +503,8 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     atualizarRefsPendente = false;
     void atualizarReferenciasDoContexto();
   }
+  const comps = componentesDaPeca(doc, ativas());
+  viewport.mostrarComponentes(comps.itens); // antes de enquadrar: contam na caixa
   viewport.mostrarPrevia(previaAtiva() ? r.previaRemovido : null);
   const regioesMudaram = atualizarRegioesDividir(comando?.f.tipo === "dividir" ? r.regioes ?? null : null);
   if (primeiraRegeneracao && r.malha) {
@@ -514,6 +519,7 @@ function aoRegenerar(r: ResultadoRegeneracao, ms: number) {
     const antes = avisosPorFeature.get(a.id);
     avisosPorFeature.set(a.id, antes ? `${antes}\n${a.mensagem}` : a.mensagem);
   }
+  for (const [id, m] of comps.avisos) avisosPorFeature.set(id, m);
   tempos = r.tempos;
   referenciasKernel = r.referencias;
   planosResolvidos.clear();
@@ -829,6 +835,7 @@ function executarComando(c: Comando, aba: IdAba, botao: HTMLElement) {
   if (c.id === "perfis-aero") return void abrirPerfisAero();
   if (c.id === "corpo-aero") return void criarCorpoAero();
   if (c.id === "estrutura") return criarEstrutura();
+  if (c.id === "componentes-aero") return escolherComponente();
   if (c.id === "sustentacao") return void abrirSustentacao(selecao?.tipo === "feature" ? selecao.id : undefined);
   if (aba === "sketch") return void comandoEsboco(c, botao);
   if (aba === "avaliar") return comandoAvaliar(c.id);
@@ -1493,6 +1500,7 @@ function esquemaComando(c: { f: Feature; modo?: "chapa" | "corpo" }): Esquema<Fe
       usado: carenagensCalculadas[f.id],
     }) as unknown as Esquema<Feature>;
   }
+  if (c.f.tipo === "componente") return esquemaComponente(c.f, doc, avisosPorFeature.get(c.f.id)) as unknown as Esquema<Feature>;
   if (c.f.tipo === "estrutura") return esquemaEstrutura(c.f, opcoesEstrutura(c.f)) as unknown as Esquema<Feature>;
   if (c.modo === "corpo") {
     const corpo = (c as ComandoAtivo).corpo!;
@@ -1524,7 +1532,7 @@ function abrirComando(f: Feature, novo: boolean, modo?: "chapa" | "corpo", comPa
     f, novo, snapshot: fotografia, campo: null, recolhidas: new Set(f.tipo === "asa" ? caixasRecolhidasDaAsa(f) : f.tipo === "estrutura" ? RECOLHIDAS_ESTRUTURA : []),
     aba: f.tipo === "furo" ? "Tipo" : undefined, modo,
     // Asa e Fuselagem: cada mudança do painel é um passo, para o ↶ (Ctrl+Z) desfazer só ela, sem fechar o painel
-    passos: f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
+    passos: f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || f.tipo === "componente" || corpo ? { feitos: [fotografar(doc)], desfeitos: [] } : undefined,
     corpo: corpo && { p: corpo.p, fotos: new Map([[fotografar(doc), JSON.stringify(corpo.p)]]) },
     ultima: f.tipo === "aeronave" ? fotografar(doc) : undefined,
   };
@@ -1666,7 +1674,7 @@ function renderizarComando() {
 let carenagensCalculadas: NonNullable<ResultadoRegeneracao["carenagens"]> = {};
 
 /** Painéis que mostram as próprias recusas e avisos: redesenham quando eles mudam. */
-const redesenhaPorMensagens = (f: Feature) => f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura";
+const redesenhaPorMensagens = (f: Feature) => f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || f.tipo === "componente";
 
 function mensagensDoComando(f: Feature): string {
   if (f.tipo === "aeronave") return partesDe(f.id, doc.features).map((p) => mensagensDe(p.id)).join() + mensagensDe(f.id);
@@ -1843,6 +1851,35 @@ let estruturasCalculadas: NonNullable<ResultadoRegeneracao["estruturas"]> = {};
 let geracao: { id: string; controle: AbortController; retrato: string; progresso: ProgressoEstrutura | null; mudou?: boolean; fim?: boolean } | null = null;
 /** Estruturas com a forma externa à vista, a pedido (só nesta janela): de fábrica a casca gerada fica no lugar dela. */
 const formasAVista = new Set<string>();
+
+let baseAberta: PainelComponentes | null = null;
+/** Toolbox → Componentes: escolher a ficha na base e pôr em `dona`, ou na aeronave selecionada (ou na última da árvore). */
+function escolherComponente(dona?: string) {
+  prepararComandoDeRecurso();
+  if (comando) return;
+  baseAberta?.fechar();
+  const grupos = ativas().filter((f): f is FeatureAeronave => f.tipo === "aeronave" && !f.suprimida);
+  if (!grupos.length) return avisar("O componente precisa de uma Aeronave ativa na peça: crie uma no botão Aeronave.", 6000);
+  const sel = dona ? grupos.find((g) => g.id === dona) : featureSelecionada(), grupo = grupos.find((g) => g === sel || (!!sel && aeronaveDe(sel, doc.features) === g)) ?? grupos[grupos.length - 1];
+  baseAberta = abrirComponentes($("viewport").parentElement!, {
+    fichas: () => (doc.fichas ?? []).filter((x): x is FichaPropria => x.origem === "propria"),
+    gravarFichas: (l) => {
+      doc.fichas = [...(doc.fichas ?? []).filter((x) => x.origem !== "propria"), ...l];
+      registrarPasso();
+      salvarAutosave();
+      regenerar();
+    },
+    usados: () => doc.features.flatMap((f) => (f.tipo === "componente" ? [f.ficha] : [])),
+    aoPor: (r) => {
+      baseAberta?.fechar();
+      baseAberta = null;
+      if (!doc.features.some((f) => f.id === grupo.id)) return avisar("A Aeronave não existe mais.", 6000);
+      const origem = (r as Partial<FichaPropria>).origem === "propria" ? "propria" : "base";
+      abrirComando(porComponente(doc, grupo.id, { ...r, origem }), true);
+    },
+    aoFechar: () => { baseAberta = null; },
+  });
+}
 
 /** Toolbox → Estrutura para impressão: na aeronave selecionada (ou na última da árvore); cada uma tem só uma. */
 function criarEstrutura() {
@@ -2454,9 +2491,11 @@ function aplicarExibicaoCorpos() {
   const faces = ultimaMalha?.faces;
   const trechos: { ini: number; qtd: number; modo: 1 | 2 }[] = [];
   const facesOcultas = new Set<number>(), cobertos = corposCobertos();
+  // com o painel de um componente aberto a peça fica translúcida: quase todos vão por dentro dela
+  const verDentro = comando?.f.tipo === "componente";
   corpos.forEach((c, i) => {
     const k = chaveCorpo(i), por = cobertos.get(i);
-    const modo = corposOcultos.has(k) || (por && !formasAVista.has(por)) ? 1 : corposTransparentes.has(k) ? 2 : 0;
+    const modo = corposOcultos.has(k) || (por && !formasAVista.has(por)) ? 1 : verDentro || corposTransparentes.has(k) ? 2 : 0;
     if (!modo) return;
     if (c.malha) trechos.push({ ini: c.malha.ini, qtd: c.malha.qtd, modo });
     else if (faces) for (const fi of c.faces) {
@@ -3843,6 +3882,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
     li.classList.toggle("com-erro", errosPorFeature.has(f.id));
     li.classList.toggle("com-aviso", !errosPorFeature.has(f.id) && avisosPorFeature.has(f.id));
     li.classList.toggle("editando", f.id === editor?.esb.id);
+    li.classList.toggle("componente", f.tipo === "componente");
     li.innerHTML = `
       ${seta === null ? `<span class="item-seta vazia"></span>` : `<button class="item-seta" aria-expanded="${seta}" aria-label="${seta ? "Recolher" : "Mostrar elementos usados"}">${seta ? "▾" : "▸"}</button>`}
       <span class="item-ic">${ICONES[iconeFeature(f)]}</span>
@@ -3852,7 +3892,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
     li.querySelector("strong")!.textContent = temReferenciaDeContexto(f) ? `${f.nome} ${contexto ? "->" : "->?"}` : f.nome;
     const opr = "operacao" in f && f.operacao === "cortar" ? " · corte" : "";
     const ms = tempos.find((t) => t.id === f.id)?.ms;
-    li.querySelector("small")!.textContent = `${ROTULO_TIPO[f.tipo]}${opr}${f.id === editor?.esb.id ? " · editando" : ""}${ms && ms > 300 ? ` · ${(ms / 1000).toFixed(1)} s` : ""}`;
+    li.querySelector("small")!.textContent = `${f.tipo === "componente" ? rotuloDaCategoria(doc, f) : ROTULO_TIPO[f.tipo]}${opr}${f.id === editor?.esb.id ? " · editando" : ""}${ms && ms > 300 ? ` · ${(ms / 1000).toFixed(1)} s` : ""}`;
     li.title = errosPorFeature.get(f.id) ?? avisosPorFeature.get(f.id) ?? "";
     li.onclick = (ev) => {
       if ((ev.target as HTMLElement).closest(".item-seta")) {
@@ -3883,7 +3923,7 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       limparSelPeca();
       definirSel({ tipo: "feature", id: f.id });
       renderizarTudo();
-      if (f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
+      if (f.tipo === "asa" || f.tipo === "fuselagem" || f.tipo === "aeronave" || f.tipo === "carenagem" || f.tipo === "estrutura" || f.tipo === "componente" || !mostrarCotasNoModelo(f, false, true)) abrirComando(f, false);
     };
     li.oncontextmenu = (ev) => {
       ev.preventDefault();
@@ -3897,9 +3937,15 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
     if (f.tipo === "aeronave") {
       const partes = partesDe(f.id, doc.features);
       // o grupo nasce aberto: aqui `expandidos` guarda o que foi recolhido
-      const aberto = !expandidos.has(f.id) || partes.some((p) => p.id === idSelecionado());
-      lista.appendChild(itemFeature(f, i, nivel, partes.length ? aberto : null));
-      if (aberto) for (const p of partes) adicionar(p, doc.features.indexOf(p), nivel + 1);
+      const comps = componentesPorCategoria(doc, f.id), compAVista = comps.some((c) => c.id === idSelecionado() || c.id === comando?.f.id);
+      const aberto = !expandidos.has(f.id) || compAVista || partes.some((p) => p.id === idSelecionado());
+      lista.appendChild(itemFeature(f, i, nivel, partes.length || comps.length ? aberto : null));
+      if (!aberto) return;
+      for (const p of partes) adicionar(p, doc.features.indexOf(p), nivel + 1);
+      if (!comps.length) return;
+      const pastaAberta = !expandidos.has(`${f.id}:componentes`) || compAVista;
+      lista.appendChild(pastaDeComponentes(f, comps.length, pastaAberta, nivel + 1));
+      if (pastaAberta) for (const c of comps) adicionar(c, doc.features.indexOf(c), nivel + 2);
       return;
     }
     const u = elementosUsados(f);
@@ -3916,6 +3962,39 @@ function preencherArvore(lista: HTMLElement, mini: boolean) {
       contagem.set(ref.tipo, k + 1);
       lista.appendChild(itemUsado(ref, k, nivel + 1));
     }
+  };
+
+  /** Pasta "Componentes" da aeronave: nasce aberta, como o grupo. */
+  const pastaDeComponentes = (grupo: Feature, quantos: number, aberta: boolean, nivel: number) => {
+    const li = document.createElement("li");
+    li.className = "item filho pasta-componentes";
+    li.style.setProperty("--nivel", String(nivel));
+    li.classList.toggle("suprimida", estaSuprimida(grupo, doc.features));
+    li.innerHTML = `<button class="item-seta" aria-expanded="${aberta}" aria-label="${aberta ? "Recolher" : "Mostrar"} componentes">${aberta ? "▾" : "▸"}</button>
+      <span class="item-ic">${ICONES.pasta}</span><span class="item-texto"><strong>Componentes</strong><small>${quantos === 1 ? "1 item" : `${quantos} itens`}</small></span>`;
+    const chave = `${grupo.id}:componentes`, por = () => mostrarBarraNoItem(li, [{ rotulo: "Pôr componente", icone: "componenteAeronave", acao: () => escolherComponente(grupo.id) }]);
+    li.onclick = (ev) => {
+      if ((ev.target as HTMLElement).closest(".item-seta")) {
+        if (aberta) {
+          expandidos.add(chave);
+          // o item selecionado segura a pasta aberta: recolher tira a seleção dele
+          const sel = featureSelecionada();
+          if (!comando && sel?.tipo === "componente" && sel.aeronave === grupo.id) {
+            definirSel(null);
+            esconderBarraContexto();
+            atualizarStatus();
+          }
+        } else expandidos.delete(chave);
+        return renderizarArvore();
+      }
+      if (editor || comando) return avisar("Conclua o comando atual (✓) antes de selecionar outro item.");
+      por();
+    };
+    li.oncontextmenu = (ev) => {
+      ev.preventDefault();
+      if (!editor && !comando) por();
+    };
+    return li;
   };
 
   /** Elemento usado (face, aresta, plano, recurso…): toque destaca/seleciona. */
@@ -5654,6 +5733,8 @@ function salvarPeca(): Promise<string> {
   }
   capturarAtiva(doc);
   limparConfiguracoes(doc);
+  const fichas = fichasParaGravar(doc);
+  if (fichas) doc.fichas = fichas; else delete doc.fichas;
   const dados = new Blob([JSON.stringify(doc, null, 2)], { type: "application/octet-stream" });
   avisar("Salvando no cofre…");
   const p = salvarNoCofre("cad", `${doc.nome}.wjcad`, dados, (nome) => {

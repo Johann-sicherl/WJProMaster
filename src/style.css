@@ -789,6 +789,8 @@ body.disp-tablet .esb-ferr-btn, body.disp-celular .esb-ferr-btn { width: 48px; h
 .arvore .item-seta:hover { color: var(--acento); }
 .arvore .item-seta.vazia { display: inline-block; }
 .arvore .item.filho .item-ic svg { width: 18px; height: 18px; }
+.arvore .item.pasta-componentes, .arvore .item.componente { min-height: var(--toque); }
+.arvore .pasta-componentes .item-seta { min-height: var(--toque); min-width: var(--toque); margin: 0 -6px 0 -14px; }
 .arvore .item.retrocedida { opacity: 0.4; }
 .barra-retrocesso {
   display: flex;
@@ -990,6 +992,8 @@ body.disp-celular .lateral {
   transition: transform 0.18s ease-out;
 }
 body.disp-celular.lateral-aberta .lateral { transform: none; }
+/* por cima da gaveta: tocar num item da árvore mostra as ações dele ali mesmo */
+body.disp-celular .barra-contexto { z-index: 21; }
 body.disp-celular .barra-vistas {
   left: 58px; /* deixa livre o botão da árvore flutuante */
   right: 8px;
