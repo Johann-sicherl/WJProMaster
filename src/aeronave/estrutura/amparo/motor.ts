@@ -11,32 +11,15 @@ import type { Caixa } from "../../../componentes/avisos";
 import { escalar, type Lugar } from "../../../componentes/lugar";
 import type { V3 } from "../../../componentes/tipos";
 import { naMesa } from "../cortes";
-import type { FormaFuselagem } from "../forma";
 import { ocoDaFuselagem } from "../fuselagem";
 import { conferir, type M, type OficinaMalha } from "../malha";
 import type { GeralEstrutura, PlanoDaParte } from "../plano";
 import { ErroEstrutura, espacoUtil, impressora, mm, REGRAS } from "../regras";
-import { cabeOco, contornoDaFuselagem, inclinacaoDaPele } from "../secao";
-import { REGRAS_AMPARO } from "./regras";
+import { cabeOco } from "../secao";
+import { folgaAte, medidorDaSaida, naoPassa, placaNoLugar, rampaDoBatente, REGRAS_PLACA, saidaDaPlaca, soma, trechoDaPlaca, vetorial } from "./placa";
 import type { FalhaDoAmparo, PlanoDoAmparo } from "./tipos";
 
-/** Tudo escolha nossa, a ensaiar (mm, menos onde diz filetes). */
-export const REGRAS_PLACA = {
-  /** filetes: espessura da saia e das nervuras; material em volta da passagem */
-  filetes: { reforco: 4, passagem: 4 },
-  /** raio na raiz do reforço: este ou a espessura dele, o maior */
-  raio: 2,
-  /** uma nervura a cada tantos mm de volta, em grupos de quatro */
-  passoDasNervuras: 40,
-  /** nervura mais curta que isto não sai */
-  nervuraMinima: 4,
-  /** passagem de fio e de ar: a maior que couber entre as duas medidas */
-  passagem: { maior: 12, menor: 4 },
-  /** quanto a placa pega do batente, no mínimo */
-  encosto: 1,
-  /** Ø livre para a porca e a arruela, ou a cabeça do parafuso: `vezes` × furo + `mais` */
-  porca: { vezes: 2, mais: 1.5 },
-} as const;
+export { REGRAS_PLACA };
 
 /** Quanto se tira a menos que a parede, para não raspar a pele. */
 const LONGE_DA_PELE = 0.05;
@@ -56,22 +39,6 @@ export interface ParedeDeFogo extends Pick<PlanoDoAmparo, "componente" | "lado" 
   avisos: string[];
 }
 
-const soma = (a: V3, b: V3, k = 1): V3 => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
-const vetorial = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-
-/** Distância de `p` ao contorno convexo `l`: positiva dentro, negativa fora. */
-function folgaAte([x, y]: P2, l: P2[]): number {
-  let menor = Infinity, mais = false, menos = false;
-  l.forEach((a, i) => {
-    const b = l[(i + 1) % l.length], u = b[0] - a[0], v = b[1] - a[1], c = Math.hypot(u, v);
-    if (c < 1e-9) return;
-    const lado = (u * (y - a[1]) - v * (x - a[0])) / c, k = Math.max(0, Math.min(1, ((x - a[0]) * u + (y - a[1]) * v) / (c * c)));
-    if (lado > 1e-9) mais = true; else if (lado < -1e-9) menos = true;
-    menor = Math.min(menor, Math.hypot(a[0] + k * u - x, a[1] + k * v - y));
-  });
-  return mais && menos ? -menor : menor;
-}
-
 /** Corpo do motor: o plano guarda a caixa em volta dele, que é redondo no eixo. */
 function cilindroDaCaixa(k: OficinaMalha, c: Caixa, n: V3): { m: M; raio: number; ate: number[] } {
   const i = [0, 1, 2].reduce((a, b) => (Math.abs(escalar(c.eixos[b], n)) > Math.abs(escalar(c.eixos[a], n)) ? b : a)), raio = Math.max(...c.meia.filter((_, j) => j !== i));
@@ -79,41 +46,16 @@ function cilindroDaCaixa(k: OficinaMalha, c: Caixa, n: V3): { m: M; raio: number
   return { m: k.cilindro(pontas[0], pontas[1], raio), raio, ate: pontas.map((p) => escalar(p, n)) };
 }
 
-/**
- * Anéis da fuselagem em planos perpendiculares a `N`, que pode estar inclinado. Os contornos saem de 1 em 1 mm e entre
- * dois deles vale a reta.
- */
-function aneisNoPlano(f: FormaFuselagem, origem: V3, N: V3) {
-  const guardados = new Map<string, P2[]>(), dentro = (x: number) => Math.max(f.de, Math.min(f.ate, x));
-  const em = (x: number, t: number) => { const c = `${x}|${t}`; let l = guardados.get(c); if (!l) guardados.set(c, (l = contornoDaFuselagem(f, dentro(x), t))); return l; };
-  return (s: number, t: number): V3[] => {
-    const meio = origem[0] + s * N[0];
-    if (N[0] > 1 - 1e-9) return em(meio, t).map(([z, y]) => [meio, y, z]);
-    return em(Math.round(meio), t).map((_, j): V3 => {
-      let x = meio;
-      for (let i = 0; i < 60; i++) {
-        const a = Math.floor(x), u = x - a, p = em(a, t)[j], q = em(a + 1, t)[j], z = p[0] + (q[0] - p[0]) * u, y = p[1] + (q[1] - p[1]) * u;
-        const novo = origem[0] + (s - (y - origem[1]) * N[1] - (z - origem[2]) * N[2]) / N[0];
-        if (Math.abs(novo - x) < 1e-7) return [novo, y, z];
-        x = novo;
-      }
-      throw new ErroEstrutura("A fuselagem muda de largura depressa demais nesse lugar para uma placa inclinada. Alinhe o motor ou leve-o para trás.");
-    });
-  };
-}
-
 /** Placa e batente de um motor. Lança `ErroEstrutura` com o motivo; as malhas são de quem chamou. */
 export function malhaDaParedeDeFogo(k: OficinaMalha, g0: Pick<GeralEstrutura, "filete" | "impressora">, p: PlanoDaParte, a: PlanoDoAmparo): ParedeDeFogo {
-  const f = p.forma, { ponto, normal: n } = a.assento, B = a.batente;
+  const f = p.forma, B = a.batente;
   if (a.tipo !== "paredeDeFogo" || f.tipo !== "fuselagem" || !B) throw new ErroEstrutura("Este amparo não é a parede de fogo de uma fuselagem.");
   // a folga entre a placa e a pele sai do encosto: sem ele, a placa passaria pelo batente
-  if (B.altura - a.folga < REGRAS_PLACA.encosto - 1e-9) throw new ErroEstrutura(`Com folga de ${mm(a.folga)} a placa quase não encosta no batente de ${mm(B.altura)}: na parede de fogo use até ${mm(B.altura - REGRAS_PLACA.encosto)}.`);
-  const R = REGRAS_PLACA, avisos: string[] = [], E = a.parede, SAIA = REGRAS_AMPARO.saia, topo = E + SAIA;
-  const w = R.filetes.reforco * g0.filete, raio = Math.max(R.raio, w), t0 = p.parede + a.folga, tSaia = t0 + w, tPe = tSaia + raio;
-  // o motor pode estar de qualquer um dos lados; o batente, sempre do lado do nariz
-  const naFrente = n[0] < 0, N = (naFrente ? n.map((v) => -v) : n) as V3, O = naFrente ? ponto : soma(ponto, N, -E);
-  const U = a.base.eixos[1], V = vetorial(N, U), anel = aneisNoPlano(f, O, N), no = (l: V3[]) => l.map((q): P2 => { const d = soma(q, O, -1); return [escalar(d, U), escalar(d, V)]; });
-  const xs = [anel(0, t0), anel(topo, t0)].flat().map((q) => q[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const pega = B.altura - a.recuo;
+  if (pega - a.folga < REGRAS_PLACA.encosto - 1e-9) throw new ErroEstrutura(`Com folga de ${mm(a.folga)} a placa quase não encosta no batente de ${mm(B.altura)}: na parede de fogo use até ${mm(pega - REGRAS_PLACA.encosto)}.`);
+  const R = REGRAS_PLACA, avisos: string[] = [], E = a.parede, lugar = placaNoLugar(f, a), { naFrente, O, N, U, V, topo, anel } = lugar, SAIA = topo - E;
+  const w = R.filetes.reforco * g0.filete, raio = Math.max(R.raio, w), t0 = p.parede + a.folga + a.recuo, tSaia = t0 + w, tPe = tSaia + raio;
+  const no = (l: V3[]) => l.map((q): P2 => { const d = soma(q, O, -1); return [escalar(d, U), escalar(d, V)]; }), [x0, x1] = trechoDaPlaca(lugar, t0);
   for (const x of [x0, x1]) if (!cabeOco(f, x, tPe)) throw new ErroEstrutura("A fuselagem é pequena demais nesse lugar para a placa com a saia de reforço.");
 
   return k.escopo((g) => {
@@ -191,27 +133,26 @@ export function malhaDaParedeDeFogo(k: OficinaMalha, g0: Pick<GeralEstrutura, "f
     g(placa);
 
     // ---------- batente: encosto plano para a placa e rampa por baixo, que a parte é impressa com o nariz na mesa
-    const inclina = Math.acos(Math.min(1, N[0])), afina = Math.max(0, ...[x0, x1].map((x) => -inclinacaoDaPele(f, Math.max(f.de, Math.min(f.ate, x)))[0]));
-    const desce = B.altura * Math.max(REGRAS.rampa, 1 / Math.max(0.3, Math.tan(Math.PI / 4 - inclina) - afina)), pontaDoBatente = -B.comprimento - desce;
+    const pontaDoBatente = -B.comprimento - rampaDoBatente(f, N, B.altura, [x0, x1]);
     const inteiro = g(pilha([[pontaDoBatente, p.parede / 2], [0, p.parede / 2]]).subtract(pilha([[pontaDoBatente - SOBRA, p.parede], [pontaDoBatente, p.parede], [-B.comprimento, p.parede + B.altura], [SOBRA, p.parede + B.altura]])));
-    const [, fimDoOco] = p.ocos.find(([x, y]) => x <= x0 + 1e-6 && y >= x0) ?? [f.de, f.ate], comeco = p.ocos.find(([, y]) => y === fimDoOco)?.[0] ?? f.de;
+    const saida = saidaDaPlaca(f, p, x0), { comeco, fim } = saida;
     // no começo do oco a rampa entra na tampa do nariz, sem sair por ela
     const batente = k.semRestos(g(g(inteiro.trimByPlane([1, 0, 0], comeco - p.parede / 2)).subtract(g(k.unir(motor.map((c) => c.m))))), 1);
     g(batente);
 
     // ---------- caminho da placa: por trás, reto no eixo, até o fim da parte impressa
-    const parte = p.partes.find((q) => x0 >= q.de - 1e-6 && x0 < q.ate) ?? p.partes[p.partes.length - 1], ultima = parte === p.partes[p.partes.length - 1];
-    const fim = Math.min(parte.ate, fimDoOco), sombra = [anel(0, p.parede + LONGE_DA_PELE), anel(topo, p.parede + LONGE_DA_PELE)].flat();
+    const sombra = [anel(0, p.parede + LONGE_DA_PELE), anel(topo, p.parede + LONGE_DA_PELE)].flat();
     const oco = g(ocoDaFuselagem(k, f, [[Math.max(comeco, x0 - SOBRA), fim]], () => p.parede + LONGE_DA_PELE)!);
     const caminho = g(g(oco.intersect(g(Manifold.hull(sombra.flatMap((q): V3[] => [[x0 - 2 * SOBRA, q[1], q[2]], [fim + SOBRA, q[1], q[2]]]))))).trimByPlane(N, escalar(O, N)));
     const abrir = g(k.unir([caminho, ...motor.map((c) => c.m)]));
 
-    if (ultima) avisos.push("Atrás da placa esta parte é fechada: sem um corte ali, a placa não tem por onde entrar.");
+    if (saida.fechada) avisos.push("Atrás da placa esta parte é fechada: sem um corte ali, a placa não tem por onde entrar.");
     const cortados = p.itens.some((i) => i.tipo === "nervura" && i.trecho[1] > x0 && i.trecho[0] < fim) ? ["as nervuras"] : [];
     if (p.itens.some((i) => i.tipo === "caverna" && i.em > x0 && i.em < fim)) cortados.push("as cavernas");
     if (cortados.length) avisos.push(`Para a placa entrar por trás, ${cortados.join(" e ")} da fuselagem saem do caminho dela por ${mm(fim - x0)}.`);
-    const passa = pior();
-    if (passa) avisos.push(passa);
+    // o plano já encolheu a placa: isto só fala se ela vier de outro lugar ou se os cortes mudarem depois
+    const aperto = saida.fechada ? null : medidorDaSaida(f, p, lugar, x1, saida)(t0);
+    if (aperto && naoPassa(aperto)) avisos.push(`A placa não passa por trás: a ${mm(aperto.onde - f.de)} do começo ${aperto.naLuva ? "a luva da emenda" : "a fuselagem"} é ${mm(aperto.falta)} mais estreita que ela de um lado.`);
 
     // ---------- conferência e mesa
     const deitar: Lugar = { r: [U, V, N], t: [-escalar(U, O), -escalar(V, O), -aqui] };
@@ -223,17 +164,6 @@ export function malhaDaParedeDeFogo(k: OficinaMalha, g0: Pick<GeralEstrutura, "f
     const util = espacoUtil(impressora(g0.impressora)), pontos = [0, topo].flatMap((s) => no(anel(s, t0))), cabe = naMesa(pontos, util.mesa);
     if (!cabe || topo > util.altura) throw new ErroEstrutura(`A placa da parede de fogo não cabe na mesa de ${mm(util.mesa[0])} × ${mm(util.mesa[1])}, nem girada.`);
     return { componente: a.componente, lado: a.lado, nome: a.nome, placa, batente, abrir, deitar, mesa: { ...cabe, altura: topo }, avisos };
-
-    /** Onde o caminho é mais estreito que a placa, com a luva da emenda, que fica colada nesta parte. */
-    function pior(): string | null {
-      const contorno = [anel(0, t0), anel(topo, t0)].flat().map((q): P2 => [q[2], q[1]]), { luva } = REGRAS, daLuva = p.folga + luva.espessura;
-      let falta = 0, onde = 0, naLuva = false;
-      const ver = (x: number, mais: number) => { const l = contornoDaFuselagem(f as FormaFuselagem, x, p.parede + mais), v = -Math.min(...contorno.map((q) => folgaAte(q, l))); if (v > falta) { falta = v; onde = x; naLuva = mais > 0; } };
-      for (let x = x1; x < fim; x += 5) ver(x, 0);
-      ver(fim, 0);
-      if (!ultima) for (let x = Math.max(x1, fim - luva.base); x <= Math.min(f.ate, fim + luva.comprimento); x += 3) ver(x, daLuva);
-      return falta > 1e-3 ? `A placa não passa por trás: a ${mm(onde - f.de)} do começo ${naLuva ? "a luva da emenda" : "a fuselagem"} é ${mm(falta)} mais estreita que ela de um lado.` : null;
-    }
   });
 }
 

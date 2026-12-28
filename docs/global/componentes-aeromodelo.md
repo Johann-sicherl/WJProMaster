@@ -495,7 +495,9 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 
 - **Normal do assento:** aponta do amparo para o componente e manda em tudo. No inrunner o corpo fica atrás da placa.
 - **Batente da parede de fogo:** sempre do lado do **nariz**. O avião anda para lá, puxando ou empurrando, e a `carga` de empuxo do gerador só diz o eixo, não o sentido.
-- **Motor:** até 15° do eixo da fuselagem; precisa deixar 2 mm para o batente em toda a volta. Se a fuselagem afina atrás da placa, avisa que ela pode não entrar.
+- **Motor:** até 15° do eixo da fuselagem; precisa deixar 2 mm para o batente em toda a volta.
+- **Placa menor para passar pela luva (`recuo`, B10a-4, 28/12/2026):** calculado depois dos cortes, em `amparo/placa.ts`. Se a placa não passa por trás, encolhe por lado o que falta + a folga, e o batente sobe o mesmo tanto (tubo de Ø100: 0,8 + 0,3 = 1,1 mm; batente de 3,1), com aviso para centrar ao colar. Passando com menos que a folga, fica como está, com aviso. Sem corte atrás, não encolhe. Depois do corte a luva é medida reta (`contornoDoTunel`).
+- **Conferido de novo com o recuo:** motor na frente e furos contra o batente mais alto; motor atrás contra a saia (folga + recuo + 1,8 mm; vale também sem recuo); rampa do batente a 12 mm + folga do corte da frente, que muda de lugar ou, feito à mão, recusa o amparo.
 - **Ligação automática na fuselagem:** o mais perto entre duas cavernas (uma de cada lado, a até meio passo) e a pele. **Na asa:** duas nervuras paralelas vizinhas ou o tubo, a até meio passo; só então a pele, com aviso. A nervura da fuselagem não conta: é uma faixa junto da pele.
 - **Caverna é só o anel:** a distância vai até o material dela, e não até o plano.
 - **Treliça:** a pele só vale dentro de um quadro; fora dele, recusa.
