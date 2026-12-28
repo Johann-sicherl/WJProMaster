@@ -492,3 +492,15 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **Testado:** `teste-estrutura-resumo.ts` e `scripts/roteiro-estrutura.cjs` (43 conferências com o Worker real: tablet, celular e computador). No pacote publicado (`vite preview`), a aeronave de fábrica de 1 m, com 1 filete, sai em 9,5 s (13 peças, 469 g), com no máximo 0,17 s sem a tela responder. **Tempo e memória no tablet do Johann: não medidos.**
 
 **Falta:** E7 (tubo, tipo e passo por parte, Explodir e Corte, tocar na peça para isolar), E8 (STL por peça no cofre e no WJSlicer3D), E5 (encontro asa/fuselagem, carenagem) e E9.
+
+### 10.10 E8: STL por peça no cofre e no WJSlicer3D (28/12/2026)
+
+- **STL** (`emPe` e `EstruturasGuardadas.stl` em `src/kernel/estrutura.ts`): eixo da parte para cima, o lado liso do corte na mesa e a luva no topo, girado para caber, base em Z = 0; a cópia espelhada sai espelhada, com as faces para fora.
+- **Painel:** em cada peça, "Salvar STL" (explorador do cofre, com "No dispositivo") e "Abrir no WJSlicer3D"; em cima, "Salvar as N peças em STL" (uma pasta e um começo de nome; `exportarVarios` em `src/comum/cofre.ts`, com uma sincronia só no fim).
+- **WJSlicer3D:** recebe a peça já em pé e ajusta paredes = as da estrutura, largura = filete, gerador "Largura variável" e sem suporte (fica no painel, com o ↺).
+- **Fora de dia:** avisa antes de exportar ou abrir; só saem as peças em dia e nada é refeito sozinho.
+- **Escolhas da sessão:** não há seletor novo de filetes (vale o campo Parede da estrutura, de fábrica 1); peça desatualizada não sai, nem com aviso.
+- **Testado em Node:** `scripts/teste-estrutura-exportar.ts` (convencional de 800 mm, STL relido).
+- **Visto na tela (28/12/2026, `scripts/roteiro-estrutura-stl.cjs`):** tablet 18/18, celular 18/18, computador 15/15 (sem a conferência de 44 px); com `FATIAR=1` no tablet, 19/19 (fatiou no navegador em 28 s): salvar uma peça e as 13 no cofre (o mesmo nome vira versão 2), STL relido do cofre fechado e com o volume da peça, "No dispositivo", WJSlicer3D com 2 filetes de 0,45, Largura variável e sem suporte, aviso de estrutura fora de dia. Corrigido: trilha e "Salvar como tipo" da janela do cofre tinham menos de 44 px.
+- **Tempo de fatiar em Node** (Largura variável, filete 0,45, impressora de fábrica da estrutura): Fuselagem 1 de 4 (221 mm, 28 mil triângulos) 29 s com parede de 0,45 e 35 s com 0,9; Asa direita 1 de 3 (179 mm, 19 mil) 41 s e 52 s. A parede de 2 filetes **termina** (a nota antiga da §3.6 não se repetiu).
+- **Não testado:** aparelho real, Google Drive e pendrive (o cofre foi só o do navegador), impressão da peça.

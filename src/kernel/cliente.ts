@@ -243,6 +243,11 @@ export class ClienteKernel {
     await this.pedir<null>({ tipo: "esquecerEstruturas" });
   }
 
+  /** STL (em pé, em mm) da peça `copia` da estrutura `id`, como mostrada na última reconstrução. */
+  stlDaPeca(id: string, copia: number) {
+    return this.pedir<ArrayBuffer>({ tipo: "stlDaPeca", id, copia });
+  }
+
   /** Montagem STEP: corpos (STEP de cada peça) e instâncias posicionadas. Os bytes vão transferidos. */
   montagemStep(bytes: Uint8Array) {
     return this.pedir<LeituraMontagem>({ tipo: "montagemStep", bytes });

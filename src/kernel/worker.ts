@@ -53,6 +53,8 @@ export type PedidoKernel =
   | { tipo: "cancelarEstrutura"; seq: number }
   /** Troca de documento: solta as malhas guardadas e cancela o cálculo em curso. */
   | { tipo: "esquecerEstruturas"; seq: number }
+  /** STL de uma peça da estrutura mostrada na última reconstrução */
+  | { tipo: "stlDaPeca"; seq: number; id: string; copia: number }
   | { tipo: "projetar"; seq: number; itens: { chave: string; t: { pos: Vec3; rot: [number, number, number, number] } }[]; orientacao: Orientacao | Camera; tol: number; corte?: Corte };
 
 export type RespostaKernel =
@@ -234,6 +236,15 @@ self.onmessage = async (ev: MessageEvent<PedidoKernel>) => {
       case "esquecerEstruturas":
         estruturas.esvaziar();
         enviar({ tipo: "resposta", seq: p.seq, dados: null });
+        break;
+      case "stlDaPeca":
+        // `try` próprio: a recusa é da estrutura, e o OpenCascade não precisa ser recarregado
+        try {
+          const dados = estruturas.stl(p.id, p.copia);
+          enviar({ tipo: "resposta", seq: p.seq, dados }, [dados]);
+        } catch (e) {
+          enviar({ tipo: "erro", seq: p.seq, mensagem: e instanceof Error ? e.message : String(e) });
+        }
         break;
       case "exportar":
         enviar({ tipo: "resposta", seq: p.seq, dados: exportarComAvisos(p.formato) });

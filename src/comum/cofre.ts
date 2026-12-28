@@ -899,8 +899,47 @@ export async function exportarComo(app: ChaveApp, nomeBase: string, tipos: { ext
   return gravarExportacao(db, app, r.pasta, r.nome, dados, !!opcoes.semVersoes);
 }
 
-/** Grava a exportação no cofre: arquivo novo publicado, ou versão seguinte do que tem o mesmo nome. */
-async function gravarExportacao(db: Armazem, app: ChaveApp, pasta: string, nome: string, dados: Blob, semVersoes = false, cartao: Record<string, string> = {}): Promise<string> {
+/**
+ * Várias exportações de uma vez: o explorador abre uma só, para escolher a pasta e o começo dos nomes
+ * ("<começo> - <nome>.<ext>"); "No dispositivo" baixa todas. A sincronia com as cópias é uma só, no fim.
+ */
+export async function exportarVarios(app: ChaveApp, comeco: string, ext: string, itens: { nome: string; gerar: () => Promise<Blob> }[], aoProgredir?: (feitos: number) => void): Promise<string> {
+  const db = await abrirCofre();
+  const r = await explorarCofre({
+    titulo: `Exportar ${itens.length} arquivos .${ext} — escolha a pasta`, modo: "salvar", exts: [ext], rotuloFiltro: "", ext, nome: comeco,
+    inicio: (await pastaDoDocumento(app))?.id ?? (await pastaInicial(app)), dispositivo: true, substituir: true, botao: "Salvar no cofre",
+  });
+  if (!r) return "Exportação cancelada.";
+  const base = r.nome.replace(new RegExp(`\\.${ext}$`, "i"), "").replace(/[\\/:*?"<>|]/g, "_");
+  const fora: string[] = [];
+  for (const [i, item] of itens.entries()) {
+    aoProgredir?.(i);
+    const nome = `${base} - ${item.nome}.${ext}`, dados = await item.gerar();
+    if (r.dispositivo) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([dados], { type: "application/octet-stream" }));
+      a.download = nome;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      await new Promise((ok) => setTimeout(ok, 150)); // o navegador descarta downloads em rajada
+    } else {
+      const recusa = await gravarExportacao(db, app, r.pasta, nome, dados, false, {}, true);
+      if (recusa) fora.push(recusa);
+    }
+  }
+  if (r.dispositivo) return `✓ ${itens.length} arquivos salvos no dispositivo (pasta Downloads).`;
+  const sinc = await sincronizarCofre({ pedir: true, publicar: true });
+  const destino = ondeChegou(sinc);
+  if (destino.faltou) faixaConexoes(sinc);
+  const onde = caminhoDaPasta(await db.todos<Pasta>("pastas"), r.pasta);
+  return `✓ ${itens.length - fora.length} arquivos exportados${onde ? ` em ${onde}` : ""}. ${destino.texto}${fora.length ? ` ${fora.join(" ")}` : ""}`;
+}
+
+/**
+ * Grava a exportação no cofre: arquivo novo publicado, ou versão seguinte do que tem o mesmo nome.
+ * `semSincronia`: quem chama sincroniza depois; devolve "" quando gravou, ou o motivo da recusa.
+ */
+async function gravarExportacao(db: Armazem, app: ChaveApp, pasta: string, nome: string, dados: Blob, semVersoes = false, cartao: Record<string, string> = {}, semSincronia = false): Promise<string> {
   const usuario = await usuarioDo(db);
   const t = agora();
   const existente = (await db.todos<Arquivo>("arquivos")).find((x) => x.pasta === pasta && x.nome.toLowerCase() === nome.toLowerCase() && !x.lixeira);
@@ -937,6 +976,7 @@ async function gravarExportacao(db: Armazem, app: ChaveApp, pasta: string, nome:
   }
   await db.por("arquivos", a);
   avisarMudanca();
+  if (semSincronia) return "";
   const sinc = await sincronizarCofre({ pedir: true, publicar: true });
   const destino = ondeChegou(sinc);
   if (destino.faltou) faixaConexoes(sinc);
@@ -1333,7 +1373,7 @@ body.disp-celular .wjc-aba{width:26px;min-height:72px;font-size:12px}
 .wjc-janela .wje-barra>button{min-width:44px;padding:0 10px}
 .wjc-janela .wje-barra>button:disabled{opacity:.4;cursor:default}
 .wje-trilha{flex:1;min-width:160px;display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:2px 6px;border:1px solid #dfe5ec;border-radius:8px;background:#fafbfc}
-.wjc-janela .wje-trilha button{min-height:36px;padding:0 6px;border:0;background:none;font-weight:500}
+.wjc-janela .wje-trilha button{min-width:44px;padding:0 6px;border:0;background:none;font-weight:500}
 .wjc-janela .wje-trilha button[aria-current]{font-weight:700}
 .wje-trilha span{color:#8a96a3}
 .wje-nova{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fffbea;border-bottom:1px solid #f0e2a8}
@@ -1349,7 +1389,7 @@ body.disp-celular .wjc-aba{width:26px;min-height:72px;font-size:12px}
 .wje-d,.wje-t{font-size:13px;color:#55606d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wje-rodape{padding:10px 12px;border-top:1px solid #dfe5ec;display:flex;flex-direction:column;gap:8px}
 .wje-rodape .wjc-nome span,.wje-filtro span{min-width:120px;font-size:13px;color:#55606d}
-.wje-filtro{display:flex;align-items:center;gap:6px}.wje-filtro select{flex:1;min-height:40px;font:inherit;padding:0 8px;border:1px solid #c9d3de;border-radius:8px;background:#fff}
+.wje-filtro{display:flex;align-items:center;gap:6px}.wje-filtro select{flex:1;min-height:44px;font:inherit;padding:0 8px;border:1px solid #c9d3de;border-radius:8px;background:#fff}
 .wje-rodape p{margin:0;font-size:13px;color:#55606d}.wje-msg:empty{display:none}
 body.disp-celular .wje-cab,body.disp-celular .wje-lista li{grid-template-columns:minmax(0,1fr)}
 body.disp-celular .wje-d,body.disp-celular .wje-t{display:none}
