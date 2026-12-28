@@ -13,8 +13,8 @@ import { aplicarPose, desfazerPose, meiaLarguraEm } from "../fuselagem";
 import type { Pose } from "../tipos";
 import { secaoDaAsa, type FormaAsa, type FormaFuselagem } from "./forma";
 import { aPele, dentroDaSecao, meioDaCorda } from "./posicoes";
-import { ErroEstrutura, erroDaEstrutura, erroDaParte, estruturaDaPartePadrao, estruturaNeutra, mm } from "./regras";
-import type { TuboEstrutura } from "./tipos";
+import { ErroEstrutura, erroDaEstrutura, estruturaNeutra, mm } from "./regras";
+import type { JuntaEstrutura } from "./tipos";
 
 export const REGRAS_JUNTA = {
   /** quanto o tubo entra em cada meia asa, no mínimo (diâmetros): proporção nossa, não é resistência */
@@ -33,16 +33,12 @@ export const REGRAS_JUNTA = {
 
 export interface AsaDaJunta { forma: FormaAsa; pose: Pose; inteira: boolean }
 export interface FuselagemDaJunta { forma: FormaFuselagem; pose: Pose }
-export interface MedidasDaJunta {
-  /** `ate` = alcance, % da meia envergadura, como na asa */
-  tubo: TuboEstrutura;
+export interface MedidasDaJunta extends JuntaEstrutura {
   filete: number;
   /** mm: entre a raiz da asa e a fuselagem, e em volta do parafuso e da porca */
   folga: number;
   paredeAsa: number;
   paredeFuselagem: number;
-  /** % da corda; ausente = pela regra */
-  cordaDoParafuso?: number;
 }
 
 export interface TuboDaJunta {
@@ -194,9 +190,8 @@ function parafusoDaJunta(f: FormaAsa, e: Encontro, m: MedidasDaJunta, tubo: Tubo
 export function juntaDaAsa(asa: AsaDaJunta, fuselagem: FuselagemDaJunta | null, m: MedidasDaJunta): Junta {
   const recusar = (motivo: string) => { throw new ErroEstrutura(motivo); };
   if (!fuselagem) return recusar("Sem fuselagem não há junta desmontável: a asa voadora é uma peça só, e os tubos das duas meias asas fariam um V no meio.");
-  const erro = erroDaEstrutura({ ...estruturaNeutra(), filete: m.filete, folga: m.folga }) ?? erroDaParte({ ...estruturaDaPartePadrao(""), tubos: [m.tubo] });
+  const erro = erroDaEstrutura({ ...estruturaNeutra(), filete: m.filete, folga: m.folga, junta: m });
   if (erro) return recusar(erro);
-  if (!(m.cordaDoParafuso === undefined || (m.cordaDoParafuso >= 5 && m.cordaDoParafuso <= 90))) return recusar("O parafuso da junta vai de 5 a 90 % da corda.");
   if (!asa.inteira) return recusar("A junta desmontável só vale para a asa inteira: esta é uma meia asa só.");
   const [o, z1] = [asa.forma.naPeca([0, 0, 0]), asa.forma.naPeca([0, 0, 1])], torta = (g: number) => Math.abs(g % 360) > 1e-9;
   if (torta(asa.pose.giro) || Math.abs(Math.abs(z1[2] - o[2]) - 1) > 1e-9) return recusar("A junta desmontável não vale para asa girada: a envergadura precisa seguir o eixo Z.");

@@ -5,7 +5,8 @@ import { formaDaAsa } from "../src/aeronave/estrutura/forma";
 import { abrirMalha, conferir } from "../src/aeronave/estrutura/malha";
 import { partesDaAsa } from "../src/aeronave/estrutura/partes";
 import { planejarParte, type GeralEstrutura } from "../src/aeronave/estrutura/plano";
-import { estruturaDaPartePadrao, tuboPadrao } from "../src/aeronave/estrutura/regras";
+import { erroDaEstrutura, estruturaDaPartePadrao, estruturaNeutra, juntaPadrao, lerEstrutura, tuboPadrao } from "../src/aeronave/estrutura/regras";
+import type { FeatureEstrutura } from "../src/aeronave/estrutura/tipos";
 import { asaPrincipal, partesDoModelo, type ParteAsa, type PontoDePartida } from "../src/aeronave/modelos";
 
 let falhas = 0;
@@ -47,6 +48,22 @@ const asa = (l: number[][], x: Partial<ParteAsa> = {}): ParteAsa => ({ ...CONV, 
     if (process.argv.includes("--gravar")) console.log(`    ${JSON.stringify(nome)}: ${JSON.stringify(agora)},`);
     else verdade(`sem junta, igual a antes: ${nome}`, JSON.stringify(agora) === JSON.stringify(ANTES[nome]), `${agora.length} malhas, ${agora[0][0]} triângulos`);
   });
+}
+
+// ---------- leitura e conferência dos campos ----------
+{
+  const ler = (junta?: unknown) => { const f = { id: "e1", nome: "E", suprimida: false, tipo: "estrutura", aeronave: "g1", ...estruturaNeutra(), ...(junta === undefined ? {} : { junta }) } as FeatureEstrutura; lerEstrutura(f); return f; };
+  const igual = (nome: string, a: unknown, b: unknown) => verdade(nome, JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a));
+  verdade("documento antigo continua sem junta", !("junta" in ler()));
+  for (const x of [null, 3, "sim", []]) verdade(`junta ${JSON.stringify(x)} vira sem junta`, !("junta" in ler(x)));
+  igual("junta vazia ganha a de fábrica", ler({}).junta, juntaPadrao());
+  const boa = { tubo: { id: 1, diametro: 6, folga: 0.05, corda: 28, ate: 45 }, cordaDoParafuso: 60 };
+  igual("junta boa volta igual", ler(structuredClone(boa)).junta, boa);
+  igual("campo torto ganha o de fábrica, o resto fica", ler({ tubo: { diametro: 6, folga: "x" }, cordaDoParafuso: "y" }).junta, { tubo: { ...juntaPadrao().tubo, diametro: 6 } });
+  const erro = (x: object) => erroDaEstrutura({ ...estruturaNeutra(), junta: { ...boa, ...x } }) ?? "";
+  verdade("junta boa passa na conferência", erro({}) === "");
+  verdade("diâmetro errado fica e é recusado", erro({ tubo: { ...boa.tubo, diametro: 0 } }).startsWith("Tubo da junta: o diâmetro"));
+  verdade("parafuso fora da corda é recusado", erro({ cordaDoParafuso: 95 }).includes("5 a 90 %"));
 }
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\nTudo certo");
 process.exit(falhas ? 1 : 0);

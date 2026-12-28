@@ -22,6 +22,8 @@ export interface FeatureEstrutura extends FeatureBase {
   massaTotal?: number;
   /** só para a longarina */
   fatorCarga?: number;
+  /** junta desmontável da asa principal com a fuselagem; ausente = sem junta */
+  junta?: JuntaEstrutura;
   partes: EstruturaDaParte[];
 }
 
@@ -51,6 +53,14 @@ export interface TuboEstrutura {
   corda: number;
   /** alcance, % da meia envergadura */
   ate: number;
+}
+
+/** Tubo reto que atravessa a fuselagem e um parafuso por lado (§10.10). */
+export interface JuntaEstrutura {
+  /** `ate` = alcance em cada meia asa, % da meia envergadura */
+  tubo: TuboEstrutura;
+  /** % da corda; ausente = pela regra */
+  cordaDoParafuso?: number;
 }
 
 export interface AberturaEstrutura {
