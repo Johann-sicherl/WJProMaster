@@ -1,6 +1,6 @@
 // Booleano com faces curvas (src/kernel/booleanas.ts): união, corte e comum de esfera, toro, cilindro e cone em posições em que
 // o kernel errava calado (docs/global/afericao/frente-5.md §8). Referências, nenhuma vinda do kernel: esfera × esfera pela
-// fórmula da lente; os outros pares por integral dupla das cordas em Z, com a equação de cada sólido.
+// fórmula da lente; esfera × caixa pela da calota; os outros pares por integral dupla das cordas em Z, com a equação de cada sólido.
 // Tolerâncias: fórmula 0,001 % do maior corpo; integral 0,1 % do comum + 0,01 % do maior corpo; pelos recursos da Peça 0,1 %,
 // porque ali o volume é o que o app mostra (`volume` da reconstrução), que em esfera recortada erra até 0,03 % na medida.
 //   tsx scripts/teste-booleanas.ts
@@ -104,6 +104,22 @@ console.log("Esfera × esfera, pela fórmula da lente");
   for (const [nome, r, q] of [["R20 × R20 a 10 mm (aferição 1.8)", 20, [10, 0, 0]], ["R20 × R20 em (−10; 0; 0) (1.18)", 20, [-10, 0, 0]], ["R20 × R15 em (20; −15; 0) (1.17)", 15, [20, -15, 0]]] as [string, number, Vec3][]) {
     const e = tres(E20, esfera(r), q, lente(20, r, Math.hypot(...q)), tol);
     verdade(nome, !e.length, resumo(e));
+  }
+}
+
+console.log("\nEsfera × caixa, pela fórmula da calota");
+{
+  // esfera R20 cortada a 15 mm do centro: h = 5, V = π·h²·(3R − h)/3 = 1439,897 mm³
+  const R = 20, h = 5, calota = (PI * h * h * (3 * R - h)) / 3, tol = 1e-5 * esfera(R).vol;
+  verdade("calota pela fórmula: 1439,897 mm³", Math.abs(calota - 1439.897) < 1e-3, String(calota));
+  // as seis direções: os polos e a emenda da esfera ficam em lugares diferentes em relação ao corte
+  for (const [nome, eixo, lado] of [["x ≥ 15", 0, 1], ["x ≤ −15", 0, -1], ["y ≥ 15", 1, 1], ["y ≤ −15", 1, -1], ["z ≥ 15", 2, 1], ["z ≤ −15", 2, -1]] as [string, number, number][]) {
+    const p = [-30, -30, -30], q = [30, 30, 30];
+    if (lado > 0) p[eixo] = 15;
+    else q[eixo] = -15;
+    const caixa: Solido = { forma: () => makeBox(p as Vec3, q as Vec3) as unknown as Shape3D, corda: () => null, raio: 30, vol: 60 * 60 * 15 };
+    const e = tres(esfera(R), caixa, [0, 0, 0], calota, tol);
+    verdade(`esfera R20 e caixa ${nome}, 3 operações`, !e.length, resumo(e));
   }
 }
 
