@@ -1,4 +1,4 @@
-// Malha da meia asa com a junta desmontável (docs/funcional/estrutura-aeronave.md §10.10, `asa.ts` e `junta.ts`).
+// Malha da meia asa com a junta desmontável (docs/funcional/estrutura-aeronave.md §10.11, `asa.ts` e `junta.ts`).
 // Com junta, no STL relido: pedaço único, sem aresta aberta nem trinca, volume contando pontos com a fuselagem em polígonos,
 // folga medida na posição montada e ferragens nominais no lugar. `--caso=texto` roda só os casos com o texto no nome.
 // Sem junta: as malhas são as mesmas de antes da E5d-1, pelo resumo guardado aqui (`--gravar` mostra a tabela de agora).

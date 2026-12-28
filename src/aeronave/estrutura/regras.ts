@@ -54,7 +54,7 @@ export const NOMES_TIPO: Record<TipoEstrutura, string> = { casca: "Casca com ref
 export const mm = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mm`;
 
 export const tuboPadrao = (id: number, diametro: number): TuboEstrutura => ({ id, diametro, folga: REGRAS.tubo.folga, corda: REGRAS.tubo.corda, ate: 100 });
-/** Junta de fábrica: o tubo da §10.10. */
+/** Junta de fábrica: o tubo da §10.11. */
 export const juntaPadrao = (): JuntaEstrutura => ({ tubo: { ...tuboPadrao(1, 8), ate: 60 } });
 export const estruturaDaPartePadrao = (parte: string): EstruturaDaParte => ({ parte, itens: [], cortes: [], tubos: [], aberturas: [] });
 

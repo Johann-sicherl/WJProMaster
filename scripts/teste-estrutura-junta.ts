@@ -1,4 +1,4 @@
-// Conta da junta da asa com a fuselagem (docs/funcional/estrutura-aeronave.md §10.10, `junta.ts`), sem malha.
+// Conta da junta da asa com a fuselagem (docs/funcional/estrutura-aeronave.md §10.11, `junta.ts`), sem malha.
 // Tudo é conferido na aeronave, por outra conta: a fuselagem em polígonos de `pele.ponto`, a asa nas seções de
 // `montarAsa` já com incidência e diedro, e as medidas do parafuso escritas aqui (ISO 4762 e ISO 4032).
 // O cilindro com asa reta tem resposta à mão. O braço da chave (ISO 2936) é o mesmo valor de memória do motor: a conferir.

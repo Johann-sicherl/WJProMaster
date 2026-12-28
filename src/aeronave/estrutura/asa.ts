@@ -1,6 +1,6 @@
 // Malha da meia asa em casca com nervuras cruzadas, tubo e luva do tubo (docs/funcional/estrutura-aeronave.md §4.2, E2a).
 // No sistema local da forma: em pé, raiz em Z = 0. Corpo = pele − vazio − furo, com vazio = oco − (nervuras ∪ luva).
-// Com a junta (E5, §10.10), a raiz segue a pele da fuselagem: tampa e castelo da porca saem do vazio; o que fica dentro da
+// Com a junta (E5, §10.11), a raiz segue a pele da fuselagem: tampa e castelo da porca saem do vazio; o que fica dentro da
 // fuselagem, o furo do parafuso e a cavidade da porca saem do corpo.
 
 import type { P2 } from "../../aerofolios/curva";

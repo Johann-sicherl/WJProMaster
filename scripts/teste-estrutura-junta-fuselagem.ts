@@ -179,10 +179,11 @@ const guardam = (m: M, ps: (M | null)[], a: number, b: number) => k.escopo((g) =
   const faixa = g(k.placa([(a + b) / 2, 0, 0], [b - a, 400, 400])), todo = g(m.intersect(faixa)).volume();
   return ps.filter((v) => v && Math.abs(g(v.intersect(faixa)).volume() - todo) < 0.01).length;
 });
-/** O trecho de X em que `m` difere de `m0`: o que a junta soma e tira, medido na malha. */
+/** O trecho de X em que `m` difere de `m0` em mais de 0,01 mm² de seção: o que a junta soma e tira, medido na malha. A caixa da diferença não serve: pega lasca de volume zero. */
 const trechoDaJunta = (m: M, m0: M): [number, number] => k.escopo((g) => {
-  const cs = [g(m.subtract(m0)), g(m0.subtract(m))].map((v) => v.boundingBox());
-  return [Math.min(...cs.map((c) => c.min[0])), Math.max(...cs.map((c) => c.max[0]))];
+  const cs = [g(m.subtract(m0)), g(m0.subtract(m))].map((v) => g(v.rotate([0, -90, 0]))), caixas = cs.map((v) => v.boundingBox()), xs: number[] = [];
+  for (let x = Math.min(...caixas.map((c) => c.min[2])); x < Math.max(...caixas.map((c) => c.max[2])); x += 0.1) if (cs.some((v) => g(v.slice(x)).area() > 0.01)) xs.push(x);
+  return [xs[0] - 0.1, xs[xs.length - 1] + 0.1];
 });
 
 function umCaso([nome, a, f, dia, ate, g0]: (typeof COM)[number]) {
@@ -193,7 +194,7 @@ function umCaso([nome, a, f, dia, ate, g0]: (typeof COM)[number]) {
     const r = trincas(malha);
     verdade("inteira: fechada, um pedaço, sem trinca", c.abertas === 0 && c.pedacos === 1 && !r.ruins.length, `${c.abertas}/${c.pedacos}, ${r.ruins.length} de ${r.vistos}${r.ruins.slice(0, 3).map((v) => ` [${v.map((x) => x.toFixed(2))}]`)}`);
     const va = xa - 2, vb = xb + 2, fatia = g(g(m.trimByPlane([1, 0, 0], va)).trimByPlane([-1, 0, 0], -vb)).volume(), vc = volumePorColunas(p, va, vb);
-    verdade("volume da região da junta, até 1 %", Math.abs(fatia / vc - 1) < 0.01, `${fatia.toFixed(0)} contra ${vc.toFixed(0)} mm³, ${(100 * (fatia / vc - 1)).toFixed(2)} %`);
+    verdade("volume da região da junta, até 0,15 %", Math.abs(fatia / vc - 1) < 0.0015, `${fatia.toFixed(0)} contra ${vc.toFixed(0)} mm³, ${(100 * (fatia / vc - 1)).toFixed(2)} %`);
     // luva antiga, atravessada de lado a lado (c7f61d9), nos mesmos casos: cm³ e mm² de balanço
     const [vAntes, bAntes] = ANTIGA[nome], extra = (c.volume - c0.volume) / 1000;
     verdade("pesa até 1,3 vez a luva atravessada, com menos balanço", extra <= 1.3 * vAntes && c.balanco < bAntes, `${extra.toFixed(2)} contra ${vAntes} cm³, ${(extra / vAntes).toFixed(2)} vez; ${c.balanco.toFixed(0)} contra ${bAntes} mm²`);
@@ -209,14 +210,24 @@ function umCaso([nome, a, f, dia, ate, g0]: (typeof COM)[number]) {
     const tubo = cil(et, -fim, fim, dia / 2), grosso = cil(et, -fim, fim, t.furo / 2 + 0.05), meio = g(k.placa([0, 0, -200], [2000, 400, 400]));
     verdade("o tubo passa de ponta a ponta e encosta nas luvas e nas asas", [m, ...asas].every((v) => folgado(tubo, v) && k.interferencia(grosso, v) > 0.1) && [g(grosso.intersect(meio)), g(grosso.subtract(meio))].every((v) => k.interferencia(v, m) > 0.1));
     verdade("o parafuso passa e a cabeça assenta no reforço, dos dois lados", [1, -1].every((s) => {
-      const corpo = cil(eb, s * z, s * Math.abs(j.parafuso.ponta[2]), j.parafuso.furo / 2 - 0.05), cabeca = cil(eb, 0, s * (z - 0.01), dk), apoio = cil(eb, s * z, s * (z + 0.5), dk);
-      return [m, ...asas].every((v) => folgado(corpo, v)) && folgado(cabeca, m) && k.interferencia(apoio, m) > 0.9 * 0.5 * Math.PI * (dk ** 2 - (q.furo / 2) ** 2);
+      const corpo = cil(eb, s * z, s * Math.abs(j.parafuso.ponta[2]), j.parafuso.furo / 2 - 0.05), cabeca = cil(eb, 0, s * (z - 0.01), dk), disco = dk + p.parede - 0.02, apoio = cil(eb, s * z, s * (z + 0.5), disco);
+      return [m, ...asas].every((v) => folgado(corpo, v)) && folgado(cabeca, m) && k.interferencia(apoio, m) > 0.99 * 0.5 * Math.PI * (disco ** 2 - (q.furo / 2) ** 2);
     }));
     const ps = partesDaFuselagem(k, p, m).map((v) => v.corpo ? g(v.corpo) : (console.log(`     parte ${v.numero}: ${v.erro}`), null));
     const cs = ps.map((v) => { if (!v) return "erro"; const l = lerStl(paraStl(v)), w = conferir(l, { eixo: 0 }); return `${w.abertas}/${w.pedacos}/${trincas(l).ruins.length}${livre(v) ? "" : "/toca"}`; });
     verdade("partes: fechadas, um pedaço, sem trinca nem interferência com as asas", cs.length > 1 && cs.every((v) => v === "0/1/0"), cs.join(" "));
     verdade("a junta fica inteira numa parte, sem perder nada para o corte", guardam(m, ps, xa, xb) === 1);
     if (nome.includes("cairia")) verdade("sem a junta, o corte cairia em cima dela; com ela, ele desvia", p0.cortes.some((v) => v > xa - 17 && v < xb + 17) && p.cortes.every((v) => v <= xa - 17 || v >= xb + 17));
+  });
+}
+
+/** Nervuras altas e juntas atravessam o caminho da cabeça e da chave, e a junta as recorta. */
+function caminhoDaCabeca() {
+  const { j, p, p0 } = montar(CONV, conv, 8, 60, {}, { passo: 20, altura: 12 }), b = j.parafuso, z = Math.abs(b.cabeca[2]) - 0.01;
+  k.escopo((g) => {
+    const cabeca = g(k.cilindro([b.cabeca[0], b.cabeca[1], -z], [b.cabeca[0], b.cabeca[1], z], b.diametroDaCabeca / 2 + 0.15));
+    const [antes, depois] = [p0, p].map((v) => k.interferencia(cabeca, g(malhaDaFuselagem(k, v))));
+    verdade("caminho da cabeça: as nervuras o atravessam, e a junta as recorta", antes > 1 && depois < 1e-6, `${antes.toFixed(1)} → ${depois.toFixed(3)} mm³`);
   });
 }
 
@@ -235,7 +246,7 @@ function corteAMao() {
   });
 }
 
-const TRABALHOS: [string, () => void][] = [["sem junta", semJunta], ["corte à mão", corteAMao], ...COM.map((c): [string, () => void] => [c[0], () => umCaso(c)])];
+const TRABALHOS: [string, () => void][] = [["sem junta", semJunta], ["corte à mão", corteAMao], ["caminho da cabeça", caminhoDaCabeca], ...COM.map((c): [string, () => void] => [c[0], () => umCaso(c)])];
 if (so || process.argv.includes("--gravar")) for (const [n, f] of TRABALHOS) { if (n.includes(so ?? "sem junta")) f(); }
 else {
   const fila = [...TRABALHOS];

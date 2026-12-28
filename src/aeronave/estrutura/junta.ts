@@ -1,4 +1,4 @@
-// Junta desmontável da asa com a fuselagem (docs/funcional/estrutura-aeronave.md §10.10). Puro, sem malha.
+// Junta desmontável da asa com a fuselagem (docs/funcional/estrutura-aeronave.md §10.11). Puro, sem malha.
 //
 //   const j = juntaDaAsa({ forma, pose, inteira }, { forma, pose }, { tubo, filete, folga, paredeAsa, paredeFuselagem });
 //

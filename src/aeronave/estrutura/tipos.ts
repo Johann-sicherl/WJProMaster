@@ -55,7 +55,7 @@ export interface TuboEstrutura {
   ate: number;
 }
 
-/** Tubo reto que atravessa a fuselagem e um parafuso por lado (§10.10). */
+/** Tubo reto que atravessa a fuselagem e um parafuso por lado (§10.11). */
 export interface JuntaEstrutura {
   /** `ate` = alcance em cada meia asa, % da meia envergadura */
   tubo: TuboEstrutura;
