@@ -1,11 +1,30 @@
 // Servo (docs/global/componentes-aeromodelo.md §2.2). Origem no centro do fundo do corpo, eixo de saída para +Y, do lado +X.
 // Formas: "semAbas"; "asa" (deitado: a mesma peça, apoiada na lateral); qualquer outra é a padrão, apoiada nas abas.
 
-import { circulo, retangulo, type Gerador, type PecaDaReceita } from "../receita";
+import { circulo, cosSen, lados, retangulo, type Gerador, type P2, type PecaDaReceita } from "../receita";
 import type { Apoio, Furo, V3 } from "../tipos";
 import { exigir, medidasDe } from "./medidas";
 
 const CORPO = 0x30343a, TORRE = 0x50555c, EIXO = 0xd0b060, FIO = 0x8a4a2a;
+/** Folga (mm) para o furo que só encosta na ponta da aba. */
+const ENCOSTA = 0.01;
+
+/**
+ * A aba vista de cima. Furo que alcança a ponta é rasgo aberto, como nas folhas (lá a boca é mais estreita, sem cota):
+ * entra no contorno como meio círculo no centro e lados paralelos até a ponta. O furo fechado continua sendo um círculo.
+ */
+function aba(t: number, w: number, furos: Furo[]): { contorno: P2[]; furos: P2[][] } {
+  const aberto = (f: Furo) => Math.abs(f.x) < t && t - Math.abs(f.x) <= f.d / 2 + ENCOSTA;
+  const rasgos = (lado: 1 | -1): P2[] =>
+    furos.filter((f) => aberto(f) && Math.sign(f.x) === lado).sort((a, b) => lado * (a.z - b.z)).flatMap((f) => {
+      const r = f.d / 2, n = lados(r);
+      // do lado +X o percurso sobe: de 270° a 90° por 180°; do lado −X desce: de 90° a −90° por 0°
+      const arco = Array.from({ length: n / 2 + 1 }, (_, i): P2 => { const [c, s] = cosSen((lado > 0 ? (3 * n) / 4 : n / 4) - i, n); return [f.x + r * c, f.z + r * s]; });
+      return [[lado * t, arco[0][1]], ...arco, [lado * t, arco[n / 2][1]]];
+    });
+  const [a, b, c, d] = retangulo(0, 0, t, w);
+  return { contorno: [a, b, ...rasgos(1), c, d, ...rasgos(-1)], furos: furos.filter((f) => !aberto(f)).map((f) => circulo(f.x, f.z, f.d)) };
+}
 
 export const gerarServo: Gerador = (r) => {
   const m = medidasDe(r);
@@ -25,7 +44,7 @@ export const gerarServo: Gerador = (r) => {
     furos = furosDaFicha();
     pecas.push({
       nome: "abas", cor: CORPO, ...(m.ilustrativas.length > antes ? { ilustrativa: true as const } : {}),
-      p: { tipo: "extrusao", contorno: retangulo(0, 0, total / 2, l / 2), furos: furos.map((f) => circulo(f.x, f.z, f.d)), eixo: "y", de: yAba, ate: yAba + esp },
+      p: { tipo: "extrusao", ...aba(total / 2, l / 2, furos), eixo: "y", de: yAba, ate: yAba + esp },
     });
     blocos.push({ centro: [0, yAba + esp / 2, 0], meia: [total / 2, esp / 2, l / 2], que: "corpo" });
   }

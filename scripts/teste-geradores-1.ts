@@ -105,7 +105,8 @@ recusa("abas menores que o corpo", com(servo, { comprimentoComAbas: 38 }), "maio
 recusa("aba acima do topo", com(servo, { abaAltura: 35 }), "topo do corpo");
 recusa("eixo fora do corpo", com(servo, { eixoBorda: 60 }), "fora do corpo");
 recusa("eixo mais baixo que o corpo", com(servo, { alturaComEixo: 30 }), "altura com o eixo");
-recusa("furo que sai da aba", com(servo, { furosEntreX: 54 }), "abas: ");
+recusa("furo com o centro além da ponta da aba", com(servo, { furosEntreX: 60 }), "abas: ");
+recusa("rasgo que passa da lateral da aba", com(servo, { furosEntreX: 54, furosEntreZ: 18 }), "abas: ");
 
 // ------------------------------------------------ motor
 const motor = ficha("motorEletrico", "Motor de Exemplo", "outrunner", { diametro: 27.93, comprimento: 44.18, comprimentoCarcaca: 30.06, eixoDiametro: 4, furosX: 16, furosY: 19, rosca: "M3", livreAtras: 9 });
