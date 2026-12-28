@@ -5,6 +5,10 @@
 //   por plano: `cabeOco`/`secaoInterna(secaoDaAsa(forma, z), t)` e `anelInterno(forma, x, t)` dão os anéis do oco,
 //   com t = `paredeAoLongo(plano.parede, cavernas).em(posição)`.
 
+import type { P2 } from "../../aerofolios/curva";
+import type { Vec3 } from "../../model";
+import { desfazerPose } from "../fuselagem";
+import type { Pose } from "../tipos";
 import { cortar, type ParteImpressa } from "./cortes";
 import type { Forma } from "./forma";
 import { REGRAS_JUNTA, type Junta } from "./junta";
@@ -33,6 +37,15 @@ export interface PlanoDaParte {
   avisos: string[];
   /** a raiz segue a fuselagem (`planoComJunta`); ausente = raiz reta em `de` */
   junta?: Junta;
+  /** a fuselagem recebe a junta (`planoDaFuselagemComJunta`) */
+  recebe?: EncaixeDaJunta;
+}
+
+/** A junta no sistema local da fuselagem: eixos paralelos a Z, dados por (x, y); os dois lados são espelhos em Z = 0. */
+export interface EncaixeDaJunta {
+  tubo: { eixo: P2; furo: number; luva: number };
+  /** `apoio`: |Z| do apoio da cabeça; `disco` e `passagem`: raios do reforço e do caminho da cabeça e da chave */
+  parafuso: { eixo: P2; apoio: number; furo: number; disco: number; passagem: number };
 }
 
 /** Medidas de uma parte: as da mão ou, sem elas, as da regra. */
@@ -98,6 +111,16 @@ export function planoComJunta(p: PlanoDaParte, j: Junta): PlanoDaParte {
     ...p, junta: j, tubos: [{ id: 1, diametro: t.diametro, furo: t.furo, luva: t.luva, de: [...t.eixo, de], ate: [...t.eixo, t.ponta[2]], pele: t.pele }],
     avisos: [...p.avisos, `Pause a impressão da raiz da asa a ${mm(pausa)} da mesa e ponha a porca ${j.parafuso.medida} na cavidade: depois ela fica presa.`, ...j.avisos],
   };
+}
+
+/** O plano da fuselagem central com a junta de `juntaDaAsa` (mesma forma, pose, folga e parede). Os cortes ainda não desviam dela. */
+export function planoDaFuselagemComJunta(p: PlanoDaParte, j: Junta, pose: Pose): PlanoDaParte {
+  if (p.forma.tipo !== "fuselagem" || p.tipo !== "casca") throw new ErroEstrutura("A junta desmontável ainda só vale para fuselagem em casca com reforço.");
+  const local = (v: Vec3): P2 => { const [x, y] = desfazerPose(pose, v); return [x, y]; }, b = j.parafuso;
+  return { ...p, recebe: {
+    tubo: { eixo: local(j.tubo.ponta), furo: j.tubo.furo, luva: j.tubo.luva },
+    parafuso: { eixo: local(b.cabeca), apoio: Math.abs(b.cabeca[2]), furo: b.furo, disco: b.diametroDaCabeca / 2 + p.parede, passagem: b.diametroDaCabeca / 2 + p.folga },
+  } };
 }
 
 export interface FalhaDaParte { parte: string; motivo: string; oferecerCasca: boolean }

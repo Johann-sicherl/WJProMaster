@@ -555,6 +555,11 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 
 **Falta (E5d-2, fuselagem):** furo do tubo, luva e reforço de 2 mm por dentro da parede, com o furo do parafuso. Aceite: 1 pedaço por parte, nenhuma aresta aberta, interferência zero com a meia asa na posição montada.
 
+**Fuselagem com a junta (E5d-2, em andamento; `planoDaFuselagemComJunta` em `plano.ts`, `pecasDoEncaixe` em `fuselagem.ts`):** a fuselagem inteira já tem luva e furo do tubo, reforços e furos do parafuso, e a passagem da cabeça e da chave tirada das nervuras. No convencional e na cauda em T de 1000, com Ø8: 0 aresta aberta, 1 pedaço, interferência 0 com a meia asa +Z montada.
+
+- **Faltam:** cortes que desviem da junta, volume por conta independente, trincas, mais casos, mutações e o resumo guardado das malhas sem junta.
+- **Em aberto:** a luva é horizontal na impressão e atravessa o vão da fuselagem sem apoio. O balanço vai de 297 para 1624 mm² no convencional.
+
 **Contrato para a E5d-2:**
 
 - `j.lado.em([x, y])` dá o Z da pele num ponto **local da asa**; `null` = fora da fuselagem. Na fuselagem, usar `aplicarPose` e `desfazerPose` como `junta.ts`.

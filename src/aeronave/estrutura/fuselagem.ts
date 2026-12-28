@@ -6,7 +6,7 @@
 
 import type { FormaFuselagem } from "./forma";
 import type { M, OficinaMalha, V3 } from "./malha";
-import type { PlanoDaParte } from "./plano";
+import type { EncaixeDaJunta, PlanoDaParte } from "./plano";
 import { paredeAoLongo, type Caverna, type Nervura } from "./posicoes";
 import { ErroEstrutura } from "./regras";
 import { contornoDaFuselagem, contornoDoTunel, trechosOcos } from "./secao";
@@ -54,6 +54,16 @@ export function ocoDaFuselagem(k: OficinaMalha, f: FormaFuselagem, trechos: [num
 export const tunelDaLuva = (k: OficinaMalha, f: FormaFuselagem, c: number, a: number, b: number, parede: number, mais: number): M =>
   k.deAneis(aneis((x) => contornoDoTunel(f, c, x, parede, mais).map(([z, y]): V3 => [x, y, z]), a, b, [c]));
 
+/** O que a junta da asa soma por dentro da parede (luva do tubo e reforços do parafuso) e o que tira do corpo. */
+function pecasDoEncaixe(k: OficinaMalha, e: EncaixeDaJunta, fora: number): { cheios: M[]; fura: M[] } {
+  const { tubo: t, parafuso: b } = e, cil = ([x, y]: readonly [number, number], de: number, ate: number, raio: number) => k.cilindro([x, y, de], [x, y, ate], raio);
+  return {
+    cheios: [cil(t.eixo, -fora, fora, t.luva / 2), cil(b.eixo, b.apoio, fora, b.disco), cil(b.eixo, -fora, -b.apoio, b.disco)],
+    // a passagem tira as nervuras do caminho da cabeça e da chave
+    fura: [cil(t.eixo, -fora, fora, t.furo / 2), cil(b.eixo, -fora, fora, b.furo / 2), cil(b.eixo, -b.apoio, b.apoio, b.passagem)],
+  };
+}
+
 /** Fuselagem inteira em casca, com as cavernas e nervuras do plano. Quem chama libera a malha. */
 export function malhaDaFuselagem(k: OficinaMalha, p: PlanoDaParte): M {
   const f = p.forma;
@@ -64,8 +74,11 @@ export function malhaDaFuselagem(k: OficinaMalha, p: PlanoDaParte): M {
     const pele = g(peleDaFuselagem(k, f)), parede = paredeAoLongo(p.parede, cavernas), oco = ocoDaFuselagem(k, f, p.ocos, parede.em, parede.quebras);
     if (!oco) return pele;
     g(oco);
-    if (!nervuras.length) return pele.subtract(oco);
-    const { min, max } = pele.boundingBox(), sobra = 5;
+    const { min, max } = pele.boundingBox(), sobra = 5, encaixe = p.recebe && pecasDoEncaixe(k, p.recebe, max[2] + sobra);
+    encaixe?.cheios.forEach(g);
+    encaixe?.fura.forEach(g);
+    const fechar = (vazio: M) => (encaixe ? g(pele.subtract(vazio)).subtract(g(k.unir(encaixe.fura))) : pele.subtract(vazio));
+    if (!nervuras.length) return fechar(encaixe ? g(oco.subtract(g(k.unir(encaixe.cheios)))) : oco);
     // x = em + sentido·z, contendo Y; só do tamanho que cruza a parte, para as placas não se cortarem fora dela
     const placa = (n: Nervura) => {
       const [de, ate] = n.trecho, x = (de + ate) / 2;
@@ -79,6 +92,6 @@ export function malhaDaFuselagem(k: OficinaMalha, p: PlanoDaParte): M {
       const t = p.parede + altura, miolo = Number.isFinite(altura) ? ocoDaFuselagem(k, f, trechosOcos(f, t), () => t) : null;
       return miolo ? g(placas.subtract(g(miolo))) : placas;
     });
-    return pele.subtract(g(oco.subtract(g(k.unir(reforcos)))));
+    return fechar(g(oco.subtract(g(k.unir([...reforcos, ...(encaixe?.cheios ?? [])])))));
   });
 }
