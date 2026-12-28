@@ -730,4 +730,9 @@ Atenção ao conferir: ficha costuma trazer valor **típico**, não mínimo; a r
 - **Balanço:** até 0,21 % da área, dentro do critério, mas concentrado: no fim de um trecho que acaba antes da ponta, a fuga da asa recomeça no ar, em toda a corda da móvel. Vai pedir suporte ou corte ali. Não foi fatiado.
 - **Luva do corte que cruza o recorte (ideia, não testada):** em `entradaDaAsa`, tirar do `vao` a abertura engrossada em `parede` e do `oco(a, b, t)` a abertura engrossada em `t`. Na rampa, `t` muda com Z: fatiar `[a, b]` nas `quebras` e em passos de 1 mm, usando em cada fatia o maior `t` dela. `cabe` também precisa olhar o que sobra da seção à frente do berço.
 
+**Parte 3, balanço por peça (em andamento, asas inventadas):** a tampa de cima da móvel era um teto plano sobre o oco. O oco agora acaba num telhado de 45° (`telhado`, em `moveis.ts`): na asa reta, a pior móvel foi de 0,87 % para 0,06 %.
+
+- **Ainda acima de 1 %:** móveis de asa enflechada ou afilada (1,04 a 1,19 %; eram até 1,63 %). A ponta de baixo é perpendicular à articulação e fica inclinada em relação à mesa; quase tudo está nos primeiros 45 mm. O teste confere 1 % só na asa reta.
+- **Não vem da móvel:** parte da raiz com junta, 2,50 % com ou sem aileron. Ponta arredondada, 1,24 % sem aileron e 1,37 % com ele.
+
 **E11b, winglet.** Peça própria com encaixe na ponta: a asa termina na última estação, e o winglet encaixa com o tubo e uma lingueta na folga da luva. A forma vem de `src/aeronave/winglet.ts`, ainda não estudada para isto. O canal do arame sai na ponta: o encaixe precisa deixá-lo livre.

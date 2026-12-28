@@ -50,9 +50,22 @@ export function malhaDaFerramenta(k: OficinaMalha, s: SuperficiePronta, f: Ferra
   };
   return k.escopo((g) => {
     let m = k.deAneis([anel(de), anel(ate)]);
+    const { origem, a } = s.eixo, fim = { n: a.map((v) => -v) as V3, d: -(a[0] * origem[0] + a[1] * origem[1] + a[2] * origem[2]) - ate };
     for (const p of f.planos) m = g(m).trimByPlane(p.n as V3, p.d - mais);
+    if (mais < 0 && !s.naPonta) for (const p of [fim, ...f.planos.filter((x) => x.n[2] < -0.5).map((x) => ({ n: x.n as V3, d: x.d - mais }))])
+      for (const q of telhado(s, p.n, p.d)) m = g(m).trimByPlane(q.n, q.d);
     return m;
   });
+}
+
+/**
+ * O oco da móvel acaba em cima num telhado de duas águas a 45°, com a cumeeira no eixo: a tampa plana sairia impressa no ar.
+ * `n` e `d` são o plano da tampa por dentro; a parede dela só engrossa.
+ */
+function telhado({ eixo: { origem, a, e2 } }: SuperficiePronta, n: V3, d: number): { n: V3; d: number }[] {
+  const esc = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], t = (d - esc(n, origem)) / esc(n, a), no = esc(n, e2);
+  const lado = e2.map((v, i) => v - no * n[i]), c = Math.hypot(...lado), p = origem.map((v, i) => v + a[i] * t);
+  return [1, -1].map((x) => { const q = n.map((v, i) => (v + (x * lado[i]) / c) / Math.SQRT2) as V3; return { n: q, d: esc(q, p) }; });
 }
 
 /** Quanto um cilindro de `de` a `ate` entra na abertura (mm, na direção da articulação) e em que Z começa; null = passa livre. */

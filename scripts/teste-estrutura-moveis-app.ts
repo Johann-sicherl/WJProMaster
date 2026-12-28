@@ -59,7 +59,7 @@ GRUPOS["documento"] = async () => {
   ok("nomes de arquivo claros e sem repetir", new Set(nomes).size === nomes.length && ["Asa esquerda 1 de 3", "Asa esquerda aileron 1, 1 de 3", "Asa direita aileron 1, 3 de 3"].every((n) => nomes.includes(n)), nomes.join("; "));
   const pecas = r.partes[0].pecas, stl = pecas.map((x) => conferir(lerStl(g.stl("e", x.copia!)), { eixo: 2 }));
   ok("cada STL fechado, num pedaço e na mesa", stl.every((c, i) => c.abertas === 0 && c.pedacos === 1 && Math.abs(c.min[2]) < 1e-3 && Math.abs(c.max[2] - pecas[i].impressao.altura) < 0.05));
-  ok("balanço de cada peça até 2 % da área", stl.every((c) => c.balanco < 0.02 * c.area), `${(100 * Math.max(...stl.map((c) => c.balanco / c.area))).toFixed(2)} %`);
+  ok("balanço de cada peça até 1 % da área (§6)", stl.every((c) => c.balanco < 0.01 * c.area), `${(100 * Math.max(...stl.map((c) => c.balanco / c.area))).toFixed(2)} %`);
   ok("avisa que a fuga recomeça no ar", avisosDaEstrutura(r).some((x) => /recomeça no ar/.test(x)));
   ok("`movel` identifica a peça", pecas.filter((x) => x.movel).every((x) => x.movel!.superficie === 1 && x.movel!.nome === "aileron 1") && pecas.filter((x) => x.movel).length === 6 && new Set(pecas.map((x) => `${x.lado}${x.numero}`)).size === pecas.length);
   const estado = (o: Partial<Superficie>, x: Partial<FeatureAsa> = {}) => ver(g, [{ ...A, ...x, superficies: [{ ...A.superficies![0], ...o }] }, e]).partes[0].estado;
