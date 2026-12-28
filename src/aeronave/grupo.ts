@@ -1,6 +1,6 @@
 // Aeronave — o grupo e as partes dele na lista de recursos (funções puras: valem na interface e no kernel).
 
-import type { Feature } from "../model";
+import type { Feature, FeatureComponente } from "../model";
 import type { FeatureAeronave, Pose, Superficie, Winglet } from "./tipos";
 
 /** `id` do grupo que a parte cita, exista ele ou não. */
@@ -11,7 +11,9 @@ export function aeronaveDe(f: Feature, features: Feature[]): FeatureAeronave | u
   return id ? features.find((x): x is FeatureAeronave => x.id === id && x.tipo === "aeronave") : undefined;
 }
 
-export const partesDe = (id: string, features: Feature[]) => features.filter((f) => idDaAeronave(f) === id);
+/** Asas, fuselagens, carenagens e estrutura; os componentes comprados ficam em `componentesDe`. */
+export const partesDe = (id: string, features: Feature[]) => features.filter((f) => f.tipo !== "componente" && idDaAeronave(f) === id);
+export const componentesDe = (id: string, features: Feature[]) => features.filter((f): f is FeatureComponente => f.tipo === "componente" && f.aeronave === id);
 
 /** Suprimida por ela mesma ou pelo grupo: reativar o grupo devolve cada parte como estava. */
 export const estaSuprimida = (f: Feature, features: Feature[]) => f.suprimida || !!aeronaveDe(f, features)?.suprimida;

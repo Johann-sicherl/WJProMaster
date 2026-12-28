@@ -8,11 +8,13 @@ import { anotarSemCarenagem, inserirCarenagens } from "./juncoes";
 import type { Parte } from "./modelos";
 import type { ParteOuNova } from "./painel";
 
-/** Logo depois da última parte do grupo (ou dele), antes da estrutura e sem passar da barra de retrocesso. */
+const foraDoSolido = (f: Feature) => f.tipo === "estrutura" || f.tipo === "componente";
+
+/** Logo depois da última parte do grupo (ou dele), antes da estrutura e dos componentes, sem passar da barra de retrocesso. */
 function posicao(doc: Documento, grupo: string): number {
   const limite = doc.retrocesso ?? doc.features.length;
   let pos = limite;
-  for (let i = 0; i < limite; i++) if (doc.features[i].id === grupo || (doc.features[i].tipo !== "estrutura" && idDaAeronave(doc.features[i]) === grupo)) pos = i + 1;
+  for (let i = 0; i < limite; i++) if (doc.features[i].id === grupo || (!foraDoSolido(doc.features[i]) && idDaAeronave(doc.features[i]) === grupo)) pos = i + 1;
   return pos;
 }
 
@@ -53,9 +55,11 @@ const eForma = (f: Feature) => f.tipo === "asa" || f.tipo === "fuselagem";
 /**
  * O que sai junto com a parte, na ordem da árvore: a carenagem presa a ela, o que foi feito nas faces dela, o que depende
  * desses, e a estrutura para impressão quando não sobra asa nem fuselagem. A estrutura que ainda tem parte fica.
+ * Componente comprado não sai com ninguém nem leva ninguém: `excluirRecursos` o solta no lugar.
  */
 export function saiComAParte(features: Feature[], id: string): Feature[] {
   const fora = new Set([id]), parte = features.find((f) => f.id === id), grupo = parte && idDaAeronave(parte);
+  if (parte?.tipo === "componente") return [];
   for (let antes = 0; antes !== fora.size; ) {
     antes = fora.size;
     for (const f of features) {
@@ -86,13 +90,15 @@ export function textoDaExclusao(features: Feature[], id: string): string {
   if (esbocos.length) l.push(`${nomes(esbocos)} continua na árvore.`);
   if (parte.tipo === "carenagem" && features.some((f) => f.tipo === "aeronave" && f.id === parte.aeronave && f.carenagemAutomatica))
     l.push("A carenagem automática não a cria de novo; para trazer de volta, use “Recriar as excluídas” no painel da Aeronave.");
+  const soltos = features.filter((f) => f.tipo === "componente" && !saem.has(f.id) && [f.em, f.montadoEm].some((x) => x !== undefined && saem.has(x)));
+  if (soltos.length) l.push(`${nomes(soltos)} ${soltos.length > 1 ? "ficam no lugar, soltos" : "fica no lugar, solto"} do que saiu.`);
   if (eForma(parte) && !features.some((f) => eForma(f) && !saem.has(f.id) && idDaAeronave(f) === idDaAeronave(parte)))
     l.push("É a última parte: a Aeronave fica vazia na árvore, pronta para recomeçar.");
   return [...l, "Dá para desfazer com ↶. Para só esconder, use o olho."].join("\n");
 }
 
 const retrato = (features: Feature[]) =>
-  JSON.stringify(features.filter((f) => f.tipo === "aeronave" || (f.tipo !== "carenagem" && f.tipo !== "estrutura" && idDaAeronave(f))));
+  JSON.stringify(features.filter((f) => f.tipo === "aeronave" || (f.tipo !== "carenagem" && !foraDoSolido(f) && idDaAeronave(f))));
 
 /**
  * Carenagem automática no passo que está sendo gravado: só quando um grupo ou parte mudou desde o passo anterior

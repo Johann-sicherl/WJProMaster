@@ -247,6 +247,8 @@ function esquemaBase(f: Feature, d: DadosEsquema): Esquema<Feature> {
       return { titulo: "Carenagem", caixas: [] };
     case "estrutura": // idem
       return { titulo: "Estrutura", caixas: [] };
+    case "componente": // idem
+      return { titulo: "Componente", caixas: [] };
     case "asa":
       return esquemaAsa(f, d.esbocosAntes, d.asaCalculada, d.sustentacao) as unknown as Esquema<Feature>;
     case "linhaParticao":
