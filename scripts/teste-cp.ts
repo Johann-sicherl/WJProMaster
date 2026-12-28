@@ -113,6 +113,14 @@ console.log("\n# Winglet");
     const r = razao(winglet), alvo = v ? razao(undefined) : [1, 1, 1];
     ["CL", "Cm", "CDi"].forEach((c, k) => perto(`winglet ${nome}: incidência ${g}° = α ${g}° (${c})`, r[k], alvo[k], v ? 0.02 : 0.01));
   }
+  // torção na ponta da asa: a raiz da lâmina gira junto e a emenda não pode dobrar (o ponto neutro caía de 143 para 7 mm)
+  for (const inclinacao of [45, 90]) {
+    const l = w({ inclinacao, cordaPonta: 35 }), com = (torcao: number, malha: "normal" | "fina" = "normal") => conta(asa("2412", 600, { ponta: 50, recuo: 250, torcao, mais: { winglet: l } }), 4, 0, { malha });
+    const reta = com(0), t = com(-1), f = com(-1, "fina"), t4 = com(-4);
+    perto(`winglet a ${inclinacao}°, ponta torcida −1°: ponto neutro quase igual (mm)`, t.pontoNeutro!, reta.pontoNeutro!, 0.5);
+    perto(`winglet a ${inclinacao}°, ponta torcida −1°: normal e fina (CL)`, t.CL / f.CL, 1, 0.01);
+    perto(`winglet a ${inclinacao}°: o CL cai em proporção à torção`, (reta.CL - t4.CL) / (reta.CL - t.CL), 4, 0.04);
+  }
   const duplo = conta(voa({ winglet: w({ forma: "duplo", inclinacao: 80, cordaPonta: 30, baixo: { altura: 40, inclinacao: 60 } }) }), 4, 100);
   verdade("duplo: a costurada conta na asa, a enterrada à parte", duplo.superficies.length === 2, duplo.superficies.map((s) => s.nome).join(" | "));
   const placa = conta(voa({ winglet: w({ forma: "placa" }) }), 4, 100);

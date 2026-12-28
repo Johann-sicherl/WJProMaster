@@ -159,7 +159,7 @@ function naSpline(polos: Vec3[], nos: number[], grau: number, t: number): Vec3 {
  * seção da lâmina é perpendicular ao caminho: torção e linha média entram juntas na inclinação, medidas nessa
  * direção (÷ cos do ângulo entre ela e a altura da superfície). null = o caminho dá volta demais (anel).
  */
-function superficieDaLamina(l: LaminaWinglet, lado: number, raiz: P2[], ponta: P2[]): SuperficieVortices | null {
+function superficieDaLamina(l: LaminaWinglet, lado: number, raiz: P2[], ponta: P2[]): { s: SuperficieVortices; desvios: number[] } | null {
   const pts: { a: Vec3; f: Vec3; s: number }[] = [];
   for (const t of l.trechos) {
     const n = t.extradorso[0].length - 1, col = (q: Vec3[][], i: number) => q.map((linha) => linha[i]);
@@ -176,6 +176,8 @@ function superficieDaLamina(l: LaminaWinglet, lado: number, raiz: P2[], ponta: P
   const giro = (Math.min(...ang) + Math.max(...ang)) / 2;
   if (Math.max(...ang) - Math.min(...ang) > rad(150)) return null;
   const c = Math.cos(giro), s = Math.sin(giro), L = pts[pts.length - 1].s;
+  // quanto a fuga anda na envergadura da superfície: não cabe nas estações, vai para `posicionar`
+  const desvios = pts.map(({ a, f }) => c * (f[2] - a[2]) + s * (f[1] - a[1]));
   const estacoes = pts.map(({ a, f, s: onde }, i): EstacaoVortices => {
     const th = i === 0 ? ang[0] : i === ang.length ? ang[i - 1] : (ang[i - 1] + ang[i]) / 2;
     const dx = f[0] - a[0], queda = ((f[1] - a[1]) * Math.cos(th) - (f[2] - a[2]) * Math.sin(th)) / dx;
@@ -187,22 +189,33 @@ function superficieDaLamina(l: LaminaWinglet, lado: number, raiz: P2[], ponta: P
       inclinacao: raiz.map(([x, y], j): P2 => [x, k * (queda + y + ((ponta[j]?.[1] ?? y) - y) * t) - dy]),
     };
   });
-  return { estacoes, giro: (giro * 180) / Math.PI };
+  return { s: { estacoes, giro: (giro * 180) / Math.PI }, desvios };
 }
 
 /**
- * Gira a malha pronta da lâmina com a incidência da asa, em torno do mesmo eixo dela. Não cabe nas estações: a queda da fuga
- * corre ao longo da lâmina em pé, e a superfície só guarda a parte perpendicular (os vórtices ficavam sem girar, +1,7 % de CL a 4°).
+ * Põe a malha pronta da lâmina no lugar: desliza cada ponto na envergadura (torção: `desvios` da fuga, por estação) e gira
+ * com a incidência em torno do mesmo eixo da asa. Sem isto os vórtices ficam fora do lugar e só as normais estão certas:
+ * a borda soldada na ponta da asa se dobra (+1,7 % de CL a 4° de incidência; o ponto neutro sai do lugar com torção na ponta).
  */
-function incidir(m: MalhaVortices, lamina: number, asa: SuperficieVortices) {
-  if (!asa.incidencia) return;
-  const g = giroTotal(asa), ida = girarEmX(g), volta = girarEmX((360 - g) % 360), inclina = naPeca({ incidencia: asa.incidencia, vertical: false });
-  const { x, y } = asa.estacoes[0], o = asa.origem ?? [0, 0, 0], base = ida([x, y, 0]).map((v, i) => v + o[i]);
-  const vetor = (v: Vec3) => ida(inclina(...volta(v)));
-  const ponto = (p: Vec3) => vetor(p.map((v, i) => v - base[i]) as Vec3).map((v, i) => v + base[i]) as Vec3;
-  for (const f of m.filamentos) if (f.sup === lamina) [f.p, f.q, f.meio] = [ponto(f.p), f.q && ponto(f.q), ponto(f.meio)];
-  for (const f of m.faixas) if (f.sup === lamina) [f.fuga, f.quarto] = [f.fuga.map(ponto) as [Vec3, Vec3, Vec3], ponto(f.quarto)];
-  m.sup.forEach((s, i) => s === lamina && ([m.controle[i], m.normal[i]] = [ponto(m.controle[i]), vetor(m.normal[i])]));
+function posicionar(m: MalhaVortices, k: number, lamina: SuperficieVortices, desvios: number[], asa: SuperficieVortices) {
+  const giros = (s: SuperficieVortices) => { const g = giroTotal(s); return [girarEmX(g), girarEmX((360 - g) % 360)]; };
+  const o = lamina.origem ?? [0, 0, 0], e = lamina.estacoes, [ida, volta] = giros(lamina), sentido = Math.sign(e[1].z - e[0].z);
+  const deslizar = (p: Vec3): Vec3 => {
+    const [x, , z] = volta(p.map((v, i) => v - o[i]) as Vec3);
+    let i = 1;
+    while (i < e.length - 1 && (z - e[i].z) * sentido > 0) i++;
+    const [A, B] = [e[i - 1], e[i]], t = (z - A.z) / (B.z - A.z), l = (a: number, b: number) => a + (b - a) * t;
+    const cordaX = (q: EstacaoVortices) => q.corda * Math.cos(rad(q.torcao ?? 0));
+    const d = ida([0, 0, (l(desvios[i - 1], desvios[i]) * (x - l(A.x, B.x))) / l(cordaX(A), cordaX(B))]);
+    return p.map((v, i) => v + d[i]) as Vec3;
+  };
+  const [idaAsa, voltaAsa] = giros(asa), inclina = naPeca({ incidencia: asa.incidencia ?? 0, vertical: false });
+  const base = idaAsa([asa.estacoes[0].x, asa.estacoes[0].y, 0]).map((v, i) => v + (asa.origem ?? [0, 0, 0])[i]);
+  const vetor = (v: Vec3) => idaAsa(inclina(...voltaAsa(v)));
+  const ponto = (p: Vec3) => vetor(deslizar(p).map((v, i) => v - base[i]) as Vec3).map((v, i) => v + base[i]) as Vec3;
+  for (const f of m.filamentos) if (f.sup === k) [f.p, f.q, f.meio] = [ponto(f.p), f.q && ponto(f.q), ponto(f.meio)];
+  for (const f of m.faixas) if (f.sup === k) [f.fuga, f.quarto] = [f.fuga.map(ponto) as [Vec3, Vec3, Vec3], ponto(f.quarto)];
+  m.sup.forEach((s, i) => s === k && ([m.controle[i], m.normal[i]] = [ponto(m.controle[i]), vetor(m.normal[i])]));
 }
 
 /** Leva a borda da raiz da lâmina para a borda da ponta da asa: só coincidindo as duas se anulam, e a circulação passa. */
@@ -229,7 +242,7 @@ export function calcularCp(e: EntradaCp): ResultadoCp {
     e.asas.map((a) => ({ ...a, param: { ...a.param, winglet: undefined, superficies: undefined } })), e.somarOutroLado ?? true, e.mach ?? 0, malha);
   const laminas: SuperficieVortices[] = [];
   /** de cada lâmina, a asa dela e se está costurada na ponta (ou com a raiz enterrada) */
-  const donas: { asa: number; costurada: boolean }[] = [];
+  const donas: { asa: number; costurada: boolean; desvios: number[] }[] = [];
   config.superficies = config.superficies.map((s, i) => {
     const { nome, param: p, guiada } = e.asas[indices[i]], w = p.winglet;
     const [entram, fora] = [true, false].map((sim) => (p.superficies ?? []).filter((v) => v.deflexao && (TIPOS[v.tipo]?.forma === "articulada") === sim));
@@ -243,7 +256,7 @@ export function calcularCp(e: EntradaCp): ResultadoCp {
       for (const l of m.laminas) {
         const q = superficieDaLamina(l, lado, raiz, ponta);
         if (!q) avisos.push(`${nome}: a lâmina ${l.rotulo} dá a volta e não entrou na conta.`);
-        else donas.push({ asa: i, costurada: !l.enterrada }), laminas.push({ ...q, nome: `${nome}, lâmina ${l.rotulo}`, giro: q.giro! + (p.pose?.giro ?? 0), origem: s.origem, nCorda: pronta.nCorda, nEnvergadura: N_LAMINA[malha] });
+        else donas.push({ asa: i, costurada: !l.enterrada, desvios: q.desvios }), laminas.push({ ...q.s, nome: `${nome}, lâmina ${l.rotulo}`, giro: q.s.giro! + (p.pose?.giro ?? 0), origem: s.origem, nCorda: pronta.nCorda, nEnvergadura: N_LAMINA[malha] });
       }
     }
     return pronta;
@@ -252,7 +265,7 @@ export function calcularCp(e: EntradaCp): ResultadoCp {
   config.superficies.push(...laminas);
   config.referencia = { ponto: e.cg, ...(e.corda !== undefined && { corda: e.corda }), ...(e.area !== undefined && { area: e.area }) };
   const m = malhaVortices(config);
-  donas.forEach((d, i) => incidir(m, asas + i, config.superficies[d.asa]));
+  donas.forEach((d, i) => posicionar(m, asas + i, laminas[i], d.desvios, config.superficies[d.asa]));
   // a lâmina costurada continua a asa: com o núcleo que separa superfícies, a emenda viraria uma fenda (7 % menos CL)
   const dona = m.nomes.map((_, i) => (donas[i - asas]?.costurada ? donas[i - asas].asa : i));
   dona.forEach((d, i) => d !== i && soldar(m, d, i));

@@ -536,6 +536,8 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 - **Incidência com winglet** (corrigido em 28/12/2026): a lâmina é montada sem incidência e a malha pronta dela gira com a da asa, no mesmo eixo. Antes
   os vórtices da lâmina não giravam (só as normais), com 1,7 % a mais de CL a 4° em pé e até 18 % a 45°. Agora incidência e ataque dão o mesmo CL, Cm e CDi: em pé,
   a 45°, para baixo, com torção e duplo.
+- **Torção na ponta da asa com winglet** (mesma data, mesma causa): a fuga torcida anda ao longo da lâmina, e a superfície da malha não guardava isso. Com
+  −1° e lâmina a 45°, o ponto neutro caía de 143 para 7 mm. Agora cada ponto da malha desliza até o lugar (`posicionar`) e a emenda fecha sem dobra.
 - **Pendência, fuselagem:** Munk e Multhopp (NACA TM 1036) não abriram na rede da sessão, então a fórmula não entrou. Com `temFuselagem`, sai o aviso "a margem real é menor".
 
 ## 7. Riscos
