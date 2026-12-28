@@ -19,7 +19,7 @@ import { gerarHorn } from "./geradores/horn";
 import { gerarMotorEletrico } from "./geradores/motorEletrico";
 import { gerarReceptor } from "./geradores/receptor";
 import { gerarServo } from "./geradores/servo";
-import { ErroReceita, secaoDaPa } from "./malha";
+import { ErroReceita, malhaDaReceita, secaoDaPa } from "./malha";
 import { ehReceita, retangulo, type Gerador, type P2, type Primitiva, type Receita } from "./receita";
 import type { Categoria, Registro } from "./tipos";
 
@@ -268,6 +268,7 @@ export function documentoDoComponente(r: Registro): DocumentoDoComponente | { fa
   if (!gerar) throw new ErroReceita(`a categoria "${r.categoria}" ainda não tem gerador.`);
   const receita = gerar(r);
   if (!ehReceita(receita)) return receita;
+  malhaDaReceita(receita); // o que a tela recusa (furo que sai da aba…) a peça também recusa, com o mesmo texto
   const peca = montar(receita), base = peca.medidas.map((m) => m.v);
   const provar = (valores: Record<string, number>): Peca | null => {
     try {

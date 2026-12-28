@@ -76,7 +76,7 @@ function daReceita(r: Registro) {
   const x = GERADORES[r.categoria]!(r);
   if (!ehReceita(x)) throw new Error(x.falta.join(", "));
   const medir = (ps: Primitiva[]) => conferir(k.unir(ps.map((p) => k.deMalha(malhaDaPrimitiva(p)))), {});
-  const pos = x.pecas.flatMap((q) => { const m = malhaDaPrimitiva(q.p).pos; return Array.from({ length: m.length / 3 }, (_, i) => [m[3 * i], m[3 * i + 1], m[3 * i + 2]]); });
+  const pos = x.pecas.flatMap((q) => { const m = malhaDaPrimitiva(q.p.tipo === "pa" ? paFina(q.p) : q.p).pos; return Array.from({ length: m.length / 3 }, (_, i) => [m[3 * i], m[3 * i + 1], m[3 * i + 2]]); });
   const caixa = [0, 1, 2].flatMap((i) => [pos.reduce((s, q) => Math.min(s, q[i]), 1e9), pos.reduce((s, q) => Math.max(s, q[i]), -1e9)]);
   return { bruto: medir(x.pecas.map((q) => q.p)).volume, certo: medir(x.pecas.map((q) => areaCerta(q.p))).volume, caixa };
 }
@@ -131,8 +131,22 @@ function testar(r: Registro, mudar?: number) {
 if (todas) for (const c of Object.keys(GERADORES)) for (const r of fichas(c)) testar(r);
 else {
   const primeira = (c: string, certo: (r: Registro) => boolean = () => true) => fichas(c).find((r) => { try { return certo(r) && ehReceita(GERADORES[r.categoria]!(r)); } catch { return false; } });
-  const casos = process.argv[2] ? [process.argv[2]] : ["bateria", "servo", "motorEletrico", "esc", "receptor", "helice", "braco"];
+  const casos = process.argv[2] ? [process.argv[2]].filter((c) => c !== "horn") : ["bateria", "servo", "motorEletrico", "esc", "receptor", "helice", "braco"];
   for (const c of casos) { const r = primeira(c, (q) => c !== "servo" || q.modelo.includes("HS-311")); if (r) testar(r, 3); else verdade(`${c}: há ficha que desenha`, false); }
+  // horn: a base ainda não tem ficha com todas as medidas
+  const med = (v: number) => ({ v, f: 1, t: "medido" as const });
+  const horn: Registro = {
+    id: "horn-ficticio", categoria: "horn", forma: "basePlana", fabricante: "Fábrica de Teste", modelo: "Horn de Exemplo", estado: "rascunho", revisao: 1,
+    fontes: [{ id: 1, especie: "medicao", titulo: "FICTÍCIO: ficha inventada para o teste", data: "2026-12-28", oficial: false }],
+    p: { espessura: med(2), baseComprimento: med(24), baseLargura: med(16), alturaUtil: med(20) },
+    furos: { v: [10, 14, 18].map((y) => ({ x: 0, y, z: 0, d: 1.6, uso: "acionamento" as const })), f: 1, t: "medido" },
+  };
+  if (!process.argv[2] || process.argv[2] === "horn") testar(horn, 3);
+  const deVerdade = GERADORES.horn!;
+  GERADORES.horn = () => ({ pecas: [{ nome: "pino", cor: 0, p: { tipo: "cilindro", de: [0, 0, 0], ate: [5, 5, 0], raio: 1 } }], apoio: { blocos: [], furos: [], assento: { ponto: [0, 0, 0], normal: [0, 1, 0] } } as never, centroDeMassa: [0, 0, 0] });
+  let recusa = "";
+  try { documentoDoComponente(horn); } catch (e) { if (!(e instanceof ErroReceita)) throw e; recusa = e.message; } finally { GERADORES.horn = deVerdade; }
+  verdade("cilindro inclinado é recusado com o nome da peça", recusa.includes('"pino"') && recusa.includes("inclinado"), recusa);
   const semMedida = structuredClone(fichas("bateria")[0]);
   semMedida.p = {};
   const f = documentoDoComponente(semMedida);
