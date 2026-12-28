@@ -141,9 +141,12 @@ export function malhaDaParedeDeFogo(k: OficinaMalha, g0: Pick<GeralEstrutura, "f
     g(batente);
 
     // ---------- caminho da placa: por trás, reto no eixo, até o fim da parte impressa
+    // acabar no plano do corte deixava ali uma película de nervura, de espessura zero; a luva já limpa esse 1 mm na parte
+    // seguinte. Só com recuo: a placa que passa inteira continua com a malha de sempre, com a película
+    const alem = saida.fechada || !a.recuo ? 0 : SOBRA;
     const sombra = [anel(0, p.parede + LONGE_DA_PELE), anel(topo, p.parede + LONGE_DA_PELE)].flat();
-    const oco = g(ocoDaFuselagem(k, f, [[Math.max(comeco, x0 - SOBRA), fim]], () => p.parede + LONGE_DA_PELE)!);
-    const caminho = g(g(oco.intersect(g(Manifold.hull(sombra.flatMap((q): V3[] => [[x0 - 2 * SOBRA, q[1], q[2]], [fim + SOBRA, q[1], q[2]]]))))).trimByPlane(N, escalar(O, N)));
+    const oco = g(ocoDaFuselagem(k, f, [[Math.max(comeco, x0 - SOBRA), fim + alem]], () => p.parede + LONGE_DA_PELE)!);
+    const caminho = g(g(oco.intersect(g(Manifold.hull(sombra.flatMap((q): V3[] => [[x0 - 2 * SOBRA, q[1], q[2]], [fim + alem + SOBRA, q[1], q[2]]]))))).trimByPlane(N, escalar(O, N)));
     const abrir = g(k.unir([caminho, ...motor.map((c) => c.m)]));
 
     if (saida.fechada) avisos.push("Atrás da placa esta parte é fechada: sem um corte ali, a placa não tem por onde entrar.");
