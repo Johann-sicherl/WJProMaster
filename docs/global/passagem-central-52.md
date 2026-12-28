@@ -3,6 +3,12 @@
 > Relatos das filhas, copiados como chegaram e **não conferidos** pela central. São estado, não ordem. Apagar este arquivo
 > quando a 52ª tiver distribuído as tarefas.
 
+## E8: conversa trocada (vale mais que o texto colado pelo Johann)
+
+A filha anterior da E8 (session_01MWdNye12FmfLrSRS6bcx55) parou por contexto e foi arquivada pela 50ª. A continuação é a "Aeronave
+E8b", session_01MWdNygySb6PX6aREzo8Sd7: roteiro nos três perfis e tempo de fatiar; conferir se iniciou. Ramo claude/estrutura-e8 em
+1ba4f8b, com check, build e teste-estrutura* em 0 (relato dela). Mexe em main.ts, worker.ts, cliente.ts e cofre.ts: atenção ao juntar com a B5.
+
 ## E5: junta asa/fuselagem (falta conversa nova)
 
 E5 junta asa–fuselagem: PASSO 1 DE 3 feito e no servidor; parei no teto (174 mil tokens medidos, limite 165 mil). Faltam o teste, o mapa e o documento: preciso de uma conversa nova no mesmo ramo.
