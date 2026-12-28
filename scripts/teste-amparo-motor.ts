@@ -3,7 +3,7 @@
 // são descritos aqui por fórmula de ponto ("está dentro?"), somada em cubinhos; o batente reto também sai por conta fechada.
 // Nenhuma ficha real de motor passa no plano hoje (falta o diâmetro livre atrás). Aqui há uma ficha FICTÍCIA e as reais da
 // Scorpion com essa única medida INVENTADA para o teste.
-// Rodar: pnpm exec tsx scripts/teste-amparo-motor.ts
+// Rodar: pnpm exec tsx scripts/teste-amparo-motor.ts (com um número de 1 a 5, só aquele grupo: dá para rodar em paralelo)
 import { readFileSync } from "node:fs";
 import { comBatente, malhaDaParedeDeFogo, malhasDosMotores, REGRAS_PLACA, type ParedeDeFogo } from "../src/aeronave/estrutura/amparo/motor";
 import { planejarAmparos } from "../src/aeronave/estrutura/amparo/plano";
@@ -24,6 +24,7 @@ import { ehReceita } from "../src/componentes/receita";
 import type { ArquivoDaBase, Registro } from "../src/componentes/tipos";
 
 let falhas = 0;
+const GRUPO = Number(process.argv[2] ?? 0), grupo = (n: number, nome: string) => { const vai = !GRUPO || GRUPO === n; if (vai) console.log(`--- ${nome}`); return vai; };
 function ok(nome: string, cond: boolean, det: unknown = "") {
   if (!cond) falhas++;
   console.log(`${cond ? "ok  " : "FALHA"} ${nome}${det === "" ? "" : ` (${typeof det === "string" ? det : JSON.stringify(det)})`}`);
@@ -97,26 +98,46 @@ function volume(o: Descricao, h = 0.3, hs = 0.2): number {
 }
 /** Vértices no sistema da mesa: u, v, s. */
 const naMesaDela = (w: ParedeDeFogo): Malha => { const m = paraMalha(w.placa), pos = new Float32Array(m.pos.length); for (let i = 0; i < pos.length; i += 3) pos.set(aplicar(w.deitar, [m.pos[i], m.pos[i + 1], m.pos[i + 2]]), i); return { pos, tri: m.tri }; };
-/** O raio que sai de cada triângulo, para fora, cruza a peça um número par de vezes; o invertido, ímpar. */
-function invertidos({ pos, tri }: Malha, amostra = 150): number {
-  const P = (i: number): V3 => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cruz = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const T = Array.from({ length: tri.length / 3 }, (_, t) => [P(tri[3 * t]), P(tri[3 * t + 1]), P(tri[3 * t + 2])] as [V3, V3, V3]);
-  // só os que têm área: num triângulo em fio a normal é ruído
-  const bons = T.filter(([a, b, c]) => Math.hypot(...cruz(sub(b, a), sub(c, a))) > 0.02), salto = Math.max(1, Math.floor(bons.length / amostra));
-  let ruins = 0;
-  for (let i = 0; i < bons.length; i += salto) {
-    const [a, b, c] = bons[i], n = cruz(sub(b, a), sub(c, a)), l = Math.hypot(...n), nu = n.map((x) => x / l) as V3;
-    const o = [0, 1, 2].map((e) => (a[e] + b[e] + c[e]) / 3 + 1e-3 * nu[e]) as V3, d = nu.map((x, e) => x + [0.0123, 0.0271, 0.0197][e]) as V3;
-    let cruza = 0;
-    for (const [p, q, r] of T) {
-      const e1 = sub(q, p), e2 = sub(r, p), h = cruz(d, e2), det = dot(e1, h);
-      if (Math.abs(det) < 1e-14) continue;
-      const s = sub(o, p), u = dot(s, h) / det, w = cruz(s, e1), v = dot(d, w) / det;
-      if (u >= 0 && v >= 0 && u + v <= 1 && dot(e2, w) / det > 0) cruza++;
-    }
-    if (cruza % 2) ruins++;
+/**
+ * Trincas e triângulos invertidos. Trinca = faces coladas opostas dentro da peça, onde dois corpos só se encostam. Volume e pedaços não mostram. A 0,01 mm
+ * de cada face, para dentro a malha tem de dar uma volta e, para fora, nenhuma; na trinca, fora também é dentro. Quatro
+ * pontos por triângulo, nos que tocam o trecho [de, ate] do eixo; as voltas se contam pelos cruzamentos de um raio, com a peça girada para ele não correr em aresta.
+ */
+function trincas({ pos, tri }: Malha, [de, ate]: [number, number] = [-Infinity, Infinity]): { ruins: number; vistos: number; onde: string } {
+  const [ca, sa, cb, sb] = [Math.cos(0.7123), Math.sin(0.7123), Math.cos(0.4317), Math.sin(0.4317)], q = new Float64Array(pos.length), n = tri.length / 3, B = 2;
+  for (let i = 0; i < pos.length; i += 3) { const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]], x1 = ca * x - sa * y; q[i] = cb * x1 - sb * z; q[i + 1] = sa * x + ca * y; q[i + 2] = sb * x1 + cb * z; }
+  const caixas = new Map<number, number[]>(), chave = (y: number, z: number) => (y + 5000) * 10000 + z + 5000, V = (t: number, j: number): V3 => { const i = 3 * tri[3 * t + j]; return [q[i], q[i + 1], q[i + 2]]; };
+  for (let t = 0; t < n; t++) {
+    const l = [0, 1, 2].map((j) => V(t, j)), faixa = (e: number) => [Math.min(...l.map((p) => p[e])), Math.max(...l.map((p) => p[e]))].map((v) => Math.floor(v / B)), [y0, y1] = faixa(1), [z0, z1] = faixa(2);
+    for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) { const c = chave(y, z), o = caixas.get(c); if (o) o.push(t); else caixas.set(c, [t]); }
   }
-  return ruins;
+  const voltas = ([x, y, z]: V3): number => {
+    let s = 0;
+    for (const t of caixas.get(chave(Math.floor(y / B), Math.floor(z / B))) ?? []) {
+      const [a, b, c] = [V(t, 0), V(t, 1), V(t, 2)], lado = (p: V3, r: V3) => (r[1] - p[1]) * (z - p[2]) - (r[2] - p[2]) * (y - p[1]);
+      const u = lado(b, c), v = lado(c, a), w = lado(a, b), area = u + v + w;
+      if (!((u > 0 && v > 0 && w > 0) || (u < 0 && v < 0 && w < 0))) continue;
+      if ((u * a[0] + v * b[0] + w * c[0]) / area > x) s += Math.sign(area);
+    }
+    return s;
+  };
+  let ruins = 0, vistos = 0, onde = "";
+  for (let t = 0; t < n; t++) {
+    const xs = [0, 1, 2].map((j) => pos[3 * tri[3 * t + j]]);
+    if (Math.max(...xs) < de || Math.min(...xs) > ate) continue;
+    const l = [0, 1, 2].map((j) => V(t, j)), [u, w] = [1, 2].map((j) => l[j].map((v, e) => v - l[0][e])), m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], area2 = Math.hypot(...m);
+    const volta = Math.hypot(...u) + Math.hypot(...w) + Math.hypot(...u.map((v, e) => v - w[e]));
+    // raio do círculo inscrito: numa farpa, 0,01 mm de lado já pode ser outra face
+    if (!(area2 / volta >= 0.1)) continue;
+    vistos++;
+    for (const k of [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]]) {
+      const ponto = (h: number) => [0, 1, 2].map((e) => k[0] * l[0][e] + k[1] * l[1][e] + k[2] * l[2][e] + (h * m[e]) / area2) as V3;
+      if (voltas(ponto(-0.01)) === 1 && voltas(ponto(0.01)) === 0) continue;
+      ruins++; onde ||= [0, 1, 2].map((j) => Array.from(pos.slice(3 * tri[3 * t + j], 3 * tri[3 * t + j] + 3), (v) => v.toFixed(2)).join(" ")).join(" | ");
+      break;
+    }
+  }
+  return { ruins, vistos, onde };
 }
 /** Furo medido na malha: raio do menor e do maior vértice em volta do centro, na face `s`. */
 function medirFuro(m: Malha, u: number, v: number, s: number, ate: number): { menor: number; maior: number; quantos: number } {
@@ -127,11 +148,11 @@ function medirFuro(m: Malha, u: number, v: number, s: number, ate: number): { me
 const corpoDoMotor = (c: ComponenteAmparado): M => k.escopo((g) => k.unir(c.apoio.blocos.filter((b) => b.que === "corpo").map((b) => g(k.cilindro(aplicar(c.lugar, [b.centro[0] - b.meia[0], b.centro[1], b.centro[2]]), aplicar(c.lugar, [b.centro[0] + b.meia[0], b.centro[1], b.centro[2]]), b.meia[1])))));
 
 /** O que vale para qualquer motor em qualquer fuselagem. */
-function conferirTudo(nome: string, { plano, amparo, w }: Caso, c: ComponenteAmparado, inverter = true, ponte = 0) {
+function conferirTudo(nome: string, { plano, amparo, w }: Caso, c: ComponenteAmparado, ponte = 0) {
   const lidas = { placa: lerStl(paraStl(w.placa)), batente: lerStl(paraStl(w.batente)) };
   for (const [q, m] of Object.entries(lidas)) {
-    const r = conferir(m, { eixo: 0 }), i = inverter ? invertidos(m) : 0;
-    ok(`${nome}: ${q} com 1 pedaço, fechado${inverter ? ", nenhum triângulo invertido" : ""}`, r.pedacos === 1 && r.abertas === 0 && r.volume > 0 && i === 0, `${n2(r.volume / 1000)} cm³, ${r.triangulos} triângulos${r.abertas ? `, ${r.abertas} abertas` : ""}${i ? `, ${i} invertidos` : ""}`);
+    const r = conferir(m, { eixo: 0 }), t = trincas(m);
+    ok(`${nome}: ${q} com 1 pedaço, fechado, sem trinca nem triângulo invertido`, r.pedacos === 1 && r.abertas === 0 && r.volume > 0 && t.ruins === 0 && t.vistos > 100, `${n2(r.volume / 1000)} cm³, ${r.triangulos} triângulos${r.abertas ? `, ${r.abertas} abertas` : ""}${t.ruins ? `, ${t.ruins} ruins em ${t.onde}` : ""}`);
   }
   k.escopo((g) => {
     const motor = g(corpoDoMotor(c)), inteira = corpo(plano), pronta = g(comBatente(k, inteira, w)), v = (a: M, b: M) => k.interferencia(a, b);
@@ -139,6 +160,8 @@ function conferirTudo(nome: string, { plano, amparo, w }: Caso, c: ComponenteAmp
     ok(`${nome}: interferência zero da placa e do motor com o corpo já com o batente`, Object.values(zero).every((x) => x < 0.02), Object.values(zero).map(n2).join(" "));
     const r = conferir(pronta, { eixo: 0 });
     ok(`${nome}: o batente se une à fuselagem: 1 pedaço, fechado`, r.pedacos === 1 && r.abertas === 0, `${r.pedacos} pedaço(s)`);
+    const b = conferir(w.batente, { eixo: 0 }), t = trincas(paraMalha(pronta), nome === "puxando" ? undefined : [b.min[0] - 3, conferir(w.placa, { eixo: 0 }).max[0] + 3]);
+    ok(`${nome}: corpo com batente sem trinca nem triângulo invertido`, t.ruins === 0 && t.vistos > 100, t.onde);
     ok(`${nome}: o batente não passa da pele de fora`, v(w.batente, inteira) >= 0 && g(w.batente.subtract(g(k.wasm.Manifold.hull([inteira])))).volume() < 0.02);
     // a placa recuada 0,01 mm para o nariz bate no batente em toda a volta
     const N = amparo.assento.normal.map((x) => x * Math.sign(amparo.assento.normal[0])) as V3, empurrada = g(w.placa.translate(N.map((x) => -0.1 * x) as V3));
@@ -148,7 +171,15 @@ function conferirTudo(nome: string, { plano, amparo, w }: Caso, c: ComponenteAmp
   ok(`${nome}: deitada na mesa em Z = 0, com ${n2(w.mesa.altura)} mm de altura e sem balanço${ponte ? ", fora o fundo dos furos cegos" : ""}`, perto(b.min[2], 0, 1e-3) && perto(b.max[2], w.mesa.altura, 1e-3) && perto(b.balanco, ponte, 0.05 + 0.01 * ponte), `balanço ${n2(b.balanco)} mm²`);
 }
 
-console.log("--- puxando, reto, no cilindro de Ø100");
+console.log("--- a própria conferência de trincas");
+{
+  // dois blocos com uma face em comum, sem união: é a trinca; e um bloco só, do mesmo tamanho
+  const [a, b, um] = [k.placa([0, 0, 0], [10, 20, 30]), k.placa([10, 0, 0], [10, 20, 30]), k.placa([5, 0, 0], [20, 20, 30])], [x, y] = [paraMalha(a), paraMalha(b)];
+  const coladas: Malha = { pos: new Float32Array([...x.pos, ...y.pos]), tri: new Uint32Array([...x.tri, ...Array.from(y.tri, (i) => i + x.pos.length / 3)]) };
+  ok("acha a trinca entre dois blocos encostados, e só ela", trincas(coladas).ruins === 4 && trincas(paraMalha(um)).ruins === 0, trincas(coladas));
+  for (const m of [a, b, um]) m.delete();
+}
+
 const erros: Record<string, number> = {};
 const conta = (nome: string, m: M, esperado: number) => { const v = conferir(lerStl(paraStl(m)), { eixo: 0 }).volume, e = (100 * (v - esperado)) / esperado; erros[nome] = e; ok(`${nome}: volume ${n2(v)} mm³ contra ${n2(esperado)} da conta`, Math.abs(e) <= 1, `${n2(e)} %`); };
 /** O que a placa do motor FICTÍCIO tem; tudo sai das medidas dele, à mão. */
@@ -162,7 +193,7 @@ function furosDoFicticio(naFrente: boolean): { furos: Furo[]; miolo: number } {
   // nervura: a partir da porca (12,5 + 4,05) ou do corpo do motor (17,5 + 0,3), mais 1
   return { furos, miolo: (naFrente ? 16.55 : 17.8) + 1 };
 }
-{
+if (grupo(1, "puxando, reto, no cilindro de Ø100")) {
   const c = comp(FICTICIO, { x: 60, ry: 180 }), r = fazer(TUBO, c), { w } = r, m = naMesaDela(w), { furos, miolo } = furosDoFicticio(true);
   conferirTudo("puxando", r, c);
   ok("contorno: Ø97,6 = 100 − 2 × (0,9 + 0,3)", (() => { let x = 0; for (let i = 0; i < m.pos.length; i += 3) x = Math.max(x, Math.hypot(m.pos[i], m.pos[i + 1])); return perto(x, RP, 0.01); })());
@@ -198,8 +229,7 @@ function furosDoFicticio(naFrente: boolean): { furos: Furo[]; miolo: number } {
   soltar(r);
 }
 
-console.log("--- empurrando, na cauda; inrunner; os dois lados");
-{
+if (grupo(2, "empurrando, na cauda; inrunner; os dois lados")) {
   const c = comp(FICTICIO, { x: 500 }), r = fazer(TUBO, c), { furos, miolo } = furosDoFicticio(false);
   conferirTudo("empurrando", r, c);
   const b = conferir(r.w.batente, { eixo: 0 }), p = conferir(r.w.placa, { eixo: 0 });
@@ -214,11 +244,10 @@ console.log("--- empurrando, na cauda; inrunner; os dois lados");
   soltar(i);
 }
 
-console.log("--- inclinado até 15°");
-for (const graus of [3, 10, 15]) {
+if (grupo(3, "inclinado até 15°")) for (const graus of [3, 10, 15]) {
   // rz negativo e positivo; ry = 180 deixa a ponta do eixo para o nariz
   const c = comp(FICTICIO, { x: 80, ry: 180, rz: graus }), r = fazer(TUBO, c);
-  conferirTudo(`${graus}°`, r, c, graus === 15);
+  conferirTudo(`${graus}°`, r, c);
   const q = (graus * Math.PI) / 180, { furos } = furosDoFicticio(true), sinal = r.amparo.base.eixos[1];
   // o plano escolhe os eixos do assento: aqui só o corpo sem furos nem nervuras entra na conta, pela diferença
   const cheio = conferir(paraMalha(r.w.placa), { eixo: 0 }).volume, passagens = medidasDasPassagens(r.w);
@@ -246,8 +275,7 @@ function medidasDasPassagens(w: ParedeDeFogo): Furo[] {
   return out;
 }
 
-console.log("--- mesa das duas impressoras");
-for (const [nome, id, mesa] of [["P1S", "bbl-p1s", 246], ["Kobra 3", "acu-k3", 245]] as const) {
+if (grupo(4, "mesa das duas impressoras")) for (const [nome, id, mesa] of [["P1S", "bbl-p1s", 246], ["Kobra 3", "acu-k3", 245]] as const) {
   const g = { ...G, impressora: id }, c = comp(FICTICIO, { x: 60, ry: 180 }), r = fazer(TUBO, c, [], g), b = conferir(naMesaDela(r.w), { eixo: 2 });
   ok(`${nome}: a placa cabe com margem de 10 mm`, b.max[0] - b.min[0] <= mesa && b.max[1] - b.min[1] <= mesa && r.w.mesa.mesa.every((x) => x <= mesa) && perto(r.w.mesa.mesa[0], b.max[0] - b.min[0], 0.05), r.w.mesa);
   // o plano recusa antes uma fuselagem destas: aqui a forma é trocada depois do plano, só para chegar à conta da mesa
@@ -262,30 +290,29 @@ for (const [nome, id, mesa] of [["P1S", "bbl-p1s", 246], ["Kobra 3", "acu-k3", 2
   soltar(r);
 }
 
-console.log("--- ajustes, avisos e falhas");
-{
+if (grupo(4, "ajustes, avisos e falhas")) {
   const c = comp(FICTICIO, { x: 60, ry: 180 }), ins = fazer(TUBO, c, [{ componente: "motor", fixacao: "inserto", parede: 5.4, inserto: { diametro: 4, profundidade: 4 } }]), m = naMesaDela(ins.w);
   // o fundo do furo cego fica para baixo e sai em ponte: quatro círculos de Ø4
-  conferirTudo("inserto", ins, c, false, 4 * Math.PI * 4);
+  conferirTudo("inserto", ins, c, 4 * Math.PI * 4);
   ok("inserto: furo cego de Ø4 com 4 de fundo numa placa de 5,4", perto(medirFuro(m, 12.5, 0, 0, 3).menor, 2, 0.01) && medirFuro(m, 12.5, 0, 4, 3).quantos >= 48 && medirFuro(m, 12.5, 0, 5.4, 3).quantos === 0);
   soltar(ins);
   // batente de 2 mm: com 1 de folga a placa ainda pega 1; com 1,5, só 0,5
   const folgada = planejar(TUBO, [c], [{ componente: "motor", folga: 1.5 }]), lf = malhasDosMotores(k, G, folgada.plano, folgada.r.amparos);
   ok("recusa: folga de 1,5 mm, em que a placa escaparia do batente", folgada.r.amparos.length === 1 && !lf.paredes.length && /folga de 1,5 mm/.test(lf.falhas[0].motivo), lf.falhas);
   const l1 = fazer(TUBO, c, [{ componente: "motor", folga: 1 }]);
-  conferirTudo("folga de 1 mm", l1, c, false);
+  conferirTudo("folga de 1 mm", l1, c);
   soltar(l1);
   // Ø92 empurrando: o corpo passa rente à saia e as nervuras não cabem
   const cg = comp(com(FICTICIO, { diametro: 92 }), { x: 300 }), gr = fazer(TUBO, cg);
-  conferirTudo("motor de Ø92 atrás da placa", gr, cg, false);
+  conferirTudo("motor de Ø92 atrás da placa", gr, cg);
   ok("motor de Ø92 atrás da placa: sem nervuras, com aviso", gr.w.avisos.some((x) => /não sobra lugar para as nervuras/.test(x)), gr.w.avisos);
   soltar(gr);
   const pq = secoes([0, 44, 44], [300, 44, 44]), cp = comp(com(FICTICIO, { furosPcd: 28 }), { x: 60, ry: 180 }), pe = fazer(pq, cp);
-  conferirTudo("fuselagem de Ø44", pe, cp, false);
+  conferirTudo("fuselagem de Ø44", pe, cp);
   ok("fuselagem de Ø44: avisa da porca junto da saia e da falta de passagem", pe.w.avisos.some((x) => /porca/.test(x)) && pe.w.avisos.some((x) => /passagem de fio/.test(x)), pe.w.avisos);
   soltar(pe);
   const caixote = secoes([0, 90, 80, 0.8], [400, 130, 110, 0.8]), cc = comp(FICTICIO, { x: 40, y: 8, ry: 180, rz: -4 }), cx = fazer(caixote, cc);
-  conferirTudo("caixote que engorda, motor fora do centro e a −4°", cx, cc, false);
+  conferirTudo("caixote que engorda, motor fora do centro e a −4°", cx, cc);
   ok("fuselagem que engorda para trás: a placa passa até pela luva", !cx.w.avisos.some((x) => /não passa/.test(x)), cx.w.avisos);
   soltar(cx);
   // um bom e um com o plano estragado de propósito (sem batente)
@@ -295,8 +322,7 @@ console.log("--- ajustes, avisos e falhas");
   l.paredes.forEach((w) => { w.placa.delete(); w.batente.delete(); w.abrir.delete(); });
 }
 
-console.log("--- fichas reais (Scorpion) com o diâmetro livre atrás INVENTADO, no nariz do convencional");
-{
+if (grupo(5, "fichas reais (Scorpion) com o diâmetro livre atrás INVENTADO, no nariz do convencional")) {
   const base = JSON.parse(readFileSync(new URL("../src/componentes/dados/motorEletrico.json", import.meta.url), "utf8")) as ArquivoDaBase;
   let feitas = 0, puras = 0;
   for (const r of base.registros) {
@@ -307,7 +333,7 @@ console.log("--- fichas reais (Scorpion) com o diâmetro livre atrás INVENTADO,
     const c = pose(com(r, { livreAtras: 8 })), q = planejar(CONVENCIONAL, [c]);
     if (!q.r.amparos.length) { console.log(`     ${r.modelo}: o plano recusa: ${q.r.falhas[0].motivo}`); continue; }
     const t = performance.now(), caso = fazer(CONVENCIONAL, c), ms = performance.now() - t;
-    conferirTudo(r.modelo, caso, c, false);
+    conferirTudo(r.modelo, caso, c);
     console.log(`     ${ms.toFixed(0)} ms; ${caso.w.avisos.join(" | ")}`);
     feitas++;
     soltar(caso);
