@@ -205,7 +205,7 @@ async function tablet(b) {
   await p.locator('.dialogo-excluir [data-b="ok"]').tap();
   await pronto(p);
   const car = (await doTipo(p, "carenagem")).find((f) => f.nome === "Carenagem1");
-  ok("excluir carenagem automática só a suprime (não volta)", car?.suprimida === true);
+  ok("excluir carenagem automática tira de verdade", !car);
   await c.desfazer();
 
   // ---------- ✕ de aeronave nova ----------

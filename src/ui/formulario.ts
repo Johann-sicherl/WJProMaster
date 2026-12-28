@@ -12,7 +12,9 @@ export type TipoSel = "face" | "aresta" | "vertice" | "plano" | "eixo" | "esboco
 type Vis<F> = { vis?: (f: F) => boolean };
 export type Campo<F> = Vis<F> & (
   /** `vazio`: o campo pode ficar em branco e sai do objeto; quem usa põe em `data-calculado` do input o valor que vale então. */
-  | { t: "num"; rot: string; cam: string; un?: string; passo?: number; min?: number; max?: number; vazio?: boolean }
+  | { t: "num"; rot: string; cam: string; un?: string; passo?: number; min?: number; max?: number; vazio?: boolean;
+    /** o valor novo já está em `f`: outros campos podem acompanhar, antes do `ctx.aoMudar` */
+    aoMudar?: (f: F, ctx: ContextoFormulario, campo: HTMLInputElement) => void }
   | { t: "sel"; rot: string; cam: string; opcoes: [string, string][] | ((f: F) => [string, string][]); aoMudar?: (f: F, v: string) => void; valor?: (f: F) => string }
   | { t: "check"; rot: string; cam: string }
   | { t: "inverter"; rot: string; cam: string }
@@ -323,6 +325,7 @@ function campo<F>(f: F, c: Campo<F>, ctx: ContextoFormulario): HTMLElement {
         if (c.min !== undefined) v = Math.max(c.min, v);
         if (c.max !== undefined) v = Math.min(c.max, v);
         gravar(f, c.cam, Math.round(v * 10000) / 10000);
+        c.aoMudar?.(f, ctx, inp);
         ctx.aoMudar(final);
       };
       const ler2 = (final: boolean) => {

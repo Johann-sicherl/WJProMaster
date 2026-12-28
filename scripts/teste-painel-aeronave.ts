@@ -1,8 +1,15 @@
 // Contas do painel da Aeronave (src/aeronave/painel.ts): partes novas, troca de cauda, volumes e contornos das vistas.
 import { cascoConvexo, mudancaDeCauda, novaAsa, novaFuselagem, textoVolumes, vistasDaAeronave, type ParteDoGrupo } from "../src/aeronave/painel";
 import { partesDoModelo, type Parte } from "../src/aeronave/modelos";
-import { acrescentarPartes, aplicarTroca, completarCarenagens } from "../src/aeronave/edicao";
-import { documentoVazio, novaFeature, type Feature } from "../src/model";
+import { acrescentarPartes, aplicarTroca, completarCarenagens, excluirDaAeronave, saiComAParte, textoDaExclusao } from "../src/aeronave/edicao";
+import { acompanharProporcao, proporcaoDaRevolucao } from "../src/aeronave/proporcao";
+import type { FeatureFuselagem } from "../src/aeronave/tipos";
+import { perfilNaca } from "../src/aerofolios/perfil";
+import { ativarConfiguracao, novaConfiguracao } from "../src/configuracoes";
+import { aplicarEquacoes } from "../src/equacoes";
+import { esquemaFuselagem, textoProporcao } from "../src/ui/painelFuselagem";
+import type { ContextoFormulario } from "../src/ui/formulario";
+import { documentoVazio, novaFeature, validarDocumento, type Documento, type Feature } from "../src/model";
 
 let falhas = 0, total = 0;
 const ok = (nome: string, cond: boolean, extra = "") => {
@@ -107,6 +114,110 @@ for (const ponto of ["caudaT", "caudaV", "asaVoadora"] as const) {
   const parado = { ...documentoVazio(), features: [g, depois], retrocesso: 1 };
   acrescentarPartes(parado, "g", [partesDoModelo("convencional")[0]]);
   ok("com a barra de retrocesso: parte entra antes dela", parado.retrocesso === 2 && parado.features[1].tipo === "fuselagem");
+}
+
+// ---------- revolução: comprimento e diâmetro na proporção do perfil ----------
+{
+  const rev = (g: Partial<FeatureFuselagem> = {}, naca = "0010") =>
+    ({ ...(novaFeature("fuselagem", 1) as FeatureFuselagem), id: "fr", aeronave: "g", modo: "revolucao", perfil: perfilNaca(naca), comprimento: 1000, diametro: 100, ...g }) as FeatureFuselagem;
+  /** muda o campo como o painel faz: grava e chama o `aoMudar` do campo do esquema */
+  const mudar = (f: FeatureFuselagem, cam: "comprimento" | "diametro", v: number, eq: Record<string, string> = {}) => {
+    const campo = esquemaFuselagem(f, { escolherEsboco() {}, nomeDoEsboco: () => undefined }).caixas.flatMap((c) => c.campos).find((c) => c.t === "num" && c.cam === cam) as
+      { aoMudar?: (f: FeatureFuselagem, ctx: ContextoFormulario) => void };
+    f[cam] = v;
+    campo.aoMudar?.(f, { equacao: (c: string) => eq[c] } as ContextoFormulario);
+    return `${f.comprimento} × ${f.diametro}`;
+  };
+  ok("perfis de 9, 10 e 12 %: proporção sem o resto da curva por pontos", ["0009", "0010", "0012"].map((n) => proporcaoDaRevolucao(perfilNaca(n))).join() === "0.09,0.1,0.12");
+  ok("perfil de 10 %: comprimento 1000 → 800 dá diâmetro 80", mudar(rev(), "comprimento", 800) === "800 × 80", mudar(rev(), "comprimento", 800));
+  ok("perfil de 10 %: diâmetro 100 → 80 dá comprimento 800", mudar(rev(), "diametro", 80) === "800 × 80", mudar(rev(), "diametro", 80));
+  ok("diâmetro livre: cada um por si", mudar(rev({ diametroLivre: true }), "comprimento", 800) === "800 × 100");
+  ok("o diâmetro com fórmula não é mexido", mudar(rev(), "comprimento", 800, { diametro: "=D" }) === "800 × 100");
+  ok("… e o painel diz por quê", /o diâmetro segue “D”/.test(textoProporcao(rev({ comprimento: 800 }), { equacao: (c) => (c === "diametro" ? "=D" : undefined) })));
+  const f9 = rev({ perfil: perfilNaca("0009"), comprimento: 800, diametro: 100 });
+  acompanharProporcao(f9, "comprimento", () => false);
+  ok("trocar o perfil: comprimento fica, diâmetro vai para 9 %", f9.comprimento === 800 && f9.diametro === 72);
+  ok("sem perfil: nada a acompanhar", mudar(rev({ perfil: undefined }), "comprimento", 800) === "800 × 100");
+
+  const antigo: Documento = { ...documentoVazio(), features: [{ ...novaFeature("aeronave", 1), id: "g" } as Feature, rev({ comprimento: 800, diametro: 64 }, "0009")] };
+  const aberto = validarDocumento(JSON.parse(JSON.stringify(antigo)));
+  aplicarEquacoes(aberto);
+  const fa = aberto.features[1] as FeatureFuselagem;
+  ok("arquivo antigo 800 × 64 abre igual", JSON.stringify(aberto.features) === JSON.stringify(antigo.features) && fa.diametro === 64);
+  ok("… o painel mostra 9 % e que está em 8 %", /= 9 % .*Agora está em 8 %/.test(textoProporcao(fa, { equacao: () => undefined })), textoProporcao(fa, { equacao: () => undefined }));
+  ok("… e ao editar o comprimento volta à proporção", mudar(fa, "comprimento", 900) === "900 × 81");
+
+  const comVar: Documento = { ...documentoVazio(), features: [rev()], variaveis: [{ nome: "L", expr: "1000" }], equacoes: { "fr.comprimento": "=L" } };
+  aplicarEquacoes(comVar);
+  const fv = comVar.features[0] as FeatureFuselagem;
+  ok("variável sem mudança não mexe em nada", fv.diametro === 100);
+  comVar.variaveis![0].expr = "800";
+  aplicarEquacoes(comVar);
+  ok("variável do comprimento 1000 → 800: diâmetro 80, fórmula mantida", fv.diametro === 80 && comVar.equacoes!["fr.comprimento"] === "=L");
+  comVar.equacoes!["fr.diametro"] = "=L/20";
+  comVar.variaveis![0].expr = "600";
+  aplicarEquacoes(comVar);
+  ok("as duas com fórmula: valem as fórmulas", fv.comprimento === 600 && fv.diametro === 30);
+
+  const configurado = (g: Partial<FeatureFuselagem>, params: string[]) => {
+    const d: Documento = { ...documentoVazio(), features: [rev(g)] };
+    const b = novaConfiguracao(d, "B"), a = d.configuracoes![0].id;
+    d.parametrosConfigurados = params;
+    const f = d.features[0] as FeatureFuselagem;
+    ativarConfiguracao(d, a);
+    b.valores["fr.comprimento"] = 500;
+    b.valores["fr.diametro"] = 70;
+    ativarConfiguracao(d, b.id);
+    return `${f.comprimento} × ${f.diametro}`;
+  };
+  ok("configuração só com o comprimento: diâmetro junto", configurado({}, ["fr.comprimento"]) === "500 × 50", configurado({}, ["fr.comprimento"]));
+  ok("configuração com os dois: valem os dela", configurado({}, ["fr.comprimento", "fr.diametro"]) === "500 × 70");
+  ok("configuração em arquivo antigo fora da proporção: diâmetro fica", configurado({ diametro: 64 }, ["fr.comprimento"]) === "500 × 64");
+}
+
+// ---------- excluir partes ----------
+{
+  const d: Documento = documentoVazio();
+  d.features.push({ ...novaFeature("aeronave", 1), id: "g" } as Feature);
+  acrescentarPartes(d, "g", partesDoModelo("convencional"));
+  completarCarenagens(d, () => []);
+  const acha = (nome: string) => d.features.find((f) => f.nome === nome)!;
+  const [asa, fusel] = [acha("Asa"), acha("Fuselagem")];
+  const cars = d.features.filter((f) => f.tipo === "carenagem"), daAsa = cars.find((c) => c.tipo === "carenagem" && c.asa === asa.id)!;
+  const estrutura = { ...novaFeature("estrutura", 1), id: "est", aeronave: "g", partes: [asa, fusel].map((p) => ({ parte: p.id, itens: [], cortes: [], tubos: [], aberturas: [] })) } as Feature;
+  const furo = { ...novaFeature("filete", 1), id: "fil", nome: "Filete1", arestas: [{ tipo: "aresta", ass: { geom: "linha", nome: [`${asa.id}:fuga1`, `${asa.id}:ponta`] } }] } as unknown as Feature;
+  d.features.push(estrutura, furo);
+  const nomes = (id: string) => saiComAParte(d.features, id).map((f) => f.nome).join();
+  ok("com a asa saem a carenagem dela e o filete nas arestas dela; a estrutura fica", nomes(asa.id) === `${daAsa.nome},Filete1`, nomes(asa.id));
+  ok("com a fuselagem saem todas as carenagens", saiComAParte(d.features, fusel.id).length === cars.length && cars.length >= 2);
+  ok("carenagem sai sozinha", nomes(daAsa.id) === "");
+  const texto = textoDaExclusao(d.features, asa.id);
+  ok("o texto diz o que sai junto e a estrutura", texto.includes(`Junto com Asa saem: ${daAsa.nome}, Filete1.`) && /estrutura para impressão deixa/.test(texto) && !/última/.test(texto), texto);
+  ok("texto da carenagem: não volta sozinha", /não a cria de novo/.test(textoDaExclusao(d.features, daAsa.id)));
+
+  d.equacoes = { [`${asa.id}.pose.x`]: "=1+1" };
+  const antesDe = JSON.stringify(d);
+  const tirar = (doc: Documento, id: string) => {
+    const antes = JSON.parse(JSON.stringify(doc.features));
+    excluirDaAeronave(doc, new Set([id, ...saiComAParte(doc.features, id).map((f) => f.id)]));
+    completarCarenagens(doc, () => antes); // o mesmo passo do ↶
+  };
+  tirar(d, asa.id);
+  ok("excluir a asa: nenhum id dela no documento", !JSON.stringify(d).includes(asa.id) && d.features.some((f) => f.id === "est"));
+  const volta = JSON.parse(antesDe) as Documento;
+  tirar(volta, daAsa.id);
+  ok("excluir a carenagem: não volta no mesmo passo nem na edição seguinte", (() => {
+    const antes = JSON.parse(JSON.stringify(volta.features));
+    (volta.features.find((f) => f.id === asa.id) as { pose: { x: number } }).pose.x += 1;
+    completarCarenagens(volta, () => antes);
+    return !volta.features.some((f) => f.tipo === "carenagem" && f.asa === asa.id) && volta.features.some((f) => f.tipo === "carenagem");
+  })());
+  ok("estrutura continua com as duas partes", (volta.features.find((f) => f.id === "est") as { partes?: unknown[] }).partes!.length === 2);
+  for (const p of d.features.filter((f) => f.tipo === "asa")) tirar(d, p.id);
+  const ultima = textoDaExclusao(d.features, fusel.id);
+  ok("última parte: avisa que a Aeronave fica vazia e que a estrutura sai", /última parte/.test(ultima) && /sai: Estrutura1/.test(ultima), ultima);
+  tirar(d, fusel.id);
+  ok("depois da última parte fica só o grupo", d.features.map((f) => f.id).join() === "g", d.features.map((f) => f.nome).join());
 }
 
 console.log(`\n${total - falhas}/${total} ok`);

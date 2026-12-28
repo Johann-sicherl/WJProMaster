@@ -1,10 +1,10 @@
 // Edição do grupo Aeronave no documento (docs/funcional/aeronave.md, "Como ficou a A8b"): partes novas, troca de partes
 // e a carenagem automática no mesmo passo. Funções puras (sem DOM e sem kernel), testadas em Node.
 
-import { excluirRecursos } from "../dependencias";
-import { nomeUnico, novaFeature, type Documento, type Feature } from "../model";
+import { citaId, excluirRecursos } from "../dependencias";
+import { esbocosAbsorvidos, nomeUnico, novaFeature, type Documento, type Feature } from "../model";
 import { idDaAeronave } from "./grupo";
-import { inserirCarenagens } from "./juncoes";
+import { anotarSemCarenagem, inserirCarenagens } from "./juncoes";
 import type { Parte } from "./modelos";
 import type { ParteOuNova } from "./painel";
 
@@ -38,6 +38,57 @@ export function aplicarTroca(doc: Documento, grupo: string, lista: ParteOuNova[]
     if (i >= 0) doc.features[i] = p as Feature;
   }
   acrescentarPartes(doc, grupo, lista.filter((p) => !(p as { id?: string }).id) as Parte[]);
+}
+
+// ---------- excluir partes ----------
+
+/** O recurso usa uma face ou aresta feita por `id` (nome persistente `<id>:<entidade>`). */
+function usaFaceDe(f: Feature, id: string): boolean {
+  const busca = (v: unknown): boolean => (typeof v === "string" ? v.startsWith(`${id}:`) : !!v && typeof v === "object" && Object.values(v).some(busca));
+  return busca(f);
+}
+
+const eForma = (f: Feature) => f.tipo === "asa" || f.tipo === "fuselagem";
+
+/**
+ * O que sai junto com a parte, na ordem da árvore: a carenagem presa a ela, o que foi feito nas faces dela, o que depende
+ * desses, e a estrutura para impressão quando não sobra asa nem fuselagem. A estrutura que ainda tem parte fica.
+ */
+export function saiComAParte(features: Feature[], id: string): Feature[] {
+  const fora = new Set([id]), parte = features.find((f) => f.id === id), grupo = parte && idDaAeronave(parte);
+  for (let antes = 0; antes !== fora.size; ) {
+    antes = fora.size;
+    for (const f of features) {
+      if (fora.has(f.id) || f.tipo === "aeronave" || f.tipo === "estrutura") continue;
+      if ([...fora].some((x) => citaId(f, x) || usaFaceDe(f, x))) fora.add(f.id);
+    }
+  }
+  const sobra = features.some((f) => eForma(f) && !fora.has(f.id) && idDaAeronave(f) === grupo);
+  if (grupo && !sobra) for (const f of features) if (f.tipo === "estrutura" && idDaAeronave(f) === grupo) fora.add(f.id);
+  return features.filter((f) => f.id !== id && fora.has(f.id));
+}
+
+/** Tira os recursos sem deixar rastro: a carenagem excluída não volta sozinha e a estrutura esquece as partes que saíram. */
+export function excluirDaAeronave(doc: Documento, ids: Set<string>) {
+  anotarSemCarenagem(doc.features, ids);
+  for (const f of doc.features) if (f.tipo === "estrutura") f.partes = f.partes.filter((p) => !ids.has(p.parte));
+  excluirRecursos(doc, ids);
+}
+
+/** O que a pessoa lê antes de confirmar. */
+export function textoDaExclusao(features: Feature[], id: string): string {
+  const parte = features.find((f) => f.id === id);
+  if (!parte) return "";
+  const junto = saiComAParte(features, id), saem = new Set([id, ...junto.map((f) => f.id)]), nomes = (l: Feature[]) => l.map((f) => f.nome).join(", ");
+  const l = [junto.length ? `Junto com ${parte.nome} ${junto.length > 1 ? "saem" : "sai"}: ${nomes(junto)}.` : `Só ${parte.nome} sai da aeronave.`];
+  if (features.some((f) => f.tipo === "estrutura" && !saem.has(f.id) && f.partes.some((p) => p.parte === id))) l.push("A estrutura para impressão deixa de incluir esta parte.");
+  const esbocos = features.filter((f) => esbocosAbsorvidos(parte).includes(f.id) && !saem.has(f.id));
+  if (esbocos.length) l.push(`${nomes(esbocos)} continua na árvore.`);
+  if (parte.tipo === "carenagem" && features.some((f) => f.tipo === "aeronave" && f.id === parte.aeronave && f.carenagemAutomatica))
+    l.push("A carenagem automática não a cria de novo; para trazer de volta, use “Recriar as excluídas” no painel da Aeronave.");
+  if (eForma(parte) && !features.some((f) => eForma(f) && !saem.has(f.id) && idDaAeronave(f) === idDaAeronave(parte)))
+    l.push("É a última parte: a Aeronave fica vazia na árvore, pronta para recomeçar.");
+  return [...l, "Dá para desfazer com ↶. Para só esconder, use o olho."].join("\n");
 }
 
 const retrato = (features: Feature[]) =>

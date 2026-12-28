@@ -1,7 +1,6 @@
 import { tornarFaixaRolavel } from "./comum/faixaRolavel";
 import { aeronaveDe, estaSuprimida, partesDe } from "./aeronave/grupo";
-import { acrescentarPartes, aplicarTroca, completarCarenagens } from "./aeronave/edicao";
-import { suprimirEmVezDeExcluir } from "./aeronave/juncoes";
+import { acrescentarPartes, aplicarTroca, completarCarenagens, excluirDaAeronave, saiComAParte, textoDaExclusao } from "./aeronave/edicao";
 import type { Parte } from "./aeronave/modelos";
 import type { ParteDoGrupo } from "./aeronave/painel";
 import { lerDadosAssistente } from "./aeronave/dadosAssistente";
@@ -1742,6 +1741,29 @@ function opcoesAeronave(grupo: string): OpcoesAeronave {
       const f = doc.features.find((x) => x.id === id);
       if (!f) return;
       f.suprimida = suprimida;
+      aoMudarComando(true);
+    },
+    excluir: (id) => void (async () => {
+      const c = comando, f = doc.features.find((x) => x.id === id);
+      if (!f || document.querySelector(".wjc-pergunta")) return;
+      const r = await perguntar(`Excluir ${f.nome}`, textoDaExclusao(doc.features, id), [["manter", "Cancelar"], ["excluir", "Excluir", true]]);
+      if (r !== "excluir" || comando !== c || !doc.features.some((x) => x.id === id)) return;
+      const ids = [id, ...saiComAParte(doc.features, id).map((x) => x.id)];
+      excluirDaAeronave(doc, new Set(ids));
+      aoMudarComando(true);
+      avisar(ids.length > 1 ? `${f.nome} e mais ${ids.length - 1} excluídos. ↶ desfaz.` : `${f.nome}: parte excluída. ↶ desfaz.`);
+    })(),
+    menu: (linha, itens) => {
+      let longo = false;
+      const abrir = (x: number, y: number) => { fecharPopover(); abrirPopover({ x, y }, itens()); popoverAberto?.classList.add("menu-parte"); };
+      linha.oncontextmenu = (ev) => { ev.preventDefault(); if (!longo) abrir(ev.clientX, ev.clientY); };
+      linha.addEventListener("pointerdown", () => (longo = false), true);
+      aoToqueLongo(linha, (x, y) => { longo = true; abrir(x, y); });
+      // o dedo que abriu o menu, ao levantar, não toca o botão embaixo dele
+      linha.addEventListener("click", (ev) => { if (longo) { longo = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+    },
+    recriarCarenagens: () => {
+      delete aeronave()?.semCarenagem;
       aoMudarComando(true);
     },
     criarPartes: (novas) => {
@@ -3862,7 +3884,7 @@ function mostrarBarraNoItem(li: HTMLElement, acoes: AcaoContexto[]) {
  */
 function excluirFeature(f: Feature) {
   esconderBarraContexto();
-  const filhos = filhosDe(doc.features, f.id);
+  const filhos = aeronaveDe(f, doc.features) && f.tipo !== "estrutura" ? saiComAParte(doc.features, f.id) : filhosDe(doc.features, f.id);
   let comFilhos = true;
   let comAbsorvidos = false;
   const alvo = () => new Set([f.id, ...(comFilhos ? filhos.map((x) => x.id) : [])]);
@@ -3914,15 +3936,11 @@ function excluirFeature(f: Feature) {
     fechar();
     if (comando && ids.has(comando.f.id)) fecharComando();
     if (editor && ids.has(editor.esb.id)) sairEsboco();
-    // carenagem automática excluída sozinha voltaria na próxima edição: fica suprimida
-    const suprimir = suprimirEmVezDeExcluir(doc.features, ids);
-    for (const x of doc.features) if (suprimir.has(x.id)) x.suprimida = true;
-    for (const id of suprimir) ids.delete(id);
-    excluirRecursos(doc, ids);
+    excluirDaAeronave(doc, ids);
     definirSel(null);
     alterou(true);
     renderizarTudo();
-    avisar(suprimir.has(f.id) ? `${f.nome} suprimida (a carenagem automática a criaria de novo).` : ids.size > 1 ? `${ids.size} recursos excluídos.` : `${f.nome} excluído.`, suprimir.size ? 6000 : undefined);
+    avisar(ids.size > 1 ? `${ids.size} recursos excluídos.` : `${f.nome} excluído.`);
   };
   const teclas = (e: KeyboardEvent) => {
     if (e.key === "Escape") fechar();
@@ -6027,7 +6045,8 @@ let cursor = { x: 200, y: 200 };
 document.addEventListener("pointermove", (e) => (cursor = { x: e.clientX, y: e.clientY }));
 
 document.addEventListener("keydown", (e) => {
-  if ((e.target as HTMLElement).closest("input, select, textarea")) return;
+  // janela de pergunta aberta: Enter e Esc são dela, não do comando que está atrás
+  if ((e.target as HTMLElement).closest("input, select, textarea, .wjc-janela")) return;
   if (!aberto) return; // sem documento não há o que editar
   const ctrl = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
@@ -6071,6 +6090,10 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "Delete" && !comando) {
     const f = featureSelecionada();
     if (f) excluirFeature(f);
+  } else if (e.key === "Delete" && comando?.f.tipo === "aeronave") {
+    const o = opcoesAeronave(comando.f.id), p = formAeronave(comando.f, o).parte;
+    if (p) o.excluir(p.id);
+    else avisar("Escolha a parte (toque na posição ou no desenho) antes de Delete.");
   } else if (e.key === "Escape") {
     fecharPopover();
     esconderBarraContexto();

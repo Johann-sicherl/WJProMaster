@@ -3,7 +3,8 @@
 
 import type { Documento, Variavel } from "./model";
 import { ehCota } from "./model";
-import { gravar } from "./ui/formulario";
+import { gravar, ler } from "./ui/formulario";
+import { acompanharGravacao } from "./aeronave/proporcao";
 
 const FUNCOES: Record<string, string> = {
   sin: "Math.sin(Math.PI/180*", cos: "Math.cos(Math.PI/180*", tan: "Math.tan(Math.PI/180*",
@@ -81,8 +82,11 @@ export function aplicarEquacoes(doc: Documento): { esbocosAlterados: string[]; e
     const f = doc.features.find((x) => x.id === chave.slice(0, i));
     if (!f) continue;
     const v = avaliarExpressao(expr, valores);
-    if (Number.isFinite(v)) gravar(f, chave.slice(i + 1), v);
-    else erros.push(chave);
+    if (Number.isFinite(v)) {
+      const cam = chave.slice(i + 1), antes = ler(f, cam);
+      gravar(f, cam, v);
+      acompanharGravacao(f, cam, antes, (m) => !!doc.equacoes![`${f.id}.${m}`]);
+    } else erros.push(chave);
   }
   for (const f of doc.features) {
     if (f.tipo !== "esboco") continue;
