@@ -1,5 +1,5 @@
 // Pernas do amparo na fuselagem, e o que a malha das bandejas (bandejas.ts) e do berço (servo.ts) tem em comum.
-// docs/global/componentes-aeromodelo.md §5.3, §5.5 e §5.9. Medidas em mm, no sistema da forma: X do nariz para a cauda.
+// docs/global/componentes-aeromodelo.md §5.3, §5.5 e §5.10. Medidas em mm, no sistema da forma: X do nariz para a cauda.
 //
 // Tudo sai do PlanoDoAmparo. A parte é impressa em pé, com o nariz na mesa: o que fica virado para −X precisa de rampa.
 // A perna é um caixote aberto para a cauda: uma placa em rampa do lado da mesa e duas almas, da base até a pele.
@@ -143,7 +143,9 @@ export function fazerPernas(k: OficinaMalha, guardar: Guardar, F: Fuselagem, a: 
     // `w` corre na largura da perna; do lado, ela tem a altura do material da base
     const lw: [number, number] = Math.abs(escalar(m.w, q.n)) > 0.5 ? fundo : q.limites(a.base, m.w), eixoW = Math.abs(escalar(m.w, q.n)) > 0.5 ? q.n : m.w;
     const naRampa = (y: number): P2 => [ponta - r * (y - q0), y], dentro = sob ? -fundo[1] : m.fora - a.parede;
-    const contorno: P2[] = [[ponta, q0], naRampa(Q), [pb, Q], [pb, dentro], ...(dentro > q0 + 1e-9 ? [[pa, dentro] as P2, ...(ponta < pa - 1e-9 || dentro > q0 ? [[pa, q0] as P2] : [])] : [[pa, dentro] as P2])];
+    // a ponta entra na base: só encostada, a face de uma e a da outra ficariam como uma trinca dentro da peça
+    const entra = pa + a.parede / 2;
+    const contorno: P2[] = [[ponta, q0], naRampa(Q), [pb, Q], [pb, dentro], ...(dentro > q0 + 1e-9 ? [[entra, dentro] as P2, [entra, q0] as P2] : [[pa, dentro] as P2])];
     const limpo = contorno.filter((c, i) => { const o = contorno[(i + 1) % contorno.length]; return Math.hypot(c[0] - o[0], c[1] - o[1]) > 1e-6; });
     solidos.push(guardar(k.escopo((g) => {
       const cheia = g(q.prisma(limpo, p, m.d, eixoW, lw[0], lw[1]));
@@ -175,17 +177,28 @@ export function furosDoPlano(k: OficinaMalha, a: PlanoDoAmparo): M[] {
   });
 }
 
+/** Migalhas menores que isto (mm³) saem. */
+const MIGALHA = 50;
+/** `semRestos` deixa a casca de volume zero que sobra entre faces quase no mesmo plano (componente torto): aqui ela sai também. */
+export function semLascas(k: OficinaMalha, m: M): M {
+  return k.escopo((g) => {
+    const l = m.decompose().map((x) => g(x)), ficam = l.filter((x) => Math.abs(x.volume()) >= MIGALHA);
+    // vazio fechado é um pedaço de volume negativo, que a união perderia
+    return ficam.some((x) => x.volume() < 0) ? k.semRestos(m, MIGALHA) : k.unir(ficam);
+  });
+}
+
 /** Une, tira, apara na pele de fora e confere: um pedaço, fechado e preso em todas as pernas.  */
 export function acabar(k: OficinaMalha, F: Fuselagem, a: PlanoDoAmparo, partes: M[], tirar: M[], pernas: Pernas, avisos: string[]): MalhaDoAmparo {
   return k.escopo((g) => {
     const vaos = a.vaos.map((c) => g(daCaixa(k, c))), vazio = g(k.unir(vaos)), saida = a.retirada.map((c) => g(daCaixa(k, c)));
-    const cheio = g(g(k.unir([...partes, ...pernas.solidos])).subtract(g(k.unir([...vaos, ...saida, ...tirar])))), corpo = g(k.semRestos(g(cheio.intersect(F.pele)), 5));
+    const cheio = g(g(k.unir([...partes, ...pernas.solidos])).subtract(g(k.unir([...vaos, ...saida, ...tirar])))), corpo = g(semLascas(k, g(cheio.intersect(F.pele))));
     const estado = corpo.status();
     if (estado !== "NoError" || corpo.isEmpty()) throw new ErroEstrutura("A malha do amparo não fechou.");
     const c = conferir(corpo, { eixo: 0 });
     if (c.abertas) throw new ErroEstrutura("A malha do amparo não fechou.");
     if (c.pedacos !== 1) throw new ErroEstrutura(`O amparo sairia em ${c.pedacos} pedaços soltos: afaste o componente da pele ou mude a folga.`);
-    for (const x of pernas.ate) if (g(g(corpo.intersect(x)).intersect(F.casca)).volume() < 1) throw new ErroEstrutura("Uma perna do amparo não chega à pele.");
+    for (const x of pernas.ate) if (g(g(corpo.intersect(x)).intersect(F.casca)).volume() < 1) throw new ErroEstrutura("Uma perna do amparo não chega à pele: o lugar do componente, a saída dele ou a cinta a cortam. Afaste o componente da pele ou vire-o.");
     const todos = [...pernas.avisos, ...avisos];
     if (c.balanco > BALANCO) todos.push(`Na impressão em pé, ${c.balanco.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mm² do amparo ficam em ponte ou em balanço: confira o suporte no fatiador.`);
     return { componente: a.componente, lado: a.lado, nome: a.nome, corpo, vazio, avisos: todos };

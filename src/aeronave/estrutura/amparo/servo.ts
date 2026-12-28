@@ -1,4 +1,4 @@
-// Berço de servo na fuselagem (docs/global/componentes-aeromodelo.md §5.2 e §5.9): moldura em volta do corpo, montantes sob
+// Berço de servo na fuselagem (docs/global/componentes-aeromodelo.md §5.2 e §5.10): moldura em volta do corpo, montantes sob
 // as abas, canal do fio e furos. O servo de forma "asa", que assenta na lateral, ganha laje e dois montantes em pé.
 
 import { escalar, girar } from "../../../componentes/lugar";

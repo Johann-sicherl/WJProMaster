@@ -1,6 +1,6 @@
 # Componentes de aeromodelo: base, geradores, posição e amparo
 
-> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7), B6 (§1.6) e B9 (§5.8), ainda sem ligação ao app; nada foi medido no tablet nem impresso.**
+> Especificação de 27/12/2026. Pedido do Johann em [pedidos/base-componentes-aeromodelo.md](pedidos/base-componentes-aeromodelo.md). **Programadas: B1 (§1.5), B2a, B4 (§1.7), B6 (§1.6), B9 (§5.8) e B10b (§5.10), ainda sem ligação ao app; nada foi medido no tablet nem impresso.**
 > Ligada a [aeronave.md](../funcional/aeronave.md) e [estrutura-aeronave.md](../funcional/estrutura-aeronave.md) (E5, E6 e §4.3).
 > **[escolha]** = proposta desta especificação, não frase do Johann; muda se ele pedir. "≈" = medida aproximada.
 
@@ -506,6 +506,24 @@ O amparo **nasce do componente** (`Apoio`) e entra na parte a que ele está pres
 - **Fichas reais (28/12/2026), num só lugar da fuselagem do convencional:** 7 ESCs e 7 baterias passam; dos 12 servos, 5 são recusados por parede fina com o furo da aba e 3 por falta de medida; 6 motores param na falta do diâmetro livre atrás e 6 não têm forma; 6 dos 7 receptores, na falta do lado dos conectores.
 - **Fora da B9:** nacele (recusada, B13) e a asa além do plano do servo e das bandejas.
 
+### 5.10 Como ficou a B10b (28/12/2026)
+
+`src/aeronave/estrutura/amparo/{pernas,bandejas,servo}.ts`: as malhas das bandejas, do receptor e do berço **na fuselagem**. Falta ligar ao recurso (B11); nada foi impresso. (A B10a, da parede de fogo, tem item próprio.)
+
+**O que a B11 chama:** `malhasDasBandejasEBercos(k, plano, r)` → `{ malhas, falhas }`, com `r` = o resultado de `planejarAmparos`. Parede de fogo e nacele passam caladas. Por malha: `corpo` (a unir à parte inteira), `vazio` (o componente com a folga, a subtrair **depois** de unir todos) e `avisos`; `corpo` e `vazio` são de quem chama, que libera. Depois, `partesDaFuselagem` com os `cortes` e `partes` de `r`. A falha de um traz o motivo e não derruba os outros.
+
+Todas são **[escolha]**, a ensaiar:
+
+- **Perna:** duas almas com a parede do amparo e, do lado do nariz (a mesa), uma placa em rampa de altura × 1,4 com o dobro dela; aberta para a cauda. Para os lados, as rampas se encontram no meio da base. Corre pela pele em toda a base e é aparada na pele de fora.
+- **Ligação à caverna:** a mesma perna, prolongada junto da pele até as duas cavernas. Ela também se prende à pele no caminho.
+- **A rampa sai da faixa sem corte do plano** (§5.8), para o lado do nariz. Ela para a 17 mm do corte anterior; sem lugar, encurta e avisa que precisa de suporte.
+- **Bateria:** batente, com rampa na frente, e bordas de 3 mm. Cabo do lado do batente abre um rasgo nele, com aviso. **ESC:** três nervuras sobre o fundo, bordas só nas laterais, ar de ponta a ponta. **Receptor:** borda de 3 mm (ou 1/4 da altura), aberta nos conectores e na antena.
+- **Cinta:** de 20, 12 ou 8 mm pelo comprimento do componente, duas a partir de 60 mm. Dá a volta por baixo da base, por janelas de 3 mm nas almas; avisa se a pele não deixa.
+- **Servo:** a base do plano vazada pelo corpo. O canal do fio (2 mm, largura de 4 ou mais) procura lugar longe dos furos; sem lugar, avisa. **Rasgo aberto:** a base ganha material em volta do furo, até 4 filetes, e passa um pouco da base do plano. **Servo que assenta na lateral:** laje e dois montantes em pé; entre a aba e o montante fica a folga do plano (0,3 mm).
+- **Suporte:** o que fica em ponte ou em balanço na impressão em pé é medido e, acima de 60 mm², avisado. Bandeja com o componente do lado do nariz é o pior caso.
+- **Recusas:** perna que não chega à pele (quase sempre porque o componente a atravessa) e amparo em pedaços soltos. Uma rampa no lugar de outro componente **com amparo** é recortada, com aviso.
+- **Fora da B10b:** tampa na pele (só o aviso do plano), furo em gota, trilho para ajustar o centro de massa, coluna de parafuso mais larga que a base e a asa (B13).
+
 ## 6. Entrega em WJPDM_ENTRADA
 
 - **O que vai:** um `.wjcad` por registro **conferido** da 1ª leva, sólido e editável, com variáveis nomeadas (`Comprimento`, `EntreFuros`…), feito pela saída 2 da receita e seguindo [modelagem-wjcad.md](modelagem-wjcad.md).
@@ -536,7 +554,7 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 | **B8** | `.wjcad` pela receita e índice: `src/componentes/documento.ts`, `scripts/gerar-componentes.ts` | Opus | B2b, B2c, B3 | sólido válido no kernel, volume = malha a 1 %, reabre; a central grava |
 | **B9** (entregue, §5.8) | Plano do amparo, conta pura: `src/aeronave/estrutura/amparo/{tipos,plano,regras}.ts` | Opus | B2a, B4 | candidato de ligação, faixa proibida de corte, recusas; `teste-amparo-plano.ts` |
 | **B10a** | Malha da parede de fogo: `amparo/motor.ts` | Opus | B9 | 1 pedaço, fechada, furos, balanço ≤ 1 %, cabe na mesa |
-| **B10b** | Malha das bandejas, do receptor e do berço na fuselagem: `amparo/{bandejas,servo}.ts` | Opus | B9 | o mesmo, com retirada livre |
+| **B10b** (entregue, §5.10) | Malha das bandejas, do receptor e do berço na fuselagem: `amparo/{pernas,bandejas,servo}.ts` | Opus | B9 | o mesmo, com retirada livre |
 | **B11** | Amparo na estrutura: `src/kernel/estrutura.ts`, `estrutura/{tipos,partes,cortes}.ts`, `src/model.ts` | Opus | E6b, B5, B10a, B10b | mover o servo refaz só aquela parte; falha isolada; STL relido fechado |
 | **B12** | Tela do amparo: `src/ui/painelAmparo.ts`, `src/main.ts` | Sonnet | B11, B7a, E7 | gerar, ajustar e atualizar no tablet |
 | **B13** | Berço e nacele na asa: `amparo/{servoAsa,nacele}.ts` | Opus | **E5**, B11 | asa com aileron, servo e haste sem tocar a móvel |

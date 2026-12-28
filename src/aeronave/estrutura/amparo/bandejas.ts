@@ -1,4 +1,4 @@
-// Bandejas de bateria e de ESC e apoio de receptor na fuselagem (docs/global/componentes-aeromodelo.md §5.2 e §5.9), e a
+// Bandejas de bateria e de ESC e apoio de receptor na fuselagem (docs/global/componentes-aeromodelo.md §5.2 e §5.10), e a
 // entrada única da B11, que gera também os berços de servo e isola a falha de cada amparo.
 
 import { escalar, girar } from "../../../componentes/lugar";
@@ -7,7 +7,7 @@ import type { P2 } from "../../../aerofolios/curva";
 import { conferir, type M, type OficinaMalha } from "../malha";
 import type { PlanoDaParte } from "../plano";
 import { ErroEstrutura } from "../regras";
-import { acabar, daCaixa, direcoesDasPernas, fazerPernas, furosDoPlano, ladoDaMesa, PASSA, prepararFuselagem, quadroDo, type Fuselagem, type MalhaDoAmparo, type Quadro } from "./pernas";
+import { acabar, daCaixa, direcoesDasPernas, fazerPernas, furosDoPlano, ladoDaMesa, PASSA, prepararFuselagem, quadroDo, semLascas, type Fuselagem, type MalhaDoAmparo, type Quadro } from "./pernas";
 import { NOMES_AMPARO, REGRAS_AMPARO } from "./regras";
 import { malhaDoBercoDeServo } from "./servo";
 import type { FalhaDoAmparo, PlanoDoAmparo, PlanoDosAmparos } from "./tipos";
@@ -25,6 +25,9 @@ const BANDEJA = {
   /** nervuras sob o ESC: posição na largura dele */
   nervuras: [-0.35, 0, 0.35],
 };
+
+/** O rasgo passa isto da face de dentro da borda (mm): no mesmo plano dela, sobraria um filme sem espessura. */
+const LASCA = 0.02;
 
 const menos = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
@@ -74,7 +77,7 @@ export function malhaDaBandeja(k: OficinaMalha, F: Fuselagem, a: PlanoDoAmparo):
       const t = BANDEJA.cinta.espessura, alem = alto + a.folga + 20;
       const aneis = (ate: number) => cintas([cu[0] + a.folga, cu[1] - a.folga]).flatMap(({ em, largura }) => {
         const u: [number, number] = [em - largura / 2, em + largura / 2];
-        return [q.bloco([n0 - t, ate], u, [cv[0] - t, cv[0]]), q.bloco([n0 - t, ate], u, [cv[1], cv[1] + t]), q.bloco([n0 - t, n0], u, [cv[0] - t, cv[1] + t])].map((m) => g(m));
+        return [q.bloco([n0 - t, ate], u, [cv[0] - t, cv[0] + LASCA]), q.bloco([n0 - t, ate], u, [cv[1] - LASCA, cv[1] + t]), q.bloco([n0 - t, n0], u, [cv[0] - t, cv[1] + t])].map((m) => g(m));
       });
       if (aneis(alto).some((m) => g(m.intersect(F.casca)).volume() > 1)) avisos.push(`Entre a bandeja e a pele não há os ${t} mm da cinta em toda a volta: passe uma cinta mais fina ou afaste o componente da pele.`);
       tirar.push(...aneis(alem));
@@ -117,7 +120,7 @@ export function malhasDasBandejasEBercos(k: OficinaMalha, plano: PlanoDaParte, r
       k.escopo((g) => {
         const lugar = g(k.unir(o.vaos.map((c) => g(daCaixa(k, c)))));
         if (k.interferencia(m.corpo, lugar) > 0.01) {
-          const novo = k.semRestos(g(m.corpo.subtract(lugar)), 5);
+          const novo = semLascas(k, g(m.corpo.subtract(lugar)));
           m.corpo.delete();
           m.corpo = novo;
           m.avisos.push(`O amparo foi recortado no lugar de ${o.nome}.`);
