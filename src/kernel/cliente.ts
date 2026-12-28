@@ -280,10 +280,10 @@ export class ClienteKernel {
   }
 }
 
-/** Estado que a reconstrução depende: a árvore (conteúdo importado grande pela assinatura) e o planificado. */
 /** Componente comprado não entra no sólido: mexer só nele não pode mudar a chave nem reconstruir a peça. */
 const semComponentes = (l: Feature[]) => (l.some((f) => f.tipo === "componente") ? l.filter((f) => f.tipo !== "componente") : l);
 
+/** Estado que a reconstrução depende: a árvore (conteúdo importado grande pela assinatura) e o planificado. */
 function chaveDoEstado(features: Feature[], planificar: boolean): string {
   return JSON.stringify({ features, planificar }, function (this: { id?: string }, k, v) {
     return k === "dados" && typeof v === "string" && v.length >= LIMITE_DADOS_UMA_VEZ && this?.id ? assinaturaDados(this.id, v) : v;

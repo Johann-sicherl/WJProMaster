@@ -1,6 +1,9 @@
 // Recurso Componente no documento (docs/global/componentes-aeromodelo.md §3): arquivo, excluir parte e mãe, copiar,
 // espelho e a malha da peça igual com e sem componentes.
 // Rodar: pnpm exec tsx scripts/teste-componentes-recurso.ts
+import { existsSync } from "node:fs";
+import * as modulo from "node:module";
+import { join } from "node:path";
 import { componenteNeutro } from "../src/componentes/recurso";
 import { excluirDaAeronave, saiComAParte, textoDaExclusao } from "../src/aeronave/edicao";
 import { colocadosDe, copiarComponente, fichasUsadas, porComponente, repetirComponente, separarEspelho } from "../src/componentes/edicao";
@@ -9,7 +12,8 @@ import { unidades } from "../src/componentes/lugar";
 import { excluirRecursos } from "../src/dependencias";
 import servos from "../src/componentes/dados/servo.json";
 import { partesDoModelo } from "../src/aeronave/modelos";
-import { documentoVazio, novaFeature, validarDocumento, type Documento, type Feature, type FeatureAsa, type FeatureComponente, type Ficha } from "../src/model";
+import type { ResultadoRegeneracao } from "../src/kernel/regenerar";
+import { documentoVazio, fotografiaLeve, novaFeature, revelarFotografia, validarDocumento, type Documento, type Feature, type FeatureAsa, type FeatureComponente, type Ficha } from "../src/model";
 
 let falhas = 0;
 function verdade(nome: string, v: boolean, extra = "") {
@@ -87,5 +91,96 @@ for (const [nome, o] of [["asa girada", {}], ["asa no plano de simetria", { pose
   verdade("grava só as fichas usadas", fichasUsadas(d)!.length === 1 && fichasUsadas(documento([], { fichas: [fichaServo] })) === undefined);
 }
 
+// ---------- desfazer e refazer: a mesma fotografia do `registrarPasso` e do `restaurar` de src/main.ts ----------
+{
+  const guardados = new Map<string, string>(), foto = (d: Documento) => fotografiaLeve(d, guardados), volta = (t: string) => revelarFotografia<Documento>(t, guardados);
+  let d = documento([AERONAVE, asa, fus]);
+  const passos = [foto(d)];
+  const c = porComponente(d, "g", fichaServo); passos.push(foto(d));
+  excluirRecursos(d, new Set([c.id])); delete d.fichas; passos.push(foto(d));
+  d = volta(passos[1]);
+  verdade("desfazer a exclusão devolve o componente e a ficha", igual(d.fichas, [fichaServo]) && igual(d.features[3], c) && !("falta" in receitaDa(d.fichas![0])));
+  d.fichas![0].revisao = 99;
+  verdade("mexer na ficha não estraga o passo guardado", volta(passos[1]).fichas![0].revisao === fichaServo.revisao);
+  verdade("desfazer o pôr tira a ficha; refazer a devolve", !("fichas" in volta(passos[0])) && !("fichas" in volta(passos[2])) && igual(volta(passos[1]).fichas, [fichaServo]));
+}
+
+// ---------- kernel: `cliente.ts` e `worker.ts` de verdade, com um Worker de mentira (como em teste-estrutura-kernel.ts) ----------
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const require = modulo.createRequire(import.meta.url);
+(modulo as any).registerHooks({
+  resolve(e: string, x: unknown, proximo: (e: string, x: unknown) => unknown) {
+    if (!e.endsWith("?url")) return proximo(e, x);
+    const nome = e.slice(0, -4), direto = join(process.cwd(), "node_modules", nome);
+    return { url: `data:text/javascript,export default ${encodeURIComponent(JSON.stringify(existsSync(direto) ? direto : require.resolve(nome)))}`, format: "module", shortCircuit: true };
+  },
+});
+const mandadas: any[] = [];
+let naInterface: { onmessage?: (e: unknown) => void };
+const noWorker: any = { __proto__: globalThis, addEventListener() {}, postMessage: (m: unknown, transfer: ArrayBuffer[] = []) => { const data = structuredClone(m, { transfer }); setImmediate(() => naInterface.onmessage?.({ data })); } };
+(globalThis as any).self = noWorker;
+(globalThis as any).Worker = class { constructor() { naInterface = this as any; } postMessage(m: unknown) { mandadas.push(m); const data = structuredClone(m); setImmediate(() => noWorker.onmessage({ data })); } };
+const { ClienteKernel } = await import("../src/kernel/cliente");
+let chegou: (r: ResultadoRegeneracao) => void = () => {};
+const cliente = new ClienteKernel((r) => chegou(r));
+await import("../src/kernel/worker");
+await cliente.pronto;
+const kernel = await import("../src/kernel/regenerar");
+
+// asa pendurada fora da fuselagem com carenagem: a peça tem aviso ou erro para comparar, além da malha
+const longe = { ...copiar(asa), id: "asa2", nome: "asa2", pose: { x: 120, y: 900, z: 0, giro: 0 } } as unknown as Feature;
+const carenagem = { ...novaFeature("carenagem", 1), id: "car", nome: "car", aeronave: "g", asa: "asa2", fuselagem: "fus" } as unknown as Feature;
+const sem = [AERONAVE, asa, fus, longe, carenagem];
+const c1 = comp("c1", { em: "asa", pose, espelhar: true }), c2 = comp("c2", { montadoEm: "c1", pose: pose2 }), c3 = comp("c3", { suprimida: true, ficha: "nenhuma" });
+const com = [c1, AERONAVE, asa, c2, fus, longe, c3, carenagem]; // no meio da lista, um deles antes do próprio grupo
+const reconstruir = (l: Feature[], previa?: string) => new Promise<ResultadoRegeneracao>((ok) => { chegou = ok; cliente.regenerar(copiar(l), false, previa); });
+/**
+ * Tudo o que a peça devolve, menos o que muda entre duas reconstruções da mesma peça: os tempos e o id das faces na malha
+ * (endereço na memória do kernel; fica a posição do grupo). Resultado reaproveitado vem com `previaRemovido: null`.
+ */
+const conteudo = (r: ResultadoRegeneracao) => JSON.stringify(r, (k, v) => {
+  if (k === "tempos" || k === "etapas" || (k === "previaRemovido" && v === null)) return undefined;
+  if (!ArrayBuffer.isView(v)) return v;
+  const l = [...(v as unknown as number[])];
+  return k === "faces" ? l.filter((_, i) => i % 3 !== 2) : l;
+});
+{
+  // direto no kernel, sem o filtro do cliente
+  const a = kernel.regenerar(copiar(sem)), massaA = kernel.massaDaPeca(), stlA = Buffer.from(await kernel.exportar("stl").arrayBuffer());
+  kernel.regenerar([]); // solta a peça anterior
+  const b = kernel.regenerar(copiar(com)), massaB = kernel.massaDaPeca(), stlB = Buffer.from(await kernel.exportar("stl").arrayBuffer());
+  verdade("a peça do teste tem malha, volume e aviso ou erro", a.malha!.triangulos.length > 100 && a.volume! > 0 && a.erros.length + a.avisos!.length > 0, JSON.stringify([a.volume, a.erros, a.avisos]));
+  verdade("kernel: malha igual com e sem componentes", igual([...a.malha!.vertices], [...b.malha!.vertices]) && igual([...a.malha!.triangulos], [...b.malha!.triangulos]));
+  verdade("kernel: volume, erros e avisos iguais", a.volume === b.volume && igual(a.erros, b.erros) && igual(a.avisos, b.avisos), JSON.stringify([a.volume, b.volume, b.erros, b.avisos]));
+  verdade("kernel: todo o resto do resultado igual", conteudo(a) === conteudo(b));
+  verdade("kernel: massa e STL exportado iguais", igual(massaA, massaB) && stlA.length > 84 && stlA.equals(stlB));
+  const so = kernel.regenerar([AERONAVE, c1, c2]), nada = kernel.regenerar([AERONAVE]);
+  verdade("kernel: só componentes = peça vazia, sem erro", conteudo(so) === conteudo(nada) && !so.erros.length);
+}
+{
+  const base = await reconstruir(sem), n = mandadas.length;
+  verdade("cliente: a primeira reconstrução vai ao Worker", n === 1 && mandadas[0].tipo === "regenerar" && cliente.contagem.enviadas === 1);
+  const casos: [string, Feature[], string?][] = [
+    ["pôr três", com], ["mover", com.map((f) => (f === c1 ? { ...c1, pose: { ...pose, x: 77 } } : f))], ["trocar a ficha, a massa e o nome", com.map((f) => (f === c1 ? { ...c1, ficha: "outra", massa: 5, nome: "outro" } : f))],
+    ["suprimir", com.map((f) => (f === c1 ? { ...c1, suprimida: true } : f))], ["editar com o painel aberto", com, "c1"], ["excluir", sem],
+  ];
+  for (const [nome, l, previa] of casos) {
+    const r = await reconstruir(l, previa);
+    verdade(`cliente: ${nome} não manda nada ao Worker, e a peça chega igual`, mandadas.length === n && conteudo(r) === conteudo(base), JSON.stringify(mandadas.slice(n).map((m) => m.tipo)));
+  }
+  const outra = com.map((f) => (f.id === "asa" ? { ...f, pose: { x: 121, y: 30, z: 15, giro: 20 } } as Feature : f));
+  const r = await reconstruir(outra);
+  verdade("cliente: mexer na asa reconstrói, sem componente no pedido", mandadas.length === n + 1 && !mandadas[n].features.some((f: Feature) => f.tipo === "componente") && mandadas[n].features.length === sem.length && conteudo(r) !== conteudo(base));
+  // mover o componente com a reconstrução ainda no Worker aproveita a que está em voo
+  const m = mandadas.length, fim = new Promise<ResultadoRegeneracao>((ok) => (chegou = ok));
+  cliente.regenerar(copiar(com));
+  cliente.regenerar(copiar(com.map((f) => (f === c1 ? { ...c1, espelhar: false } : f))));
+  // `partes` só conta o que veio do cache do kernel: a base refez as três, esta só a asa
+  const semContagem = (x: ResultadoRegeneracao) => conteudo({ ...x, partes: undefined });
+  verdade("cliente: mover durante a reconstrução não pede outra", semContagem(await fim) === semContagem(base) && mandadas.length === m + 1);
+  await cliente.componente("k", copiar(com));
+  verdade("cliente: peça na Montagem vai sem componentes", mandadas[mandadas.length - 1].tipo === "componente" && igual(mandadas[mandadas.length - 1].features, sem));
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\nTudo certo.");
-if (falhas) process.exit(1);
+process.exit(falhas ? 1 : 0);
