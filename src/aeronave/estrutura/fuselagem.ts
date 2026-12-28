@@ -56,21 +56,34 @@ export const tunelDaLuva = (k: OficinaMalha, f: FormaFuselagem, c: number, a: nu
 
 /**
  * O que a junta da asa soma por dentro da parede (luvas do tubo e reforços do parafuso) e o que tira do corpo. A fuselagem
- * imprime em pé, com X para cima: cada peça desce a 45° até a parede, para não pedir suporte.
+ * imprime em pé, com X para cima: cada peça desce a 45° até a parede, para não pedir suporte. O pé da luva é oco, com a
+ * parede da casca: o teto do vão é uma quina a 45°, e uma nervura no meio a sustenta (sem ela, a quina começaria no ar).
  */
-function pecasDoEncaixe(k: OficinaMalha, g: <T extends M>(m: T) => T, e: EncaixeDaJunta, fora: number): { cheios: M[]; fura: M[] } {
+function pecasDoEncaixe(k: OficinaMalha, g: <T extends M>(m: T) => T, e: EncaixeDaJunta, parede: number, fora: number): { cheios: M[]; fura: M[] } {
   const { tubo: t, parafuso: b } = e, FINO = 0.01;
   const cil = ([x, y]: readonly [number, number], de: number, ate: number, raio: number) => g(k.cilindro([x, y, de], [x, y, ate], raio));
   const casco = (...ms: M[]) => g(k.wasm.Manifold.hull(ms));
-  /** De |Z| = `z` até fora da pele: raio `boca` por dentro, afinando até `raio`, com o apoio a 45° do lado da mesa. */
-  const apoiado = ([x, y]: readonly [number, number], z: number, boca: number, raio: number) =>
-    casco(cil([x, y], z - FINO, z, boca), cil([x, y], z + boca - raio, fora, raio), cil([x - (fora - z), y], fora - FINO, fora, boca));
-  const lados = (m: M) => [m, g(m.mirror([0, 0, 1]))], r = t.furo / 2;
+  /** De |Z| = `z` até fora da pele: raio `r`, que cresce 45° até `r + boca` em `z`, e o pé do lado da mesa. */
+  const apoiado = ([x, y]: readonly [number, number], z: number, r: number, boca: number) => {
+    const m = z + boca, disco = (em: number, raio: number, desce: number) => cil([x - desce, y], em, em + FINO, raio);
+    const corpo = casco(disco(m, r, 0), disco(m, r, 2 * boca), disco(fora, r, 0), disco(fora, r, fora - z + boca));
+    return boca > 0 ? [corpo, casco(disco(z, r + boca, 0), disco(m, r, 0), disco(m, r, 2 * boca))] : [corpo];
+  };
+  /** O vão do pé, com `parede` em volta. */
+  const vao = ([x, y]: readonly [number, number], z: number, r: number, boca: number) => {
+    const m = z + boca, ri = r - parede, sobe = parede * (Math.SQRT2 - 1), quina = r * Math.SQRT2;
+    if (ri <= parede) return null;
+    const dentro = casco(...[m, fora].flatMap((em) => [0, em - z + boca - sobe].map((desce) => cil([x - desce, y], em, em + FINO, ri))));
+    // a luva e, embaixo dela, a quina a 45°
+    const reta = (alto: number, largo: number) => g(k.placa([x - alto / 2, y, (z + fora) / 2], [alto, largo, fora - z + 2]));
+    return g(dentro.subtract(g(k.unir([casco(cil([x, y], z - 1, fora + 1, r), reta(quina, FINO)), reta(2 * (fora + r), parede)]))));
+  };
+  const lados = (m: M) => [m, g(m.mirror([0, 0, 1]))], r = t.furo / 2, luva = g(k.unir(apoiado(t.eixo, t.dentro, t.luva / 2, t.boca))), oca = vao(t.eixo, t.dentro, t.luva / 2, t.boca);
   return {
-    cheios: [...lados(apoiado(t.eixo, t.dentro, t.luva / 2 + t.boca, t.luva / 2)), ...lados(apoiado(b.eixo, b.apoio, b.disco, b.disco))],
+    cheios: [...lados(oca ? g(luva.subtract(oca)) : luva), ...lados(apoiado(b.eixo, b.apoio, b.disco, 0)[0])],
     // o funil guia o tubo que vem do outro lado; a passagem tira as nervuras do caminho da cabeça e da chave
     fura: [cil(t.eixo, -fora, fora, r), cil(b.eixo, -fora, fora, b.furo / 2), cil(b.eixo, -b.apoio, b.apoio, b.passagem),
-      ...(t.boca ? lados(casco(cil(t.eixo, t.dentro - 2 * FINO, t.dentro, r + t.boca), cil(t.eixo, t.dentro + t.boca, t.dentro + t.boca + FINO, r))) : [])],
+      ...(t.boca > 0 ? lados(casco(cil(t.eixo, t.dentro - 2 * FINO, t.dentro, r + t.boca), cil(t.eixo, t.dentro + t.boca, t.dentro + t.boca + FINO, r))) : [])],
   };
 }
 
@@ -84,7 +97,7 @@ export function malhaDaFuselagem(k: OficinaMalha, p: PlanoDaParte): M {
     const pele = g(peleDaFuselagem(k, f)), parede = paredeAoLongo(p.parede, cavernas), oco = ocoDaFuselagem(k, f, p.ocos, parede.em, parede.quebras);
     if (!oco) return pele;
     g(oco);
-    const { min, max } = pele.boundingBox(), sobra = 5, encaixe = p.recebe && pecasDoEncaixe(k, g, p.recebe, max[2] + sobra);
+    const { min, max } = pele.boundingBox(), sobra = 5, encaixe = p.recebe && pecasDoEncaixe(k, g, p.recebe, p.parede, max[2] + sobra);
     const fechar = (vazio: M) => (encaixe ? g(pele.subtract(vazio)).subtract(g(k.unir(encaixe.fura))) : pele.subtract(vazio));
     if (!nervuras.length) return fechar(encaixe ? g(oco.subtract(g(k.unir(encaixe.cheios)))) : oco);
     // x = em + sentido·z, contendo Y; só do tamanho que cruza a parte, para as placas não se cortarem fora dela

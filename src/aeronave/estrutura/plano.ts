@@ -43,7 +43,7 @@ export interface PlanoDaParte {
 
 /** A junta no sistema local da fuselagem: eixos paralelos a Z, dados por (x, y); os dois lados são espelhos em Z = 0. */
 export interface EncaixeDaJunta {
-  /** `dentro`: |Z| da boca de cada luva (0 = uma luva só, de lado a lado); `boca`: quanto o funil abre no raio */
+  /** `dentro`: |Z| da boca de cada luva; `boca`: quanto o funil abre no raio */
   tubo: { eixo: P2; furo: number; luva: number; dentro: number; boca: number };
   /** `apoio`: |Z| do apoio da cabeça; `disco` e `passagem`: raios do reforço e do caminho da cabeça e da chave */
   parafuso: { eixo: P2; apoio: number; furo: number; disco: number; passagem: number };
@@ -118,13 +118,19 @@ export function planoComJunta(p: PlanoDaParte, j: Junta): PlanoDaParte {
 function encaixeDaJunta(f: FormaFuselagem, p: PlanoDaParte, j: Junta, pose: Pose): { recebe: EncaixeDaJunta; livre: [number, number] } {
   const local = (v: Vec3): P2 => { const [x, y] = desfazerPose(pose, v); return [x, y]; }, b = j.parafuso, t = j.tubo, L = REGRAS.luva;
   const eixo = local(t.ponta), eixoB = local(b.cabeca), apoio = Math.abs(b.cabeca[2]), disco = b.diametroDaCabeca / 2 + p.parede;
-  /** |Z| da pele em volta de um eixo */
-  const volta = ([x, y]: P2, r: number) => Array.from({ length: 24 }, (_, i) => meiaLarguraEm(f.pele, x + r * Math.cos((i * Math.PI) / 12), y + r * Math.sin((i * Math.PI) / 12)) ?? 0);
-  const comprimento = REGRAS_JUNTA.luva * t.diametro, dentro = Math.min(...volta(eixo, t.luva / 2)) - comprimento;
+  const pele = (x: number, y: number) => meiaLarguraEm(f.pele, x, y) ?? 0, meia = pele(...eixo);
+  // medida no eixo: na parede inclinada, um lado da luva fica mais curto e o outro mais comprido
+  const comprimento = Math.min(REGRAS_JUNTA.luva * t.diametro, REGRAS_JUNTA.luvaNaLargura * meia), dentro = meia - comprimento;
   // com a folga do furo, o tubo entra torto e chega ao outro lado fora do eixo: a boca pega esse desvio
-  const boca = Math.min(comprimento / 2, ((t.furo - t.diametro) * (2 * dentro + comprimento)) / comprimento), separada = dentro > Math.max(boca, 1);
-  const tubo = { eixo, furo: t.furo, luva: t.luva, dentro: separada ? dentro : 0, boca: separada ? Math.max(0, boca) : 0 }, rTubo = t.luva / 2 + tubo.boca;
-  const pes = [eixo[0] - rTubo - (Math.max(...volta(eixo, rTubo)) - tubo.dentro), eixoB[0] - disco - (Math.max(...volta(eixoB, disco)) - apoio)];
+  const boca = Math.min(comprimento / 2, ((t.furo - t.diametro) * (2 * dentro + comprimento)) / comprimento);
+  const tubo = { eixo, furo: t.furo, luva: t.luva, dentro, boca }, rTubo = t.luva / 2 + boca;
+  /** onde o pé de uma peça de raio `r` acaba: desce 1 mm para cada mm até a parede dali */
+  const pe = ([x, y]: P2, r: number, z: number) => {
+    let desce = 0;
+    while (x - r - desce > f.de && [-1, -0.5, 0, 0.5, 1].some((c) => pele(x - r - desce, y + c * r) > z + desce)) desce += 0.25;
+    return x - r - desce;
+  };
+  const pes = [pe(eixo, rTubo, dentro), pe(eixoB, disco, apoio)];
   // a frente do corte raspa as nervuras além da luva: isso também fica antes da junta
   const nervura = Math.max(0, ...p.itens.map((i) => (i.tipo === "nervura" ? i.altura ?? 0 : 0))), raspa = Math.max(0, p.folga + REGRAS.rampa * nervura + 1 - REGRAS.longeDoCorte);
   return {
