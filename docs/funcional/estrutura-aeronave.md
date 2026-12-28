@@ -492,3 +492,24 @@ Saiu da leitura do código; nenhuma linha foi escrita nem testada.
 - **Testado:** `teste-estrutura-resumo.ts` e `scripts/roteiro-estrutura.cjs` (43 conferências com o Worker real: tablet, celular e computador). No pacote publicado (`vite preview`), a aeronave de fábrica de 1 m, com 1 filete, sai em 9,5 s (13 peças, 469 g), com no máximo 0,17 s sem a tela responder. **Tempo e memória no tablet do Johann: não medidos.**
 
 **Falta:** E7 (tubo, tipo e passo por parte, Explodir e Corte, tocar na peça para isolar), E8 (STL por peça no cofre e no WJSlicer3D), E5 (encontro asa/fuselagem, carenagem) e E9.
+
+### 10.10 E5: encontro da asa com a fuselagem (28/12/2026)
+
+**Medido antes, nos modelos prontos** (mm; parede de 0,45; tubo a 30 % da corda, medido no eixo inclinado que a E2 usa):
+
+| | Convencional 1000 | Convencional 250 | Cauda em T 1000 | Asa voadora 1000 |
+|---|---|---|---|---|
+| Fuselagem na altura da asa: altura × largura | 107 a 119 × 89 a 99 | 27 a 30 × 22 a 25 | 105 a 119 × 88 a 99 | não há fuselagem |
+| Raiz da meia asa: corda × espessura | 200 × 24,1 | 50 × 6,2 | 200 × 24,1 | 200 × 24,2 |
+| Maior tubo testado (1 a 12) que cabe até 60 % / 100 % da meia asa | 12 / 12 | 3 / 2 | 12 / 12 | 12 / 10 |
+| Pele da asa ao furo do maior tubo (até 60 %), menor distância | 3,1 | 0,8 | 3,1 | 1,8 |
+| Do eixo do tubo à pele da fuselagem, em cima / embaixo | 55,6 / 63,1 | 13,9 / 15,8 | 55,9 / 63,4 | – |
+| Onde o tubo sai pelo lado da fuselagem (Z) | 49,4 | 12,4 | 49,6 | – |
+| Inclinação do eixo do tubo em cada meia asa: flecha / diedro | −0,46° / −0,17° | −0,46° / −0,17° | −0,46° / −0,17° | 24,5° / −0,15° |
+
+**O plano da E5 continua valendo, com quatro mudanças** (escolha da sessão, pela recomendada):
+
+1. **A meia asa começa no lado da fuselagem, não no plano do meio.** Hoje a raiz fica em Z = 0, dentro da fuselagem.
+2. **O tubo da junta é reto e paralelo a Z.** O da E2 segue a meia espessura e faria um V no meio. O reto cabe enquanto a asa o contém; flecha e diedro encurtam o alcance.
+3. **O parafuso corre em Z, perto de 65 % da corda:** cabeça por dentro da fuselagem, porca presa na raiz da asa. Um tubo redondo sozinho deixa a asa girar; o parafuso fora do eixo dele prende e trava o giro, sem furar o carbono. Pede uma abertura para a chave (campo da E9).
+4. **Asa voadora e modelo de 250 mm ficam de fora.** Na primeira não há fuselagem e os tubos fariam um V de 49°; no segundo não há lugar para a chave, e a aeronave já é pequena para transportar inteira.
