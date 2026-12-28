@@ -10,16 +10,17 @@ import { asaPorCurvas } from "../aerofolios/asaCurvas";
 import { ajustesQueValem, amparosDaAeronave, chaveDosAmparos, type AmparosDaAeronave, type AmparosPedidos } from "../aeronave/estrutura/amparo/doDocumento";
 import type { AjusteAmparo, ComponenteAmparado, FalhaDoAmparo, PlanoDoAmparo, TipoAmparo } from "../aeronave/estrutura/amparo/tipos";
 import { semEles, unirAmparos } from "../aeronave/estrutura/amparo/unir";
-import { malhaDaAsa } from "../aeronave/estrutura/asa";
 import { formaDaAsa, formaDaFuselagem, type Forma } from "../aeronave/estrutura/forma";
 import { malhaDaFuselagem } from "../aeronave/estrutura/fuselagem";
 import { juntaDaAsa, type Junta } from "../aeronave/estrutura/junta";
 import { abrirMalha, conferir as medir, ErroMalha, paraMalha, paraStl, type M, type Malha, type OficinaMalha } from "../aeronave/estrutura/malha";
-import { massaDaParte, partesDaAsa, partesDaFuselagem, type ParteCortada } from "../aeronave/estrutura/partes";
+import { asaComRecortes, encostadas, maiuscula } from "../aeronave/estrutura/moveis";
+import { massaDaParte, partesDaAsa, partesDaFuselagem, partesDaMovel, type ParteCortada } from "../aeronave/estrutura/partes";
 import { medidasDaParte, planejarParte, planoComJunta, planoDaFuselagemComJunta, type PlanoDaParte } from "../aeronave/estrutura/plano";
-import { ErroEstrutura, estruturaDaPartePadrao, NOMES_TIPO } from "../aeronave/estrutura/regras";
+import { ErroEstrutura, espacoUtil, estruturaDaPartePadrao, impressora, NOMES_TIPO } from "../aeronave/estrutura/regras";
 import type { EstruturaDaParte, FeatureEstrutura } from "../aeronave/estrutura/tipos";
 import { estaSuprimida, partesDe } from "../aeronave/grupo";
+import { paraCorte } from "../aeronave/superficies";
 import type { FeatureFuselagem, Pose } from "../aeronave/tipos";
 import { aplicar, type Lado, type Lugar as LugarRigido } from "../componentes/lugar";
 import { descarregarManifold } from "../joia/uniao";
@@ -37,10 +38,12 @@ export type PartesLidas = ReadonlyMap<string, { asa: FeatureAsa; curvas?: Curvas
 
 export type LadoDaPeca = "esquerda" | "direita" | "cima" | "baixo";
 export interface PecaDaEstrutura {
-  /** a partir de 1, da raiz ou do nariz; as placas vêm depois das partes */
+  /** a partir de 1, da raiz ou do nariz; as móveis e as placas vêm depois das partes */
   numero: number;
   /** placa da parede de fogo deste motor: impressa à parte, deitada, e colada no batente */
   placa?: { componente: string; lado: Lado; nome: string };
+  /** peça de uma superfície móvel (`Superficie.id`), impressa à parte e sem deflexão */
+  movel?: { superficie: number; nome: string };
   /** ausente = a parte existe uma vez só */
   lado?: LadoDaPeca;
   /** corpo na vista: o mesmo `copia` da malha em `corpos`; ausente = a peça falhou */
@@ -118,7 +121,7 @@ export interface OpcoesGerar {
 
 /** Transformação 3×4 por linhas. */
 type Lugar = readonly number[];
-interface PecaGuardada extends Pick<PecaDaEstrutura, "numero" | "placa" | "erro" | "volume" | "massa" | "centro" | "tamanho" | "impressao"> {
+interface PecaGuardada extends Pick<PecaDaEstrutura, "numero" | "placa" | "movel" | "erro" | "volume" | "massa" | "centro" | "tamanho" | "impressao"> {
   malha?: Malha;
   area: number;
   /** da forma para a mesa, com Z para cima; ausente = em pé pelo eixo da parte */
@@ -220,10 +223,16 @@ function formaDoRecurso(parte: Parte) {
   return dados;
 }
 
+/** O mesmo, para a malha: a móvel sai sem deflexão, e a outra metade muda o recorte que chega à raiz. */
+function formaDaMalha(parte: Parte) {
+  const dados = formaDoRecurso(parte);
+  return parte.tipo === "asa" && parte.superficies?.length ? { ...dados, superficies: parte.superficies.map(paraCorte), inteira: !!parte.inteira } : dados;
+}
+
 /** Tudo o que muda a malha. Mover ou espelhar a parte, massa e fator de carga ficam de fora. */
 function chaveDe(e: FeatureEstrutura, parte: Parte, linha: EstruturaDaParte, curvas: unknown): string {
   return JSON.stringify([
-    formaDoRecurso(parte), curvas ?? null, linha.tipoEstrutura ?? e.tipoEstrutura, e.impressora, e.filete, e.paredes, e.folga,
+    formaDaMalha(parte), curvas ?? null, linha.tipoEstrutura ?? e.tipoEstrutura, e.impressora, e.filete, e.paredes, e.folga,
     linha.passo ?? null, linha.altura ?? null, linha.itens, linha.cortes, linha.tubos, linha.aberturas,
   ]);
 }
@@ -232,7 +241,7 @@ function formaDe(lida: Pedida["lida"]): Forma {
   if ("fuselagem" in lida) return formaDaFuselagem(lida.fuselagem);
   const { asa, curvas } = lida;
   // recusa pelo motivo certo antes de resolver as curvas
-  return formaDaAsa(asa, curvas && !asa.superficies?.length && !asa.winglet ? asaPorCurvas(asa, curvas) : undefined);
+  return formaDaAsa(asa, curvas && !asa.winglet ? asaPorCurvas(asa, curvas) : undefined);
 }
 
 /** Pane do manifold (memória do wasm suspeita), e não recusa nossa. */
@@ -254,11 +263,11 @@ function resumoDaJunta(p: JuntaPronta | undefined): JuntaDaEstrutura {
 }
 
 /** Mede a peça e tira a malha dela do wasm; aberta ou em pedaços, fica só o motivo. `nome` com o artigo. */
-function medirPeca(corpo: M | undefined, numero: number, nome: string, eixo: 0 | 2, impressao: PecaDaEstrutura["impressao"], erro?: string): PecaGuardada {
+function medirPeca(corpo: M | undefined, numero: number, nome: string, eixo: 0 | 2, impressao: PecaDaEstrutura["impressao"], erro?: string, conselho = "Mude o corte de lugar."): PecaGuardada {
   const vazia = { numero, volume: 0, massa: 0, centro: [0, 0, 0] as Vec3, tamanho: [0, 0, 0] as Vec3, area: 0, impressao };
   if (!corpo) return { ...vazia, erro };
   const m = paraMalha(corpo), malha: Malha = { pos: m.pos.slice(), tri: m.tri.slice() }, r = medir(malha, { eixo });
-  if (r.abertas || r.pedacos !== 1) return { ...vazia, erro: r.abertas ? `${nome} saiu com a malha aberta. Mude o corte de lugar.` : `${nome} saiu em ${r.pedacos} pedaços soltos. Mude o corte de lugar.` };
+  if (r.abertas || r.pedacos !== 1) return { ...vazia, erro: r.abertas ? `${nome} saiu com a malha aberta. ${conselho}` : `${nome} saiu em ${r.pedacos} pedaços soltos. ${conselho}` };
   const { volume, massa, centro } = massaDaParte(malha, DENSIDADE_ESTRUTURA);
   return { ...vazia, volume, massa, centro, area: r.area, tamanho: r.max.map((v, j) => v - r.min[j]) as Vec3, malha };
 }
@@ -266,6 +275,28 @@ const medirPartes = (cortadas: ParteCortada[], plano: PlanoDaParte): PecaGuardad
   const { altura, mesa, giro } = plano.partes[i];
   return medirPeca(c.corpo, c.numero, `A parte ${c.numero}`, plano.forma.tipo === "asa" ? 2 : 0, { altura, mesa, giro }, c.erro);
 });
+
+/** As móveis da asa, cada uma com os cortes dela; a que falha não derruba as outras. */
+function pecasDasMoveis(k: OficinaMalha, e: FeatureEstrutura, plano: PlanoDaParte, primeiro: number, soltos: M[]): { pecas: PecaGuardada[]; avisos: string[] } {
+  const f = plano.forma, pecas: PecaGuardada[] = [], avisos: string[] = [], moveis = (f.tipo === "asa" && f.moveis) || [];
+  for (const s of moveis) {
+    const movel = { superficie: s.sup.id, nome: s.nome }, nome = maiuscula(s.nome);
+    try {
+      const r = partesDaMovel(k, plano, s, espacoUtil(impressora(e.impressora)));
+      for (const c of r.partes) if (c.corpo) soltos.push(c.corpo);
+      avisos.push(...r.avisos);
+      r.partes.forEach((c, i) => {
+        const { altura, mesa, giro } = r.impressao[i];
+        pecas.push({ ...medirPeca(c.corpo, primeiro + pecas.length, r.partes.length > 1 ? `${nome}, parte ${c.numero},` : nome, 2, { altura, mesa, giro }, c.erro && `${nome}: ${c.erro}`, "Mude o trecho ou a corda da superfície."), movel });
+      });
+    } catch (x) {
+      if (ehPane(x)) throw x;
+      pecas.push({ ...medirPeca(undefined, primeiro + pecas.length, nome, 2, { altura: 0, mesa: [0, 0], giro: 0 }, (x as Error).message), movel });
+    }
+    if (!s.naPonta && !moveis.some((o) => encostadas(s, o))) avisos.push(`${nome}: onde o recorte acaba, a fuga da asa recomeça no ar. Imprima essa peça da asa com suporte ali.`);
+  }
+  return { pecas, avisos };
+}
 
 /**
  * A peça em pé para imprimir (Z para cima): o eixo da parte sobe, com o lado de trás do corte (liso) na mesa e a luva no
@@ -424,7 +455,7 @@ export class EstruturasGuardadas {
     const parede = (p: Parte, forma: Forma) => medidasDaParte(e, linhaDe(e, p.id), forma).parede;
     const paredes = [formaAsa && parede(asa, formaAsa), fus && formaFus && parede(fus, formaFus)];
     const chave = JSON.stringify([
-      e.junta, e.filete, e.folga, paredes, formaDoRecurso(asa), (lidaAsa && "curvas" in lidaAsa && lidaAsa.curvas) || null, !!asa.inteira, poseAsa,
+      e.junta, e.filete, e.folga, paredes, { ...formaDoRecurso(asa), superficies: undefined }, (lidaAsa && "curvas" in lidaAsa && lidaAsa.curvas) || null, !!asa.inteira, poseAsa,
       fus ? [formaDoRecurso(fus), pose] : null,
     ]);
     let pronta = this.juntas.get(e.id);
@@ -481,15 +512,17 @@ export class EstruturasGuardadas {
     const asa = plano.forma.tipo === "asa", k = await motor.abrir();
     try {
       await etapa("malha");
-      const corpo = (asa ? malhaDaAsa : malhaDaFuselagem)(k, plano);
+      const corpo = (asa ? asaComRecortes : malhaDaFuselagem)(k, plano);
       soltos.push(corpo);
       await etapa("cortes");
       const cortadas = (asa ? partesDaAsa : partesDaFuselagem)(k, plano, corpo);
       for (const c of cortadas) if (c.corpo) soltos.push(c.corpo);
+      const moveis = pecasDasMoveis(k, e, plano, cortadas.length + 1, soltos);
       // `cortarEmPartes` segura o erro de cada peça: não dá para saber se foi recusa ou pane
-      pane = cortadas.some((c) => c.erro);
+      pane = cortadas.some((c) => c.erro) || moveis.pecas.some((c) => c.erro);
       await etapa("medidas");
-      g.pecas = medirPartes(cortadas, plano);
+      g.pecas = [...medirPartes(cortadas, plano), ...moveis.pecas];
+      g.avisos = [...g.avisos, ...moveis.avisos];
       g.triangulos = contar(g.pecas);
     } catch (x) {
       if (x instanceof Cancelada) throw x;
@@ -610,8 +643,8 @@ export class EstruturasGuardadas {
       const certa = g.pecas.find((x) => x.malha), nomes = lados(onde.map((l) => levar(l, certa?.centro ?? [0, 0, 1])));
       falhas += g.pecas.filter((x) => x.erro).length;
       const pecas = onde.flatMap((l, i) => g.pecas.map((x, j): PecaDaEstrutura => {
-        const { numero, erro, volume, tamanho, impressao } = x, centro = levar(l, x.centro), vista = g.vista!.corpos[i][j];
-        const comum = { numero, ...(x.placa && { placa: { ...x.placa, nome: nome(x.placa.componente, x.placa.nome) } }), ...(nomes[i] && { lado: nomes[i] }), volume, massa: x.massa, centro, tamanho, impressao };
+        const { numero, erro, volume, tamanho, impressao, movel } = x, centro = levar(l, x.centro), vista = g.vista!.corpos[i][j];
+        const comum = { numero, ...(x.placa && { placa: { ...x.placa, nome: nome(x.placa.componente, x.placa.nome) } }), ...(movel && { movel }), ...(nomes[i] && { lado: nomes[i] }), volume, massa: x.massa, centro, tamanho, impressao };
         if (!vista) return { ...comum, erro };
         massa += x.massa;
         for (let q = 0; q < 3; q++) soma[q] += x.massa * centro[q];

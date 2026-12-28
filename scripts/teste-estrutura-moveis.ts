@@ -1,9 +1,9 @@
 // Asa em casca com superfície móvel (docs/funcional/estrutura-aeronave.md §10.13, E11a parte 1). Perfis NACA e medidas
 // inventadas. O STL é relido e conferido; a folga é medida entre as malhas a 0° e nos dois extremos do curso.
 import { malhaDaAsa, peleDaAsa } from "../src/aeronave/estrutura/asa";
-import { formaDaAsa } from "../src/aeronave/estrutura/forma";
+import { formaDaAsa, type FormaAsa } from "../src/aeronave/estrutura/forma";
 import { abrirMalha, conferir, lerStl, paraMalha, paraStl, type M, type Malha, type V3 } from "../src/aeronave/estrutura/malha";
-import { asaComRecortes, malhaDaFerramenta, malhaDaMovel, superficiesDaAsa } from "../src/aeronave/estrutura/moveis";
+import { asaComRecortes, malhaDaFerramenta, malhaDaMovel } from "../src/aeronave/estrutura/moveis";
 import { planejarParte, type GeralEstrutura, type PlanoDaParte } from "../src/aeronave/estrutura/plano";
 import { estruturaDaPartePadrao, tuboPadrao } from "../src/aeronave/estrutura/regras";
 import { giro, type SuperficiePronta } from "../src/aeronave/superficies";
@@ -54,11 +54,11 @@ function paredes(m: Malha, s: SuperficiePronta): { min: number; meio: number } {
 const girada = (m: M, s: SuperficiePronta, g: number): M => { const [a, b, c] = giro(s, g); return m.transform([a[0], b[0], c[0], 0, a[1], b[1], c[1], 0, a[2], b[2], c[2], 0, a[3], b[3], c[3], 1]); };
 
 const k = await abrirMalha(), geral: GeralEstrutura = { tipoEstrutura: "casca", impressora: "bbl-p1s", filete: 0.45, paredes: 2, folga: 0.15 };
-const planejar = (p: ParamAsa): PlanoDaParte => planejarParte(geral, { ...estruturaDaPartePadrao("a1"), tubos: [] }, formaDaAsa({ ...p, superficies: undefined }));
+const planejar = (p: ParamAsa): PlanoDaParte => planejarParte(geral, { ...estruturaDaPartePadrao("a1"), tubos: [] }, formaDaAsa(p)), moveisDe = (p: PlanoDaParte) => (p.forma as FormaAsa).moveis ?? [];
 const recusa = (f: () => unknown) => { try { f(); return ""; } catch (e) { return (e as Error).message; } };
 
 for (const [nome, param] of CASOS) {
-  const p = planejar(param), sup = superficiesDaAsa(param, false), t0 = performance.now(), fixa = asaComRecortes(k, p, sup), moveis = sup.map((s) => malhaDaMovel(k, p, s)), ms = performance.now() - t0;
+  const p = planejar(param), sup = moveisDe(p), t0 = performance.now(), fixa = asaComRecortes(k, p), moveis = sup.map((s) => malhaDaMovel(k, p, s)), ms = performance.now() - t0;
   const pele = k.escopo((g) => g(peleDaAsa(k, p.forma as never)).translate([0, 0, 0])), relida = lerStl(paraStl(fixa)), c = conferir(relida, { eixo: 2 });
   console.log(`--- ${nome}: ${Math.round(ms)} ms, ${c.triangulos} triângulos; balanço ${((100 * c.balanco) / c.area).toFixed(2)} % da área`);
   verdade("asa: STL fechado, um pedaço, volume positivo", c.abertas === 0 && c.pedacos === 1 && c.volume > 0, `(abertas ${c.abertas}, pedaços ${c.pedacos}, ${(c.volume / 1000).toFixed(1)} cm³)`);
@@ -79,21 +79,22 @@ for (const [nome, param] of CASOS) {
   for (let i = 1; i < moveis.length; i++) verdade("móveis vizinhas separadas", k.interferencia(moveis[i - 1].corpo, moveis[i].corpo) < 1e-6 && moveis[i - 1].corpo.minGap(moveis[i].corpo, 5) > 0.45, n3(moveis[i - 1].corpo.minGap(moveis[i].corpo, 5)));
   // na pele cheia, o que a asa perde é a soma das aberturas: com o oco, a asa com recorte ocupa a mesma pele menos elas
   const sobra = k.escopo((g) => g(fixa.subtract(pele)).volume());
-  const resto = Math.max(...sup.map((s) => k.escopo((g) => k.interferencia(fixa, g(malhaDaFerramenta(k, s, s.abertura, 0, true)!)))));
-  verdade("nada fora da pele, e a abertura vazia", sobra < 1e-2 && resto < 1e-2 && pecas > 0, `(${sobra.toExponential(1)} e ${resto.toExponential(1)} mm³)`);
+  // a malha guarda os vértices em 32 bits: nas facetas longas do berço sobra película de até 0,000003 mm. Vale a espessura, não o volume
+  const espessura = (m: M) => k.escopo((g) => { g(m); return Math.max(0, ...m.decompose().map((x) => { g(x); return x.volume() > 1e-9 ? (2 * x.volume()) / x.surfaceArea() : 0; })); });
+  const resto = Math.max(...sup.map((s) => k.escopo((g) => espessura(fixa.intersect(g(malhaDaFerramenta(k, s, s.abertura, 0, true)!))))));
+  verdade("nada fora da pele, e a abertura vazia", sobra < 1e-3 && resto < 1e-5 && pecas > 0, `(${sobra.toExponential(1)} mm³ e película de ${resto.toExponential(1)} mm)`);
   for (const x of [fixa, pele, ...moveis.map((q) => q.corpo)]) x.delete();
 }
 
 console.log("--- sem superfície, recusas e maciça");
 {
-  const base = asa(RETA, []), p = planejar(base), a = malhaDaAsa(k, p), b = asaComRecortes(k, p, []), [x, y] = [a, b].map((m) => Buffer.from(paraStl(paraMalha(m))));
-  verdade("sem superfície, a malha é idêntica", x.equals(y));
-  const T = asa(RETA, [aileron(1, 100, 300, 60)]), cruza = recusa(() => asaComRecortes(k, planejarParte(geral, { ...estruturaDaPartePadrao("a1"), tubos: [{ ...tuboPadrao(1, 6), corda: 50 }] }, formaDaAsa({ ...T, superficies: undefined })), superficiesDaAsa(T, false)));
-  verdade("tubo que atravessa o recorte é recusado", cruza.includes("atravessa"), cruza);
-  const outras = (["flapBipartido", "flapFenda"] as const).map((tipo) => recusa(() => superficiesDaAsa(asa(RETA, [{ ...aileron(1, 100, 300), tipo }]), false)));
+  const base = asa(RETA, []), p = planejar(base), a = malhaDaAsa(k, p), b = asaComRecortes(k, p), [x, y] = [a, b].map((m) => Buffer.from(paraStl(paraMalha(m))));
+  verdade("sem superfície, a malha é idêntica e a forma não ganha campo", x.equals(y) && !("moveis" in p.forma));
+  const T = asa(RETA, [aileron(1, 100, 300, 60)]), cruza = recusa(() => asaComRecortes(k, planejarParte(geral, { ...estruturaDaPartePadrao("a1"), tubos: [{ ...tuboPadrao(1, 6), corda: 50 }] }, formaDaAsa(T))));
+  verdade("tubo que atravessa o recorte é recusado, com quanto entra e onde", /atravessa o recorte; entra [\d,]+ mm, a partir de \d+ mm da raiz/.test(cruza), cruza);
+  const outras = (["flapBipartido", "flapFenda"] as const).map((tipo) => recusa(() => formaDaAsa(asa(RETA, [{ ...aileron(1, 100, 300), tipo }]))));
   verdade("chapa e fenda recusadas com motivo", outras.every((m) => m.length > 20), outras[0]);
-  verdade("formaDaAsa ainda recusa (até a parte 2)", recusa(() => formaDaAsa(CASOS[0][1])).includes("superfícies móveis"));
-  const F = asa([[0, 80, 0], [400, 80, 0]], [aileron(1, 100, 300, 5)]), [s] = superficiesDaAsa(F, false), m = malhaDaMovel(k, planejar(F), s), c = conferir(m.corpo, { eixo: 2 });
+  const F = asa([[0, 80, 0], [400, 80, 0]], [aileron(1, 100, 300, 5)]), q = planejar(F), [s] = moveisDe(q), m = malhaDaMovel(k, q, s), c = conferir(m.corpo, { eixo: 2 });
   verdade("fina demais: maciça, com aviso", m.macica && m.avisos.length === 1 && c.abertas === 0 && c.pedacos === 1, `(abertas ${c.abertas}, pedaços ${c.pedacos}, maciça ${m.macica}, raio ${n3(s.movel.secoes[0].raio)}) ${m.avisos[0] ?? ""}`);
 }
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\nTudo certo");

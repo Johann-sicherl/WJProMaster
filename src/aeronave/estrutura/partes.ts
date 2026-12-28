@@ -5,12 +5,15 @@
 //   pele ▏ parede ▏ folga ▏ luva 0,9 ▏ folga ▏ nervuras        antes do corte: luva colada na parede, com rampa por baixo
 //                                                              depois: 12 mm livres, com as nervuras recortadas em volta
 
+import type { P2 } from "../../aerofolios/curva";
+import type { SuperficiePronta } from "../superficies";
 import { cilindrosDosTubos, malhaDaAsa, ocoDaAsa } from "./asa";
-import type { ParteImpressa } from "./cortes";
+import { cortar, type Espaco, type ParteImpressa } from "./cortes";
 import { malhaDaFuselagem, ocoDaFuselagem, tunelDaLuva } from "./fuselagem";
-import { secaoDaAsa, type FormaAsa } from "./forma";
+import { pontasDaFerramenta, secaoDaAsa, type FormaAsa } from "./forma";
 import { ErroMalha, paraMalha, type M, type Malha, type OficinaMalha, type V3 } from "./malha";
-import type { PlanoDaParte } from "./plano";
+import { asaComRecortes, cabeNaFrente, cabeNaMovel, maiuscula, malhaDaMovel, ocoDaMovel, ocoForaDosRecortes, type ParedePedida } from "./moveis";
+import { lugaresDoTrecho, type PlanoDaParte } from "./plano";
 import { ErroEstrutura, mm, REGRAS } from "./regras";
 import { cabeOco, inclinacaoDaPele } from "./secao";
 
@@ -20,8 +23,6 @@ const FUNDIR = 0.05;
 const SOBRA = 1;
 /** Trecho de cada lado do corte na peça de teste, sem a luva (mm). */
 const TRECHO_DE_TESTE = 18;
-
-export interface ParedePedida { em(s: number): number; quebras: number[] }
 
 export interface EntradaDoCorte {
   corpo: M;
@@ -39,6 +40,8 @@ export interface EntradaDoCorte {
   cabe(s: number, parede: number): boolean;
   /** o que atravessa o corte e a luva contorna: os furos e as luvas dos tubos, engrossadas em `mais` */
   tubos?(mais: number): { furos: M[]; luvas: M[] };
+  /** o que fazer quando um corte não serve; ausente = mudar o corte de lugar */
+  conselho?: string;
   /** Só na fuselagem, que se monta andando reto no eixo; sem ele, a luva segue a pele. */
   reto?: {
     /** por onde a luva entra pela boca `c`, de `a` a `b`, recuado `mais` */
@@ -55,7 +58,7 @@ export type ParteCortada = { numero: number; corpo: M; erro?: undefined } | { nu
 /** Corta o corpo. A parte que falha sai com `erro` e as outras saem inteiras; cada `corpo` é de quem chamou. */
 export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada[] {
   const { comprimento: LUVA, base: BASE, espessura: ESPESSURA } = REGRAS.luva;
-  const { parede: P, folga } = e, dentro = P + folga + ESPESSURA, rampa = REGRAS.rampa * (folga + ESPESSURA);
+  const { parede: P, folga, conselho = "Mude o corte de lugar." } = e, dentro = P + folga + ESPESSURA, rampa = REGRAS.rampa * (folga + ESPESSURA);
   const fatia = (a: number, b: number): M => {
     const centro: V3 = [0, 0, 0], tamanho: V3 = [4000, 4000, 4000];
     centro[e.eixo] = (a + b) / 2;
@@ -68,9 +71,9 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
   const constante = (t: number): ParedePedida => ({ em: () => t, quebras: [] });
   const conferirCorte = (c: number) => {
     const nome = `Não cabe luva no corte a ${mm(c - e.partes[0].de)}`, motivo = e.reto?.recusa(c);
-    if (motivo) throw new ErroEstrutura(`${nome}: ${motivo}. Mude o corte de lugar.`);
+    if (motivo) throw new ErroEstrutura(`${nome}: ${motivo}. ${conselho}`);
     for (let s = c - BASE - rampa - SOBRA; s < c + LUVA + folga + SOBRA; s += 1) {
-      if (!e.cabe(s, dentro + folga)) throw new ErroEstrutura(`${nome}: a seção é fina demais para ${mm(dentro + folga)} de cada lado. Mude o corte de lugar.`);
+      if (!e.cabe(s, dentro + folga)) throw new ErroEstrutura(`${nome}: a seção é fina demais para ${mm(dentro + folga)} de cada lado. ${conselho}`);
     }
   };
 
@@ -109,7 +112,7 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
     if (!l.length) throw new ErroEstrutura("O corte não deixou material nesta parte.");
     const soltos = l.slice(1), naZona = (x: M) => { const b = x.boundingBox(); return zonas.some(([a, z]) => b.min[e.eixo] > a - 1e-3 && b.max[e.eixo] < z + 1e-3); };
     const ficam = soltos.filter((x) => !naZona(x));
-    if (ficam.length) throw new ErroEstrutura(`O corte deixou ${ficam.length === 1 ? "um pedaço solto" : `${ficam.length} pedaços soltos`} nesta parte. Mude o corte de lugar.`);
+    if (ficam.length) throw new ErroEstrutura(`O corte deixou ${ficam.length === 1 ? "um pedaço solto" : `${ficam.length} pedaços soltos`} nesta parte. ${conselho}`);
     return m.subtract(g(k.unir(soltos)));
   });
 
@@ -142,22 +145,50 @@ export function cortarEmPartes(k: OficinaMalha, e: EntradaDoCorte): ParteCortada
 function entradaDaAsa(k: OficinaMalha, p: PlanoDaParte, corpo: M): EntradaDoCorte {
   const f = p.forma;
   if (f.tipo !== "asa") throw new ErroEstrutura("Este corte só vale para asa.");
+  const { moveis } = f, oco = (ocos: [number, number][], parede: ParedePedida) => { const m = ocoDaAsa(k, f, ocos, parede); return moveis ? ocoForaDosRecortes(k, moveis, m, parede) : m; };
   return {
     corpo, eixo: 2, partes: p.partes, parede: p.parede, folga: p.folga,
-    vao: ocoDaAsa(k, f, p.ocos, { em: () => p.parede, quebras: [] }),
-    oco: (a, b, parede) => ocoDaAsa(k, f, [[a, b]], parede),
-    cabe: (s, t) => s >= f.de && s <= f.ate && cabeOco(f, s, t),
+    vao: oco(p.ocos, { em: () => p.parede, quebras: [] }),
+    oco: (a, b, parede) => oco([[a, b]], parede),
+    cabe: (s, t) => s >= f.de && s <= f.ate && cabeOco(f, s, t) && (!moveis || moveis.every((m) => cabeNaFrente(f, m, s, t))),
     tubos: (mais) => cilindrosDosTubos(k, p, mais),
   };
 }
 
-/** Meia asa nas partes do plano, no sistema local da forma. `corpo` = `malhaDaAsa` já feita, que continua de quem chamou. */
+/** Meia asa nas partes do plano, no sistema local da forma. `corpo` = `asaComRecortes` já feita, que continua de quem chamou. */
 export function partesDaAsa(k: OficinaMalha, p: PlanoDaParte, corpo?: M): ParteCortada[] {
   return k.escopo((g) => {
-    const e = entradaDaAsa(k, p, corpo ?? g(malhaDaAsa(k, p)));
+    const e = entradaDaAsa(k, p, corpo ?? g(asaComRecortes(k, p)));
     g(e.vao);
     return cortarEmPartes(k, e);
   });
+}
+
+export interface MovelCortada { partes: ParteCortada[]; impressao: Pick<ParteImpressa, "altura" | "mesa" | "giro">[]; avisos: string[] }
+
+/**
+ * A móvel nas partes que cabem na impressora, com cortes próprios e a mesma luva da asa. Os cortes fogem das pontas dela,
+ * das quebras de painel e de onde a luva não cabe. Cada `corpo` é de quem chamou.
+ */
+export function partesDaMovel(k: OficinaMalha, p: PlanoDaParte, s: SuperficiePronta, espaco: Espaco): MovelCortada {
+  const f = p.forma as FormaAsa, conselho = "Divida a superfície em duas, uma encostada na outra.", { comprimento, espessura } = REGRAS.luva;
+  const { corpo, macica, avisos } = malhaDaMovel(k, p, s), caixa = corpo.boundingBox(), trecho = { ...f, de: caixa.min[2], ate: caixa.max[2], sobra: 0 };
+  let entregue = false;
+  try {
+    return k.escopo((g) => {
+      const contorno = (a: number, b: number): P2[] => { const { pos } = paraMalha(g(g(corpo.trimByPlane([0, 0, 1], a)).trimByPlane([0, 0, -1], -b))); return Array.from({ length: pos.length / 3 }, (_, i) => [pos[3 * i], pos[3 * i + 1]]); };
+      let r = cortar(trecho, espaco, [], [], contorno);
+      if (!r.cortes.length) { entregue = true; return { partes: [{ numero: 1, corpo }], impressao: r.partes, avisos }; }
+      if (macica) throw new ErroEstrutura(`${maiuscula(s.nome)}: tem ${mm(trecho.ate - trecho.de)}, não cabe inteira na impressora e é fina demais para a luva. ${conselho}`);
+      const minima = p.parede + 2 * p.folga + espessura, longe = [...f.z.slice(1, -1), ...pontasDaFerramenta(s, s.movel).flatMap(([a, b]) => lugaresDoTrecho(a, b))];
+      for (let z = trecho.de + comprimento; z < trecho.ate - comprimento; z += 2) if (!cabeNaMovel(f, s, z, minima)) longe.push(z);
+      try { r = cortar(trecho, espaco, longe, [], contorno); }
+      catch { throw new ErroEstrutura(`${maiuscula(s.nome)}: tem ${mm(trecho.ate - trecho.de)}, não cabe inteira na impressora e não há lugar para a luva do corte. ${conselho}`); }
+      const oco = (ocos: [number, number][], parede: ParedePedida) => ocoDaMovel(k, s, ocoDaAsa(k, f, ocos, parede), parede), vao = g(oco(p.ocos, { em: () => p.parede, quebras: [] }));
+      const partes = cortarEmPartes(k, { corpo, eixo: 2, partes: r.partes, parede: p.parede, folga: p.folga, vao, oco: (a, b, parede) => oco([[a, b]], parede), cabe: (z, t) => cabeNaMovel(f, s, z, t), conselho });
+      return { partes, impressao: r.partes, avisos };
+    });
+  } finally { if (!entregue) corpo.delete(); }
 }
 
 /** Tudo o que o corte precisa saber da fuselagem; o vão é de quem chamou. */
@@ -211,7 +242,7 @@ export function pecasDeTeste(k: OficinaMalha, plano: PlanoDaParte, folgas: numbe
   if (f.tipo !== "asa") throw new ErroEstrutura("A peça de teste da luva só vale para asa.");
   if (a < f.de || b > f.ate) throw new ErroEstrutura(`A peça de teste precisa de ${mm(TRECHO_DE_TESTE)} de asa de cada lado do corte.`);
   return k.escopo((g) => {
-    const p = { ...plano, tubos: [] }, inteiro = g(malhaDaAsa(k, p)), centro: V3 = [0, 0, c];
+    const p = { ...plano, tubos: [], forma: { ...f, moveis: undefined } }, inteiro = g(malhaDaAsa(k, p)), centro: V3 = [0, 0, c];
     const e = entradaDaAsa(k, p, g(inteiro.intersect(g(k.placa(centro, [4000, 4000, b - a]))))), feitas: M[] = [];
     g(e.vao);
     const partes = [{ numero: 1, de: a, ate: c }, { numero: 2, de: c, ate: b }], out: PecaDeTeste[] = [];

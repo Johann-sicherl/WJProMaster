@@ -11,10 +11,14 @@ export const RECUSA_CORPO = "Corpo da estrutura: é malha para imprimir e não a
 const LADOS = { esquerda: "esquerda", direita: "direita", cima: "de cima", baixo: "de baixo" } as const;
 const gramas = (g: number) => `${g.toLocaleString("pt-BR", { maximumFractionDigits: g < 10 ? 1 : 0 })} g`;
 
-/** "Asa · esquerda 2 de 3"; "Deriva · peça única", para não repetir o nome do corpo sólido. */
+/** "Asa · esquerda 2 de 3"; "Asa · esquerda aileron 1, 2 de 2" na móvel; "Deriva · peça única", para não repetir o nome do corpo sólido. */
 export function nomeDaPeca(p: ParteDaEstrutura, x: PecaDaEstrutura): string {
   if (x.placa) return `${p.nome} · ${[x.lado && LADOS[x.lado], `parede de fogo de ${x.placa.nome}${x.placa.lado === "espelho" ? " (espelho)" : ""}`].filter(Boolean).join(" ")}`;
-  const total = p.pecas.filter((y) => !y.placa && y.lado === x.lado).length;
+  if (x.movel) {
+    const dela = p.pecas.filter((y) => y.movel?.superficie === x.movel!.superficie && y.lado === x.lado).map((y) => y.numero);
+    return `${p.nome} · ${[x.lado && LADOS[x.lado], x.movel.nome].filter(Boolean).join(" ")}${dela.length > 1 ? `, ${dela.indexOf(x.numero) + 1} de ${dela.length}` : ""}`;
+  }
+  const total = p.pecas.filter((y) => !y.placa && !y.movel && y.lado === x.lado).length;
   return `${p.nome} · ${[x.lado && LADOS[x.lado], total > 1 && `${x.numero} de ${total}`].filter(Boolean).join(" ") || "peça única"}`;
 }
 

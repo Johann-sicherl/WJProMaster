@@ -33,12 +33,12 @@ export function naMesa(pontos: P2[], mesa: [number, number]): { giro: number; me
 const LUVA = REGRAS.luva.comprimento, LONGE = LUVA + REGRAS.longeDoCorte;
 
 /** Partes entre os cortes; o texto diz a primeira que não cabe. */
-function montar(f: Forma, cortes: number[], e: Espaco, sobra: number): ParteImpressa[] | string {
+function montar(f: Forma, cortes: number[], e: Espaco, sobra: number, contorno: (de: number, ate: number) => P2[] = (a, b) => pegada(f, a, b)): ParteImpressa[] | string {
   const g = [f.de, ...cortes, f.ate], out: ParteImpressa[] = [];
   for (let i = 1; i < g.length; i++) {
     const ultima = i === g.length - 1, altura = g[i] - g[i - 1] + (ultima ? sobra : LUVA), nome = `A parte ${i} de ${g.length - 1}`;
     if (altura > e.altura + 1e-9) return `${nome} tem ${mm(altura)}${ultima ? "" : " com a luva"} e a impressora aceita ${mm(e.altura)} de altura.`;
-    const pontos = pegada(f, g[i - 1], ultima ? g[i] : Math.min(f.ate, g[i] + LUVA)), m = naMesa(pontos, e.mesa);
+    const pontos = contorno(g[i - 1], ultima ? g[i] : Math.min(f.ate, g[i] + LUVA)), m = naMesa(pontos, e.mesa);
     if (!m) { const l = [0, 1].map((k) => { const v = pontos.map((p) => p[k]); return Math.max(...v) - Math.min(...v); }); return `${nome} ocupa ${mm(l[0])} × ${mm(l[1])} e não cabe na mesa de ${mm(e.mesa[0])} × ${mm(e.mesa[1])}, nem girada.`; }
     out.push({ numero: i, de: g[i - 1], ate: g[i], altura, mesa: m.mesa, giro: m.giro });
   }
@@ -47,9 +47,10 @@ function montar(f: Forma, cortes: number[], e: Espaco, sobra: number): ParteImpr
 
 /**
  * Corta a parte no menor número de pedaços que cabem, o mais iguais possível, longe das pontas e de `longe` (cavernas e
- * quebras de painel). `aMao` com cortes: usa esses, e recusa os que não servem.
+ * quebras de painel). `aMao` com cortes: usa esses, e recusa os que não servem. `contorno`: o que um trecho ocupa da mesa,
+ * quando não é a seção inteira de `f`.
  */
-export function cortar(f: Forma, e: Espaco, longe: number[], aMao: number[] = []): { cortes: number[]; partes: ParteImpressa[]; avisos: string[] } {
+export function cortar(f: Forma, e: Espaco, longe: number[], aMao: number[] = [], contorno?: (de: number, ate: number) => P2[]): { cortes: number[]; partes: ParteImpressa[]; avisos: string[] } {
   const L = f.ate - f.de, sobra = f.tipo === "asa" ? f.sobra : 0, a = f.de + LONGE, b = f.ate - LONGE;
   if (aMao.length) {
     const cortes = [...aMao].sort((x, y) => x - y), avisos: string[] = [];
@@ -72,7 +73,7 @@ export function cortar(f: Forma, e: Espaco, longe: number[], aMao: number[] = []
       cortes.push(c);
     }
     if (cortes.length < n - 1) continue;
-    const partes = montar(f, cortes, e, sobra);
+    const partes = montar(f, cortes, e, sobra, contorno);
     if (typeof partes !== "string") return { cortes, partes, avisos: [] };
     motivo = partes;
   }

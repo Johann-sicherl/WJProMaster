@@ -10,7 +10,7 @@ import type { Vec3 } from "../../model";
 import { desfazerPose, meiaLarguraEm } from "../fuselagem";
 import type { Pose } from "../tipos";
 import { cortar, type ParteImpressa } from "./cortes";
-import type { Forma, FormaFuselagem } from "./forma";
+import { pontasDaFerramenta, type Forma, type FormaFuselagem } from "./forma";
 import { REGRAS_JUNTA, type Junta } from "./junta";
 import { itensDaParte, trelicaDaFuselagem, tubosDaAsa, type Item, type Medidas, type TuboPosicionado } from "./posicoes";
 import { ErroEstrutura, erroDaEstrutura, erroDaParte, espacoUtil, estruturaDaPartePadrao, impressora, mm, posicaoDaMarca, REGRAS } from "./regras";
@@ -59,6 +59,12 @@ export function medidasDaParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma)
   return { tipo, parede: tipo === "trelica" && f.tipo === "fuselagem" ? T.parede : t, nervura: tipo === "trelica" ? T.nervura : t, passo: p.passo ?? REGRAS.passo, altura: p.altura ?? altura };
 }
 
+/** Pontos de `a` a `b` tão juntos que nenhum corte cabe entre eles. */
+export function lugaresDoTrecho(a: number, b: number): number[] {
+  const n = Math.max(1, Math.ceil((b - a) / (REGRAS.luva.comprimento + REGRAS.longeDoCorte)));
+  return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+}
+
 /** Plano de uma parte; os cortes automáticos também fogem de `evitar`. Lança `ErroEstrutura` com o motivo quando não cabe. */
 export function planejarParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma, evitar: number[] = []): PlanoDaParte {
   const erro = erroDaEstrutura({ ...g, partes: [] }) ?? erroDaParte(p);
@@ -86,6 +92,13 @@ export function planejarParte(g: GeralEstrutura, p: EstruturaDaParte, f: Forma, 
   const r = itensDaParte(f, p, m, aMao), itens = r.itens;
   if (m.tipo === "semimonocoque" && !itens.some((i) => i.tipo === "caverna") && !p.itens.some((i) => i.suprimido)) throw new ErroEstrutura(`Semimonocoque não cabe: nenhuma caverna entra nesta parte, de ${mm(f.ate - f.de)}. Use a casca com reforço ou diminua o passo.`, true);
   const longe = [...itens.flatMap((i) => (i.tipo === "caverna" ? [i.em] : [])), ...(asa ? f.z.slice(1, -1) : []), ...evitar];
+  const LONGE = REGRAS.luva.comprimento + REGRAS.longeDoCorte, moveis = asa ? f.moveis ?? [] : [];
+  // onde o recorte começa e acaba a seção muda: a luva não entra
+  for (const s of moveis) for (const [a, b] of pontasDaFerramenta(s, s.abertura)) {
+    longe.push(...lugaresDoTrecho(a, b));
+    const c = aMao.find((x) => x > a - LONGE + 1e-9 && x < b + LONGE - 1e-9);
+    if (c !== undefined) throw new ErroEstrutura(`O corte a ${mm(c - f.de)} da raiz cai na ponta do recorte do ${s.nome}. Ponha o corte até ${mm(Math.floor(a - LONGE - f.de))} ou a partir de ${mm(Math.ceil(b + LONGE - f.de))} da raiz.`);
+  }
   const c = cortar(f, espacoUtil(impressora(g.impressora)), longe, aMao);
   if (m.tipo === "trelica" && !asa) {
     itens.push(...trelicaDaFuselagem(f, c.partes, (id) => !!r.ajuste(id)?.suprimido));
