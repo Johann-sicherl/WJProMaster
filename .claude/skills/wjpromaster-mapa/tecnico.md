@@ -781,6 +781,12 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **1/4 da corda × eixo da torção:** `planta`, `converterModo` e `valoresDaPlanta` usam sempre 1/4 (enflechamento); só `montarAsa` usa o eixo.
 - `scripts/roteiro-asa.cjs` (dev em `:5199`): tablet; capturas em `docs/global/capturas/asa/`.
 
+## WJCalcEng — zero e integral imprópria (correções da aferição, 28/12/2026)
+
+- **Zero em sistema linear não se compara com o maior coeficiente:** unidades misturadas (Pa com mm) viravam "impossível". `escalonar` (`src/calceng/calculadoras.ts`) leva em `erro` o limite de arredondamento de cada elemento e só zera o que fica dentro dele; `det3` compara D com as próprias parcelas (`somaLimpa`). Depois disso, zero é `=== 0`; não usar `quase0` ali.
+- **`fmt` escreve "0" abaixo de 10⁻¹²:** nos sistemas usar `fmtS`, `pS`, `nfS` e `matrizTextoS`, senão D = 10⁻¹⁵ aparece como 0.
+- **Integral (`src/calceng/calculo.ts`):** os pontos delicados saem da expressão, não da amostra; "diverge" só com o expoente medido, senão "não foi possível decidir".
+
 ## Aerofólios — perfil no esboço (F5a-1, 26/12/2026)
 
 - **B-spline por polos no `draw()` do replicad:** a pena não tem esse comando; `bsplineNaPena` (`src/kernel/regenerar.ts`) põe uma `Geom2d_BSplineCurve` direto em `pendingCurves` e move o `pointer`.
