@@ -549,6 +549,10 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
   −1° e lâmina a 45°, o ponto neutro caía de 143 para 7 mm. Agora cada ponto da malha desliza até o lugar (`posicionar`) e a emenda fecha sem dobra.
 - **Pendência, fuselagem:** Munk e Multhopp (NACA TM 1036) não abriram na rede da sessão, então a fórmula não entrou. Com `temFuselagem`, sai o aviso "a margem real é menor".
 
+### Dobradiças das superfícies móveis
+
+Pedido de 29/12/2026, só escopo: `docs/funcional/dobradicas.md`.
+
 ## 7. Riscos
 
 | Risco | O que fazer |
