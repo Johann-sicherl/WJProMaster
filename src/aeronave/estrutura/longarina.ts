@@ -87,6 +87,10 @@ export const HIPOTESES_LONGARINA = [
   "Não entram: torção, cortante, colagem e folga no encaixe, flambagem local da parede do tubo, esmagamento nos apoios, rajada, pouso, vibração e fadiga.",
 ] as const;
 
+/** g por metro: o da ficha ou o da densidade; undefined sem nenhum dos dois. */
+export const massaPorMetroDoTubo = (t: Pick<TuboLongarina, "externo" | "interno" | "massaPorMetro" | "densidade">): number | undefined =>
+  t.massaPorMetro ?? (t.densidade === undefined ? undefined : (t.densidade * Math.PI * (t.externo ** 2 - t.interno ** 2)) / 4);
+
 /** Cordas da asa já desenhada. A raiz dela é o centro da aeronave; a sobra da ponta arredondada não conta. */
 export const cordasDaAsa = (f: FormaAsa): CordaEm[] => planta(f).map((p) => ({ y: p.s - f.de, corda: p.max - p.min }));
 
@@ -169,7 +173,7 @@ export function calcularLongarina(c: CargaLongarina, t: TuboLongarina): Resultad
   const casos = { eliptica: caso(momentos.eliptica), corda: caso(momentos.corda) };
   const governa: Distribuicao = casos.corda.momento > casos.eliptica.momento ? "corda" : "eliptica";
   const tensao = casos[governa].tensao, flecha = Math.max(casos.eliptica.flecha, casos.corda.flecha);
-  const porMetro = t.massaPorMetro ?? (t.densidade === undefined ? undefined : (t.densidade * Math.PI * (t.externo ** 2 - t.interno ** 2)) / 4);
+  const porMetro = massaPorMetroDoTubo(t);
 
   const avisos: string[] = [];
   if (fim < s) {
