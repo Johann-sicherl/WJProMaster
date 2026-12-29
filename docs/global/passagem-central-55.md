@@ -115,7 +115,9 @@ entra no repositório (é projeto dele). Na foto: fuselagem com cauda longa e fi
 7. **Encaixes editáveis:** por junção, tipo (luva colada, pino e furo, parafuso, tubo), folga, comprimento, posição e orientação.
 8. **CG e CP**, em paralelo com o que não tocar os mesmos arquivos (abaixo).
 9. **Trem de pouso** (abaixo).
-10. Malha de semimonocoque e treliça; **E9** (aberturas); **E10b** (tela da longarina: `TuboEstrutura` precisa de diâmetro interno,
+10. **Semimonocoque impresso e outros tipos de estrutura (pedido de 31/12/2026, só registrado):** `docs/funcional/estrutura-tipos.md`.
+    Substitui a malha de semimonocoque e treliça abaixo. Só a prova S0 pode ser adiantada.
+    Malha de semimonocoque e treliça; **E9** (aberturas); **E10b** (tela da longarina: `TuboEstrutura` precisa de diâmetro interno,
     módulo, tensão admissível e massa); B7a-2b (copiar, repetir, atalhos, "preso a", "montado em"); painel da junta da asa.
 11. Suíte em paralelo no CI, sem tirar teste nenhum.
 
