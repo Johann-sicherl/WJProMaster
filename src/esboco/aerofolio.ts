@@ -25,6 +25,36 @@ export const CORDA_MINIMA = 1e-3;
 export const FUGA_PADRAO = 0.8;
 
 /** Motivo para recusar a metade (perfil arqueado); null = simétrico. */
+/**
+ * Perfil que gira na revolução. O simétrico volta igual; do arqueado fica a espessura (medida na vertical, em cada ponto da
+ * corda) sem a curvatura, porque o corpo girado tem um raio só em cada X. Interpola em √x: junto ao nariz, y anda com √x.
+ */
+export function perfilDaRevolucao(p: PerfilEsboco): PerfilEsboco {
+  if (!motivoMetade(p)) return p;
+  const lado = (l: PerfilEsboco["extradorso"]) => {
+    const s: number[] = [], y: number[] = [];
+    for (const [px, py] of l) {
+      const v = Math.sqrt(Math.max(0, px));
+      if (s.length && v <= s[s.length - 1]) continue;
+      s.push(v);
+      y.push(py);
+    }
+    return (x: number) => {
+      const v = Math.sqrt(x);
+      let i = 1;
+      while (i < s.length - 1 && s[i] < v) i++;
+      const t = Math.max(0, Math.min(1, (v - s[i - 1]) / (s[i] - s[i - 1])));
+      return y[i - 1] + t * (y[i] - y[i - 1]);
+    };
+  };
+  const cima = lado(p.extradorso), baixo = lado(p.intradorso);
+  const xs = [0];
+  for (const [x] of p.extradorso) if (x > xs[xs.length - 1] && x < 1 - 1e-6) xs.push(x);
+  xs.push(1); // no arqueado a fuga cai um triz fora do fim da corda (1,00008), e o corpo não fecharia
+  const meia = xs.map((x): [number, number] => [x, x === 0 ? 0 : Math.max(x === 1 ? 0 : 1e-6, (cima(x) - baixo(x)) / 2)]);
+  return { ...p, extradorso: meia, intradorso: meia.map(([x, y]): [number, number] => [x, y ? -y : 0]) };
+}
+
 export function motivoMetade(p: PerfilEsboco): string | null {
   // altura do intradorso no mesmo x (os lados de um arquivo podem não ter os mesmos x)
   const yInt = (x: number) => {

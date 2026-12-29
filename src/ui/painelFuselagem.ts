@@ -6,7 +6,7 @@
 
 import type { FeatureFuselagem, SecaoFuselagem } from "../aeronave/tipos";
 import { acompanharProporcao, naProporcao, proporcaoDaRevolucao, type MedidaRevolucao } from "../aeronave/proporcao";
-import { motivoMetade } from "../esboco/aerofolio";
+import { motivoMetade, perfilDaRevolucao } from "../esboco/aerofolio";
 import type { Campo, ContextoFormulario, Esquema } from "./formulario";
 
 type F = FeatureFuselagem;
@@ -136,8 +136,7 @@ function errosDaFuselagem(f: F, o: OpcoesFuselagem): Erros {
   } else {
     if (!(f.comprimento! > 0)) por("comprimento", "O comprimento precisa ser maior que zero.");
     if (f.modo === "revolucao") {
-      if (!f.perfil) por("perfil", "Escolha um perfil simétrico.");
-      else if (motivoMetade(f.perfil)) por("perfil", `“${f.perfil.nome}” é arqueado: a revolução só vale para perfil simétrico.`);
+      if (!f.perfil) por("perfil", "Escolha um perfil.");
       if (!(f.diametro! > 0)) por("diametro", "O diâmetro precisa ser maior que zero.");
     } else if (!f.esboco) por("esboco", "Escolha um esboço com o contorno fechado.");
     else if (o.nomeDoEsboco(f.esboco) === undefined) por("esboco", "O esboço escolhido não existe mais. Escolha outro.");
@@ -199,8 +198,8 @@ function contorno(f: F): Fatia[] | null {
     const l = [...f.secoes].sort((a, b) => a.x - b.x).map((s) => ({ x: s.x, cima: s.centroY + s.altura / 2, baixo: s.centroY - s.altura / 2, meia: s.largura / 2 }));
     return l.length > 1 ? l : null;
   }
-  const p = f.perfil, L = f.comprimento ?? 0, d = f.diametro ?? 0;
-  if (f.modo !== "revolucao" || !p || !(L > 0 && d > 0) || motivoMetade(p)) return null;
+  const p = f.perfil && perfilDaRevolucao(f.perfil), L = f.comprimento ?? 0, d = f.diametro ?? 0;
+  if (f.modo !== "revolucao" || !p || !(L > 0 && d > 0)) return null;
   const topo = Math.max(...p.extradorso.map((q) => q[1]));
   if (!(topo > 0)) return null;
   return [...p.extradorso].sort((a, b) => a[0] - b[0]).map(([x, y]) => {
@@ -259,7 +258,7 @@ export function preencherVistasFuselagem(box: HTMLElement, f: F, tocar?: (i: num
   };
   if (f.modo === "extrusao") return dica("Na extrusão, a forma vem do esboço: veja no modelo.");
   const l = contorno(f);
-  if (!l) return dica(f.modo === "revolucao" ? "Escolha um perfil simétrico, o comprimento e o diâmetro para ver o desenho." : "A tabela precisa de pelo menos duas seções.");
+  if (!l) return dica(f.modo === "revolucao" ? "Escolha um perfil, o comprimento e o diâmetro para ver o desenho." : "A tabela precisa de pelo menos duas seções.");
   const L = l[l.length - 1].x - l[0].x;
   const vao = Math.max(Math.max(...l.map((v) => v.cima)) - Math.min(...l.map((v) => v.baixo)), 2 * Math.max(...l.map((v) => v.meia)));
   if (!(L > 0) || !Number.isFinite(vao)) return dica("Confira a tabela de seções.");
@@ -339,17 +338,24 @@ function linhaDoPerfil(f: F, ctx: ContextoFormulario): HTMLElement {
   box.className = "campo asa-perfil";
   const rot = document.createElement("span");
   rot.className = "campo-rotulo";
-  rot.textContent = "Perfil (só simétricos)";
+  rot.textContent = "Perfil";
   const b = botao(f.perfil?.nome ?? "Escolher perfil…", "Escolher o perfil da revolução", () => void (async () => {
     const { abrirSeletorPerfis } = await import("./seletorPerfis");
     const naca = /^NACA (\d{4,5})$/.exec(f.perfil?.nome ?? "")?.[1];
-    const p = await abrirSeletorPerfis({ somenteSimetricos: true, ...(naca ? { selecionado: `naca:${naca}` } : {}) });
+    const p = await abrirSeletorPerfis({ somenteSimetricos: false, ...(naca ? { selecionado: `naca:${naca}` } : {}) });
     if (!p) return;
     f.perfil = { nome: p.nome, extradorso: p.extradorso, intradorso: p.intradorso };
     medidaMudou("comprimento", f, ctx); // o comprimento fica; o diâmetro vai para a proporção do perfil novo
     ctx.aoMudar(true);
   })());
   box.append(rot, b);
+  if (f.perfil && motivoMetade(f.perfil)) {
+    const nota = document.createElement("small");
+    nota.className = "fus-arqueado";
+    nota.style.cssText = "flex-basis:100%;grid-column:1/-1";
+    nota.textContent = "Perfil arqueado: a revolução usa a espessura dele, sem a curvatura.";
+    box.append(nota);
+  }
   return box;
 }
 
@@ -378,7 +384,7 @@ function medidaMudou(qual: MedidaRevolucao, f: F, ctx: ContextoFormulario, campo
 /** A proporção do perfil e, se as medidas estão fora dela, por quê. */
 export function textoProporcao(f: F, ctx: Pick<ContextoFormulario, "equacao">): string {
   const p = proporcaoDaRevolucao(f.perfil);
-  if (p === null) return "Com um perfil simétrico escolhido, o comprimento e o diâmetro ficam na proporção dele.";
+  if (p === null) return "Com um perfil escolhido, o comprimento e o diâmetro ficam na proporção dele.";
   const base = `Proporção do perfil: diâmetro = ${mm(100 * p)} % do comprimento.`;
   if (naProporcao(f) || !(f.comprimento! > 0 && f.diametro! > 0)) return base;
   const agora = `${base} Agora está em ${mm((100 * f.diametro!) / f.comprimento!)} %`;

@@ -2,7 +2,7 @@
 // ficou a proporção da revolução"). Só age quando um dos dois muda: abrir um arquivo nunca altera as medidas gravadas.
 
 import { proporcaoCorpo } from "../aerofolios/corpo";
-import { motivoMetade } from "../esboco/aerofolio";
+import { perfilDaRevolucao } from "../esboco/aerofolio";
 import type { Feature, PerfilEsboco } from "../model";
 import type { FeatureFuselagem } from "./tipos";
 
@@ -12,14 +12,14 @@ type Medidas = Pick<FeatureFuselagem, "perfil" | "comprimento" | "diametro" | "d
 const calculadas = new WeakMap<PerfilEsboco, number>();
 
 /**
- * Diâmetro ÷ comprimento do perfil; null = sem perfil simétrico. A curva por pontos passa um triz do nominal (10,003 %
+ * Diâmetro ÷ comprimento do perfil; null = sem perfil (do arqueado vale a espessura). A curva por pontos passa um triz do nominal (10,003 %
  * num perfil de 10 %): a menos de 0,01 ponto de um décimo de %, vale o décimo, e 1000 mm dão 100 e não 100,03.
  */
 export function proporcaoDaRevolucao(perfil: PerfilEsboco | undefined): number | null {
-  if (!perfil || motivoMetade(perfil)) return null;
+  if (!perfil) return null;
   let p = calculadas.get(perfil);
   if (p === undefined) {
-    const exata = proporcaoCorpo(perfil), decimo = Math.round(exata * 1000) / 1000;
+    const exata = proporcaoCorpo(perfilDaRevolucao(perfil)), decimo = Math.round(exata * 1000) / 1000;
     p = decimo > 0 && Math.abs(exata - decimo) <= 1e-4 ? decimo : Math.round(exata * 1e4) / 1e4;
     calculadas.set(perfil, p);
   }

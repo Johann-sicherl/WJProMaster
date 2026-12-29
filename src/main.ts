@@ -2270,7 +2270,7 @@ function confirmarComando() {
   if (f.tipo === "fuselagem" && f.modo === "extrusao" && !(f.esboco && dadosEsquema(f).esbocosAntes.some(([id]) => id === f.esboco))) {
     return avisar("Fuselagem por extrusão: escolha o esboço do contorno.");
   }
-  if (f.tipo === "fuselagem" && f.modo === "revolucao" && !f.perfil) return avisar("Fuselagem por revolução: escolha um perfil simétrico.");
+  if (f.tipo === "fuselagem" && f.modo === "revolucao" && !f.perfil) return avisar("Fuselagem por revolução: escolha um perfil.");
   if (f.tipo === "aeronave" && comando.novo && !partesDe(f.id, doc.features).some((p) => p.tipo !== "estrutura")) return avisar("Aeronave sem partes: toque Criar aeronave ou + Fuselagem (ou ✕).");
   const pai = comando.pai;
   // Estrutura: o ✓ de uma nova, ou de campos mudados, já gera; só abrir e fechar não recalcula nada
