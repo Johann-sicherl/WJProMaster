@@ -15,6 +15,7 @@ import {
   areaPeloEstol, avisosDaMissao, calcularMissao, CAMPOS_MISSAO, erroDoCampo, FATOR_CL_ASA, GRAVIDADE,
   type DefinicaoCampo, type Missao,
 } from "../aerofolios/missao";
+import { TOL_SIMETRICO } from "../aerofolios/grandezas";
 import { perfilNaca, type PerfilAero } from "../aerofolios/perfil";
 import type { ResumoPolar } from "../aerofolios/polar";
 import { malhaVortices, resolverVortices, superficieDaAsa } from "../aerofolios/vortices";
@@ -275,8 +276,8 @@ export function analisar(partes: readonly Parte[], c: CondicaoAssistente, cg?: {
   return { ok: true, numeros, cg: cg ? "informado" : "recomendado", instavel, avisos, hipoteses: hipoteses(c, temMalha) };
 }
 
-/** Linha média a até 0,05 % da corda (o critério do §4.4), em todos os perfis da parte. */
-const simetrico = (p: ParteAsa) => p.perfis.every((q) => q.extradorso.every(([, y], i) => Math.abs(y + (q.intradorso[i]?.[1] ?? -y)) / 2 <= 5e-4));
+/** Linha média a até 0,1 % da corda (o critério do §4.4), em todos os perfis da parte. */
+const simetrico = (p: ParteAsa) => p.perfis.every((q) => q.extradorso.every(([, y], i) => Math.abs(y + (q.intradorso[i]?.[1] ?? -y)) / 2 <= TOL_SIMETRICO));
 
 const hipoteses = (c: CondicaoAssistente, comMalha: boolean): string[] => [
   `Ar seco a ${br(c.temperatura)} °C e ${br(c.altitude)} m de altitude; g = ${br(GRAVIDADE)} m/s².`,

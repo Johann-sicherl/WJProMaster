@@ -110,7 +110,7 @@ NACA de 4 dígitos e de 5 dígitos (linha média simples e reflexa), com bordo d
 - **Simétrico: sim/não**
 - **Família**, só quando for segura pelo nome (NACA 4, NACA 5, Eppler, Selig, Clark…); senão, "outros"
 
-**Critério de simétrico:** maior distância da linha média à corda ≤ **0,05 % da corda**. Não testar igualdade com zero: as coordenadas publicadas são arredondadas, e um NACA 0012 legítimo reprovaria. Quando passar, usar a média das duas superfícies, para ficar exatamente simétrico.
+**Critério de simétrico:** maior distância da linha média à corda ≤ **0,1 % da corda** (0,05 % até 29/12/2026; o Johann mandou subir: um perfil publicado com 0,07 % junto à fuga reprovava). O catálogo guardado é reavaliado ao abrir (`revisarSimetria`). Não testar igualdade com zero: as coordenadas publicadas são arredondadas, e um NACA 0012 legítimo reprovaria. Quando passar, usar a média das duas superfícies, para ficar exatamente simétrico.
 
 ### 4.5 Armazenamento
 

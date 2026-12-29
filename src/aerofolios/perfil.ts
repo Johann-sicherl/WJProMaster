@@ -2,7 +2,7 @@
 // Os lados vão do bordo de ataque (0; 0) à fuga, com ESTACOES pontos cada; a fuga pode ficar aberta.
 
 import { cruzamento, ErroAerofolio, normalizar, reamostrar, type P2, type TransformacaoPerfil } from "./curva";
-import { calcularGrandezas, familiaPeloNome, type Familia, type Grandezas } from "./grandezas";
+import { calcularGrandezas, familiaPeloNome, TOL_SIMETRICO, type Familia, type Grandezas } from "./grandezas";
 import { lerCoordenadas, type FormatoCoordenadas } from "./leitura";
 import { contornoNaca, interpretarNaca, type BordoFuga } from "./naca";
 
@@ -20,16 +20,27 @@ export interface PerfilAero {
   avisos: string[];
 }
 
+/** Média das duas superfícies: exatamente simétrico. */
+function espelhar(extradorso: P2[], intradorso: P2[]): { extradorso: P2[]; intradorso: P2[] } {
+  const media = extradorso.map(([x, y], i): P2 => [(x + intradorso[i][0]) / 2, (y - intradorso[i][1]) / 2]);
+  return { extradorso: media, intradorso: media.map(([x, y]) => [x, y === 0 ? 0 : -y]) };
+}
+
+/** Perfil guardado quando o limite de simétrico era menor: se passa no de hoje, vira simétrico. Senão volta o mesmo objeto. */
+export function revisarSimetria(p: PerfilAero): PerfilAero {
+  const { extradorso, intradorso, grandezas: g } = p;
+  if (g.simetrico || extradorso.length !== intradorso.length) return p;
+  if (extradorso.some(([, y], i) => Math.abs(y + intradorso[i][1]) / 2 > TOL_SIMETRICO)) return p;
+  return { ...p, ...espelhar(extradorso, intradorso), grandezas: { ...g, simetrico: true, arqueamento: 0, posArqueamento: null, centroide: [g.centroide[0], 0] } };
+}
+
 function montar(contorno: P2[], base: Pick<PerfilAero, "nome" | "familia" | "origem" | "originais" | "avisos">, espelhado = false): PerfilAero {
   const norm = normalizar(contorno);
   let { extradorso, intradorso } = reamostrar(norm);
   const grandezas = calcularGrandezas(norm);
   const avisos = [...base.avisos];
   if (grandezas.simetrico) {
-    // média das duas superfícies: exatamente simétrico
-    const media = extradorso.map(([x, y], i): P2 => [(x + intradorso[i][0]) / 2, (y - intradorso[i][1]) / 2]);
-    extradorso = media;
-    intradorso = media.map(([x, y]) => [x, y === 0 ? 0 : -y]);
+    ({ extradorso, intradorso } = espelhar(extradorso, intradorso));
   }
   const x = cruzamento([...[...extradorso].reverse(), ...intradorso.slice(1)]);
   if (x && x[0] < 0.9) throw new ErroAerofolio(`A curva pelos pontos se cruza a ${Math.round(100 * x[0])} % da corda (pontos muito irregulares).`);

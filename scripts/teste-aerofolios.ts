@@ -139,6 +139,21 @@ for (const [d, n] of [["0012", 35], ["0012", 18], ["0006", 66], ["0009", 100], [
     const raio = 1.1019 * (Number(d) / 10) ** 2;
     perto(`${d} em 4 casas: raio do ataque %`, p.grandezas.raioAtaque, raio, (n < 30 ? 0.15 : 0.05) * raio);
   }
+{ // limite de simétrico: 0,1 % da corda, também no catálogo guardado com o limite antigo
+  const curvo = (h: number) => naca("0010").map(([x, y]): P2 => [x, y + h * Math.sin(Math.PI * Math.max(0, Math.min(1, x)))]);
+  verdade("arqueamento de 0,07 %: simétrico", perfilDeTexto(selig("x", curvo(0.0007))).grandezas.simetrico);
+  verdade("arqueamento de 0,15 %: arqueado", !perfilDeTexto(selig("x", curvo(0.0015))).grandezas.simetrico);
+  const guardado = (h: number) => {
+    const p = perfilNaca("0010"), torto = (l: P2[]) => l.map(([x, y]): P2 => [x, y + h * Math.sin(Math.PI * x)]), c = new Catalogo([]);
+    c.incluir({ ...p, nome: "Antigo", extradorso: torto(p.extradorso), intradorso: torto(p.intradorso), grandezas: { ...p.grandezas, simetrico: false, arqueamento: 100 * h, posArqueamento: 50 } });
+    const d = new Catalogo([]);
+    d.abrir(JSON.parse(JSON.stringify(c.exportar())));
+    return { item: d.itens()[0], perfil: d.perfil("imp:antigo")! };
+  };
+  const g = guardado(0.0007), alto = guardado(0.0015);
+  verdade("catálogo guardado: 0,07 % passa a simétrico na lista e nas coordenadas", g.item.grandezas.simetrico && g.item.grandezas.arqueamento === 0 && g.perfil.extradorso.every(([, y], i) => y === -g.perfil.intradorso[i][1] || y === 0));
+  verdade("catálogo guardado: 0,15 % continua arqueado", !alto.item.grandezas.simetrico && alto.item.grandezas.arqueamento > 0.1);
+}
 verdade("1408 (arqueamento 1 %) não vira simétrico", !perfilDeTexto(selig("x", naca("1408"), 4)).grandezas.simetrico);
 
 // ---------- 6: pontos sobre a curva teórica ----------
