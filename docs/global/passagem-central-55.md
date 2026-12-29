@@ -5,6 +5,8 @@
 
 ## Publicado
 
+- **PR #245, segundo lote (publicação 239, 341dcef): E5g tarefa 2, CG1, CG2 e B15a. A seção "Segundo lote" abaixo está cumprida.** Na volta da pausa: E11a parte 5.
+
 - PR #241 (estrutura no app), #242 (STL por peça), #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
 - PR #244 (junta da asa, amparo, componentes na vista, 13 fichas Scorpion): mesclado em 28/12 (cb44fdd); publicação 238, conferir se concluiu.
 
