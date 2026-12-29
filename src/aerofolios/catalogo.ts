@@ -4,7 +4,7 @@
 
 import { ErroAerofolio } from "./curva";
 import type { Familia, Grandezas } from "./grandezas";
-import { perfilDeTexto, perfilNaca, type PerfilAero } from "./perfil";
+import { perfilDeTexto, perfilNaca, revisarSimetria, type PerfilAero } from "./perfil";
 import { abrirZip, ehZip, LIMITES_ZIP, rotuloDoArquivo, type LimitesZip } from "./zip";
 
 /** O que a lista e os filtros usam (sem coordenadas). */
@@ -85,8 +85,9 @@ export class Catalogo {
     if (a?.formato !== "wjaerofolios" || a.versao !== 1) throw new ErroAerofolio("Não é um catálogo de perfis deste app (ou é de uma versão mais nova).");
     for (const i of a.itens) {
       if (!Object.hasOwn(a.perfis, i.id)) continue;
-      this.indice.set(i.id, i);
-      this.perfis.set(i.id, a.perfis[i.id]);
+      const p = revisarSimetria(a.perfis[i.id]);
+      this.indice.set(i.id, p === a.perfis[i.id] ? i : { ...i, grandezas: p.grandezas });
+      this.perfis.set(i.id, p);
     }
   }
 }
