@@ -1,6 +1,6 @@
 # Estrutura da Aeronave: semimonocoque impresso e outros tipos — escopo registrado, nada feito
 
-> Pedido do Johann (31/12/2026): "Quero que você analise um projeto que está em STL de um aeromodelo [...] para você ter um noção do que é
+> Pedido do Johann (29/12/2026): "Quero que você analise um projeto que está em STL de um aeromodelo [...] para você ter um noção do que é
 > um aeromodelo impresso, estrutura, reforços, etc..., quero implementar isso ao sistema de estrutura semimonocoque, não igual, mas
 > semelhante, quero poder escolher outros tipos de esdtrutura também, não faça nenhuma alteração de software, quero só que você arquitete
 > o escopo."
