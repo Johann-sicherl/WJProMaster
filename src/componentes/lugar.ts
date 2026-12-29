@@ -139,7 +139,7 @@ export function massaDoComponente(digitada: number | undefined, ficha: Registro 
 export interface ComPeso {
   unidade: Unidade;
   /** null = sem dado */
-  massa: MassaUsada | null;
+  massa: Pick<MassaUsada, "massa" | "aprox"> | null;
   /** centro de massa no sistema do componente (o do gerador) */
   centro: V3;
 }

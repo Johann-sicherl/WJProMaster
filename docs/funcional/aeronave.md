@@ -523,6 +523,32 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 - **Última parte:** a Aeronave fica vazia na árvore, sem erro, com o ponto de partida no painel.
 - **Limite:** recurso que aponta para um corpo inteiro (Mover corpo, Combinar) não entra na lista do que sai junto; se perder o corpo, avisa na árvore.
 
+**CG1: massas e centro de gravidade (28/12/2026), só o motor, ainda sem tela.** `src/aeronave/massas.ts`, `src/aeronave/cg.ts`, `scripts/teste-cg.ts`. Unidades: g e mm, no sistema da aeronave (frente = X menor).
+- **Lista (`ItemDeMassa`):** `chave`, `origem` (estrutura, casca, componente, tubo, lastro, digitada), `nome`, `lado`, `massa`, `centro`, `aprox` e `motivo`. Sem massa ou sem lugar, o campo é `null` e `motivo` diz por quê.
+- **Entradas:** `massasDaEstrutura(resultado, densidade?)`, `massasDosComponentes(doc, aeronave, ativas?)` e, em `juntarMassas`, as cascas (volume, área, centro, material e enchimento), os tubos (dois pontos e g/m, ou densidade com os diâmetros), os lastros e as digitadas.
+- **`calcularCg` → `ResultadoCg`:** `massa` e `centro` (`null` se nada entrou), `completo`, `aviso`, `faltantes`, `porOrigem` (para a tabela) e `aprox` (mostrar "≈"). Com falta, massa e centro são só do que entrou.
+- **`moverParaCg(itens, chave ou chaves, x, limites?)`:** `deslocamento` em X e o `cg` depois, ou `motivo` da recusa. As duas unidades de um par espelhado andam juntas; o que está montado no item só anda se a chave dele também for passada.
+- **`lastroParaCg(itens, ponto, x, maximo?)`:** gramas no ponto e o `cg` depois, ou `motivo` (ponto do lado errado, acima do que cabe).
+- **Escolhas da sessão** (não são frase do Johann): a casca de uma parte com Estrutura não entra, mesmo sem gerar; a estrutura não leva enchimento (já é só parede e reforço); componente com massa mas sem centro ou solto da parte conta como falta.
+- **Limites:** com enchimento abaixo de 100 %, o centro usado é o do sólido e a parede é área × espessura; cola, fios e pintura só entram digitados. O CG do Assistente e a massa da união continuam contas separadas até a tela (CG3).
+
+### CG e CP: o motor do CP (CG2, 28/12/2026)
+
+`calcularCp` (`src/aeronave/cp.ts`), sem tela. Recebe as asas da aeronave (a primeira é a principal), o CG e a condição (ângulo ou CL).
+
+- **Devolve:** CL, Cm em torno do CG, CP, ponto neutro, margem estática (% da corda média; positiva = estável) e dCm/dCL.
+- **Sem CP:** com sustentação quase nula (|CN| < 0,01), ou com o CP a mais de 5 cordas médias do CG, vem `cp: null` e o motivo em `semCp`.
+- **Asa sem cauda** funciona. O Assistente continua recusando esse caso.
+- **Móveis articuladas** (aileron, flap, profundor, leme, V): −tan δ na inclinação atrás da dobradiça; fuga para baixo é positiva. Lados contrários se anulam no CL e no Cm. Com fenda, chapa e slat ficam fora, com aviso.
+- **Winglet:** a lâmina da ponta continua a asa e soma nela; a enterrada (duplo, penas) é superfície à parte. Placa e anel ficam fora, com aviso.
+- **Limites:** sem viscosidade, estol nem hélice. O elevon real rende menos que o calculado.
+- **Incidência com winglet** (corrigido em 28/12/2026): a lâmina é montada sem incidência e a malha pronta dela gira com a da asa, no mesmo eixo. Antes
+  os vórtices da lâmina não giravam (só as normais), com 1,7 % a mais de CL a 4° em pé e até 18 % a 45°. Agora incidência e ataque dão o mesmo CL, Cm e CDi: em pé,
+  a 45°, para baixo, com torção e duplo.
+- **Torção na ponta da asa com winglet** (mesma data, mesma causa): a fuga torcida anda ao longo da lâmina, e a superfície da malha não guardava isso. Com
+  −1° e lâmina a 45°, o ponto neutro caía de 143 para 7 mm. Agora cada ponto da malha desliza até o lugar (`posicionar`) e a emenda fecha sem dobra.
+- **Pendência, fuselagem:** Munk e Multhopp (NACA TM 1036) não abriram na rede da sessão, então a fórmula não entrou. Com `temFuselagem`, sai o aviso "a margem real é menor".
+
 ## 7. Riscos
 
 | Risco | O que fazer |

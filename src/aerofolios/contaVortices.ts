@@ -82,6 +82,8 @@ export interface SuperficieMontada {
 export interface Montagem {
   config: ConfigVortices;
   superficies: SuperficieMontada[];
+  /** de cada superfície, a posição na lista de asas pedida (a deriva sem carga sai da conta) */
+  indices: number[];
   avisos: string[];
 }
 
@@ -124,6 +126,7 @@ export function montarConfig(asas: AsaParaConta[], somarOutroLado: boolean, mach
   return {
     config: { superficies: usadas.map((u) => ({ ...u.s, ...paineisDe(u.s, malha) })), simetria, mach },
     superficies: usadas.map((u) => ({ nome: u.a.nome, vertical: u.vertical })),
+    indices: usadas.map((u) => asas.indexOf(u.a)),
     avisos,
   };
 }
@@ -183,7 +186,7 @@ export function conferirVoo({ temperatura = CONDICAO_PADRAO.temperatura, ...e }:
 }
 
 /** Ângulo que dá o CL pedido: a relação é quase reta, duas correções bastam. */
-function paraCL(m: MalhaVortices, cl: number): ResultadoVortices {
+export function paraCL(m: MalhaVortices, cl: number): ResultadoVortices {
   let r = resolverVortices(m, 0);
   for (let i = 0; i < 4 && Math.abs(r.CL - cl) > 1e-6; i++) {
     const porGrau = (r.CLalfa * Math.PI) / 180;

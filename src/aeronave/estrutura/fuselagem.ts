@@ -87,6 +87,23 @@ function pecasDoEncaixe(k: OficinaMalha, g: <T extends M>(m: T) => T, e: Encaixe
   };
 }
 
+/** Passa da pele, para o corte não acabar nela. */
+const SOBRA = 5;
+
+/**
+ * A junta na fuselagem `inteira`, para conferir quem chega depois: o que não pode ser tomado (`luvas`, `reforcos`, só o que
+ * existe na inteira) e o que não pode ser tapado (caminho do tubo; furo do parafuso, com o da cabeça e o da chave).
+ */
+export function juntaNaFuselagem(k: OficinaMalha, g: <T extends M>(m: T) => T, e: EncaixeDaJunta, parede: number, inteira: M): { luvas: M; reforcos: M; tubo: M; parafuso: M } {
+  const fora = inteira.boundingBox().max[2] + SOBRA, { cheios, fura } = pecasDoEncaixe(k, g, e, parede, fora), { parafuso: b } = e, juntar = (l: M[]) => g(k.unir(l));
+  const [doTubo, , , ...funis] = fura, cil = (de: number, ate: number, raio: number) => g(k.cilindro([...b.eixo, de], [...b.eixo, ate], raio));
+  const lado = [cil(b.apoio - b.vao, b.apoio, b.passagem), cil(b.apoio, fora, b.furo / 2)];
+  return {
+    luvas: g(juntar(cheios.slice(0, 2)).intersect(inteira)), reforcos: g(juntar(cheios.slice(2)).intersect(inteira)),
+    tubo: juntar([doTubo, ...funis]), parafuso: juntar([...lado, ...lado.map((m) => g(m.mirror([0, 0, 1])))]),
+  };
+}
+
 /** Fuselagem inteira em casca, com as cavernas e nervuras do plano. Quem chama libera a malha. */
 export function malhaDaFuselagem(k: OficinaMalha, p: PlanoDaParte): M {
   const f = p.forma;
@@ -97,7 +114,7 @@ export function malhaDaFuselagem(k: OficinaMalha, p: PlanoDaParte): M {
     const pele = g(peleDaFuselagem(k, f)), parede = paredeAoLongo(p.parede, cavernas), oco = ocoDaFuselagem(k, f, p.ocos, parede.em, parede.quebras);
     if (!oco) return pele;
     g(oco);
-    const { min, max } = pele.boundingBox(), sobra = 5, encaixe = p.recebe && pecasDoEncaixe(k, g, p.recebe, p.parede, max[2] + sobra);
+    const { min, max } = pele.boundingBox(), sobra = SOBRA, encaixe = p.recebe && pecasDoEncaixe(k, g, p.recebe, p.parede, max[2] + sobra);
     const fechar = (vazio: M) => (encaixe ? g(pele.subtract(vazio)).subtract(g(k.unir(encaixe.fura))) : pele.subtract(vazio));
     if (!nervuras.length) return fechar(encaixe ? g(oco.subtract(g(k.unir(encaixe.cheios)))) : oco);
     // x = em + sentido·z, contendo Y; só do tamanho que cruza a parte, para as placas não se cortarem fora dela

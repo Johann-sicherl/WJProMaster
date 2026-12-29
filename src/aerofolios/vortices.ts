@@ -91,7 +91,7 @@ export function giroTotal(s: Pick<SuperficieVortices, "vertical" | "giro">): num
 }
 
 /** Giro em torno de x com o sinal de `aplicarPose` (+z sobe para +y); sem arredondamento nos múltiplos de 90°. */
-function girarEmX(g: number): (p: Vec3) => Vec3 {
+export function girarEmX(g: number): (p: Vec3) => Vec3 {
   if (g === 0) return (p) => p;
   if (g === 90) return ([x, y, z]) => [x, z, -y];
   if (g === 180) return ([x, y, z]) => [x, -y, -z];

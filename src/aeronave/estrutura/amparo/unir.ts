@@ -5,18 +5,22 @@
 // Os vãos saem depois de tudo unido, senão o amparo de um encheria o lugar do outro. A inteira não muda e continua de
 // quem chamou; o que volta também é de quem chamou.
 
+import { juntaNaFuselagem } from "../fuselagem";
 import type { M, OficinaMalha } from "../malha";
 import type { GeralEstrutura, PlanoDaParte } from "../plano";
 import { mm } from "../regras";
 import type { EstruturaDaParte } from "../tipos";
 import { malhasDasBandejasEBercos } from "./bandejas";
 import { comBatente, malhasDosMotores, type ParedeDeFogo } from "./motor";
-import { planejarAmparos } from "./plano";
+import { NOMES_DA_JUNTA, type OndeBate } from "./junta";
+import { planejarAmparos, saidaDaJunta } from "./plano";
 import { LONGE_DO_AMPARO } from "./regras";
 import type { AjusteAmparo, ComponenteAmparado, FalhaDoAmparo, PlanoDoAmparo } from "./tipos";
 
 /** mm³ em comum a partir dos quais dois corpos se atrapalham; e o pedaço solto que é só apara */
 const TOCA = 1, APARA = 50;
+/** mm³: o caminho da junta da asa e as peças dela não aceitam nem a sobra que `TOCA` perdoa */
+const TOCA_NA_JUNTA = 0.01;
 
 export interface FuselagemAmparada {
   /** null = nenhum amparo saiu: vale a inteira */
@@ -63,12 +67,29 @@ export function unirAmparos(k: OficinaMalha, g: GeralEstrutura, linha: Estrutura
             : `O corte automático não achou lugar ${entre} que sirva para a impressora, as cavernas, a junta da asa e a placa: afaste um do outro ou faça ali um corte à mão (com um corte à mão, todos os outros também passam a ser à mão)`;
         return falhar(x, `Ele fecha o lugar do motor "${w.nome}" ou o caminho por onde a placa da parede de fogo entra por trás. ${saida}.`);
       };
+      // O amparo é unido depois do furo da junta, e o lugar do componente sai por último: um taparia, o outro cortaria.
+      const junta = novo.recebe && r.amparos.length ? juntaNaFuselagem(k, s, novo.recebe, plano.parede, inteira) : null;
+      const naJunta = (x: Omit<FalhaDoAmparo, "motivo">, cheias: [string, M][], vazio: M, motor: boolean): boolean => {
+        if (!junta) return false;
+        const bate = (a: M, b: M) => k.interferencia(a, b) > TOCA_NA_JUNTA;
+        let motivo = "";
+        for (const [quem, m] of cheias) for (const onde of ["tubo", "parafuso"] as OndeBate[]) if (!motivo && bate(m, junta[onde as "tubo" | "parafuso"])) motivo = `${quem} cai ${NOMES_DA_JUNTA[onde]}.`;
+        // o que sai do corpo no caminho não o tapa, mas o componente ficaria nele; a placa só passa por lá
+        if (!motivo && !motor) for (const onde of ["tubo", "parafuso"] as const) if (!motivo && bate(vazio, junta[onde])) motivo = `O lugar do componente, com a folga, cai ${NOMES_DA_JUNTA[onde]}.`;
+        for (const [onde, m] of [["luva", junta.luvas], ["reforco", junta.reforcos]] as const) if (!motivo && bate(vazio, m)) motivo = `${motor ? "O lugar do motor ou o caminho por onde a placa da parede de fogo entra por trás" : "O lugar do componente, com a folga,"} cai ${NOMES_DA_JUNTA[onde]}.`;
+        if (!motivo) return false;
+        const c = componentes.find((y) => y.componente === x.componente && y.lado === x.lado)!;
+        falhar(x, motivo + saidaDaJunta(g, linha, plano, c, ajustes));
+        return true;
+      };
       const paredes: ParedeDeFogo[] = [];
       for (const w of motores.paredes) {
+        if (naJunta(w, [["O batente da parede de fogo", w.batente], ["A placa da parede de fogo", w.placa]], w.abrir, true)) continue;
         const outra = paredes.find((v) => tocam(v.abrir, w.batente) || tocam(w.abrir, v.batente));
         if (outra) noCaminho(w, outra); else paredes.push(w);
       }
       const malhas = outras.malhas.filter((m) => {
+        if (naJunta(m, [["O amparo", m.corpo]], m.vazio, false)) return false;
         const w = paredes.find((v) => tocam(m.corpo, v.abrir));
         if (w) return noCaminho(m, w);
         const v = paredes.find((x) => tocam(m.vazio, x.batente) || tocam(m.vazio, x.placa));

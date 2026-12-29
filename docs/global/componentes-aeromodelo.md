@@ -733,3 +733,43 @@ Cada uma até ~150 mil tokens, com `pnpm check && pnpm teste && pnpm build`. Tes
 | Componente ausente na Montagem | Dizer na tela; usar o `.wjcad` do cofre |
 
 **Não verificado aqui:** fontes, licenças e medidas de produto; desempenho e memória no tablet; se mudar só componentes dispara reconstrução; tipo de arquivo da ficha no cofre; qualquer impressão ou resistência.
+
+## 9. Conjunto de comando: servo, braço, haste e horn (B15a, 28/12/2026)
+
+Só o motor, em `src/componentes/comando/` (não em `cinematica.ts`, como a §7 previa). Conta pura; falta a tela, o recurso no documento e o berço. Nada foi impresso nem ensaiado.
+
+**Contrato.** `ConjuntoComando` (`tipos.ts`) guarda só ajustes, em mm e graus, relativos à asa e à dobradiça. O lugar vem de `servo.s` e `servo.corda`: mudar os dois leva as quatro peças, e os ajustes de cada uma ficam.
+
+| Chamada | O que faz |
+|---|---|
+| `comandoPadrao(superficie, ficha, s, montagem)` | conjunto novo, em pé ou deitado |
+| `peleDaAsa(envoltoria)` | a pele que todas as outras pedem |
+| `montarConjunto(pele, sup, c, fichas)` | lugar das peças, horn pronto, cinemática, `apoio` e `avisos`; medida impossível lança `ErroComando` com o texto da tela |
+| `moverServo(pele, sup, c, { x, s }, fichas)` | arraste: conjunto novo, preso ao vão da móvel naquela posição da corda; se o horn não cabe em lugar nenhum, devolve o próprio `c` |
+| `limitesDoArraste(pele, sup, c, fichas)` | de onde a onde `servo.s` anda, na corda atual; `null` = não cabe |
+| `em(g)` · `naDeflexao(d)` (do resultado) | lugar das quatro peças com o servo em `g`° ou a móvel em `d`°; `null` = travado ou não alcança |
+| `naAsa` · `malhaNaAsa` | do sistema das contas para o da asa, também na metade −Z e na deriva |
+
+- **O limite é o da montagem:** os dois passam por `posicionar` e `colocarHorn`. Uma conta aproximada, sem o ajuste do braço nem a altura do furo, deixava o horn sair do aileron com o servo deitado.
+- **O limite só garante o horn.** Servo perto demais da dobradiça ainda é recusado por `montarConjunto` ("Sobram só … mm"): a tela mostra o texto e mantém a última posição boa.
+- **Horn:** `horn.malha` é a malha fechada para a tela; `horn.base` e `horn.placa` são as medidas para o kernel refazer o sólido e fundir na móvel.
+- **Só superfície articulada** (aileron, flap simples, profundor, leme).
+
+**Padrões e limites, todos [escolha]** (sem fonte de fabricante). A lista completa dos campos é `CAMPOS_COMANDO`.
+
+| Item | Valor |
+|---|---|
+| Servo | 35 % da corda, por baixo; deitado, 1 mm para dentro da pele; curso ±45° |
+| Braço sem ficha | furo a 12 mm em pé e a 16 mm deitado |
+| Haste | Ø1,5 mm, garfo nas pontas, comprimento que alinha a móvel |
+| Horn | furo a 14 mm da dobradiça, 3 furos de 1,6 mm a cada 2,5 mm, placa de 2 mm; base de 12 × 8 × 1 mm que entra 1 mm na móvel |
+| Móvel | ±20° pedidos |
+| Avisos (`LIMITES`) | transmissão menor que 40°; haste a menos de 1 mm da pele; menos de 1 mm de asa atrás do servo; desvio da haste acima de 10° (dobra em Z), 12° (garfo) e 25° (rótula) |
+| Recusa | horn a menos de 1 mm da lateral da móvel, além da folga dela; base além de 90 % da móvel |
+| Sobra no limite do arraste | 0,1 mm, para o número arredondado na tela ainda caber |
+
+**Para o berço (B13):** o campo `apoio` traz `pele` (ponto do encaixe e perpendicular para fora), `fixacao` (cada furo da ficha: ponto, direção, diâmetro e vão até a pele; vazio com o servo deitado), `varredura` (caminho do furo do braço, a deixar livre), `carga` (força na haste por N·m do servo, parado) e `sobra` (mm de asa atrás do servo). O corpo vem de `receitas.servo.apoio`, no lugar `em(0).servo`.
+
+**O que falta no documento (`src/model.ts`):** guardar `ConjuntoComando` preso à asa, com a ficha do servo e a do braço em `Documento.fichas`; dizer se vale para a outra metade; e fundir o horn na móvel antes da deflexão, em `src/kernel/regenerar.ts`.
+
+**O que falta na tela:** arraste com o dedo ou a caneta chamando `moverServo`; painel com `CAMPOS_COMANDO`; avisos; e um controle que mexe o comando por `em(g)`.
