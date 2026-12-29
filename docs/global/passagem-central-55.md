@@ -72,7 +72,8 @@ claude/componentes-script-fichas (0620d52): não repetir. TP0 em claude/trem-tp0
 ## Respostas do Johann (28/12/2026) e perguntas em aberto
 
 - **Uso:** "Semana entre 50 e 70 %". Só as tarefas principais; **perguntar o % de novo antes de abrir a próxima leva** (teto de 70 %).
-- **Limite semanal:** `allowed_warning` visto às 13h58 UTC de 28/12. Filhas mandadas parar; **não abrir nem retomar nada sem o % do Johann**.
+- **PAUSA (Johann, 29/12/2026): "Perto de 70, pare".** Nada aberto nem retomado até ele mandar continuar; a semana renova em 02/01/2027, 23h de Brasília.
+  Publicação 238 concluída. Conferência horária da 61ª desligada (a próxima central cria a sua). Ordem na volta: segundo lote, E11a parte 5, winglet.
 - **Asa voadora:** faixa estimada e mostrada a ele em 28/12 na conversa da 61ª; falta ele confirmar e dizer o material.
 - Conferência horária em uso: trig_01GUvrS7UR4CS5Z1Em574zhE, presa à 61ª (quem assumir cria a sua e apaga esta).
 
