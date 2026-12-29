@@ -16,7 +16,7 @@
 |---|---|---|
 | Aeronave é um grupo na Peça, com painel próprio e cada parte um recurso com erro isolado | **Confirmada** | A carenagem precisa das partes no mesmo modelo, e o erro de uma não derruba as outras |
 | Separar em recursos evita refazer o avião inteiro | **Refutada como está hoje** | `regenerar` refaz a árvore toda a cada mudança: 5,2 s com a asa separada da fuselagem, 7,5 s com tudo mesclado. É preciso **guardar o sólido e a malha de cada parte**; com isso, 0,06–1,8 s (§3.4) |
-| Fuselagem por revolução, extrusão ou seções | **Confirmada** | Por seções: 39 ms, sólido válido. Revolução continua só para perfil simétrico |
+| Fuselagem por revolução, extrusão ou seções | **Confirmada** | Por seções: 39 ms, sólido válido. Revolução aceita qualquer perfil: do arqueado, gira a espessura, sem a curvatura |
 | Caudas pelo motor da Asa | **Confirmada, com um acréscimo** | A forma serve, mas falta **posição e giro** no recurso. Mover corpo solta os nomes das faces |
 | Superfícies móveis | **Confirmada** | Todos os tipos medidos saíram válidos; o encaixe exige conferir a interferência (§3.3) |
 | Winglet como estação da Asa | **Refutada** | A Asa aceita até 85°, mas afina o winglet: 10,8 mm viram 0,9 mm. O winglet precisa de motor próprio (§3.2) |
@@ -180,7 +180,7 @@ interface FeatureFuselagem extends FeatureBase {
   tipo: "fuselagem"; aeronave: string; pose: Pose; espelhar: boolean; // espelhar = dois booms
   modo: "secoes" | "extrusao" | "revolucao";
   secoes: { id: number; x: number; altura: number; largura: number; centroY: number; canto: number }[]; // canto: 0 = elipse, 100 = quase retangular
-  perfil?: PerfilEsboco; comprimento?: number; diametro?: number; // revolução, só simétrico
+  perfil?: PerfilEsboco; comprimento?: number; diametro?: number; // revolução, qualquer perfil
   diametroLivre?: boolean; // ausente = comprimento e diâmetro na proporção do perfil
   esboco?: string; // extrusão
 }
@@ -200,7 +200,7 @@ interface FeatureCarenagem extends FeatureBase { tipo: "carenagem"; aeronave: st
 - **Seções da fuselagem:** cada lado é uma superfície só, lisa do nariz à cauda, calculada em `src/aeronave/`. A carenagem usa a mesma conta para saber onde a asa sai da fuselagem.
   - **Lados** partidos em Z = 0: "esquerda" = +Z, "direita" = −Z. Meia seção é uma cúbica racional: canto 0 = elipse exata, canto 100 = 98,8 % da área do retângulo.
   - **Ao longo de X** as medidas passam por cúbicas monótonas: a seção é exata no X da tabela e nada passa das medidas dela. A tangente é contínua; a curvatura pode mudar em cada seção.
-  - **Revolução:** só perfil simétrico, nariz na origem. **Extrusão:** um contorno só, `comprimento` na perpendicular do esboço: esboço no plano YZ sai para trás; nos outros planos, metade para cada lado.
+  - **Revolução:** qualquer perfil, nariz na origem; do arqueado gira a espessura, sem a curvatura (`perfilDaRevolucao`; pedido do Johann: "Quero poder escolher qualquer perfil"). **Extrusão:** um contorno só, `comprimento` na perpendicular do esboço: esboço no plano YZ sai para trás; nos outros planos, metade para cada lado.
   - **Faces:** seções = `esquerda`, `direita`, `nariz`, `cauda` (as duas últimas só com a ponta aberta); revolução = `casco`, `cauda`; extrusão = `inicio`, `fim` e o id da entidade do esboço. A cópia de `espelhar` leva `E` no fim.
   - **Limite:** o nariz em ponto (altura e largura 0) sai pontudo, porque o contrato não tem campo de arredondamento. Contorno: somar seções pequenas perto do nariz.
 
@@ -548,6 +548,10 @@ A A1 edita os mesmos arquivos ligados que a F5b e a F6 de aerofolios.md: começa
 - **Torção na ponta da asa com winglet** (mesma data, mesma causa): a fuga torcida anda ao longo da lâmina, e a superfície da malha não guardava isso. Com
   −1° e lâmina a 45°, o ponto neutro caía de 143 para 7 mm. Agora cada ponto da malha desliza até o lugar (`posicionar`) e a emenda fecha sem dobra.
 - **Pendência, fuselagem:** Munk e Multhopp (NACA TM 1036) não abriram na rede da sessão, então a fórmula não entrou. Com `temFuselagem`, sai o aviso "a margem real é menor".
+
+### Dobradiças das superfícies móveis
+
+Pedido de 29/12/2026, só escopo: `docs/funcional/dobradicas.md`.
 
 ## 7. Riscos
 

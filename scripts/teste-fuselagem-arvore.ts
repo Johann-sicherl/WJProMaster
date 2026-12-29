@@ -88,7 +88,7 @@ const pose = (x = 0, y = 0, z = 0, giro = 0) => ({ x, y, z, giro });
 {
   const r = rodar([grupo, fus({ modo: "revolucao", perfil: perfilNaca("0012"), comprimento: 600, diametro: 80 })]);
   verdade("revolução: casco com nome", !erros(r) && corpos() === 1 && nomes(r, "fus1").includes("fus1:casco"), erros(r) + nomes(r, "fus1"));
-  verdade("revolução sem perfil: recusa", erros(rodar([grupo, fus({ modo: "revolucao" })])).includes("perfil simétrico"));
+  verdade("revolução sem perfil: recusa", erros(rodar([grupo, fus({ modo: "revolucao" })])).includes("escolha um perfil"));
 }
 
 // ---------- extrusão com esboço ----------

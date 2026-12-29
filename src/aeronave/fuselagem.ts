@@ -11,9 +11,8 @@
 // `s.ponto(x, t, lado)` dá o ponto da pele e `meiaLarguraEm(s, x, y)` diz a que |Z| a asa sai na altura y.
 // `aplicarPose` e `desfazerPose` levam um ponto para a aeronave e de volta.
 
-import { ErroAerofolio } from "../aerofolios/curva";
 import { corpoPadrao, perfilDoCorpo } from "../aerofolios/corpo";
-import { avaliarBSpline, contornoAerofolio, motivoMetade, noVao, type BSpline2, type GeoAerofolio, type TrechoAerofolio } from "../esboco/aerofolio";
+import { avaliarBSpline, contornoAerofolio, noVao, perfilDaRevolucao, type BSpline2, type GeoAerofolio, type TrechoAerofolio } from "../esboco/aerofolio";
 import type { PerfilEsboco, Vec3 } from "../model";
 import type { FeatureFuselagem, Pose, SecaoFuselagem } from "./tipos";
 
@@ -249,9 +248,9 @@ function nosDaSecao(pressa: number): number[] {
 
 /** Revolução: meio perfil do nariz (origem) à cauda (+X), com o diâmetro pedido. `fuga` = raio da cauda (0 = em ponto). */
 export function meridiano(f: Pick<FeatureFuselagem, "perfil" | "comprimento" | "diametro">): { curva: BSpline2; comprimento: number; fuga: number } {
-  const { perfil, comprimento: L, diametro: d } = f;
-  if (!perfil) throw new Error("Fuselagem por revolução: escolha um perfil simétrico.");
-  if (motivoMetade(perfil)) throw new ErroAerofolio(`A revolução só vale para perfil simétrico, e "${perfil.nome}" é arqueado. Troque o perfil ou use a fuselagem por seções.`);
+  const { comprimento: L, diametro: d } = f;
+  if (!f.perfil) throw new Error("Fuselagem por revolução: escolha um perfil.");
+  const perfil = perfilDaRevolucao(f.perfil);
   if (!(L! > 0 && Number.isFinite(L))) throw new Error("Fuselagem por revolução: o comprimento precisa ser maior que zero.");
   if (!(d! > 0 && Number.isFinite(d))) throw new Error("Fuselagem por revolução: o diâmetro precisa ser maior que zero.");
   const escalado: PerfilEsboco = perfilDoCorpo({ ...corpoPadrao(perfil), forma: "revolucao", comprimento: L!, travado: false, diametro: d! });

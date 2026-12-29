@@ -1,5 +1,6 @@
 // Aeronave, fatia A3 (docs/funcional/aeronave.md §5, critério 2): motor da fuselagem. O volume e as seções do sólido
 // são conferidos contra uma conta refeita aqui (polígono da curva da seção), não contra a função que o motor usa.
+import { perfilDaRevolucao } from "../src/esboco/aerofolio";
 import opencascade from "replicad-opencascadejs";
 import { getOC, makeBox, setOC, type Shape3D } from "replicad";
 import { createRequire } from "node:module";
@@ -166,7 +167,16 @@ const rev = (x: Partial<FeatureFuselagem> = {}) => fus([], { modo: "revolucao", 
   const s = superficieFuselagem(f)!, p = corte(r.solidos[0], 90), m = Math.max(...p.map((q) => Math.abs(Math.hypot(q[1], q[2]) - s.secaoEm(90).meiaAltura)));
   verdade("revolução: a pele calculada é a do sólido", p.length > 0 && m < 1e-4, `${m.toExponential(1)} mm`);
 }
-recusa("revolução com perfil arqueado", () => solidoFuselagem(rev({ perfil: perfilNaca("2412") })), /simétrico.*arqueado/);
+{ // arqueado: gira a espessura, sem a curvatura; o simétrico não muda
+  const simetrico = perfilNaca("0012");
+  verdade("revolução: perfil simétrico passa sem ser tocado", perfilDaRevolucao(simetrico) === simetrico);
+  for (const n of ["2412", "4415", "23012"]) {
+    const p = perfilNaca(n), f = rev({ perfil: p }), r = solidoFuselagem(f), [[x0, y0], [x1, y1]] = r.solidos[0].boundingBox.bounds;
+    verdade(`revolução com ${n}: sólido válido nas medidas pedidas`, valido(r.solidos[0]) && nomes(r) === "casco cauda" && [x0, x1 - 300, y1 - 20, y0 + 20].every((v) => Math.abs(v) < 0.05));
+    const q = perfilDaRevolucao(p), alto = 2 * Math.max(...q.extradorso.map((v) => v[1])), pedido = Number(n.slice(-2)) / 100;
+    verdade(`revolução com ${n}: espessura do perfil mantida`, Math.abs(alto - pedido) < 0.002 && q.extradorso.every((v, i) => v[1] >= 0 && v[1] === Math.abs(q.intradorso[i][1])), alto.toFixed(4));
+  }
+}
 recusa("revolução sem perfil", () => solidoFuselagem(rev({ perfil: undefined })), /escolha um perfil/);
 recusa("revolução sem comprimento", () => solidoFuselagem(rev({ comprimento: 0 })), /comprimento/);
 recusa("revolução sem diâmetro", () => solidoFuselagem(rev({ diametro: undefined })), /diâmetro/);

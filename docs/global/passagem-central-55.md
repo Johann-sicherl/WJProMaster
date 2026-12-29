@@ -5,6 +5,8 @@
 
 ## Publicado
 
+- **PR #245, segundo lote (publicação 239, 341dcef): E5g tarefa 2, CG1, CG2 e B15a. A seção "Segundo lote" abaixo está cumprida.** Na volta da pausa: E11a parte 5.
+
 - PR #241 (estrutura no app), #242 (STL por peça), #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
 - PR #244 (junta da asa, amparo, componentes na vista, 13 fichas Scorpion): mesclado em 28/12 (cb44fdd); publicação 238, conferir se concluiu.
 
@@ -98,6 +100,8 @@ entra no repositório (é projeto dele). Na foto: fuselagem com cauda longa e fi
 1. **Análise da asa voadora:** feita pela 58ª e contada ao Johann. Falta a massa e a velocidade dele; o winglet não entrou na conta aerodinâmica.
 2. **Lote seguinte** e filhas: seções acima. Pendentes pequenos: em cone com bateria a 150 ou 156 o texto da recusa do motor deve citar a
    bateria; `ladoDaAsa` pode interpolar só o ponto (~30 ms ao arrastar a asa).
+2b. **Dobradiças das superfícies móveis (pedido de 29/12/2026, só registrado; não começar durante a pausa):** escopo em
+   `docs/funcional/dobradicas.md`. Ordem: depois da E11a e antes do winglet.
 3. **E11, estrutura em asa com superfícies móveis e winglet:** aileron como peça separada com dobradiça, asa com o recorte fechado,
    winglet como peça com encaixe. Sem isso a asa do Johann não vira STL.
 4. **Conjunto de comando do servo (B13 + B15), pedido textual:** "VOCÊ MODELA UM SERVO, EU COLOCO ELE NA ASA DO MEU PROJETO E
