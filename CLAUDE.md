@@ -17,8 +17,8 @@
 > importar e exportar formatos abertos é permitido. Os nomes das faces são decisão do Johann
 > (WJWord → WJWrite e WJAirFlow → WJFlow em 28/10/2026; notas de marca em `docs/global/README.md` §6).
 
-> **Regras consolidadas: núcleo `docs/global/regras.md` inteiro + o arquivo de regras de cada face em que
-> a tarefa mexe (`docs/global/regras/`), inteiro — ler antes de cada tarefa** (fonte única de tudo o
+> **Regras consolidadas: leitura inicial curta, por assunto (29/12/2026) — antes de cada tarefa, ler `docs/global/regras.md` do
+> começo até o fim dos índices e, inteiras, as seções que eles apontarem ali e em `docs/global/regras/`** (fonte única de tudo o
 > que já foi decidido: como trabalhar, aparelhos, interface, cofre, explorador, CAD, outras faces).
 > Não deduzir além dele; na dúvida, perguntar. Mudou uma regra: atualizar o arquivo no mesmo PR.
 
@@ -40,7 +40,7 @@
    Ele não deve precisar entrar no GitHub nem no Cloudflare. Só parar para perguntar se algo
    exigir decisão dele ou acesso que a sessão não tem.
 7. **Menor trabalho possível para o Johann acessar as atualizações** (04/11/2026): toda entrega pronta
-   é publicada na hora (PR → merge → deploy conferido), sem esperar pedido; ele só abre o app e toca
+   é publicada (PR → merge → deploy conferido) sem esperar pedido, **em lote; só o urgente sai sozinho** (29/12/2026; antes, na hora); ele só abre o app e toca
    "Atualizar". Entregas são testadas simulando o **tablet** (toque, 1280×800, perfil Tablet).
 8. **Tudo em português**, inclusive as descrições dos comandos que o Claude executa.
 9. **Aprimorar todo pedido antes de agir** (07/11/2026): a cada mensagem do Johann, a primeira coisa
@@ -62,18 +62,16 @@
    arquivo que não existe.
 11. **Qualidade acima de economia** (08/11/2026): priorizar sempre a qualidade e o aprimoramento do
    software com o **menor risco possível**; toda entrega coberta por testes (motor em Node, interface no
-   navegador simulando o tablet), boa experiência de uso e assertividade. Nunca cortar leitura de regras,
-   testes ou validação para poupar tokens: o núcleo `docs/global/regras.md` inteiro + o arquivo de regras de
-    cada face em que a tarefa mexe, inteiro, são lidos a cada tarefa (26/12/2026, Johann: "Pode separar as
-    regras por face") e a
-   skill `wjpromaster-mapa` é invocada sempre. Economizar só no que não tira qualidade (ir direto ao
+   navegador simulando o tablet), boa experiência de uso e assertividade. Nunca cortar testes
+   ou validação para poupar tokens. As regras são lidas pela "Leitura inicial" de `docs/global/regras.md` (29/12/2026;
+   antes, inteiras a cada tarefa) e a skill `wjpromaster-mapa` é invocada sempre. Economizar só no que não tira qualidade (ir direto ao
    arquivo certo, ler o trecho necessário dos arquivos grandes).
 
 12. **Contexto: teto de 200 mil tokens, SEMPRE, em qualquer conversa** (02/12/2026, o Johann repetiu várias vezes — não
-   esquecer): nenhuma conversa (central ou filha) passa de **200 mil tokens**. A ~180 mil: push, resumo de passagem,
+   esquecer): nenhuma conversa (central ou filha) passa de **200 mil tokens**. Uma conversa por assunto, de tarefas pequenas; a **150 mil** (29/12/2026; antes ~180 mil): push, resumo de passagem,
    conversa nova e **arquivar a anterior na hora**, sem o Johann pedir. Conferir `context_usage.used_tokens` (get_session)
    ANTES de cada tarefa e a cada resposta ao Johann. Junto com as regras 1, 5 e 11: otimizar e aprimorar, qualidade acima de
-   consumo, **vários agentes por tipo de tarefa** (Haiku só leitura · Sonnet interface/docs · Opus motor), usar a skill
+   consumo, **vários agentes por tipo de tarefa** (Haiku só leitura · Sonnet interface, registro e texto · Opus geometria e cálculo), usar a skill
    `wjpromaster-mapa` como índice (RAG) em vez de varrer o código, e criar/arquivar conversas automaticamente. Se a sessão
    não puder criar conversa (limite de linhagem 8, permissão negada), **avisar o Johann de imediato** com o texto pronto
    da conversa nova — não seguir trabalhando acima do teto.

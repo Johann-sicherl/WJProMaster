@@ -1,11 +1,18 @@
 # Regras — só a central
 
-> Parte das regras do WJProMaster. Ler **inteiro** junto com o núcleo `docs/global/regras.md`.
+> Parte das regras do WJProMaster. Ler as seções do assunto, pela "Leitura inicial" do núcleo `docs/global/regras.md`.
 > Os números das seções são os do conjunto (o que falta aqui está no núcleo ou noutro arquivo de `regras/`).
 > `central.md` citado no texto é `docs/global/central.md`. O que toda filha cumpre (teto de 200 mil, troca a
-> ~180 mil com resumo de passagem, perguntas pela central) fica no núcleo.
+> 150 mil com resumo de passagem, perguntas pela central) fica no núcleo.
 
 ## 1. Como trabalhar — orquestração
+
+- **Vale primeiro (Johann, 29/12/2026):** o "Método de trabalho" do núcleo. Onde os itens abaixo disserem outra coisa, vale ele:
+  troca a **150 mil** (não ~180 nem ~200 mil), Sonnet para registro e texto, Opus para geometria e cálculo, publicação em lote.
+  A central cumpre assim (escolha da central): registro e documentação vão para uma conversa Sonnet; o prompt de cada filha traz um assunto, um
+  resultado e as seções das regras a ler; a central mede o próprio contexto antes de cada tarefa. A central continua Opus.
+- **Pausa da Aeronave (Johann, 29/12/2026):** está em pausa pelo limite semanal; não abrir nem retomar outras conversas até ele
+  mandar continuar. A renovação da semana, sozinha, não encerra a pausa.
 
 - **Teto de uso: 70 % do limite semanal do Claude Code** (Johann, 24/11/2026). Nenhuma conversa (central ou de
   código) é aberta nem retomada se o uso semanal estiver em 70 % ou mais, ou se a nova tarefa puder passar

@@ -1,6 +1,6 @@
 # Regras — cofre (WJPDM)
 
-> Parte das regras do WJProMaster. Ler **inteiro** junto com o núcleo `docs/global/regras.md`.
+> Parte das regras do WJProMaster. Ler as seções do assunto, pela "Leitura inicial" do núcleo `docs/global/regras.md`.
 > Os números das seções são os do conjunto (o que falta aqui está no núcleo ou noutro arquivo de `regras/`).
 
 ## 5. Cofre (WJPDM) — onde ficam os arquivos de todos os apps

@@ -16,7 +16,7 @@ ou fase entregue → `tecnico.md` (e `docs/global/regras.md` ou `docs/global/reg
 
 ## 1. Onde mexer, por tipo de pedido
 
-**Regras (ler inteiro antes de mexer):** sempre o núcleo `docs/global/regras.md`, mais o de cada assunto da tarefa em
+**Regras (leitura curta, 29/12/2026):** `docs/global/regras.md` até o fim dos índices, mais as seções que eles apontarem ali e no de cada assunto da tarefa em
 `docs/global/regras/`: `central.md` (só a central) · `cofre.md` (§5) · `wjcad.md` (§6; também calculadora de campo,
 faixa de comandos e esboço usado por outra face) · `wjwrite.md` · `wjvideomaker.md` · `wjcalceng.md` ·
 `wjgolddiamond.md` · `wjslicer3d.md` · `wjtaskplan.md`.
