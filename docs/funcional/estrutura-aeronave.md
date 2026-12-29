@@ -631,38 +631,29 @@ Luva antiga (tubo atravessado de lado a lado, c7f61d9) × nova, só o que a junt
 - **Mutações no kernel que derrubam o teste:** chave sem a posição da asa, posição absoluta no lugar da relativa, motivo ignorado e fuselagem 8 mm fora do lugar.
 - **Tempo da conferência** (computador): parada, soma 0,1 ms. Com a asa arrastada, soma cerca de 30 ms por conferência, quase tudo em `ladoDaAsa` (`junta.ts`): são 5 124 seções inteiras montadas para ler um ponto de cada. Interpolar só esse ponto resolve; não foi feito.
 
-**Defeito aberto: o amparo não enxerga a junta** (fica em `amparo/`). A parte sai "pronta" e nenhum aviso fala da junta. Medido com 2 filetes; X e Y do componente na peça. Inteiros, a luva tem 230,8 mm³ e o reforço 90,1.
+**O amparo e o componente enxergam a junta (E5g, 28/12/2026; `amparo/junta.ts`, `planejarUm` e `saidaDaJunta` em `amparo/plano.ts`, `naJunta` em `amparo/unir.ts`, `juntaNaFuselagem` em `fuselagem.ts`; `scripts/teste-amparo-junta.ts`):**
 
-| Componente | O que acontece |
+O amparo é unido depois do furo da junta, e o lugar do componente é tirado por último: um tapava o caminho do tubo e do parafuso, o outro cortava a luva, e a parte saía "pronta". Agora quem cai ali é recusado, e os outros amparos e a parte saem.
+
+| Onde | O que recusa |
 |---|---|
-| Bateria em X 92, Y 0 / Y 5 | Bandeja no caminho do tubo: 238 / 1310 mm³; em Y 5, também 708 mm³ no do parafuso |
-| ESC em X 92, Y 5 | 1041 mm³ da bandeja no caminho do tubo |
-| Servo em X 45 a 75, Y 0, Z 30 | Berço no caminho do tubo: 295 a 301 mm³ |
-| Servo em X 130, Y 0, Z 30 | Berço no caminho do parafuso: 129 mm³ |
-| Motor em X −40 / 0 / 30 | O caminho da placa corta a luva, que fica com 139 / 75 / 38 mm³; em X 30, o reforço cai a 49 |
+| Plano, por conta exata | Lugar do componente, com a folga, no caminho do tubo ou do parafuso, ou em cima da luva ou do reforço; base do amparo ou placa do motor no caminho |
+| Malha, só com `plano.recebe` | O que o plano não vê: pernas e rampas, batente, pé e funil da luva, e o caminho por onde a placa do motor entra por trás. Limite de 0,01 mm³ |
 
-Sem esse problema: bateria em X 40, 92 e 150 com Y −30, −15 ou 20, e motor até X −60.
+- **Caminho:** o tubo de lado a lado; o furo do parafuso, com a cabeça e a chave. Da chave conta só o `vaoPedido` a partir do apoio (`parafuso.vao` em `EncaixeDaJunta`), não o vão inteiro entre os dois lados.
+- **O amparo pode encostar na luva e fundir com ela;** o componente não a corta.
+- **Para onde levar:** a recusa diz as duas menores distâncias entre nariz, cauda, cima e baixo, de 0,5 em 0,5 mm. A conta soma pernas, rampa e pé por cima e refaz o plano no lugar novo. Não olha os outros componentes, e pode dizer um pouco mais que o preciso. Quando só um detalhe da malha bate, diz "Afaste o componente dela", sem número.
+- **Motor:** só anda em X. A junta entra em `noCaminho` do plano, e o corte automático vai para entre a placa e ela quando há os 34 mm. Com cortes à mão, a recusa diz entre que medidas cortar.
+- **Diferença do desenho anterior:** ele punha a conferência só na malha; ficou nos dois lugares, porque o plano recusa antes de gerar e já com o motivo certo. A distância é conferida refazendo o plano, não a malha: a malha somaria de 0,3 a 0,4 s por distância (computador).
 
-**E5g, em andamento (28/12/2026): medido de novo, nada corrigido ainda** (`scripts/medir-amparo-junta.ts`, provisório; 2 filetes; tubo em X 58,6, Y 3,2; parafuso em X 126,8, Y 3,2). A tabela acima olha só o amparo; o **componente** também fecha o caminho, e a frase de cima não vale para a bateria em X 92, Y −15.
+**Medido no convencional de 1000, 2 filetes, fichas fictícias:**
 
-| Componente em X, Y, Z | Amparo no tubo / parafuso (mm³) | Componente com a folga no tubo / parafuso (mm³) |
-|---|---|---|
-| Bateria 92, −15, 0 | 0 / 0 | 1898 / 982 |
-| Bateria 92, 0, 0 | 288 / 8 | 1790 / 982 |
-| Bateria 92, 5, 0 | 1346 / 940 | 442 / 134 |
-| Bateria 92, −30 ou 20, 0 | 0 / 0 | 0 / 0 |
-| ESC 92, 5, 0 | 1079 / 0 | 0 / 0 |
-| ESC 92, −15, 0 | 0 / 0 | 0 / 0 |
-| Servo 45 / 60 / 75, 0, 30 | 308 / 316 / 316 no tubo | 148 / 629 / 0 no tubo |
-| Servo 130, 0, 30 | 0 / 164 | 0 / 336 |
-
-**Desenho proposto (escolha da sessão, a implementar):**
-
-- **Onde conferir:** em `amparo/unir.ts`, na malha, só com `plano.recebe`. `fuselagem.ts` passa a exportar o que `pecasDoEncaixe` já calcula: o material (luvas, pés e reforços, só o que está dentro da `inteira`) e o caminho (tubo de lado a lado; furo, cabeça e chave do parafuso).
-- **Recusa:** `corpo` ou `vazio` no caminho; `vazio` no material; `batente`, `placa` ou lugar do motor no caminho; `abrir` no material. Ela diz se é tubo, parafuso ou luva.
-- **Quanto afastar:** deslocar em X (nariz, cauda) e em Y (cima, baixo) pela projeção em XY, já que o caminho corre em Z, e só dizer a medida depois de refazer o amparo ali e ver que passa. As pernas mudam com a posição.
-- **Motor:** a junta entra em `noCaminho` (`amparo/plano.ts`) como um amparo atrás da placa, para o corte automático separar os dois quando houver os 34 mm; sem lugar, recusa.
-- **Corte da chave:** o caminho inteiro recusa mais que o preciso; bastam `vaoPedido` mm a partir do apoio da cabeça (29,7 de 89,3 aqui).
+- **Varredura de 96 lugares** (bateria, ESC, servo e motor; também girados): 27 aceitos, com 0 mm³ nos caminhos e a luva e o reforço inteiros; 68 recusados pela junta e 1 por outro motivo. As 126 distâncias ditas foram aplicadas, e todas passam na malha.
+- **No teste, com o STL relido** e tubo, parafuso e vão da chave refeitos à parte: 10 recusas, bateria aceita a 0,01 mm do limite e recusada 0,1 mm para dentro, cortes automáticos e à mão, asa 15 mm mais alta e falha isolada (o vizinho sai byte a byte igual).
+- **Sem junta:** 12 conjuntos com malha e plano iguais aos de 3ff9464; cinco ficam no teste, pelo SHA-256.
+- **Mutações:** 8 defeitos postos de propósito, todos derrubam o teste.
+- **Com junta e amparo aceito,** o STL pode ter outra divisão de triângulos que a de antes, porque a conferência muda a ordem das contas da malha.
+- **Sem prova:** componente com o amparo desligado não passa por aqui e não avisa que está no caminho da junta; impressão real.
 
 ### 10.12 E10a: conta da longarina (28/12/2026)
 

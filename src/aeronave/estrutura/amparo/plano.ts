@@ -15,6 +15,7 @@ import type { Caverna, Nervura } from "../posicoes";
 import { ErroEstrutura, espacoUtil, impressora, mm, posicaoDaMarca, REGRAS } from "../regras";
 import { contornoDaFuselagem, secaoInterna } from "../secao";
 import type { EstruturaDaParte } from "../tipos";
+import { formasCertas, formasPorCima, medidorDaJunta, NOMES_DA_JUNTA } from "./junta";
 import { causaDoAperto, medidorDaSaida, medidorDeFolga, naoPassa, placaNoLugar, rampaDoBatente, recuoParaPassar, RECUO_SEM_FIM, REGRAS_PLACA, saidaDaPlaca, trechoDaPlaca, type Aperto, type FaltasNaPele, type PlacaNoLugar } from "./placa";
 import { conferirFicha, LONGE_DO_AMPARO, medidasDoAmparo, REGRAS_AMPARO, tipoDoAmparo } from "./regras";
 import type { AjusteAmparo, Candidato, ComponenteAmparado, FalhaDoAmparo, FuroDoAmparo, Ligar, PlanoDoAmparo, PlanoDosAmparos, TipoAmparo } from "./tipos";
@@ -302,12 +303,88 @@ function planejarUm(P: Parte, c: ComponenteAmparado, tipo: TipoAmparo, aj: Ajust
   const saida = girar(lugar, apoio.acesso.direcao), retirada = corpos.map((k) => varrer(k, saida, apoio.acesso.curso));
   const tampa = !apoio.podeFicarFora && retirada.flatMap(arestas).some((p) => P.passa(p) > TOLERANCIA);
   if (tampa) avisos.push("Para tirar o componente é preciso uma tampa na pele: o caminho de saída a atravessa.");
-  return {
+  const feito: PlanoDoAmparo = {
     componente: c.componente, lado: c.lado, nome: c.nome, tipo, lugar, assento: { ponto, normal: n }, folga, parede, fixacao: M.fixacao, base, envelope, vaos,
     livres: apoio.blocos.filter((b) => b.que !== "corpo").map((b) => caixaDoBloco(b, lugar)), furos,
     passagens: apoio.saidas.map((s) => ({ ...s, ponto: aplicar(lugar, s.ponto), direcao: girar(lugar, s.direcao) })), retirada, tampa, recuo: 0, batente, candidatos, ligacoes, faixa, avisos,
   };
+  if (P.plano.recebe) {
+    const medir = medidorDaJunta(P.plano.recebe, true, 0), { componente, amparo } = formasCertas(feito), dele = medir(componente), onde = dele ?? medir(amparo);
+    if (onde) throw new NaJunta(`${dele ? "O lugar do componente, com a folga," : motor ? "A placa da parede de fogo" : "O amparo"} cai ${NOMES_DA_JUNTA[onde]}.`);
+  }
+  return feito;
 }
+
+/** Recusa por causa da junta da asa: quem a recebe ainda diz para onde levar o componente. */
+class NaJunta extends ErroEstrutura {}
+
+const LADOS: { nome: string; d: P2 }[] = [{ nome: "para o nariz", d: [-1, 0] }, { nome: "para a cauda", d: [1, 0] }, { nome: "para cima", d: [0, 1] }, { nome: "para baixo", d: [0, -1] }];
+/** mm: até onde procurar lugar fora da junta, e de quanto em quanto */
+const PROCURA = 400, PASSO_DA_PROCURA = 0.5;
+
+/**
+ * Quanto levar o componente para ele e o amparo saírem da junta da asa: em X e em Y, porque os caminhos dela correm em Z.
+ * Cada medida é conferida refazendo o plano ali, com as pernas do lugar novo. O motor só anda em X, e até caber um corte
+ * entre a placa e a junta: ela entra por trás. Diz as duas menores.
+ */
+export function saidaDaJunta(g: GeralEstrutura, p: EstruturaDaParte, plano: PlanoDaParte, c: ComponenteAmparado, ajustes: readonly AjusteAmparo[]): string {
+  const { forma: f, recebe, evitar } = plano;
+  if (!recebe || !evitar || f.tipo !== "fuselagem") return "";
+  const motor = tipoDoAmparo(c.ficha.categoria, f.tipo) === "paredeDeFogo", P = lerParte(g, p, plano), semJunta: Parte = { ...P, plano: { ...plano, recebe: undefined } };
+  const medir = medidorDaJunta(recebe, false, Math.max(...[...evitar, f.de, f.ate].map((x) => f.pele.secaoEm(limitar(x, f.de, f.ate)).meiaLargura))), aj = ajusteDe(ajustes, c), [ini, fim] = [Math.min(...evitar), Math.max(...evitar)];
+  const em = (d: P2, t: number) => { const passo = girar(inverso(P.daPeca), [d[0] * t, d[1] * t, 0]); return { ...c, lugar: { ...c.lugar, t: soma(c.lugar.t, passo) } }; };
+  const planejar = (d: P2, t: number) => { try { return planejarUm(semJunta, em(d, t), tipoDoAmparo(c.ficha.categoria, f.tipo)!, aj); } catch (e) { if (e instanceof ErroEstrutura) return null; throw e; } };
+  const saidas: { nome: string; mm: number; corte?: string }[] = [], agora = planejar([1, 0], 0);
+  if (!agora) return "";
+  /** a janela do corte entre a placa e a junta, se com um corte à mão ali o motor de `c` entra */
+  const cortando = (c: ComponenteAmparado, a: PlanoDoAmparo): string | null => {
+    const de = a.faixa[1] + LONGE_DO_AMPARO, ate = ini - LONGE_DO_AMPARO, valor = (de + ate) / 2 - f.de, cortes = [...p.cortes, { id: Math.max(0, ...p.cortes.map((q) => q.id)) + 1, modo: "mm" as const, valor }];
+    try { if (!planejar1(g, { ...p, cortes }, { ...plano, ...cortar(f, espacoUtil(impressora(g.impressora)), [], cortes.map((q) => posicaoDaMarca(q, f.de, f.ate))) }, c, ajustes)) return null; }
+    catch (e) { if (e instanceof ErroEstrutura) return null; throw e; }
+    return `faça um corte à mão entre ${doComeco(P, de)} e ${doComeco(P, ate)} do começo`;
+  };
+  // já há lugar para o corte entre a placa e a junta, e ele não está lá
+  if (motor && p.cortes.length && agora.faixa[1] <= ini - 2 * LONGE_DO_AMPARO) {
+    const janela = cortando(c, agora);
+    if (janela) return ` ${janela[0].toUpperCase()}${janela.slice(1)}.`;
+  }
+  // quem bateu foi um detalhe da malha que esta conta não vê: sem medida, para não dizer uma que não serve
+  if (!motor && !medir(formasPorCima(agora))) return " Afaste o componente dela.";
+  for (const { nome, d } of LADOS) {
+    if (motor && d[1]) continue;
+    const livreDe = (a: PlanoDoAmparo) => {
+      if (motor) return (t: number) => (d[0] < 0 ? a.faixa[1] - t <= ini - 2 * LONGE_DO_AMPARO : a.faixa[0] + t >= fim);
+      const formas = formasPorCima(a);
+      return (t: number) => !medir(formas, [d[0] * t, d[1] * t]);
+    };
+    // as pernas mudam com o lugar: anda até livrar as de agora, refaz ali e, se as novas ainda batem, segue delas
+    let a = agora, t = 0;
+    for (let volta = 0; volta < 12; volta++) {
+      const livre = livreDe(a);
+      let mais = 0;
+      while (!livre(mais) && t + mais <= PROCURA) mais += PASSO_DA_PROCURA;
+      t += mais;
+      const la = t <= PROCURA ? planejar(d, t) : null;
+      if (!la) break;
+      if (!livreDe(la)(0)) { a = la; continue; }
+      // sozinho na parte, com os cortes refeitos: a placa do motor precisa mesmo do corte entre ela e a junta
+      const r = planejar1(g, p, plano, em(d, t), ajustes), corte = motor && d[0] < 0 && p.cortes.length && !p.cortes.some((q) => { const x = posicaoDaMarca(q, f.de, f.ate); return x > la.faixa[1] && x < ini; }) ? cortando(em(d, t), la) : null;
+      if (corte) saidas.push({ nome, mm: t, corte });
+      else if (r && (!motor || d[0] > 0 || r.cortes.some((x) => x >= r.amparos[0].faixa[1] + LONGE_DO_AMPARO - 1e-6 && x <= ini - LONGE_DO_AMPARO + 1e-6))) saidas.push({ nome, mm: t });
+      break;
+    }
+  }
+  const [x, y] = saidas.sort((u, v) => u.mm - v.mm);
+  if (!x) return ` Nenhum lugar ${motor ? "para o nariz ou para a cauda" : "em linha reta dali, para o nariz, para a cauda, para cima ou para baixo,"} serve${p.cortes.length ? " com os cortes feitos à mão" : ""}: mude o componente de posição ou a junta.`;
+  const levar = (v: (typeof saidas)[number]) => `${mm(v.mm)} ${v.nome}${v.corte ? ` e ${v.corte}` : ""}`;
+  return ` Leve o componente ${levar(x)}${y ? ` ou ${levar(y)}` : ""}.`;
+}
+const planejar1 = (g: GeralEstrutura, p: EstruturaDaParte, plano: PlanoDaParte, c: ComponenteAmparado, ajustes: readonly AjusteAmparo[]) => { const r = planejarAmparos(g, p, plano, [c], ajustes, false); return r.amparos.length ? r : null; };
+
+const ajusteDe = (l: readonly AjusteAmparo[], c: ComponenteAmparado) => {
+  const lado = c.lado === "original" ? 1 : -1;
+  return l.find((a) => a.componente === c.componente && a.lado === lado) ?? l.find((a) => a.componente === c.componente && a.lado === undefined);
+};
 
 /** Do eixo ao mais longe do motor, com a folga. */
 const raioDoMotor = ({ apoio }: ComponenteAmparado, vaos: Caixa[], n: V3, folga: number) => Math.max(raioDoCorpo(vaos, n), ...apoio.furos.map((f) => Math.hypot(...menos([f.x, f.y, f.z], apoio.assento.ponto)) + f.d / 2 + folga));
@@ -437,17 +514,17 @@ export function pontosDaFaixa([a, b]: [number, number]): number[] {
  * na asa, as da metade desenhada (Z da forma ≥ 0). Quem não tem amparo (hélice, braço, horn) é ignorado calado.
  * Cada falha traz o motivo e não derruba a parte.
  */
-export function planejarAmparos(g: GeralEstrutura, p: EstruturaDaParte, plano: PlanoDaParte, componentes: readonly ComponenteAmparado[], ajustes: readonly AjusteAmparo[] = []): PlanoDosAmparos {
+export function planejarAmparos(g: GeralEstrutura, p: EstruturaDaParte, plano: PlanoDaParte, componentes: readonly ComponenteAmparado[], ajustes: readonly AjusteAmparo[] = [], comSaida = true): PlanoDosAmparos {
   const P = lerParte(g, p, plano), falhas: FalhaDoAmparo[] = [], avisos: string[] = [], { f } = P;
   let amparos: PlanoDoAmparo[] = [];
   const falhar = (c: Pick<ComponenteAmparado, "componente" | "lado" | "nome">, motivo: string) => falhas.push({ componente: c.componente, lado: c.lado, nome: c.nome, motivo });
   for (const c of componentes) {
-    const lado = c.lado === "original" ? 1 : -1, aj = ajustes.find((a) => a.componente === c.componente && a.lado === lado) ?? ajustes.find((a) => a.componente === c.componente && a.lado === undefined);
+    const aj = ajusteDe(ajustes, c);
     if (aj?.suprimido) continue;
     try {
       const tipo = tipoDoAmparo(c.ficha.categoria, f.tipo);
       if (tipo) amparos.push(planejarUm(P, c, tipo, aj));
-    } catch (e) { falhar(c, e instanceof Error ? e.message : String(e)); }
+    } catch (e) { falhar(c, (e instanceof Error ? e.message : String(e)) + (comSaida && e instanceof NaJunta ? saidaDaJunta(g, p, plano, c, ajustes) : "")); }
   }
   for (const a of ajustes) if (!componentes.some((c) => c.componente === a.componente && (a.lado === undefined || (a.lado === 1) === (c.lado === "original")))) avisos.push(`A mudança feita no amparo de "${a.componente}" não tem mais onde valer: o componente não está nesta parte.`);
 
@@ -523,20 +600,26 @@ export function planejarAmparos(g: GeralEstrutura, p: EstruturaDaParte, plano: P
   };
 
   /**
-   * Faixas dos amparos que fechariam o caminho da placa de `a` se ficassem na mesma peça impressa, entre os que um corte
+   * Faixas dos amparos e da junta da asa que fechariam o caminho da placa de `a` se ficassem na mesma peça impressa, entre os que um corte
    * ainda pode separar dela. Quem decide mesmo é a malha (unir.ts): aqui basta o que é material com certeza.
    */
   const noCaminho = (a: PlanoDoAmparo): [number, number][] => {
     if (f.tipo !== "fuselagem") return [];
     const q = placaNoLugar(f, a), aneis = [0, q.topo].map((v) => q.anel(v, plano.parede).map((r): P2 => [r[2], r[1]])), sombra = aneis.map(medidorDeFolga), fim = semRampa.get(a)![1];
-    return amparos.flatMap((x) => {
+    // a boca da luva da junta da asa, que é material até a parede
+    const daJunta = ([y, z]: P2) => [-z, z].some((s) => sombra.some((m) => m([s, y]) > 0)), { recebe: j, evitar } = plano, junta: [number, number][] = [];
+    if (j && evitar) {
+      const faixa: [number, number] = [Math.min(...evitar), Math.max(...evitar)];
+      if (faixa[0] - fim >= 2 * LONGE_DO_AMPARO - 1e-9 && (daJunta([j.tubo.eixo[1], j.tubo.dentro]) || daJunta([j.parafuso.eixo[1], j.parafuso.apoio]))) junta.push(faixa);
+    }
+    return [...junta, ...amparos.flatMap((x): [number, number][] => {
       const faixa = semRampa.get(x) ?? x.faixa, c = cantos(x.base);
       if (x === a || faixa[0] - fim < 2 * LONGE_DO_AMPARO - 1e-9) return [];
       // o batente dá a volta toda: fecha se a placa não passa por dentro dele. O resto: a base na sombra da placa
       const dentro = x.tipo === "paredeDeFogo" ? medidorDeFolga(contornoDaFuselagem(f, x.assento.ponto[0], plano.parede + x.batente!.altura)) : null;
       const fecha = dentro ? aneis.some((l) => l.some((v) => dentro(v) < 0)) : c.some((u) => c.some((v) => sombra.some((m) => m([(u[2] + v[2]) / 2, (u[1] + v[1]) / 2]) > 0)));
       return fecha ? [faixa] : [];
-    });
+    })];
   };
 
   /**
