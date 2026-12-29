@@ -47,6 +47,21 @@ bateria, tubo e fios. Se pesa menos é o que a S0 mede, não uma conclusão.
 | **Nervuras e longarina** | nervuras no sentido da corda + tubo, com pele | asa de construção tradicional | novo |
 | **Treliça para filme** | losangos abertos, sem pele | visual clássico, coberta com filme | só a conta |
 
+**Desenho do reforço da pele** (vale para os tipos com pele; o Johann, 29/12/2026: "É apenas de inspiração, não se limita a isso, acho muito
+interessante o estilo de reforço por colmeia HoneyComb, muito usado no meio aeronáutico, podemos usar essa linha de pensamento também"):
+
+| Desenho | Onde rende | Cuidado na impressão |
+|---|---|---|
+| **X (losangos)** | asa e fuselagem em pé | o da referência; sem suporte |
+| **Colmeia rasa** | pele grande e pouco curva: fuselagem, raiz da asa | hexágono regular em pé tem lados a 30° da mesa, fora do limite de balanço: célula **alongada na altura**, com lados a 45° ou mais |
+| **Sanduíche de colmeia** (duas peles e miolo) | peças planas impressas deitadas: bandeja, caverna, parede de fogo, nervura, tampa | célula perpendicular às peles, como no uso aeronáutico; a pele de cima é ponte sobre a célula, o que limita o tamanho dela |
+| **Colmeia ao longo da peça** | miolo cheio de asa fina, ponta, móvel | paredes verticais, sem balanço; pesa mais, ocupa o miolo e não é o sanduíche clássico |
+| **Triângulos (isogrid)** | região com carga em várias direções | mesmo cuidado com lado deitado |
+
+Campos da colmeia: tamanho da célula, espessura da parede, profundidade, alongamento, direção, moldura nas bordas e região (peça toda ou
+área marcada). A célula fecha em parede inteira junto a tubo, junta, dobradiça e furo. Tamanhos sugeridos saem da S0, não de memória.
+O motor de nervuras recebe o desenho como opção, para caber outro depois sem refazer tudo.
+
 Cada parte escolhe o seu (ex.: fuselagem semimonocoque, asa com nervuras cruzadas, winglet liso). "Aplicar a todas" num toque.
 
 ## 4. Como a peça sai para impressão
@@ -62,7 +77,7 @@ obrigatórios aparecem na tela e vão junto com a peça ao WJSlicer3D. Entra só
 ## 5. Campos editáveis
 
 - **Pele:** número de filetes ou espessura; reforço por região (nariz, barriga, raiz).
-- **Nervuras em X:** distância entre linhas, ângulo, profundidade, espessura, começo e fim; uma ou duas direções; mais fechada perto da raiz.
+- **Reforço da pele:** desenho (X, colmeia rasa, triângulos); distância entre linhas, ângulo, profundidade, espessura, começo e fim; uma ou duas direções; mais fechada perto da raiz.
 - **Cavernas:** automáticas nas cargas (motor, asa, trem, cauda, cortes) ou digitadas; largura do anel, espessura, rampa de 45°.
 - **Reforçadores ao longo:** quantidade, posição na volta, altura e espessura.
 - **Longarina:** tubo (diâmetro, posição na corda, até onde vai), luva em volta, alma ligando à pele de cima e de baixo; segundo tubo opcional.
@@ -91,12 +106,13 @@ obrigatórios aparecem na tela e vão junto com a peça ao WJSlicer3D. Entra só
 
 | Etapa | Entrega |
 |---|---|
-| S0 | Prova: um trecho de asa e um de fuselagem inventados, nos tipos atuais e no X raso; massa, tempo e balanço no fatiador; decide medidas sugeridas |
-| S1 | Motor das nervuras rasas em X na asa (malha, modo Paredes prontas) |
+| S0 | Prova: um trecho de asa e um de fuselagem inventados, nos tipos atuais, no X raso e na colmeia rasa, mais uma bandeja maciça e em sanduíche de colmeia; massa, tempo e balanço no fatiador; decide medidas sugeridas |
+| S1 | Motor das nervuras rasas na asa, em X e em colmeia (malha, modo Paredes prontas) |
 | S2 | O mesmo na fuselagem, com cavernas nas cargas |
 | S3 | Longarina com luva e alma; reforço local automático |
 | S4 | Partes: continuidade no corte, luva, superfície móvel e dobradiças |
 | S5 | Tela: tipo por parte, perfis prontos, corte e comparação |
+| S5b | Sanduíche de colmeia nas peças planas (bandeja, caverna, parede de fogo, tampa) |
 | S6 | Modo Maciço com fendas e ajustes no WJSlicer3D |
 | S7 | Casca lisa, nervuras e longarina, semimonocoque clássico |
 | S8 | Treliça para filme |
@@ -116,4 +132,5 @@ Uma conversa por etapa. S1 e S2 podem ir juntas se não tocarem nos mesmos arqui
 1. Tipo por parte, e não um só para a aeronave inteira.
 2. Semimonocoque impresso como sugestão, depois da prova S0 e de uma peça impressa.
 3. Paredes prontas como modo padrão; fendas como opção.
-4. Ordem na fila: depois do aileron (E11a), das dobradiças e do winglet, para não atrasar a asa voadora. Só a S0 pode ser adiantada.
+4. Colmeia rasa na pele e sanduíche nas peças planas entram; o X segue como sugestão até a S0 comparar os dois.
+5. Ordem na fila: depois do aileron (E11a), das dobradiças e do winglet, para não atrasar a asa voadora. Só a S0 pode ser adiantada.
