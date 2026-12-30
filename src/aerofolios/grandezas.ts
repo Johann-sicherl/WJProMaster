@@ -18,8 +18,8 @@ export interface Grandezas {
   simetrico: boolean;
 }
 
-/** Maior distância da linha média à corda (÷ corda) para o perfil valer como simétrico: 0,05 %. */
-export const TOL_SIMETRICO = 5e-4;
+/** Maior distância da linha média à corda (÷ corda) para o perfil valer como simétrico: 0,1 % (decisão do Johann, 29/12/2026; antes 0,05 %). */
+export const TOL_SIMETRICO = 1e-3;
 
 /** y na abscissa x, no trecho [sa, sb] da curva: o mais externo se houver mais de um (lado 1 = em cima). */
 function alturaEm(c: CurvaSpline, x: number, sa: number, sb: number, lado: 1 | -1): number {
