@@ -117,7 +117,8 @@ várias seções: listar com `grep -n "^#"` e ler as do assunto; sem subseções
       `src/comum/cofre.ts`): **só edições pontuais sobre a versão recém-baixada**, nunca reescrever o arquivo
       inteiro de uma cópia lida antes. Conflito: juntar as duas versões, nunca descartar a da outra sessão.
     - **PR só é mesclado com a verificação "Verificar PR" verde** (`.github/workflows/verificar.yml`: check,
-      teste e build sobre o PR já juntado com o `main` atual) e **pelo número devolvido ao criar o PR**,
+      teste em grupos paralelos e build sobre o PR já juntado com o `main` atual; 29/12/2026, "Acelerar publicação": a
+      publicação só pula o `pnpm teste` quando essa verificação aprovou exatamente os mesmos arquivos, e nenhum teste sai) e **pelo número devolvido ao criar o PR**,
       com `expectedHeadSha` (nunca supor o número).
     - O `teste-mapa` barra página fora do Vite/`sw.js` e teste fora do `pnpm teste` (entrada apagada ao
       juntar trabalhos).
