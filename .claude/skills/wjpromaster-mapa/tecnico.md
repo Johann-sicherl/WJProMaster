@@ -820,3 +820,20 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 - **Malha do kernel:** `angularTolerance` do replicad é em **radianos** (15 e 5, usados no app, = sem limite de ângulo); superfície de
   grau ≥ 2 nas duas direções sai com triângulos quase equiláteros, então a fuselagem usa tolerância de tela própria
   (`toleranciaDaTela` em `src/kernel/partes.ts`). `boundingBox` nessas peles custa até 1,4 s: usar as medidas da tabela.
+
+## Testes e publicação no CI (29/12/2026)
+
+- **Lista única**: o script `teste` do `package.json` (só `tsx scripts/x.ts`, unidos por `&&`). `pnpm teste` local roda
+  tudo em fila. Teste novo: acrescentar lá; a duração em `scripts/duracoes-testes.json` é opcional (sem ela vale 20 s).
+- **Grupos**: `.github/workflows/testes.yml` (matriz; o número de grupos está só na lista `grupo`) chama
+  `scripts/testes-grupos.ts`, que reparte pelos tempos medidos. Cada grupo é uma máquina limpa: teste não pode
+  depender de arquivo gerado por outro nem da ordem. O teste mais longo limita o ganho.
+- **Verificar PR**: `checagem` (check, build) + `testes` + `verificar` (só passa com os dois; o merge depende desse nome).
+  No fim grava o artefato `testes-aprovados-<hash da árvore>`.
+- **Publicação**: `prova` (`scripts/ci/prova-testes.mjs`) procura esse artefato para a árvore do commit do `main` e
+  confere que a execução é deste repositório (não de fork), do `verificar.yml`, de `pull_request` e com sucesso. Só então
+  o `pnpm teste` é pulado; dúvida, erro ou execução manual rodam tudo. check, pesos e build rodam sempre.
+- **Armadilha do cache**: cache do Actions gravado numa execução de PR não é visível no `main`; por isso a prova é um
+  artefato consultado pela API (permissão `actions: read`).
+- **Armadilha do grupo pulado**: no Actions, um trabalho pulado pula em cadeia os seguintes; `build` e `deploy` precisam
+  do `if` com `!cancelled()`.
