@@ -3,7 +3,7 @@
 > Fila em andamento e prompts prontos: `docs/global/fila-central.md`.
 > Estado da "central": a conversa em que o Johann aprende a pedir melhor e o Claude aprimora pedidos,
 > confere entregas e acompanha as conversas de código. **A central não altera código do app.**
-> Ao trocar de central (contexto acima de **~200 mil tokens** ou aviso de conversa resumida), abrir conversa
+> Ao trocar de central (contexto acima de **150 mil tokens** ou aviso de conversa resumida), abrir conversa
 > nova e colar:
 >
 > ```
@@ -24,7 +24,7 @@
 3. **Acompanhar conversas** (`list_sessions`, `list_events`, `get_session`): situação, custo, contexto
    usado; dizer quando arquivar ou abrir conversa nova. Não fazer merge por elas.
 4. **Medir** custo por entrega e acerto (tabela da §4).
-5. Avisar quando a própria central passar de **~200 mil tokens** (12/11; antes 300 mil) (10/11: a anterior chegou a ~340 mil e
+5. Avisar quando a própria central passar de **150 mil tokens** (29/12/2026; antes ~200 mil e 300 mil) (10/11: a anterior chegou a ~340 mil e
    ficou cara por mensagem).
 6. **Falar do custo em "% do limite semanal"**, nunca em dólares (§6).
 

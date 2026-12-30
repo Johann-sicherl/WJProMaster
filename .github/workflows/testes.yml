@@ -1,0 +1,33 @@
+name: Testes em grupos
+
+# Usado pelo "Verificar PR" e pela publicação. Os grupos saem do script "teste" do package.json
+# (scripts/testes-grupos.ts). Para mudar o número de grupos, basta mudar a lista da matriz.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  grupo:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # versão do pnpm vem de "packageManager" no package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4 # pesos da rede das polares (fora do git); o script confere o SHA-256
+        with:
+          path: public/polares
+          key: polares-${{ hashFiles('src/aerofolios/pesosPolares.ts') }}
+          restore-keys: polares-
+      - run: pnpm pesos
+      - run: pnpm exec tsx scripts/testes-grupos.ts ${{ strategy.job-index }} ${{ strategy.job-total }}

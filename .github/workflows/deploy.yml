@@ -15,7 +15,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # O "Verificar PR" já aprovou exatamente estes arquivos? Na dúvida, "pular" fica falso.
+  prova:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      pular: ${{ steps.decidir.outputs.pular }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: decidir
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/prova-testes.mjs
+  testes:
+    needs: prova
+    if: ${{ !cancelled() && needs.prova.outputs.pular != 'true' }}
+    uses: ./.github/workflows/testes.yml
   build:
+    needs: [prova, testes]
+    if: ${{ !cancelled() && (needs.testes.result == 'success' || (needs.testes.result == 'skipped' && needs.prova.outputs.pular == 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +55,6 @@ jobs:
           restore-keys: polares-
       - run: pnpm pesos
       - run: pnpm check
-      - run: pnpm teste
       - run: pnpm build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/ # acompanha o nome do repositório (CAD → WJProMaster)
@@ -41,6 +63,7 @@ jobs:
           path: dist
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }} # sem isto, o grupo pulado pularia o deploy
     runs-on: ubuntu-latest
     environment:
       name: github-pages

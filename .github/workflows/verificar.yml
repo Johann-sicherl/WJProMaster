@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verificar:
+  checagem:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +33,33 @@ jobs:
           restore-keys: polares-
       - run: pnpm pesos
       - run: pnpm check
-      - run: pnpm teste
       - run: pnpm build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+  testes:
+    uses: ./.github/workflows/testes.yml
+  # O merge depende deste nome: só passa com a checagem e TODOS os grupos aprovados.
+  verificar:
+    needs: [checagem, testes]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir os resultados
+        env:
+          CHECAGEM: ${{ needs.checagem.result }}
+          TESTES: ${{ needs.testes.result }}
+        run: |
+          echo "checagem: $CHECAGEM · testes: $TESTES"
+          test "$CHECAGEM" = success && test "$TESTES" = success
+      - uses: actions/checkout@v4
+      - name: Guardar a árvore aprovada (a publicação não repete os testes dela)
+        id: arvore
+        run: |
+          echo "sha=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "$GITHUB_SHA" > aprovado.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: testes-aprovados-${{ steps.arvore.outputs.sha }}
+          path: aprovado.txt
+          retention-days: 30
+          overwrite: true
