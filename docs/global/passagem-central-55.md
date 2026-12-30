@@ -5,6 +5,9 @@
 
 ## Publicado
 
+- **PR #246 (ff2c47a, publicação 240):** qualquer perfil na fuselagem. **PR #247 (9ebba14, publicação 241):** limite de perfil simétrico em
+  0,1 % da corda e os documentos `dobradicas.md` e `estrutura-tipos.md`. A 62ª assumiu; a 61ª foi arquivada em 29/12.
+- **Em andamento:** acelerar a publicação sem tirar teste, no ramo claude/ci-rapido, pedido do Johann em 29/12. É a única conversa aberta na pausa.
 - **PR #245, segundo lote (publicação 239, 341dcef): E5g tarefa 2, CG1, CG2 e B15a. A seção "Segundo lote" abaixo está cumprida.** Na volta da pausa: E11a parte 5.
 
 - PR #241 (estrutura no app), #242 (STL por peça), #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).
