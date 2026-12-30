@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        grupo: [1, 2, 3, 4, 5, 6]
+        grupo: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # versão do pnpm vem de "packageManager" no package.json
