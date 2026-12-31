@@ -31,6 +31,7 @@ assunto; Sonnet para registro e texto, Opus para geometria e cálculo; publicar 
    | Entrega | "Verificar PR" com falha | PR aberto → merge | Defeitos que ele achou |
    |---|---|---|---|
    | Antes: #244, #245, #246, #247, #248 | 0 de 5 | 49, 33, 32, 50 e 9 min (o #248 já com os grupos paralelos) | não havia registro por entrega |
+   | 1ª: #249 (estes três ajustes; não muda o app) | 0 | 8 min | perguntar na próxima |
 
 Não mudou: testes, validação no tablet, "Verificar PR" verde antes do merge e nunca force-push.
 
