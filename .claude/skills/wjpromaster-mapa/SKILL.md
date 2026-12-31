@@ -40,8 +40,9 @@ reprova índice acima de 9.500 bytes e arquivo de `src/` ou teste fora do mapa. 
 
 ## 2. Testes
 
-`pnpm teste` roda todos (Node, sem DOM); um só: `pnpm exec tsx scripts/teste-<x>.ts`. O que cada teste cobre está no arquivo do
-assunto. Rodar o da área enquanto trabalha e o conjunto inteiro antes do commit.
+Um só: `pnpm exec tsx scripts/teste-<x>.ts` (enquanto trabalha; o que cada um cobre está no arquivo do assunto). Antes do commit:
+`pnpm teste:afetados` (só os que a mudança alcança; `src/kernel` = todos os de geometria; dúvida = todos; `--listar` só mostra).
+A suíte inteira (`pnpm teste`, Node, sem DOM) é obrigatória no "Verificar PR".
 
 ## 3. Validar no navegador (tablet simulado)
 
@@ -51,12 +52,14 @@ assunto. Rodar o da área enquanto trabalha e o conjunto inteiro antes do commit
    `localStorage.setItem("jlscad:interface", JSON.stringify({ dispositivo: "tablet", caixaFlutuante: false }))`.
 3. Modelo pronto: `scripts/roteiro-ui.cjs [computador|tablet|celular]` (localizadores da faixa/abas, espera do
    "Reconstruindo", leitura do volume no rodapé). Na Peça, `window.__cad.doc()` expõe o documento.
-4. Capturas para o Johann: `deviceScaleFactor: 2`; capturas só para conferência: 1.
+4. Conferência rápida de Peça, Montagem e Desenho (sobe o servidor sozinha): `NODE_PATH=$(npm root -g) node scripts/tela-tablet.cjs [pasta]`.
+   Roda também em cada PR ("Teste de tela", não barra o merge). Não substitui o roteiro da entrega.
+5. Capturas para o Johann: `deviceScaleFactor: 2`; capturas só para conferência: 1.
 
 ## 4. Publicar (regra 6) — sequência sem pausa
 
 `git fetch origin main` + mesclar `origin/main` no ramo (outras sessões publicam ao mesmo tempo, `regras.md`
-regra 16) → `pnpm check && pnpm teste && pnpm build` → commit em português → `git push -u origin <branch>` →
+regra 16) → `pnpm check && pnpm teste:afetados && pnpm build` → commit em português → `git push -u origin <branch>` →
 PR para `main` (ferramentas `mcp__github__*`) → esperar **"Verificar PR"** verde (`verificar.yml`: check,
 teste em grupos paralelos, build sobre o PR juntado com o `main`) → corrigir → merge **pelo número devolvido ao criar o PR**, com
 `expectedHeadSha` → acompanhar `deploy.yml` → conferir `https://johann-sicherl.github.io/WJProMaster/`.

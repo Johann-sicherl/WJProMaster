@@ -22,6 +22,16 @@ assunto; Sonnet para registro e texto, Opus para geometria e cálculo; publicar 
    põe arquivo dele em risco, ou o que ele pedir na hora (critério escolhido pela central). Substitui "publicada na hora" (04/11/2026).
 5. **Tarefas pequenas:** um resultado por tarefa, que caiba com folga na conversa.
 
+6. **Rendimento (31/12/2026):** ele pediu "que você seja mais eficiente, ou seja, aumentar seu rendimento em construção de código, em
+   interpretar e consolidar o que foi construído", sem perder qualidade, e aprovou ("Pode") três ajustes com travas: mapa curto
+   (§1 item 14), testes locais só do que mudou (§1 item 6) e teste automático de tela (§1 item 9).
+   **Prometido a ele:** comparar as próximas 5 entregas com as 5 anteriores em falhas no GitHub, defeitos que ele achar no app e
+   tempo por entrega. **Se falhas ou defeitos aumentarem, voltar à regra anterior.** A central preenche a tabela a cada entrega.
+
+   | Entrega | "Verificar PR" com falha | PR aberto → merge | Defeitos que ele achou |
+   |---|---|---|---|
+   | Antes: #244, #245, #246, #247, #248 | 0 de 5 | 49, 33, 32, 50 e 9 min (o #248 já com os grupos paralelos) | não havia registro por entrega |
+
 Não mudou: testes, validação no tablet, "Verificar PR" verde antes do merge e nunca force-push.
 
 ## Leitura inicial (antes de cada tarefa)
@@ -72,10 +82,14 @@ várias seções: listar com `grep -n "^#"` e ler as do assunto; sem subseções
 4. **Cautela e precisão**: validar cada mudança (testes, build, navegador quando for interface) e relatar
    o resultado com fidelidade (inclusive o que falhou ou não foi testado).
 5. **Eficiência e desempenho**: código enxuto, nada pesado na thread da UI, sem dependências supérfluas.
-6. **Publicação até o fim, sem trabalho manual do Johann**: `pnpm check && pnpm teste && pnpm build` →
+6. **Publicação até o fim, sem trabalho manual do Johann**: `pnpm check && pnpm teste:afetados && pnpm build` →
    commit → push → PR para `main` → acompanhar → corrigir → **merge** → conferir o deploy do GitHub Pages.
    Ele não entra no GitHub nem no Cloudflare. Só parar para perguntar se algo exigir decisão dele ou acesso
    que a sessão não tem.
+   **Testes (31/12/2026, Johann: "Pode"):** antes, a suíte inteira rodava também aqui a cada commit (mais de 50 min em fila).
+   Agora, na sessão rodam check, build e os testes afetados; a **suíte inteira é obrigatória no "Verificar PR"**, sem verde não há
+   merge. Travas dele: nenhum teste sai; mudança em `src/kernel` roda aqui também **todos** os testes de geometria; na dúvida
+   sobre o que foi afetado, rodar mais. Quem escolhe é `scripts/testes-afetados.ts`, pelas importações (escolha da central).
 7. **Menor trabalho possível para ele acessar as atualizações** (04/11/2026): toda entrega pronta é
    publicada sem esperar pedido, **em lote** (29/12/2026; antes, na hora), e só o urgente sai sozinho; ele só abre o app e toca **"Atualizar"** (faixa de versão nova).
 8. **Tudo em português (Brasil)**: respostas, interface, documentação, mensagens de commit e as
@@ -83,7 +97,9 @@ várias seções: listar com `grep -n "^#"` e ler as do assunto; sem subseções
 9. **Simular o tablet nas entregas** (03/11/2026): testes de navegador com Playwright em 1280×800,
    `hasTouch`, `isMobile` e perfil `{ dispositivo: "tablet" }` em `localStorage["jlscad:interface"]`
    (toque com `tap`/eventos de ponteiro `touch`/`pen`). Interface de computador testada também quando o
-   recurso for de mouse.
+   recurso for de mouse. **Teste automático de tela (31/12/2026, Johann: "Pode"):** `scripts/tela-tablet.cjs` abre Peça, Montagem e
+   Desenho em modo tablet a cada PR ("Teste de tela", `.github/workflows/tela.yml`). Começa pequeno e **não barra o merge**; só vira
+   obrigatório depois de se mostrar estável. Os roteiros de tablet de cada entrega continuam. Falhou: a central vê se é o app ou o teste.
 10. **Resposta ao fim de cada entrega** (10/11/2026): resumo curto (o que entrou, como usar, pendências) e
     o link do PR; **código completo só quando ele pedir** (aí o arquivo/bloco inteiro, não diff parcial).
     O código fica completo no PR; imprimir no chat gasta tokens sem acrescentar qualidade.
@@ -112,7 +128,7 @@ várias seções: listar com `grep -n "^#"` e ler as do assunto; sem subseções
     É seguro com estas regras (auditoria de 08/11: PRs #53–#92 sem nenhuma perda entre sessões):
     - **Um ramo por sessão**; nunca empurrar para o ramo de outra sessão nem mexer em PR aberto dela.
     - **Começar do `main` mais novo** (`git fetch origin main` e criar/atualizar o ramo a partir dele) e,
-      **antes do PR, mesclar o `origin/main` de novo** e repetir `pnpm check && pnpm teste && pnpm build`.
+      **antes do PR, mesclar o `origin/main` de novo** e repetir `pnpm check && pnpm teste:afetados && pnpm build`.
     - Arquivos que todas as sessões editam (`regras.md`, `CLAUDE.md`, `README.md`, skill do mapa,
       `vite.config.ts`, `public/sw.js`, `package.json`, `src/inicio/inicio.ts`, `ChaveApp` em
       `src/comum/cofre.ts`): **só edições pontuais sobre a versão recém-baixada**, nunca reescrever o arquivo

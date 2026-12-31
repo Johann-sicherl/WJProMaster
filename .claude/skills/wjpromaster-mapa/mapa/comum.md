@@ -22,3 +22,4 @@
 |---|---|
 | `teste-pdm.ts`, `teste-sincronia.ts`, `teste-drive.ts` | regras do cofre, sincronia das cópias, Drive simulado |
 | `teste-publicacao.ts` | grupos do CI cobrem a lista inteira e a prova recusa árvore diferente, falha e fork: `testes-grupos.ts` (+ `duracoes-testes.json`), `ci/prova-testes.mjs`, `.github/workflows/{verificar,testes,deploy}.yml` (tecnico.md, Testes e publicação no CI) |
+| `teste-afetados.ts` | escolha dos testes afetados (`scripts/testes-afetados.ts`): importações, pastas lidas, núcleo de geometria inteiro, dúvida roda tudo |

@@ -12,7 +12,7 @@ export const comandos = (): string[] =>
 
 /** Segundos medidos por comando (sem "tsx scripts/"); quem não está na tabela vale PADRAO. */
 export const duracoes = (): Record<string, number> => JSON.parse(readFileSync("scripts/duracoes-testes.json", "utf8"));
-const PADRAO = 20;
+export const PADRAO = 20;
 export const nome = (c: string): string => c.replace(/^tsx scripts\//, "");
 
 /** Mais demorado primeiro, sempre no grupo mais vazio; dentro do grupo vale a ordem da lista. */

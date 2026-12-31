@@ -34,8 +34,8 @@
    for interface) e relatar o resultado com fidelidade.
 5. **Eficiência e desempenho** em tudo: código enxuto, sem trabalho desnecessário na thread da UI,
    sem dependências supérfluas.
-6. **Publicação até o fim, sem trabalho manual do Johann:** depois de `pnpm check && pnpm teste &&
-   pnpm build`, fazer commit, push, abrir o PR para `main`, acompanhar o CI, corrigir o que falhar
+6. **Publicação até o fim, sem trabalho manual do Johann:** depois de `pnpm check && pnpm teste:afetados &&
+   pnpm build` (31/12/2026: aqui só os testes que a mudança afeta; a suíte inteira é obrigatória no "Verificar PR"), fazer commit, push, abrir o PR para `main`, acompanhar o CI, corrigir o que falhar
    e **fazer o merge** quando estiver verde (isso publica no GitHub Pages e no Cloudflare Pages).
    Ele não deve precisar entrar no GitHub nem no Cloudflare. Só parar para perguntar se algo
    exigir decisão dele ou acesso que a sessão não tem.
@@ -86,8 +86,8 @@ link do PR; **código completo só quando ele pedir** (aí o arquivo/bloco intei
 
 - Vite + TypeScript, DOM puro; kernel OpenCascade (`replicad`) em Web Worker; esboço com PlaneGCS;
   Three.js com **Y para cima** e projeção ortográfica; várias páginas (início `/`, WJCAD `/cad/`, uma por face).
-- **pnpm** (nunca npm). Comandos: `pnpm dev` · `pnpm check` · `pnpm teste` · `pnpm build`. Antes de cada
-  commit: `pnpm check && pnpm teste && pnpm build`.
+- **pnpm** (nunca npm). Comandos: `pnpm dev` · `pnpm check` · `pnpm teste:afetados` · `pnpm teste` (todos) · `pnpm build`.
+  Antes de cada commit: `pnpm check && pnpm teste:afetados && pnpm build`; sem "Verificar PR" verde (suíte inteira) não há merge.
 - Publicação: merge no `main` → GitHub Actions → `https://johann-sicherl.github.io/WJProMaster/`.
 - Fase atual: Fases 1–3 entregues, quase toda a 5 antecipada, núcleo da 4 (Sheet Metal) entregue;
   pendências e estado em `docs/funcional/README.md` e no fim de cada `docs/global/<face>.md`.

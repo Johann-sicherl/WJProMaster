@@ -63,7 +63,7 @@ REGRAS INEGOCIÁVEIS
    - não versionar instaladores nem arquivos de terceiros;
    - segredos nunca no repositório;
    - LGPD no ERP.
-6. Qualidade: antes de cada commit, `pnpm check && pnpm teste && pnpm build` passando. Cada motor
+6. Qualidade: antes de cada commit, `pnpm check && pnpm teste:afetados && pnpm build` passando (suíte inteira no "Verificar PR"). Cada motor
    tem testes com valores conferidos à mão. Cada tela nova é verificada no navegador
    (Playwright) nos três perfis, com capturas.
 7. Fluxo de git: trabalhar na branch indicada, commits pequenos e descritivos, push ao terminar,
