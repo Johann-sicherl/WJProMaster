@@ -1,15 +1,41 @@
-// Confere se a skill de mapa do código (.claude/skills/wjpromaster-mapa/SKILL.md) está em dia:
-// todo arquivo de src/ e todo scripts/teste-*.ts aparece no mapa, e todo caminho citado no mapa existe.
+// Confere se a skill de mapa do código (.claude/skills/wjpromaster-mapa/) está em dia. O mapa é o índice curto
+// (SKILL.md) mais os arquivos por assunto (mapa/*.md): todo arquivo de src/ e todo scripts/teste-*.ts aparece no
+// conjunto, e todo caminho citado existe. O índice tem de caber inteiro na injeção do início da sessão.
 // Também confere as listas que várias sessões editam juntas (páginas no Vite e no sw.js, testes no pnpm teste).
 // Um arquivo conta como citado quando alguma linha tem o caminho completo, ou o nome do arquivo junto
 // com a pasta dele (ex.: "`src/montagem/main.ts`, `solver.ts`").
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-const MAPA = ".claude/skills/wjpromaster-mapa/SKILL.md";
-const texto = readFileSync(MAPA, "utf8");
+const PASTA = ".claude/skills/wjpromaster-mapa";
+const MAPA = `${PASTA}/SKILL.md`;
+const indice = readFileSync(MAPA, "utf8");
+const assuntos = readdirSync(`${PASTA}/mapa`).filter((n) => n.endsWith(".md"));
+const texto = [indice, ...assuntos.map((n) => readFileSync(`${PASTA}/mapa/${n}`, "utf8"))].join("\n");
 const linhas = texto.split("\n");
 const falhas: string[] = [];
+
+// Índice e arquivos por assunto apontam um para o outro.
+for (const n of assuntos) if (!indice.includes(`\`mapa/${n}\``)) falhas.push(`arquivo de assunto fora do índice: mapa/${n}`);
+for (const m of indice.matchAll(/`mapa\/([^`]+\.md)`/g)) {
+  if (!assuntos.includes(m[1])) falhas.push(`índice cita arquivo de assunto inexistente: mapa/${m[1]}`);
+}
+
+// O Claude Code só põe no contexto a saída de um gancho com até 10.000 caracteres; acima disso entra uma prévia de 2.000
+// (https://code.claude.com/docs/en/hooks). Mede a saída real do gancho, em bytes (conta mais que caracteres), com folga.
+const LIMITE = 9500;
+const ganchos = (JSON.parse(readFileSync(".claude/settings.json", "utf8")) as {
+  hooks: { SessionStart: { hooks: { command: string }[] }[] };
+}).hooks.SessionStart.flatMap((g) => g.hooks.map((h) => h.command));
+const injetado = ganchos
+  .map((c) => execFileSync("sh", ["-c", c], { env: { ...process.env, CLAUDE_PROJECT_DIR: process.cwd() } }))
+  .find((s) => s.includes("# Mapa do WJProMaster"));
+if (!injetado) falhas.push("o gancho SessionStart de .claude/settings.json não imprime o mapa");
+else {
+  if (injetado.length > LIMITE) falhas.push(`mapa curto com ${injetado.length} bytes na injeção (limite ${LIMITE}): passar detalhe para ${PASTA}/mapa/`);
+  if (!injetado.toString("utf8").trimEnd().endsWith(indice.trimEnd().slice(-200))) falhas.push("o gancho SessionStart não imprime o mapa curto até o fim");
+}
 
 const listar = (pasta: string): string[] =>
   readdirSync(pasta).flatMap((n) => {
@@ -61,7 +87,7 @@ for (const n of readdirSync("scripts").filter((n) => /^teste-.*\.ts$/.test(n))) 
 }
 
 if (falhas.length) {
-  console.error(`Mapa do código ou listas do projeto desatualizados (${MAPA}, vite.config.ts, public/sw.js, package.json):\n  ` + falhas.join("\n  "));
+  console.error(`Mapa do código ou listas do projeto desatualizados (${PASTA}/, vite.config.ts, public/sw.js, package.json):\n  ` + falhas.join("\n  "));
   process.exit(1);
 }
 console.log("mapa do código: ok");

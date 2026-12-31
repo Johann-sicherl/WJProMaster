@@ -51,15 +51,15 @@
    um caminho mais simples, uma contradição com `regras.md` ou uma dúvida real, ajustar o plano ou
    perguntar (regra 3) — e só então executar o pedido aprimorado. Pergunta simples ou conversa:
    uma linha só basta.
-10. **Skill `wjpromaster-mapa` sempre** (`.claude/skills/wjpromaster-mapa/`): o mapa (`SKILL.md`) é
-   **injetado no início de toda sessão** pelo gancho `SessionStart` de `.claude/settings.json` (também ao
+10. **Skill `wjpromaster-mapa` sempre** (`.claude/skills/wjpromaster-mapa/`): o mapa curto (`SKILL.md`, índice por assunto) é
+   **injetado inteiro no início de toda sessão** pelo gancho `SessionStart` de `.claude/settings.json` (também ao
    retomar e depois de resumir a conversa); se não aparecer no contexto, invocar a skill **antes** de
-   procurar com grep/find. Ir direto aos arquivos do mapa; detalhes técnicos, stack, tabela das faces, roteiro e observações ficam em `tecnico.md`
+   procurar com grep/find. Abrir o arquivo do assunto em `mapa/` (31/12/2026: arquivo por arquivo, com os testes) e ir direto ao código; detalhes técnicos, stack, tabela das faces, roteiro e observações ficam em `tecnico.md`
    (ler só a seção da tarefa). **Manter a skill viva no mesmo PR**: arquivo criado, renomeado ou removido
-   → linha no mapa; decisão técnica nova, armadilha descoberta ou fase entregue → `tecnico.md` (e
+   → linha no arquivo do assunto em `mapa/`; decisão técnica nova, armadilha descoberta ou fase entregue → `tecnico.md` (e
    `docs/global/regras.md` se for decisão do Johann). A conferência `scripts/teste-mapa.ts` (dentro do
-   `pnpm teste` e do CI) falha se um arquivo de `src/` ou um teste ficar fora do mapa ou se o mapa citar
-   arquivo que não existe.
+   `pnpm teste` e do CI) falha se um arquivo de `src/` ou um teste ficar fora do mapa, se o mapa citar
+   arquivo que não existe ou se o mapa curto passar de 9.500 bytes (o sistema corta a injeção acima de 10.000 caracteres).
 11. **Qualidade acima de economia** (08/11/2026): priorizar sempre a qualidade e o aprimoramento do
    software com o **menor risco possível**; toda entrega coberta por testes (motor em Node, interface no
    navegador simulando o tablet), boa experiência de uso e assertividade. Nunca cortar testes

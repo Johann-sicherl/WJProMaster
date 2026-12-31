@@ -96,12 +96,13 @@ várias seções: listar com `grep -n "^#"` e ler as do assunto; sem subseções
     **"Pedido aprimorado"** (objetivo, escopo, arquivos/especificação, critério de pronto, riscos ou
     alternativa melhor); depois o Claude repensa em cima dele (caminho mais simples? contradiz estas
     regras? dúvida real?) e só então executa. Pergunta simples: uma linha basta.
-14. **Mapa do código** (07/11/2026): skill `wjpromaster-mapa` em `.claude/skills/` — `SKILL.md` (qual
-    arquivo abrir por tipo de pedido, testes, validação no tablet, publicação, armadilhas) e `tecnico.md`
-    (detalhes técnicos que saíram do `CLAUDE.md`). O mapa é injetado no início de toda sessão pelo gancho
+14. **Mapa do código** (07/11/2026): skill `wjpromaster-mapa` em `.claude/skills/` — `SKILL.md` (mapa
+    curto: índice por assunto, validação no tablet, publicação), `mapa/<assunto>.md` (arquivo por arquivo, testes, armadilhas) e
+    `tecnico.md` (detalhes técnicos que saíram do `CLAUDE.md`). Separado em 31/12/2026 (Johann, "Pode"): o mapa inteiro tinha
+    83 mil bytes e só ~2 mil entravam no contexto, porque o Claude Code corta saída de gancho acima de 10.000 caracteres. O mapa é injetado no início de toda sessão pelo gancho
     `SessionStart` (`.claude/settings.json`, 10/11/2026); sem ele no contexto, invocar a skill antes de explorar. Manter viva
     no mesmo PR; `scripts/teste-mapa.ts` (no `pnpm teste` e no CI) barra arquivo de `src/` ou teste fora
-    do mapa e caminho citado que não existe. O mapa lista o arquivo de regras de cada face
+    do mapa, caminho citado que não existe e mapa curto acima de 9.500 bytes. O mapa lista o arquivo de regras de cada face
     (`docs/global/regras/`), lido pelo índice por face (26 e 29/12/2026).
 15. **Qualidade acima de economia** (08/11/2026): qualidade e aprimoramento do software com o menor risco
     possível, tudo coberto por testes, boa experiência de uso e assertividade. Não se cortam testes
