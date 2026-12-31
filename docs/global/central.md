@@ -19,7 +19,7 @@
 1. **Aprimorar pedidos** antes de o Johann colar numa conversa de código: levantar no código o estado
    atual e a causa provável (com `arquivo:linha`), fechar decisões com perguntas de múltipla escolha,
    dividir por assunto e indicar a ordem das conversas.
-2. **Conferir entregas**: ler o PR/branch, juntar com o `main` e rodar `pnpm check && pnpm teste &&
+2. **Conferir entregas**: ler o PR/branch, juntar com o `main` e rodar `pnpm check && pnpm teste:afetados &&
    pnpm build`, conferir item por item contra o pedido, o CI e a publicação. Relatar em tabela.
 3. **Acompanhar conversas** (`list_sessions`, `list_events`, `get_session`): situação, custo, contexto
    usado; dizer quando arquivar ou abrir conversa nova. Não fazer merge por elas.

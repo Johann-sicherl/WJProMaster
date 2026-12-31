@@ -65,8 +65,8 @@ Gerenciador de pacotes: **pnpm** (não usar npm; segurança em `pnpm-workspace.y
 scripts de instalação bloqueados exceto `onlyBuiltDependencies`, `minimumReleaseAge` de 3 dias).
 Nova dependência só com justificativa, de projeto conhecido, e revisando o `pnpm-lock.yaml`.
 
-Comandos: `pnpm dev` · `pnpm check` (tsc) · `pnpm teste` (kernel em Node) · `pnpm build`.
-Antes de cada commit: `pnpm check && pnpm teste && pnpm build` devem passar.
+Comandos: `pnpm dev` · `pnpm check` (tsc) · `pnpm teste:afetados` · `pnpm teste` (todos, em Node) · `pnpm build`.
+Antes de cada commit: `pnpm check && pnpm teste:afetados && pnpm build` devem passar.
 
 ## Outras faces (v1 locais, 25/10/2026)
 
@@ -825,11 +825,18 @@ com isso a interface não refaz as externas pela topologia final (`externasNoKer
 
 - **Lista única**: o script `teste` do `package.json` (só `tsx scripts/x.ts`, unidos por `&&`). `pnpm teste` local roda
   tudo em fila. Teste novo: acrescentar lá; a duração em `scripts/duracoes-testes.json` é opcional (sem ela vale 20 s).
+- **Testes afetados** (31/12/2026): `pnpm teste:afetados` (`scripts/testes-afetados.ts`; `--listar` só mostra) compara o ramo
+  com `origin/main` e segue as importações e os caminhos escritos no código de cada teste. `src/kernel/` leva a todos os
+  testes que usam o kernel; `package.json` (fora a lista de testes), lock, `tsconfig`, arquivo apagado ou desconhecido rodam
+  tudo. Roda em paralelo (núcleos − 1); o que falha repete sozinho, porque há limites de tempo. Quase toda a Aeronave
+  chega aos testes de geometria, porque `regenerar.ts` importa tudo: ali o ganho vem do paralelo, não da escolha.
 - **Grupos**: `.github/workflows/testes.yml` (matriz; o número de grupos está só na lista `grupo`) chama
   `scripts/testes-grupos.ts`, que reparte pelos tempos medidos. Cada grupo é uma máquina limpa: teste não pode
   depender de arquivo gerado por outro nem da ordem. O teste mais longo limita o ganho.
 - **Verificar PR**: `checagem` (check, build) + `testes` + `verificar` (só passa com os dois; o merge depende desse nome).
   No fim grava o artefato `testes-aprovados-<hash da árvore>`.
+- **Teste de tela** (31/12/2026): fluxo separado (`tela.yml`), por isso não barra o merge. O Playwright é instalado fora do
+  projeto e usa o Chrome da máquina do GitHub (`CANAL=chrome`); o `package.json` não ganha dependência.
 - **Publicação**: `prova` (`scripts/ci/prova-testes.mjs`) procura esse artefato para a árvore do commit do `main` e
   confere que a execução é deste repositório (não de fork), do `verificar.yml`, de `pull_request` e com sucesso. Só então
   o `pnpm teste` é pulado; dúvida, erro ou execução manual rodam tudo. check, pesos e build rodam sempre.

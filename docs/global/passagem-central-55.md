@@ -5,6 +5,11 @@
 
 ## Publicado
 
+- **PR #246 (ff2c47a, publicação 240):** qualquer perfil na fuselagem. **PR #247 (9ebba14, publicação 241):** limite de perfil simétrico em
+  0,1 % da corda e os documentos `dobradicas.md` e `estrutura-tipos.md`. A 62ª assumiu; a 61ª foi arquivada em 29/12.
+- **PR #248 (a4d36ef, publicação 242), pedido do Johann em 29/12:** testes em 8 grupos no "Verificar PR" (8 min) e publicação que não repete teste já
+  aprovado na mesma árvore (54 s). Nenhum teste saiu. Ainda não visto no CI: publicação com árvore diferente, que roda os grupos.
+- Nenhuma conversa filha aberta na pausa.
 - **PR #245, segundo lote (publicação 239, 341dcef): E5g tarefa 2, CG1, CG2 e B15a. A seção "Segundo lote" abaixo está cumprida.** Na volta da pausa: E11a parte 5.
 
 - PR #241 (estrutura no app), #242 (STL por peça), #243 (componentes na Aeronave; placa do motor e conta da longarina só no motor).

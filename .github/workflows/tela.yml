@@ -1,0 +1,42 @@
+name: Teste de tela
+
+# Abre Peça, Montagem e Desenho no navegador como no tablet (scripts/tela-tablet.cjs) em cada PR para o main.
+# Não barra o merge: é um fluxo separado do "Verificar PR", que continua sendo o único exigido. Só vira obrigatório
+# depois de se mostrar estável (docs/global/regras.md §1 item 9).
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tela-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tablet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # versão do pnpm vem de "packageManager" no package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Fora do projeto (não entra no package.json); usa o Chrome que já vem na máquina do GitHub, sem baixar navegador.
+      - run: mkdir -p "$RUNNER_TEMP/tela" && cd "$RUNNER_TEMP/tela" && echo '{"private":true}' > package.json && pnpm add playwright@1.63.0
+      - run: node scripts/tela-tablet.cjs capturas
+        env:
+          NODE_PATH: ${{ runner.temp }}/tela/node_modules
+          CANAL: chrome
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: capturas-tablet
+          path: capturas
+          retention-days: 7
+          if-no-files-found: ignore
